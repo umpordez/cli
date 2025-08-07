@@ -1,0 +1,33 @@
+{
+    "name": "umpordez",
+    "type": "module",
+    "version": "0.0.1",
+    "description": "umpordez cli, interact, create, build your own meme",
+    "main": "cli.mjs",
+    "imports": {
+        "#root/*": "./*",
+        "#tests/*": "./tests/*",
+        "#core/*": "./core/*"
+    },
+    "scripts": {
+        "test": "test"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/umpordez/cli.git"
+    },
+    "keywords": [
+        "umpordez"
+    ],
+    "author": "umpordez",
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/umpordez/cli/issues"
+    },
+    "homepage": "https://github.com/umpordez/cli#readme",
+    "dependencies": {
+        "chalk": "^5.4.1",
+        "figlet": "^1.8.2",
+        "inquirer": "^12.7.0"
+    }
+}
