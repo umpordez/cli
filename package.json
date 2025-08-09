@@ -1,7 +1,7 @@
 {
     "name": "umpordez",
     "type": "module",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "description": "umpordez cli, interact, create, build your own meme",
     "main": "cli.mjs",
     "imports": {

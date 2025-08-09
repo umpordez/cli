@@ -1,3 +1,5 @@
+#!/usr/bin/env node
+
 import inquirer from 'inquirer';
 import chalk from 'chalk';
 import figlet from 'figlet';
@@ -20,9 +22,7 @@ async function getUser() {
     try {
         const data = await fs.promises.readFile('_user.json');
         return JSON.parse(data);
-    } catch (ex) {
-        console.error(ex);
-    }
+    } catch (ex) { }
 }
 
 let user = await getUser();
