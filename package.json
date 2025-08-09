@@ -1,7 +1,7 @@
 {
     "name": "umpordez",
     "type": "module",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "description": "umpordez cli, interact, create, build your own meme",
     "main": "cli.mjs",
     "imports": {
@@ -23,6 +23,9 @@
     "license": "MIT",
     "bugs": {
         "url": "https://github.com/umpordez/cli/issues"
+    },
+    "bin": {
+        "umpordez": "cli.mjs"
     },
     "homepage": "https://github.com/umpordez/cli#readme",
     "dependencies": {
