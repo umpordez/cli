@@ -1,4 +1,4 @@
-# umpordez 🚀
+# umpordez
 
 SaaS starter kit generator.
 
