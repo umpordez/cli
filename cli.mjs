@@ -1,130 +1,108 @@
 #!/usr/bin/env node
 
-import inquirer from 'inquirer';
 import chalk from 'chalk';
 import figlet from 'figlet';
+import { createRequire } from 'node:module';
 
-import fs from 'node:fs';
+import { createProject } from './create.mjs';
+import { buildProject, buildDeps } from './build.mjs';
 
-console.log(chalk.green(figlet.textSync('umpordez')));
-console.log('');
+const require = createRequire(import.meta.url);
+const { version } = require('./package.json');
 
-function sample(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
-}
+// umpordez.com design tokens
+const green = chalk.hex('#02e027');
+const cyan = chalk.hex('#00fff9');
+const red = chalk.hex('#ff3c00');
+const dim = chalk.hex('#a0a0a0');
 
-async function saveUser(user) {
-    await fs.promises.writeFile('_user.json', JSON.stringify(user));
-
-}
-
-async function getUser() {
-    try {
-        const data = await fs.promises.readFile('_user.json');
-        return JSON.parse(data);
-    } catch (ex) { }
-}
-
-let user = await getUser();
-
-if (user?.id) {
-    console.log(`Logged in as /${user.login} \o/`);
+function showBanner() {
+    console.log('');
+    console.log(green(figlet.textSync('umpordez', { font: 'Small' })));
+    console.log(dim('  SaaS starter kit generator'));
+    console.log(dim('  TypeScript + React + PostgreSQL + multi-tenant'));
+    console.log(cyan('  youtube.com/ligeiro'));
     console.log('');
 }
 
-const API_URL = `http://localhost:9000/rest`;
+function showHelp() {
+    showBanner();
 
-async function tryAuthenticate(token) {
-    const res = await fetch(API_URL, {
-        headers: {
-            Authorization: token
-        }
-    });
-
-    return res.json();
+    console.log(green.bold('Usage:'));
+    console.log(`  umpordez              ${dim('Create a new project')}`);
+    console.log(`  umpordez create       ${dim('Create a new project')}`);
+    console.log(`  umpordez build ${dim('<app> <builds>')}       ${dim('Build for production')}`);
+    console.log(`  umpordez build-deps ${dim('<builds>')}        ${dim('Install deps in build')}`);
+    console.log(`  umpordez --help                  ${dim('Show this help')}`);
+    console.log(`  umpordez --version               ${dim('Show version')}`);
+    console.log('');
+    console.log(green.bold('What you get:'));
+    console.log(`  ${green('>')} Multi-tenant auth (cookie-based JWT)`);
+    console.log(`  ${green('>')} Admin API + Site API (Express)`);
+    console.log(`  ${green('>')} React admin panel (Vite + shadcn/ui)`);
+    console.log(`  ${green('>')} PostgreSQL + Knex.js migrations`);
+    console.log(`  ${green('>')} S3 file uploads with signed URLs`);
+    console.log(`  ${green('>')} EJS-based public site`);
+    console.log(`  ${green('>')} Console task runner`);
+    console.log(`  ${green('>')} Role-based access (admin/owner/manager/user)`);
+    console.log(`  ${green('>')} Production build system with versioning`);
+    console.log('');
 }
 
-function getChoices() {
-    const choices = {
-        'I want to authenticate myself': async () => {
-            const res = await inquirer.prompt([
-                {
-                    type: 'password',
-                    name: 'key',
-                    message: `So, please tell me... what's your key?`
-                }
-            ]);
+function showVersion() {
+    console.log(`${green('umpordez')} ${dim('v' + version)}`);
+}
 
-            await saveUser({ id: null, token: res.key });
+async function runBuild(args) {
+    const appDir = args[1];
+    const buildDir = args[2];
 
-            console.log('');
-            console.log(chalk.green('Cool!! 😎 trying to login'));
-            console.log(chalk.green('...'));
-
-            const authUser = await tryAuthenticate(res.key);
-
-            if (!authUser || !authUser.id) {
-                console.error('OH NO, invalid credentials or something with your network dude');
-                return promptMain();
-            }
-
-            await saveUser({ ...authUser, token: res.key });
-
-            user = authUser;
-            console.log(`Hello hello ${user.login}!!!`);
-
-            return promptMain();
-        },
-        'I want to logout': async () => {
-            await saveUser({});
-            user = {};
-
-            console.log(chalk.green('ciao'));
-            return promptMain();
-        },
-        'I want to leave': () => {
-            console.log(chalk.green('So, my friend...'));
-            console.log(chalk.green('farewell o/'));
-        },
-    };
-
-    if (user?.id) {
-        delete choices['I want to authenticate myself'];
-    } else {
-        delete choices['I want to logout'];
+    if (!appDir || !buildDir) {
+        console.log(red('Usage: umpordez build <app-dir> <build-dir>'));
+        console.log('');
+        console.log(dim('  <app-dir>    Path to the project (source)'));
+        console.log(dim('  <build-dir>  Path to the builds output'));
+        console.log('');
+        console.log(dim('  Example:'));
+        console.log(`  ${green('$')} umpordez build ../app ../builds`);
+        process.exit(1);
     }
 
-    return choices;
+    await buildProject(appDir, buildDir);
 }
 
+async function runBuildDeps(args) {
+    const buildDir = args[1];
 
-const welcomeMessages = [
-    'hello, my young padawan',
-    'how you doin?',
-    'whats up?',
-    'heeeey yooo'
-];
+    if (!buildDir) {
+        console.log(red('Usage: umpordez build-deps <build-dir>'));
+        console.log('');
+        console.log(dim('  <build-dir>  Path to the builds output'));
+        console.log('');
+        console.log(dim('  Example:'));
+        console.log(`  ${green('$')} umpordez build-deps ../builds`);
+        process.exit(1);
+    }
 
-
-async function promptMain() {
-    const choices = getChoices();
-
-    const option = await inquirer.prompt([
-        {
-            type: 'rawlist',
-            name: 'task',
-            message: `${sample(welcomeMessages)}\n  Please, choose one:`,
-            choices: Object.keys(choices)
-        }
-    ]);
-
-
-    console.log('');
-    console.log('You have choose:');
-    console.log(chalk.cyan(option.task));
-    console.log('');
-
-    await choices[option.task]();
+    await buildDeps(buildDir);
 }
 
-await promptMain();
+const args = process.argv.slice(2);
+const command = args[0];
+
+if (!command || command === 'create') {
+    showBanner();
+    await createProject();
+} else if (command === 'build') {
+    await runBuild(args);
+} else if (command === 'build-deps') {
+    await runBuildDeps(args);
+} else if (command === '--help' || command === '-h' || command === 'help') {
+    showHelp();
+} else if (command === '--version' || command === '-v') {
+    showVersion();
+} else {
+    console.log(red(`Unknown command: ${command}`));
+    console.log(`Run ${green('umpordez --help')} to see available commands.`);
+    process.exit(1);
+}
