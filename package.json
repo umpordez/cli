@@ -1,7 +1,7 @@
 {
     "name": "umpordez",
     "type": "module",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "SaaS starter kit generator - multi-tenant TypeScript + React + PostgreSQL",
     "main": "cli.mjs",
     "scripts": {
