@@ -31,6 +31,10 @@
 // {{IOS_BUNDLE_ID}}        — iOS bundle identifier (com.brand.app)
 // {{ANDROID_PACKAGE}}      — Android package (br.com.brand)
 // {{MOBILE_SCHEME}}        — App URL scheme for deep links
+// {{CONTENT_SECRET}}       — HMAC secret shared between server and
+//                            mobile for signed content URLs (random
+//                            per project)
+// {{JWT_TOKEN_SECRET}}     — JWT signing secret (random per project)
 
 // ─── Theme Generation ───────────────────────────────────────────────────────
 
@@ -86,6 +90,13 @@ function hexToRgba(hex, alpha) {
     const g = parseInt(clean.substring(2, 4), 16);
     const b = parseInt(clean.substring(4, 6), 16);
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function randomSecret(bytes = 32) {
+    const a = new Uint8Array(bytes);
+    // Node 19+ exposes globalThis.crypto.getRandomValues
+    globalThis.crypto.getRandomValues(a);
+    return Array.from(a).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function generateThemeFromColor(hex) {
@@ -220,5 +231,7 @@ export function buildReplacements(details) {
         '{{IOS_BUNDLE_ID}}': details.iosBundleId,
         '{{ANDROID_PACKAGE}}': details.androidPackage,
         '{{MOBILE_SCHEME}}': details.mobileScheme,
+        '{{CONTENT_SECRET}}': randomSecret(),
+        '{{JWT_TOKEN_SECRET}}': randomSecret(),
     };
 }
