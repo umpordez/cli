@@ -13,7 +13,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
 
 ANDROID_PACKAGE="{{ANDROID_PACKAGE}}"
-IOS_PROJECT_NAME="{{PROJECT_SLUG}}"
 
 if [[ "$(uname)" == "Darwin" ]]; then
     SED_INPLACE=(sed -i '')
@@ -24,8 +23,18 @@ fi
 echo "==> Installing native modules..."
 
 # ── iOS ─────────────────────────────────────────────────────────────
-IOS_DEST="$APP_DIR/ios/$IOS_PROJECT_NAME"
-if [[ -d "$IOS_DEST" ]]; then
+# Expo names the iOS project after `expo.name` from app.json (often
+# PascalCase) — not the slug. Auto-detect by looking for the .xcodeproj.
+IOS_DEST=""
+if [[ -d "$APP_DIR/ios" ]]; then
+    XCODEPROJ=$(find "$APP_DIR/ios" -maxdepth 2 -name '*.xcodeproj' -type d | head -n1 || true)
+    if [[ -n "$XCODEPROJ" ]]; then
+        IOS_PROJECT_NAME=$(basename "$XCODEPROJ" .xcodeproj)
+        IOS_DEST="$APP_DIR/ios/$IOS_PROJECT_NAME"
+    fi
+fi
+
+if [[ -n "$IOS_DEST" && -d "$IOS_DEST" ]]; then
     echo "  iOS: copying to $IOS_DEST"
     cp "$APP_DIR/native/ios/"*.swift "$IOS_DEST/"
     cp "$APP_DIR/native/ios/"*.m     "$IOS_DEST/"
@@ -41,7 +50,9 @@ if [[ -d "$ANDROID_DEST" ]]; then
     echo "  Android: copying to $ANDROID_DEST"
     cp "$APP_DIR/native/android/"*.kt "$ANDROID_DEST/"
     # Substitute <ANDROID_PACKAGE> placeholder in the copied files.
-    for f in "$ANDROID_DEST/"AppNotifications*.kt; do
+    # Substitute <ANDROID_PACKAGE> across every Kotlin file we copied
+    # — Module + Package + Receiver all need it.
+    for f in "$ANDROID_DEST/"AppNotification*.kt; do
         "${SED_INPLACE[@]}" "s|<ANDROID_PACKAGE>|$ANDROID_PACKAGE|g" "$f"
     done
 else

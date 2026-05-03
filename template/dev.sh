@@ -2,25 +2,24 @@
 
 # dev — start every service this project ships with.
 #
-# Each service runs in the background; Ctrl+C tears them all down via
-# the EXIT trap. Mobile is opt-in (it pops a Metro window and you don't
-# always want one) — pass --mobile or set DEV_WITH_MOBILE=1.
+# Mobile is started by default (Metro pops up alongside the API/UI).
+# Pass --no-mobile if you don't want Metro on this run.
 #
-# Sections only fire when their directory exists, so this script is
-# preset-agnostic: web-only, mobile+server, just-mobile and the full
-# stack all run cleanly.
+# Each service runs in the background; Ctrl+C tears them all down
+# via the EXIT trap. Sections only fire when their directory exists,
+# so this script is preset-agnostic: web-only, mobile+server,
+# just-mobile, and the full stack all run cleanly.
 
 set -e
 
-START_MOBILE=0
+START_MOBILE=1
 for arg in "$@"; do
     case "$arg" in
+        --no-mobile) START_MOBILE=0 ;;
+        # --mobile kept for backwards-compat (was opt-in before).
         --mobile) START_MOBILE=1 ;;
     esac
 done
-if [ "${DEV_WITH_MOBILE:-0}" = "1" ]; then
-    START_MOBILE=1
-fi
 
 echo "Starting services"
 echo "================="
@@ -53,7 +52,7 @@ if [ -d ui/site ]; then
 fi
 
 if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
-    echo "  Mobile      (Metro)"
+    echo "  Mobile      (Expo Metro)"
     (cd "mobile/{{PROJECT_SLUG}}" && npm run start) &
 fi
 
@@ -71,9 +70,12 @@ fi
 if [ -d ui/site ]; then
     echo "  Site:         http://localhost:{{SITE_PORT}}"
 fi
+if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
+    echo "  Mobile:       Expo Metro UI in this terminal"
+fi
 if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" != "1" ]; then
     echo ""
-    echo "  (Mobile not started — pass --mobile to include it.)"
+    echo "  (Mobile skipped — drop --no-mobile to include it.)"
 fi
 echo ""
 
