@@ -13,17 +13,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import dirname from '#root/dirname.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const CATALOG_PATH = path.resolve(
-    __dirname,
-    '..',
-    'content',
-    'catalog.json'
-);
+// Anchor to server/ root via dirname.ts so the catalog path is stable
+// regardless of where node was invoked from.
+const CATALOG_PATH = path.resolve(dirname, 'content', 'catalog.json');
 
 export interface ContentItem {
     id: string;

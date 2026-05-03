@@ -1,10 +1,10 @@
 import dotenv from 'dotenv';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import path from 'node:path';
+import dirname from '#root/dirname.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+// dirname.ts resolves to server/ root regardless of where node was
+// invoked from — see its file header for the why.
+dotenv.config({ path: path.resolve(dirname, '.env') });
 
 const config = {
     client: 'pg',
@@ -16,7 +16,7 @@ const config = {
         password: process.env.DB_PASSWORD || 'postgres'
     },
     migrations: {
-        directory: path.resolve(__dirname, '../migrations'),
+        directory: path.resolve(dirname, 'migrations'),
         extension: 'ts'
     },
     pool: {
