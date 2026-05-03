@@ -13,6 +13,7 @@ import {
     clearUserData
 } from '../services/db';
 import { restoreFromCloud, backupToCloud } from '../services/backup';
+import { fetchPremiumStatus } from '../services/iap';
 
 // AsyncStorage key namespace — all auth-scoped keys live under this prefix so
 // `clearAuth` can list-and-remove without missing one.
@@ -30,6 +31,7 @@ interface AuthContextValue {
     user: ApiUser | null;
     token: string | null;
     loading: boolean;
+    isPremium: boolean;
     dataVersion: number;
     bumpDataVersion: () => void;
     signIn: (email: string, password: string) => Promise<AuthResult>;
@@ -50,6 +52,8 @@ interface AuthContextValue {
         firstName?: string | null;
         lastName?: string | null;
     }) => Promise<AuthResult>;
+    activatePremium: (updatedUser: ApiUser) => Promise<void>;
+    refreshPremiumStatus: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -469,12 +473,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setDataVersion(v => v + 1);
     }
 
+    /**
+     * Apply a user object that came back from /api/iap/validate. The
+     * server has already confirmed premium with Apple/Google, so we
+     * trust it and just persist locally.
+     */
+    async function activatePremium(updatedUser: ApiUser): Promise<void> {
+        const merged: ApiUser = {
+            ...(user ?? {}),
+            ...updatedUser,
+            is_premium: true
+        };
+        setUser(merged);
+        await AsyncStorage.setItem(KEYS.user, JSON.stringify(merged));
+    }
+
+    /**
+     * Re-check premium status against the server. Catches the case
+     * where the user cancelled their subscription externally (App
+     * Store / Play Store / website) — Apple and Google never push us
+     * a notification, so we have to poll. Routes runs this on every
+     * foreground transition.
+     */
+    async function refreshPremiumStatus(): Promise<void> {
+        if (!token || token.startsWith('mock_')) {
+            return;
+        }
+        const res = await fetchPremiumStatus(token);
+        if (!res.ok) {
+            return;
+        }
+        const next = !!res.is_premium;
+        if (next === !!user?.is_premium) {
+            return;
+        }
+        const merged: ApiUser = {
+            ...(user ?? { id: '', email: '' } as ApiUser),
+            is_premium: next
+        };
+        setUser(merged);
+        AsyncStorage
+            .setItem(KEYS.user, JSON.stringify(merged))
+            .catch(() => { /* persistence is best-effort */ });
+    }
+
     return (
         <AuthContext.Provider value={{
             signed: !!user,
             user,
             token,
             loading,
+            isPremium: !!user?.is_premium,
             dataVersion,
             bumpDataVersion,
             signIn,
@@ -483,7 +532,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             forgotPassword,
             ensureFreshToken,
             continueWithToken,
-            signInWithApple
+            signInWithApple,
+            activatePremium,
+            refreshPremiumStatus
         }}>
             {children}
         </AuthContext.Provider>

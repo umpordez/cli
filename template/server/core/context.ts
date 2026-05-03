@@ -3,6 +3,7 @@ import UserModel from './models/user.js';
 import AccountModel from './models/account.js';
 import BaseModel from './models/base.js';
 import Db from './db.js';
+import type { Knex } from 'knex';
 
 class Context {
     auth: AuthModel;
@@ -18,6 +19,15 @@ class Context {
         this.auth = new AuthModel(this);
         this.user = new UserModel(this);
         this.account = new AccountModel(this);
+    }
+
+    /**
+     * Direct knex access for routes that need raw queries.
+     * Models still have their own `this.knex` so they swap to a
+     * transaction connection inside `knexTransaction()`.
+     */
+    get knex(): Knex {
+        return this.auth.knex;
     }
 
     async knexTransaction(fn: () => Promise<void>): Promise<void> {

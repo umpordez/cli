@@ -28,7 +28,8 @@
                 "backgroundColor": "{{PRIMARY_COLOR}}"
             },
             "permissions": [
-                "android.permission.INTERNET"
+                "android.permission.INTERNET",
+                "com.android.vending.BILLING"
             ]
         },
         "web": {
@@ -45,7 +46,8 @@
             ],
             "expo-web-browser",
             "expo-apple-authentication",
-            "expo-sqlite"
+            "expo-sqlite",
+            "react-native-iap"
         ],
         "extra": {
             "eas": {

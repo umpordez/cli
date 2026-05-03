@@ -145,6 +145,26 @@ function AppStack() {
     );
 }
 
+// Re-check premium status on every foreground transition — catches
+// cancellations the user did externally (App Store / Play Store /
+// settings). Apple and Google never push us a webhook so we poll.
+function PremiumStatusRefresher() {
+    const { refreshPremiumStatus } = useAuth();
+    const ref = React.useRef(refreshPremiumStatus);
+    ref.current = refreshPremiumStatus;
+
+    useEffect(() => {
+        const sub = AppState.addEventListener('change', state => {
+            if (state === 'active') {
+                ref.current().catch(() => { /* swallow — silent */ });
+            }
+        });
+        return () => sub.remove();
+    }, []);
+
+    return null;
+}
+
 // Premium-gated cloud backup. Runs silently on cold-start and on every
 // foreground return. Throttled to at most once per hour. Errors are
 // swallowed — backup is best-effort and must never block the UI.
@@ -247,6 +267,7 @@ export default function Routes() {
             <NavigationContainer theme={navTheme}>
                 {signed ? <AppStack /> : <AuthStack />}
             </NavigationContainer>
+            <PremiumStatusRefresher />
         </>
     );
 }
