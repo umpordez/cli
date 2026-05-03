@@ -29,6 +29,8 @@
         "lucide-react-native": "^1.8.0",
         "react": "19.1.0",
         "react-native": "0.81.5",
+        "react-native-health": "^1.19.0",
+        "react-native-health-connect": "^3.5.0",
         "react-native-iap": "^15.2.0",
         "react-native-nitro-modules": "^0.35.4",
         "react-native-reanimated": "~4.1.1",

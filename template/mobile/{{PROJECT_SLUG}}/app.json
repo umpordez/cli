@@ -16,8 +16,15 @@
             "supportsTablet": false,
             "bundleIdentifier": "{{IOS_BUNDLE_ID}}",
             "usesAppleSignIn": true,
+            "entitlements": {
+                "com.apple.developer.healthkit": true
+            },
             "infoPlist": {
-                "ITSAppUsesNonExemptEncryption": false
+                "ITSAppUsesNonExemptEncryption": false,
+                "NSHealthShareUsageDescription":
+                    "{{PROJECT_NAME}} reads activity data to keep your fitness summaries accurate.",
+                "NSHealthUpdateUsageDescription":
+                    "{{PROJECT_NAME}} writes session data so it shows up in Apple Health alongside your other apps."
             }
         },
         "android": {
@@ -47,7 +54,20 @@
             "expo-web-browser",
             "expo-apple-authentication",
             "expo-sqlite",
-            "react-native-iap"
+            "react-native-iap",
+            [
+                "react-native-health",
+                {
+                    "healthSharePermission":
+                        "{{PROJECT_NAME}} reads activity data to keep your fitness summaries accurate.",
+                    "healthUpdatePermission":
+                        "{{PROJECT_NAME}} writes session data so it shows up in Apple Health alongside your other apps."
+                }
+            ],
+            [
+                "./plugins/withAndroidHealthConnect",
+                { "permissions": ["READ_STEPS", "WRITE_EXERCISE"] }
+            ]
         ],
         "extra": {
             "eas": {
