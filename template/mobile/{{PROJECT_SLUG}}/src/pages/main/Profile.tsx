@@ -335,8 +335,7 @@ const s = StyleSheet.create({
     content: {
         paddingHorizontal: 28,
         paddingTop: 24,
-        paddingBottom: 48,
-        gap: 16
+        paddingBottom: 48
     },
     eyebrow: {
         fontSize: 10,
@@ -347,14 +346,18 @@ const s = StyleSheet.create({
     title: {
         fontSize: 32,
         fontWeight: '300',
-        marginBottom: 8
+        // Same rhythm as Library/Home/Explore: title→content gap is
+        // 28px (those screens use `sub` with marginBottom:28; we have
+        // no sub, so the spacing lives on the title).
+        marginBottom: 28
     },
     signInCard: {
         borderWidth: 1,
         borderRadius: 16,
         padding: 24,
         gap: 8,
-        alignItems: 'flex-start'
+        alignItems: 'flex-start',
+        marginBottom: 16
     },
     signInBubble: {
         width: 40,
@@ -391,7 +394,8 @@ const s = StyleSheet.create({
         borderWidth: 1,
         borderRadius: 16,
         paddingHorizontal: 20,
-        paddingVertical: 8
+        paddingVertical: 8,
+        marginBottom: 16
     },
     row: {
         paddingVertical: 14,
@@ -418,7 +422,8 @@ const s = StyleSheet.create({
         paddingHorizontal: 18,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12
+        gap: 12,
+        marginBottom: 12
     },
     buttonText: {
         fontSize: 15,
