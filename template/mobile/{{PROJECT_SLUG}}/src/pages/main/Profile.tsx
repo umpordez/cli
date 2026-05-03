@@ -8,8 +8,9 @@ import {
     Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
 import {
-    Languages,
+    ChevronRight,
     LogIn,
     LogOut,
     Moon,
@@ -21,14 +22,19 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import {
-    setLocale,
-    getCurrentLocale,
-    SupportedLocale
-} from '../../i18n';
+import { getCurrentLocale } from '../../i18n';
+import LanguagePicker from '../../components/LanguagePicker';
 import { AppStackParamList } from '../../routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
+
+// Flag per locale — Profile renders the active one inline next to
+// the language label so the user can see what's selected without
+// opening the picker.
+const LOCALE_FLAGS: Record<string, string> = {
+    'pt-BR': '🇧🇷',
+    en: '🇺🇸'
+};
 
 export default function ProfileScreen() {
     const { colors, isDark, toggle } = useTheme();
@@ -37,6 +43,7 @@ export default function ProfileScreen() {
     // useTranslation re-renders on locale change so reading directly
     // here always yields the current locale.
     const currentLocale = getCurrentLocale();
+    const [languageOpen, setLanguageOpen] = useState<boolean>(false);
     // The Profile screen is a tab inside MainTabs which is itself a
     // child of AppStack. To present the AuthStack modal, walk up to
     // AppStack via getParent().
@@ -44,14 +51,6 @@ export default function ProfileScreen() {
 
     function openAuth() {
         navigation.navigate('AuthStack');
-    }
-
-    function toggleLocale() {
-        const next: SupportedLocale =
-            currentLocale === 'pt-BR' ? 'en' : 'pt-BR';
-        setLocale(next).catch(err => {
-            console.warn('[profile] setLocale error:', err);
-        });
     }
 
     function confirmSignOut() {
@@ -268,10 +267,12 @@ export default function ProfileScreen() {
                             borderColor: colors.border
                         }
                     ]}
-                    onPress={toggleLocale}
+                    onPress={() => setLanguageOpen(true)}
                     activeOpacity={0.85}
                 >
-                    <Languages size={18} color={colors.text} />
+                    <Text style={s.flag}>
+                        {LOCALE_FLAGS[currentLocale] ?? '🌐'}
+                    </Text>
                     <Text
                         style={[
                             s.buttonText,
@@ -282,7 +283,7 @@ export default function ProfileScreen() {
                     </Text>
                     <Text
                         style={[
-                            s.buttonText,
+                            s.buttonValue,
                             { color: colors.textSec }
                         ]}
                     >
@@ -290,6 +291,10 @@ export default function ProfileScreen() {
                             ? t('profile.languagePt')
                             : t('profile.languageEn')}
                     </Text>
+                    <ChevronRight
+                        size={16}
+                        color={colors.textMuted}
+                    />
                 </TouchableOpacity>
 
                 {signed && (
@@ -316,6 +321,12 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
                 )}
             </ScrollView>
+
+            <LanguagePicker
+                visible={languageOpen}
+                currentLocale={currentLocale}
+                onClose={() => setLanguageOpen(false)}
+            />
         </SafeAreaView>
     );
 }
@@ -412,5 +423,13 @@ const s = StyleSheet.create({
     buttonText: {
         fontSize: 15,
         fontWeight: '500'
+    },
+    buttonValue: {
+        fontSize: 14,
+        fontWeight: '500'
+    },
+    flag: {
+        fontSize: 22,
+        lineHeight: 26
     }
 });

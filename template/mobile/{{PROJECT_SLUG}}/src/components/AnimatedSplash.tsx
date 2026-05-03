@@ -25,8 +25,13 @@ const { width, height } = Dimensions.get('window');
 const BG = DARK.bg;
 const GLOW_COLOR = DARK.primary;
 
-// How far above screen-centre the logo sits inside splash-icon.png.
-const LOGO_Y_OFFSET = -(height * 0.04) + 5;
+// Glow + ring sit at screen-centre because our generated splash-icon
+// is a trimmed glyph composited onto a transparent square canvas (see
+// icons.mjs renderFromScratch — splash mode). With resizeMode:contain
+// the visible logo lands at the centre of the screen. If you swap the
+// asset for one where the logo is OFF-centre inside the file, set this
+// to compensate (e.g. tranqs used `-(height * 0.04) + 5`).
+const LOGO_Y_OFFSET = 0;
 
 interface Props {
     onDone?: () => void;

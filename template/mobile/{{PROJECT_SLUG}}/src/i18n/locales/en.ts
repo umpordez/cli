@@ -246,8 +246,12 @@ const en: TranslationShape = {
         themeLight: 'light theme',
         themeDark: 'dark theme',
         languageLabel: 'language',
-        languagePt: 'português',
-        languageEn: 'english',
+        languagePt: 'Português (Brasil)',
+        languageEn: 'English',
+        languagePicker: {
+            title: 'language',
+            subtitle: 'pick the app language.'
+        },
         signOut: 'sign out'
     },
     premiumGate: {

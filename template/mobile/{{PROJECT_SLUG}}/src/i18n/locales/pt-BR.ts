@@ -161,6 +161,10 @@ export type TranslationShape = {
         languageLabel: string;
         languagePt: string;
         languageEn: string;
+        languagePicker: {
+            title: string;
+            subtitle: string;
+        };
         signOut: string;
     };
     premiumGate: {
@@ -426,8 +430,12 @@ const ptBR: TranslationShape = {
         themeLight: 'tema claro',
         themeDark: 'tema escuro',
         languageLabel: 'idioma',
-        languagePt: 'português',
-        languageEn: 'english',
+        languagePt: 'Português (Brasil)',
+        languageEn: 'English',
+        languagePicker: {
+            title: 'idioma',
+            subtitle: 'escolha o idioma do app.'
+        },
         signOut: 'sair'
     },
     premiumGate: {
