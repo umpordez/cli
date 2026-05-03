@@ -13,9 +13,9 @@
  * Pure JS so this works in Expo Go without any native modules.
  */
 
-import { hmac } from '@noble/hashes/hmac';
-import { sha256 } from '@noble/hashes/sha2';
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
+import { hmac } from '@noble/hashes/hmac.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 
 // CHANGE THIS to a long random string and keep it in sync with
 // server/.env CONTENT_SECRET. Same value at both ends.

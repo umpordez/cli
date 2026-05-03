@@ -72,7 +72,8 @@ const ROOT_FILES_BY_PRESET = {
     'mobile-and-server':  ['CLAUDE.md', 'AGENTS.md', 'README.md',
                            'architecture.md', 'code.md',
                            'install.sh', 'seed.sh', 'dev.sh'],
-    'just-mobile':        ['CLAUDE.md', 'README.md', 'code.md'],
+    'just-mobile':        ['CLAUDE.md', 'README.md', 'code.md',
+                           'install.sh', 'dev.sh'],
 };
 
 function slugify(text) {

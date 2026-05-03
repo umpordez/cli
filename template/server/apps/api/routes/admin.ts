@@ -53,12 +53,12 @@ async function handleCreateUser(req: Request, res: Response): Promise<void> {
 
 async function handleUpdateUser(req: Request, res: Response): Promise<void> {
     const data = updateUserSchema.parse(req.body);
-    const user = await req.context.user.adminUpdate(req.params.id, data);
+    const user = await req.context.user.adminUpdate((req.params.id as string), data);
     res.json({ ok: true, user });
 }
 
 async function handleDeleteUser(req: Request, res: Response): Promise<void> {
-    await req.context.user.delete(req.params.id, req.user!.id);
+    await req.context.user.delete((req.params.id as string), req.user!.id);
     res.json({ ok: true });
 }
 

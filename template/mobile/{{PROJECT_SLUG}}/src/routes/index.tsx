@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
     NavigationContainer,
     DefaultTheme,
@@ -150,7 +150,7 @@ function AppStack() {
 // settings). Apple and Google never push us a webhook so we poll.
 function PremiumStatusRefresher() {
     const { refreshPremiumStatus } = useAuth();
-    const ref = React.useRef(refreshPremiumStatus);
+    const ref = useRef(refreshPremiumStatus);
     ref.current = refreshPremiumStatus;
 
     useEffect(() => {

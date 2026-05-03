@@ -60,7 +60,8 @@ async function handleGetSignedUrl(req: Request, res: Response): Promise<void> {
 }
 
 async function handleDownload(req: Request, res: Response): Promise<void> {
-    const { key } = req.params;
+    const rawKey = req.params.key;
+    const key = Array.isArray(rawKey) ? rawKey[0] : rawKey;
 
     if (!key) {
         throw new ValidationError('Chave do arquivo é obrigatória');
@@ -68,7 +69,10 @@ async function handleDownload(req: Request, res: Response): Promise<void> {
 
     try {
         const buffer = await downloadFromS3(key);
-        res.setHeader('Content-Disposition', `attachment; filename="${key.split('/').pop()}"`);
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename="${key.split('/').pop()}"`
+        );
         res.send(buffer);
     } catch {
         throw new NotFoundError('Arquivo não encontrado');

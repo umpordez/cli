@@ -91,10 +91,10 @@ async function issueMobileTokens(
     userId: string
 ): Promise<{ token: string; refreshToken: string }> {
     const token = req.context.auth.generateToken(userId);
-    const ua = req.headers['user-agent'] ?? null;
+    const ua = req.headers['user-agent'];
     const refreshToken = await req.context.auth.issueRefreshToken(
         userId,
-        typeof ua === 'string' ? ua.slice(0, 512) : null
+        typeof ua === 'string' ? ua.slice(0, 512) : undefined
     );
     return { token, refreshToken };
 }
@@ -373,13 +373,13 @@ async function handleForgotPassword(req: Request, res: Response): Promise<void> 
 }
 
 async function handleValidateResetToken(req: Request, res: Response): Promise<void> {
-    const valid = await req.context.auth.validateResetToken(req.params.token);
+    const valid = await req.context.auth.validateResetToken((req.params.token as string));
     res.json({ ok: valid });
 }
 
 async function handleResetPassword(req: Request, res: Response): Promise<void> {
     const { password } = resetPasswordSchema.parse(req.body);
-    await req.context.auth.resetPassword(req.params.token, password);
+    await req.context.auth.resetPassword((req.params.token as string), password);
     res.json({ ok: true, message: 'Senha alterada com sucesso' });
 }
 

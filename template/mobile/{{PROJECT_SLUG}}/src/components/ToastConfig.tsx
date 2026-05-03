@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { ACCENTS } from '../theme/colors';
@@ -14,7 +14,7 @@ interface ToastProps {
 function AppToast({ text1, text2, type }: ToastProps) {
     const { colors } = useTheme();
 
-    let accentColor = ACCENTS.blue;
+    let accentColor: string = ACCENTS.blue;
     if (type === 'success') {
         accentColor = colors.primary;
     } else if (type === 'error') {

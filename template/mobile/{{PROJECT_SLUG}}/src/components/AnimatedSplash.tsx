@@ -12,7 +12,7 @@
  *   2100ms onDone()
  */
 
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import {
     Animated,
     Easing,

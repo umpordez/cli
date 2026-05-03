@@ -212,6 +212,9 @@ export function buildReplacements(details) {
         '{{PROJECT_NAME_UPPER}}': details.name.toUpperCase(),
         '{{PROJECT_NAME_INITIAL}}': details.name.charAt(0).toUpperCase(),
         '{{PROJECT_SLUG}}': details.slug,
+        '{{PROJECT_SLUG_UPPER}}': details.slug
+            .toUpperCase()
+            .replace(/-/g, '_'),
         '{{PROJECT_DESCRIPTION}}': details.description,
         '{{DOMAIN}}': details.domain,
         '{{DB_NAME}}': details.dbName,

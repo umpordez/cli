@@ -17,7 +17,12 @@ export default async function trySetUserByToken(
     next: NextFunction
 ): Promise<void> {
     try {
-        const auth = req.headers.authorization;
+        // Express types `req.headers.authorization` as
+        // `string | string[] | undefined` because some headers (e.g.
+        // Set-Cookie) can repeat. Authorization in practice is always
+        // a single string; coerce safely so consumers see a string.
+        const rawAuth = req.headers.authorization;
+        const auth = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
         let token: string | null = null;
         if (auth && auth.startsWith('Bearer ')) {
             token = auth.slice('Bearer '.length).trim();

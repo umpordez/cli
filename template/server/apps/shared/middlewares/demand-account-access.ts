@@ -13,7 +13,15 @@ export default async function demandAccountAccess(
         return;
     }
 
-    const accountId = req.params.accountId || (req.query.accountId as string);
+    // req.params is typed `string | string[]` (Express); coerce to a
+    // single string via Array.isArray since our route patterns never
+    // produce repeated path params.
+    const rawParam = req.params.accountId;
+    const fromParam = Array.isArray(rawParam) ? rawParam[0] : rawParam;
+    const fromQuery = typeof req.query.accountId === 'string'
+        ? req.query.accountId
+        : undefined;
+    const accountId = fromParam || fromQuery;
 
     if (!accountId) {
         res.status(400).json({
