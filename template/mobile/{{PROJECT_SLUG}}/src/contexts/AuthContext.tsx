@@ -286,14 +286,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (err) {
             console.warn('[auth] clearUserData error:', err);
         }
+        // Clear onboarding state too: signing out should send the next
+        // person back through Welcome → Onboarding → FirstAction. Same
+        // pattern tranqs uses — onboarding is per-account, not
+        // per-device.
         await AsyncStorage.multiRemove([
             KEYS.token,
             KEYS.refresh,
             KEYS.user,
-            KEYS.lastUserId
+            KEYS.lastUserId,
+            KEYS.onboardingDone,
+            KEYS.onboardingData
         ]);
         setToken(null);
         setUser(null);
+        setHasCompletedOnboarding(false);
     }
 
     // ── Sign in / out ─────────────────────────────────────────────────────

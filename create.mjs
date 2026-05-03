@@ -523,29 +523,25 @@ export async function createProject() {
 
     console.log(green('[3/5]') + ' Renaming template files...');
 
-    // [4/6] Generate branded icons (mobile only)
+    // [4/6] Generate branded icons (mobile only). The template ships
+    // NO icon PNGs — they're produced fresh per project from the
+    // primary color + first letter of the project name. A failure
+    // here is fatal (without these files, expo prebuild + the app
+    // splash both break), so we surface the error instead of swallowing.
     if (details.presetDef.wantsMobile) {
         const mobileAssets = path.join(
             outputDir, 'mobile', details.slug, 'assets'
         );
-        try {
-            await generateIcons({
-                outDir: mobileAssets,
-                primaryColor: details.primaryColor,
-                letter: details.name.charAt(0).toUpperCase()
-            });
-            console.log(
-                green('[4/6]')
-                + ' Generating branded icons...'
-                + dim(' (icon, splash, favicon, store)')
-            );
-        } catch (err) {
-            console.log(
-                green('[4/6]')
-                + chalk.yellow(' Icon generation skipped: ')
-                + dim(err.message)
-            );
-        }
+        await generateIcons({
+            outDir: mobileAssets,
+            primaryColor: details.primaryColor,
+            letter: details.name.charAt(0).toUpperCase()
+        });
+        console.log(
+            green('[4/6]')
+            + ' Generating branded icons...'
+            + dim(' (icon, splash, favicon, store)')
+        );
     } else {
         console.log(green('[4/6]') + dim(' Skipping icons (no mobile)'));
     }

@@ -342,12 +342,12 @@ const s = StyleSheet.create({
         fontSize: 10,
         fontWeight: '700',
         letterSpacing: 2,
-        marginBottom: 8
+        marginBottom: 12
     },
     title: {
         fontSize: 32,
         fontWeight: '300',
-        marginBottom: 12
+        marginBottom: 8
     },
     signInCard: {
         borderWidth: 1,

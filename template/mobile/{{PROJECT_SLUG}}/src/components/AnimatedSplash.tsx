@@ -206,7 +206,11 @@ const s = StyleSheet.create({
         backgroundColor: 'transparent'
     },
     splash: {
-        width: width,
-        height: height
+        // The image is a 1200×1200 transparent canvas with a centered
+        // glyph at ~55% scale. Sizing the View to ~60% of the screen
+        // (instead of full-bleed) tightens the visible logo without
+        // touching the asset itself.
+        width: Math.min(width, height) * 0.6,
+        height: Math.min(width, height) * 0.6
     }
 });
