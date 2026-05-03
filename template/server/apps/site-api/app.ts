@@ -10,8 +10,21 @@ import makeRoutes from './routes/index.js';
 import requestLoggerMiddleware from '#shared/middlewares/request-logger.js';
 import errorHandler from '#shared/middlewares/error-handler.js';
 
+process.env.TZ = 'UTC';
+
+function fatalHandler(err: Error) {
+    logger.error(err, { FATAL: true });
+    process.exit(1);
+}
+process.on('uncaughtException', fatalHandler);
+process.on('unhandledRejection', fatalHandler);
+
 const app = express();
-const port = parseInt(process.env.SITE_API_PORT || '{{SITE_API_PORT}}', 10);
+const port = parseInt(
+    process.env.SITE_API_PORT || '{{SITE_API_PORT}}', 10
+);
+
+app.set('trust proxy', 1);
 
 app.use(cors({
     origin: process.env.SITE_DOMAIN || 'http://localhost:{{SITE_PORT}}',
@@ -23,16 +36,17 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLoggerMiddleware);
 
-// Context injection — fresh Context per request
-app.use((req: express.Request, _res: express.Response, next: express.NextFunction) => {
+app.use((
+    req: express.Request,
+    _res: express.Response,
+    next: express.NextFunction
+) => {
     req.context = new Context();
     next();
 });
 
-// Mount all routes
 makeRoutes(app);
 
-// Error handler (must be last)
 app.use(errorHandler);
 
 app.listen(port, () => {

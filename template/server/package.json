@@ -6,7 +6,8 @@
         "#root/*": "./*",
         "#api/*": "./apps/api/*",
         "#shared/*": "./apps/shared/*",
-        "#core/*": "./core/*"
+        "#core/*": "./core/*",
+        "#tests/*": "./tests/*"
     },
     "scripts": {
         "dev": "NODE_OPTIONS='--disable-warning=ExperimentalWarning' tsx watch apps/api/app.ts",
@@ -17,6 +18,7 @@
         "migrate:make": "npx knex migrate:make --knexfile ./core/knexfile.ts -x ts",
         "migrate:status": "npx knex migrate:status --knexfile ./core/knexfile.ts",
         "console": "NODE_OPTIONS='--disable-warning=ExperimentalWarning' tsx console/index.ts",
+        "test": "node --import tsx --test \"tests/**/*.test.ts\"",
         "lint": "eslint \"**/*.{ts,tsx}\"",
         "lint:fix": "eslint \"**/*.{ts,tsx}\" --fix"
     },
