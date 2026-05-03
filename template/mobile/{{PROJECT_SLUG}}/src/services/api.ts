@@ -57,5 +57,15 @@ export const api = {
             token,
             body: { refreshToken }
         });
+    },
+    appleMobile(payload: {
+        id_token: string;
+        firstName?: string | null;
+        lastName?: string | null;
+    }) {
+        return fetchApi<AuthResponse>('/api/auth/apple/mobile', {
+            method: 'POST',
+            body: payload
+        });
     }
 };

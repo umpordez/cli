@@ -15,6 +15,7 @@
         "ios": {
             "supportsTablet": false,
             "bundleIdentifier": "{{IOS_BUNDLE_ID}}",
+            "usesAppleSignIn": true,
             "infoPlist": {
                 "ITSAppUsesNonExemptEncryption": false
             }
@@ -41,7 +42,9 @@
                         "minSdkVersion": 26
                     }
                 }
-            ]
+            ],
+            "expo-web-browser",
+            "expo-apple-authentication"
         ],
         "extra": {
             "eas": {

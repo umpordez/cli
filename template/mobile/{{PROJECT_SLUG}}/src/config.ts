@@ -33,6 +33,14 @@ const baseApiUrl = isProdBuild
 
 const APP_VERSION = '0.1.0';
 
+// Google OAuth client IDs.
+// Create at: console.cloud.google.com → Credentials → OAuth 2.0
+//   Web client    → used as the audience in the server-side flow
+//   iOS client    → bundle identifier must match {{IOS_BUNDLE_ID}}
+// Both are public values (safe to ship in the app bundle).
+const GOOGLE_CLIENT_ID = 'TODO_GOOGLE_WEB_CLIENT_ID';
+const GOOGLE_IOS_CLIENT_ID = 'TODO_GOOGLE_IOS_CLIENT_ID';
+
 if (__DEV__) {
     console.log(
         `[config] API: ${baseApiUrl} | prod=${isProdBuild} `
@@ -45,5 +53,8 @@ export default {
     baseApiUrl,
     isExpoGo,
     isPhysicalDevice,
-    version: APP_VERSION
+    version: APP_VERSION,
+    googleClientId: GOOGLE_CLIENT_ID,
+    googleIosClientId: GOOGLE_IOS_CLIENT_ID,
+    scheme: '{{MOBILE_SCHEME}}'
 };

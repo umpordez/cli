@@ -4,9 +4,14 @@ import { z } from 'zod';
 import trySetUserByTokenMiddleware from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import { buildHandler } from '#shared/utils.js';
-import { ForbiddenError } from '#core/errors.js';
+import { ForbiddenError, ValidationError } from '#core/errors.js';
 import { createS3Upload, generateSignedUrl, deleteFromS3 } from '#core/s3.js';
 import logger from '#core/logger.js';
+import {
+    verifyAppleIdToken,
+    verifyGoogleIdToken,
+    exchangeGoogleCode
+} from '#core/oauth.js';
 
 const router = express.Router();
 
@@ -77,13 +82,36 @@ async function userWithAvatar(user: any) {
     };
 }
 
+// Mobile clients want both pieces returned in the JSON body so they can
+// store them in AsyncStorage; web clients keep using the httpOnly cookie.
+// Setting both is harmless — the cookie flows naturally to the browser
+// and the body fields are simply ignored by web callers.
+async function issueMobileTokens(
+    req: Request,
+    userId: string
+): Promise<{ token: string; refreshToken: string }> {
+    const token = req.context.auth.generateToken(userId);
+    const ua = req.headers['user-agent'] ?? null;
+    const refreshToken = await req.context.auth.issueRefreshToken(
+        userId,
+        typeof ua === 'string' ? ua.slice(0, 512) : null
+    );
+    return { token, refreshToken };
+}
+
 async function handleLogin(req: Request, res: Response): Promise<void> {
     const { email, password } = loginSchema.parse(req.body);
     const result = await req.context.auth.login(email, password);
 
     setAuthCookie(res, result.token);
     const fullUser = await req.context.user.findById(result.user.id);
-    res.json({ ok: true, user: await userWithAvatar(fullUser) });
+    const tokens = await issueMobileTokens(req, result.user.id);
+    res.json({
+        ok: true,
+        user: await userWithAvatar(fullUser),
+        token: tokens.token,
+        refreshToken: tokens.refreshToken
+    });
 }
 
 async function handleSignup(req: Request, res: Response): Promise<void> {
@@ -102,12 +130,240 @@ async function handleSignup(req: Request, res: Response): Promise<void> {
     }
 
     setAuthCookie(res, result.token);
-    res.json({ ok: true, user: result.user, account: result.account });
+    const tokens = await issueMobileTokens(req, result.user.id);
+    res.json({
+        ok: true,
+        user: result.user,
+        account: result.account,
+        token: tokens.token,
+        refreshToken: tokens.refreshToken
+    });
 }
 
-async function handleLogout(_req: Request, res: Response): Promise<void> {
+async function handleLogout(req: Request, res: Response): Promise<void> {
     clearAuthCookie(res);
+    const refreshToken = req.body?.refreshToken;
+    if (typeof refreshToken === 'string' && refreshToken.length > 0) {
+        try {
+            await req.context.auth.revokeRefreshToken(refreshToken);
+        } catch (err) {
+            logger.error('{auth} revoke refresh token error', err);
+        }
+    }
     res.json({ ok: true });
+}
+
+const refreshSchema = z.object({
+    refreshToken: z.string().min(10, 'Refresh token inválido')
+});
+
+async function handleRefresh(
+    req: Request,
+    res: Response
+): Promise<void> {
+    const { refreshToken } = refreshSchema.parse(req.body);
+    const result = await req.context.auth.rotateRefreshToken(refreshToken);
+    res.json({
+        ok: true,
+        user: result.user,
+        token: result.token,
+        refreshToken: result.refreshToken
+    });
+}
+
+// ── OAuth: Apple (mobile native flow) ────────────────────────────────
+//
+// Mobile sends the id_token from `expo-apple-authentication` plus the
+// optional first/last name (Apple only sends these on first sign-in).
+// We verify the token against Apple's JWKS, find-or-create the user,
+// and return JWT + refresh.
+const appleMobileSchema = z.object({
+    id_token: z.string().min(10),
+    firstName: z.string().nullable().optional(),
+    lastName:  z.string().nullable().optional()
+});
+
+async function handleAppleMobile(
+    req: Request,
+    res: Response
+): Promise<void> {
+    const { id_token, firstName, lastName } = appleMobileSchema.parse(
+        req.body
+    );
+
+    const audience = process.env.APPLE_BUNDLE_ID;
+    if (!audience) {
+        throw new ValidationError(
+            'APPLE_BUNDLE_ID não configurado no servidor'
+        );
+    }
+
+    let verified;
+    try {
+        verified = await verifyAppleIdToken(id_token, audience);
+    } catch (err) {
+        logger.error('{auth} apple id_token verification failed', err);
+        throw new ForbiddenError('Token Apple inválido');
+    }
+
+    if (!verified.email) {
+        throw new ValidationError(
+            'Apple não retornou e-mail. Permita o e-mail no consentimento.'
+        );
+    }
+
+    const fullName = [firstName, lastName]
+        .filter(Boolean)
+        .join(' ')
+        .trim() || null;
+
+    const user = await req.context.auth.findOrCreateOAuthUser({
+        provider: 'apple',
+        providerUserId: verified.sub,
+        email: verified.email,
+        name: fullName
+    });
+
+    setAuthCookie(res, req.context.auth.generateToken(user.id));
+    const tokens = await issueMobileTokens(req, user.id);
+    const fullUser = await req.context.user.findById(user.id);
+    res.json({
+        ok: true,
+        user: await userWithAvatar(fullUser),
+        token: tokens.token,
+        refreshToken: tokens.refreshToken
+    });
+}
+
+// ── OAuth: Google (server-side flow with deep-link redirect) ─────────
+//
+// 1. Mobile opens /api/auth/google/app via WebBrowser.
+// 2. We redirect to Google with state encoding the deep-link target.
+// 3. Google redirects back to /api/auth/google/callback with ?code=...
+// 4. We exchange code → id_token → find-or-create user → mint tokens.
+// 5. We redirect to `<scheme>://auth?token=...&refreshToken=...`.
+
+function googleAuthUrl(state: string): string {
+    const params = new URLSearchParams({
+        client_id: process.env.GOOGLE_WEB_CLIENT_ID ?? '',
+        redirect_uri:
+            process.env.GOOGLE_REDIRECT_URI
+            ?? 'http://localhost:{{API_PORT}}/api/auth/google/callback',
+        response_type: 'code',
+        scope: 'openid email profile',
+        state,
+        access_type: 'offline',
+        prompt: 'select_account'
+    });
+    return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+}
+
+async function handleGoogleAppRedirect(
+    _req: Request,
+    res: Response
+): Promise<void> {
+    if (!process.env.GOOGLE_WEB_CLIENT_ID) {
+        throw new ValidationError(
+            'GOOGLE_WEB_CLIENT_ID não configurado no servidor'
+        );
+    }
+    const state = Buffer
+        .from(JSON.stringify({ kind: 'app' }))
+        .toString('base64url');
+    res.redirect(googleAuthUrl(state));
+}
+
+async function handleGoogleCallback(
+    req: Request,
+    res: Response
+): Promise<void> {
+    const code = req.query.code as string | undefined;
+    const state = req.query.state as string | undefined;
+    if (!code) {
+        res.status(400).send('Missing code');
+        return;
+    }
+
+    let parsedState: { kind?: string } = {};
+    try {
+        if (state) {
+            parsedState = JSON.parse(
+                Buffer.from(state, 'base64url').toString('utf8')
+            );
+        }
+    } catch (err) {
+        logger.error('{auth} google state parse error', err);
+    }
+
+    const clientId = process.env.GOOGLE_WEB_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_WEB_CLIENT_SECRET;
+    const redirectUri =
+        process.env.GOOGLE_REDIRECT_URI
+        ?? 'http://localhost:{{API_PORT}}/api/auth/google/callback';
+    const mobileScheme = process.env.MOBILE_SCHEME ?? '{{MOBILE_SCHEME}}';
+
+    if (!clientId || !clientSecret) {
+        throw new ValidationError(
+            'Google OAuth credentials não configuradas'
+        );
+    }
+
+    let idToken: string;
+    try {
+        const exchanged = await exchangeGoogleCode({
+            code,
+            clientId,
+            clientSecret,
+            redirectUri
+        });
+        idToken = exchanged.id_token;
+    } catch (err) {
+        logger.error('{auth} google code exchange failed', err);
+        const errMsg = encodeURIComponent('Falha na autenticação Google');
+        if (parsedState.kind === 'app') {
+            res.redirect(`${mobileScheme}://auth?error=${errMsg}`);
+            return;
+        }
+        res.status(400).send('Auth failed');
+        return;
+    }
+
+    let verified;
+    try {
+        verified = await verifyGoogleIdToken(idToken, clientId);
+    } catch (err) {
+        logger.error('{auth} google id_token verify failed', err);
+        const errMsg = encodeURIComponent('Token Google inválido');
+        if (parsedState.kind === 'app') {
+            res.redirect(`${mobileScheme}://auth?error=${errMsg}`);
+            return;
+        }
+        res.status(403).send('Invalid token');
+        return;
+    }
+
+    const user = await req.context.auth.findOrCreateOAuthUser({
+        provider: 'google',
+        providerUserId: verified.sub,
+        email: verified.email,
+        name: verified.name ?? null,
+        avatarUrl: verified.picture ?? null
+    });
+
+    const tokens = await issueMobileTokens(req, user.id);
+
+    if (parsedState.kind === 'app') {
+        const url = `${mobileScheme}://auth`
+            + `?token=${encodeURIComponent(tokens.token)}`
+            + `&refreshToken=${encodeURIComponent(tokens.refreshToken)}`;
+        res.redirect(url);
+        return;
+    }
+
+    setAuthCookie(res, tokens.token);
+    res.redirect(
+        process.env.BASE_UI_URL ?? 'http://localhost:{{ADMIN_UI_PORT}}'
+    );
 }
 
 async function handleForgotPassword(req: Request, res: Response): Promise<void> {
@@ -206,6 +462,10 @@ async function handleDeleteAvatar(req: Request, res: Response): Promise<void> {
 router.post('/login', buildHandler(handleLogin));
 router.post('/signup', buildHandler(handleSignup));
 router.post('/logout', buildHandler(handleLogout));
+router.post('/auth/refresh', buildHandler(handleRefresh));
+router.post('/auth/apple/mobile', buildHandler(handleAppleMobile));
+router.get('/auth/google/app', buildHandler(handleGoogleAppRedirect));
+router.get('/auth/google/callback', buildHandler(handleGoogleCallback));
 router.post('/forgot-password', buildHandler(handleForgotPassword));
 router.get('/reset-password/:token', buildHandler(handleValidateResetToken));
 router.post('/reset-password/:token', buildHandler(handleResetPassword));

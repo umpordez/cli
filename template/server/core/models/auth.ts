@@ -10,6 +10,17 @@ import {
     NotFoundError
 } from '#core/errors.js';
 
+const REFRESH_TOKEN_TTL_DAYS = 60;
+const ACCESS_TOKEN_TTL = '7d';
+
+interface OAuthProfile {
+    provider: 'google' | 'apple';
+    providerUserId: string;
+    email: string;
+    name?: string | null;
+    avatarUrl?: string | null;
+}
+
 export interface User {
     id: string;
     email: string;
@@ -40,8 +51,147 @@ class AuthModel extends BaseModel {
         return jwt.sign(
             { user_id: userId },
             process.env.JWT_TOKEN_SECRET as string,
-            { expiresIn: '30d' }
+            { expiresIn: ACCESS_TOKEN_TTL }
         );
+    }
+
+    /**
+     * Mint a fresh refresh token, persist it, and return the raw value.
+     * Caller delivers it to the client; server only ever stores the raw
+     * token (rotated on every refresh).
+     */
+    async issueRefreshToken(
+        userId: string,
+        userAgent?: string
+    ): Promise<string> {
+        const token = crypto.randomBytes(48).toString('hex');
+        const expiresAt = new Date(
+            Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000
+        );
+        await this.knex('refresh_tokens').insert({
+            user_id: userId,
+            token,
+            expires_at: expiresAt,
+            user_agent: userAgent ?? null
+        });
+        return token;
+    }
+
+    /**
+     * Single-flight refresh: validate, rotate, return new pair. Throws
+     * UnauthorizedError if the RT is unknown, expired, or already
+     * rotated. Mobile clients must call this through a single-flight
+     * guard on their side too — otherwise a race can interpret the
+     * rotation as a logout.
+     */
+    async rotateRefreshToken(refreshToken: string): Promise<{
+        user: User;
+        token: string;
+        refreshToken: string;
+    }> {
+        const row = await this.knex('refresh_tokens')
+            .where({ token: refreshToken })
+            .first();
+
+        if (!row) {
+            throw new UnauthorizedError('Refresh token inválido');
+        }
+        if (new Date(row.expires_at) < new Date()) {
+            await this.knex('refresh_tokens')
+                .where({ id: row.id })
+                .del();
+            throw new UnauthorizedError('Refresh token expirado');
+        }
+
+        const user = await this.knex('users')
+            .select('id', 'email', 'name', 'role', 'utc_created_on')
+            .where({ id: row.user_id })
+            .first();
+        if (!user) {
+            throw new UnauthorizedError('Usuário não encontrado');
+        }
+
+        await this.knex('refresh_tokens')
+            .where({ id: row.id })
+            .del();
+
+        const newToken = this.generateToken(user.id);
+        const newRefresh = await this.issueRefreshToken(
+            user.id,
+            row.user_agent
+        );
+
+        return { user, token: newToken, refreshToken: newRefresh };
+    }
+
+    async revokeRefreshToken(refreshToken: string): Promise<void> {
+        await this.knex('refresh_tokens')
+            .where({ token: refreshToken })
+            .del();
+    }
+
+    /**
+     * Find an existing user by (provider, sub) or by email; create one
+     * (with an account) if none exists. OAuth-only users have no
+     * password_hash. Used by both Apple and Google flows.
+     */
+    async findOrCreateOAuthUser(profile: OAuthProfile): Promise<User> {
+        const email = profile.email.toLowerCase().trim();
+
+        const byProvider = await this.knex('users')
+            .where({
+                provider: profile.provider,
+                provider_user_id: profile.providerUserId
+            })
+            .first();
+        if (byProvider) {
+            return this.toUser(byProvider);
+        }
+
+        const byEmail = await this.knex('users')
+            .where({ email })
+            .first();
+        if (byEmail) {
+            await this.knex('users')
+                .where({ id: byEmail.id })
+                .update({
+                    provider: profile.provider,
+                    provider_user_id: profile.providerUserId,
+                    avatar_url: profile.avatarUrl ?? byEmail.avatar_url
+                });
+            return this.toUser({
+                ...byEmail,
+                provider: profile.provider,
+                provider_user_id: profile.providerUserId
+            });
+        }
+
+        const newUser = await this.context.user.create({
+            email,
+            password: null,
+            name: profile.name || email,
+            role: 'user',
+            provider: profile.provider,
+            providerUserId: profile.providerUserId,
+            avatarUrl: profile.avatarUrl ?? null
+        });
+
+        logger.info(
+            `{auth} oauth signup provider=${profile.provider} `
+            + `email=${email}`
+        );
+
+        return newUser;
+    }
+
+    private toUser(row: Record<string, unknown>): User {
+        return {
+            id: row.id as string,
+            email: row.email as string,
+            name: row.name as string,
+            role: row.role as string,
+            utc_created_on: row.utc_created_on as string
+        };
     }
 
     verifyToken(token: string): { user_id: string } {

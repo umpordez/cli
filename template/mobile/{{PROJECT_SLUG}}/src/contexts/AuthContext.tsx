@@ -35,6 +35,15 @@ interface AuthContextValue {
     forgotPassword: (email: string) => Promise<AuthResult>;
     signOut: () => Promise<void>;
     ensureFreshToken: () => Promise<string | null>;
+    continueWithToken: (
+        jwt: string,
+        refreshToken?: string | null
+    ) => Promise<AuthResult>;
+    signInWithApple: (payload: {
+        id_token: string;
+        firstName?: string | null;
+        lastName?: string | null;
+    }) => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -286,6 +295,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }
 
+    /**
+     * Accept a token + (optional) refresh token from an external auth flow
+     * (Google web-OAuth, deep link, etc.) and hydrate the session.
+     * The token is verified by hitting /api/auth — same path as cold-start.
+     */
+    async function continueWithToken(
+        jwt: string,
+        refreshToken?: string | null
+    ): Promise<AuthResult> {
+        try {
+            const data = await api.me(jwt);
+            if (!data.ok || !data.user) {
+                return { success: false, error: 'Token inválido.' };
+            }
+            await persistAuth(data.user, jwt, refreshToken ?? null);
+            return { success: true };
+        } catch (err) {
+            return {
+                success: false,
+                error:
+                    (err as Error).message
+                    ?? 'Erro de conexão. Verifique sua internet.'
+            };
+        }
+    }
+
+    async function signInWithApple(payload: {
+        id_token: string;
+        firstName?: string | null;
+        lastName?: string | null;
+    }): Promise<AuthResult> {
+        try {
+            const data = await api.appleMobile(payload);
+            if (!data.ok || !data.user || !data.token) {
+                return {
+                    success: false,
+                    error: data.message ?? 'Falha ao entrar com Apple.'
+                };
+            }
+            await persistAuth(data.user, data.token, data.refreshToken);
+            return { success: true };
+        } catch (err) {
+            return {
+                success: false,
+                error:
+                    (err as Error).message
+                    ?? 'Erro de conexão. Verifique sua internet.'
+            };
+        }
+    }
+
     async function signOut(): Promise<void> {
         try {
             if (token) {
@@ -355,7 +415,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             signUp,
             signOut,
             forgotPassword,
-            ensureFreshToken
+            ensureFreshToken,
+            continueWithToken,
+            signInWithApple
         }}>
             {children}
         </AuthContext.Provider>

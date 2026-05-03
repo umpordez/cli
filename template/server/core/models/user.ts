@@ -9,11 +9,16 @@ import {
 
 export interface CreateUserData {
     email: string;
-    password: string;
+    // Null for OAuth-only users (Apple / Google) — they have no
+    // password to bcrypt-hash and authenticate via provider tokens.
+    password: string | null;
     name: string;
     role?: string;
     accountName?: string;
     skipAccountCreation?: boolean;
+    provider?: 'google' | 'apple';
+    providerUserId?: string;
+    avatarUrl?: string | null;
 }
 
 export interface UserAccount {
@@ -54,14 +59,19 @@ class UserModel extends BaseModel {
             throw new ConflictError('Este email já está em uso');
         }
 
-        const passwordHash = await bcrypt.hash(data.password, 10);
+        const passwordHash = data.password
+            ? await bcrypt.hash(data.password, 10)
+            : null;
 
         const [user] = await this.knex('users')
             .insert({
                 email,
                 password_hash: passwordHash,
                 name: data.name,
-                role: data.role || 'user'
+                role: data.role || 'user',
+                provider: data.provider ?? null,
+                provider_user_id: data.providerUserId ?? null,
+                avatar_url: data.avatarUrl ?? null
             })
             .returning(['id', 'email', 'name', 'role', 'utc_created_on']);
 
