@@ -33,6 +33,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import chalk from 'chalk';
 import { buildReplacements } from './template-variables.mjs';
+import { generateIcons, ICON_TARGETS } from './icons.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.join(__dirname, 'template');
@@ -74,6 +75,19 @@ const NEVER_OVERWRITE = new Set([
     'ui/admin/package-lock.json',
     'ui/site/package-lock.json'
 ]);
+
+// Files that the SCAFFOLD generates (not the template). They appear
+// in the manifest but the template doesn't actually ship them, so
+// the "in-manifest-but-not-in-template" removal path would otherwise
+// delete them. List as predicates instead of paths because the
+// project slug is part of the path.
+function isGeneratedAsset(rel) {
+    if (!rel.startsWith('mobile/')) {
+        return false;
+    }
+    const tail = rel.split('/').slice(2).join('/');
+    return ICON_TARGETS.some(t => tail === `assets/${t.name}`);
+}
 
 function sha256(buf) {
     return crypto.createHash('sha256').update(buf).digest('hex');
@@ -400,6 +414,18 @@ export async function updateProject(projectDirArg, opts = {}) {
         if (!fs.existsSync(projAbs)) {
             continue;
         }
+
+        // Generated assets (icons, splash, favicon) appear in the
+        // manifest because the scaffold wrote them, but the template
+        // doesn't actually ship them — they're produced by the icon
+        // generator. Skip the removal branch for these so update
+        // never deletes a working app's icons.
+        if (isGeneratedAsset(rel)) {
+            const projBuf = await fs.promises.readFile(projAbs);
+            newHashes[rel] = sha256(projBuf);
+            continue;
+        }
+
         const projBuf = await fs.promises.readFile(projAbs);
         const projHash = sha256(projBuf);
         if (projHash === oldHashes[rel]) {
@@ -415,6 +441,43 @@ export async function updateProject(projectDirArg, opts = {}) {
             // Preserve the project's current hash so a future
             // update doesn't see the file as "untracked".
             newHashes[rel] = projHash;
+        }
+    }
+
+    // ── Ensure mobile icons exist (regenerate if missing) ─────────
+    // After the file walk: if the project includes a mobile app and
+    // any icon is missing from assets/, regenerate the full set from
+    // the manifest's stored details. Idempotent: same primary color
+    // + letter produces the same bytes, so this is a no-op when
+    // everything is already in place.
+    const mobileSlug = details.slug;
+    const mobileAssets = path.join(
+        projectDir, 'mobile', mobileSlug, 'assets'
+    );
+    if (fs.existsSync(path.join(projectDir, 'mobile', mobileSlug))) {
+        const missing = ICON_TARGETS.some(t =>
+            !fs.existsSync(path.join(mobileAssets, t.name))
+        );
+        if (missing) {
+            console.log(
+                green('  ↺')
+                + ' regenerating mobile icons '
+                + dim('(missing from assets/)')
+            );
+            await generateIcons({
+                outDir: mobileAssets,
+                primaryColor: details.primaryColor,
+                letter: details.name.charAt(0).toUpperCase()
+            });
+            // Update hashes for the regenerated files so the new
+            // manifest reflects them.
+            for (const t of ICON_TARGETS) {
+                const abs = path.join(mobileAssets, t.name);
+                const rel = path.relative(projectDir, abs);
+                newHashes[rel] = sha256(
+                    await fs.promises.readFile(abs)
+                );
+            }
         }
     }
 
