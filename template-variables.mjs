@@ -199,6 +199,7 @@ export function buildReplacements(details) {
     return {
         '{{PROJECT_NAME}}': details.name,
         '{{PROJECT_NAME_UPPER}}': details.name.toUpperCase(),
+        '{{PROJECT_NAME_INITIAL}}': details.name.charAt(0).toUpperCase(),
         '{{PROJECT_SLUG}}': details.slug,
         '{{PROJECT_DESCRIPTION}}': details.description,
         '{{DOMAIN}}': details.domain,

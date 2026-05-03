@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildReplacements } from './template-variables.mjs';
+import { generateIcons } from './icons.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.join(__dirname, 'template');
@@ -514,13 +515,49 @@ export async function createProject() {
 
     console.log(green('[3/5]') + ' Renaming template files...');
 
-    // [4/5] Make scripts executable
+    // [4/6] Generate branded icons (mobile only)
+    if (details.presetDef.wantsMobile) {
+        const mobileAssets = path.join(
+            outputDir, 'mobile', details.slug, 'assets'
+        );
+        try {
+            await generateIcons({
+                outDir: mobileAssets,
+                primaryColor: details.primaryColor,
+                letter: details.name.charAt(0).toUpperCase()
+            });
+            console.log(
+                green('[4/6]')
+                + ' Generating branded icons...'
+                + dim(' (icon, splash, favicon, store)')
+            );
+        } catch (err) {
+            console.log(
+                green('[4/6]')
+                + chalk.yellow(' Icon generation skipped: ')
+                + dim(err.message)
+            );
+        }
+    } else {
+        console.log(green('[4/6]') + dim(' Skipping icons (no mobile)'));
+    }
+
+    // [5/6] Make scripts executable
     const scripts = [
         'dev.sh',
         'install.sh',
         'seed.sh',
         'server/knex.sh',
     ];
+    if (details.presetDef.wantsMobile) {
+        scripts.push(
+            `mobile/${details.slug}/scripts/bump-version.sh`,
+            `mobile/${details.slug}/scripts/prebuild.sh`,
+            `mobile/${details.slug}/scripts/run-ios.sh`,
+            `mobile/${details.slug}/scripts/release-android.sh`,
+            `mobile/${details.slug}/scripts/generate-icons.sh`
+        );
+    }
 
     for (const script of scripts) {
         const scriptPath = path.join(outputDir, script);
@@ -529,11 +566,11 @@ export async function createProject() {
         }
     }
 
-    console.log(green('[4/5]') + ' Making scripts executable...');
+    console.log(green('[5/6]') + ' Making scripts executable...');
 
-    // [5/5] Git init
+    // [6/6] Git init
     execSync('git init', { cwd: outputDir, stdio: 'ignore' });
-    console.log(green('[5/5]') + ' Initializing git repository...');
+    console.log(green('[6/6]') + ' Initializing git repository...');
 
     // Done!
     console.log('');
