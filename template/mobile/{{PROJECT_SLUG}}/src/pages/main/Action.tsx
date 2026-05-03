@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sparkles } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 
 /**
@@ -20,6 +21,7 @@ import { useTheme } from '../../contexts/ThemeContext';
  */
 export default function ActionScreen() {
     const { colors } = useTheme();
+    const { t } = useTranslation();
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -41,12 +43,10 @@ export default function ActionScreen() {
                 </View>
 
                 <Text style={[s.title, { color: colors.text }]}>
-                    Ação principal
+                    {t('action.title')}
                 </Text>
                 <Text style={[s.body, { color: colors.textSec }]}>
-                    Substitua esta tela pela ação central do seu app.
-                    Tranqs usa este espaço para a tela de prática
-                    guiada.
+                    {t('action.body')}
                 </Text>
 
                 <TouchableOpacity
@@ -59,7 +59,9 @@ export default function ActionScreen() {
                     ]}
                     activeOpacity={0.87}
                 >
-                    <Text style={s.btnText}>Começar</Text>
+                    <Text style={s.btnText}>
+                        {t('action.cta')}
+                    </Text>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>

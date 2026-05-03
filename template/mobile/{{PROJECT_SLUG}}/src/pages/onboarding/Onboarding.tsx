@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
     View,
     Text,
@@ -8,63 +8,52 @@ import {
     Animated
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
 import { OnboardingStackParamList } from '../../routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Onboarding'>;
 
-// Edit STEPS to match your product. The shape is intentionally
-// generic — eyebrow + question + options. Each answer is keyed by
-// `id`; the final answers map is passed to completeOnboarding so
-// the server can use them later (analytics, segmentation, etc.).
-interface Option {
-    id: string;
-    label: string;
-    sub: string;
-    accent: string;
-}
+// Accent colors keyed by option id — kept here so they don't shift
+// across locales (text translates, accent identity stays).
+const OPTION_ACCENT: Record<string, string> = {
+    curious:    '#6EE7B7',
+    work:       '#60A5FA',
+    learn:      '#8B5CF6',
+    other:      '#F59E0B',
+    speed:      '#F472B6',
+    depth:      '#60A5FA',
+    breadth:    '#6EE7B7',
+    simplicity: '#F59E0B'
+};
 
-interface Step {
+interface StepShape {
     eyebrow: string;
     question: string;
     sub: string;
-    options: Option[];
+    options: Array<{ id: string; label: string; sub: string }>;
 }
-
-const STEPS: Step[] = [
-    {
-        eyebrow: 'PRIMEIRO PASSO',
-        question: 'O que te trouxe\naqui?',
-        sub: 'Sem resposta certa. Use a que mais se parece.',
-        options: [
-            { id: 'curious',    label: 'Curiosidade',  sub: 'Quero ver do que se trata',     accent: '#6EE7B7' },
-            { id: 'work',       label: 'Trabalho',     sub: 'Preciso para um projeto',        accent: '#60A5FA' },
-            { id: 'learn',      label: 'Aprender',     sub: 'Quero entender o assunto',       accent: '#8B5CF6' },
-            { id: 'other',      label: 'Outro',        sub: 'Algo diferente do acima',        accent: '#F59E0B' }
-        ]
-    },
-    {
-        eyebrow: 'O QUE MAIS IMPORTA',
-        question: 'O que você\nquer alcançar?',
-        sub: 'Isso ajuda a personalizar a experiência.',
-        options: [
-            { id: 'speed',      label: 'Velocidade',   sub: 'Resolver rápido',                accent: '#F472B6' },
-            { id: 'depth',      label: 'Profundidade', sub: 'Entender bem',                   accent: '#60A5FA' },
-            { id: 'breadth',    label: 'Amplitude',    sub: 'Ver várias opções',              accent: '#6EE7B7' },
-            { id: 'simplicity', label: 'Simplicidade', sub: 'Menos é mais',                   accent: '#F59E0B' }
-        ]
-    }
-];
 
 export default function OnboardingScreen({ navigation }: Props) {
     const { colors } = useTheme();
+    const { t } = useTranslation();
     const [step, setStep] = useState<number>(0);
     const [answers, setAnswers] = useState<Record<number, string>>({});
     const [selected, setSelected] = useState<string | null>(null);
 
     const fade = useRef(new Animated.Value(1)).current;
     const slide = useRef(new Animated.Value(0)).current;
+
+    // returnObjects: true gives us the full subtree as JS instead of
+    // a stringified version. Memoized per-language so changing locale
+    // rebuilds the steps.
+    const STEPS = useMemo(
+        () => t('onboarding.questionnaire.steps', {
+            returnObjects: true
+        }) as unknown as StepShape[],
+        [t]
+    );
 
     const current = STEPS[step];
 
@@ -154,7 +143,7 @@ export default function OnboardingScreen({ navigation }: Props) {
                     <Text
                         style={[s.skipTxt, { color: colors.textMuted }]}
                     >
-                        Pular
+                        {t('onboarding.questionnaire.skip')}
                     </Text>
                 </TouchableOpacity>
             </View>
@@ -185,6 +174,8 @@ export default function OnboardingScreen({ navigation }: Props) {
                 <View style={s.options}>
                     {current.options.map(o => {
                         const isSelected = selected === o.id;
+                        const accent =
+                            OPTION_ACCENT[o.id] ?? colors.primary;
                         return (
                             <TouchableOpacity
                                 key={o.id}
@@ -193,7 +184,7 @@ export default function OnboardingScreen({ navigation }: Props) {
                                     {
                                         backgroundColor: colors.card,
                                         borderColor: isSelected
-                                            ? o.accent
+                                            ? accent
                                             : colors.border
                                     }
                                 ]}
@@ -204,9 +195,7 @@ export default function OnboardingScreen({ navigation }: Props) {
                                 <View
                                     style={[
                                         s.optionDot,
-                                        {
-                                            backgroundColor: o.accent
-                                        }
+                                        { backgroundColor: accent }
                                     ]}
                                 />
                                 <View style={s.optionText}>

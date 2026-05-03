@@ -8,11 +8,24 @@ import {
     Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LogIn, LogOut, Moon, Sun, Sparkles } from 'lucide-react-native';
+import {
+    Languages,
+    LogIn,
+    LogOut,
+    Moon,
+    Sun,
+    Sparkles
+} from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
+import {
+    setLocale,
+    getCurrentLocale,
+    SupportedLocale
+} from '../../i18n';
 import { AppStackParamList } from '../../routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
@@ -20,6 +33,10 @@ type Nav = NativeStackNavigationProp<AppStackParamList>;
 export default function ProfileScreen() {
     const { colors, isDark, toggle } = useTheme();
     const { signed, user, signOut, isPremium } = useAuth();
+    const { t } = useTranslation();
+    // useTranslation re-renders on locale change so reading directly
+    // here always yields the current locale.
+    const currentLocale = getCurrentLocale();
     // The Profile screen is a tab inside MainTabs which is itself a
     // child of AppStack. To present the AuthStack modal, walk up to
     // AppStack via getParent().
@@ -29,14 +46,22 @@ export default function ProfileScreen() {
         navigation.navigate('AuthStack');
     }
 
+    function toggleLocale() {
+        const next: SupportedLocale =
+            currentLocale === 'pt-BR' ? 'en' : 'pt-BR';
+        setLocale(next).catch(err => {
+            console.warn('[profile] setLocale error:', err);
+        });
+    }
+
     function confirmSignOut() {
         Alert.alert(
-            'Sair da conta',
-            'Você continua usando o app, mas perde sincronização.',
+            t('common.signOutConfirmTitle'),
+            t('common.signOutConfirmBody'),
             [
-                { text: 'Cancelar', style: 'cancel' },
+                { text: t('common.cancel'), style: 'cancel' },
                 {
-                    text: 'Sair',
+                    text: t('common.signOut'),
                     style: 'destructive',
                     onPress: () => {
                         signOut().catch(err => {
@@ -61,10 +86,10 @@ export default function ProfileScreen() {
                 <Text
                     style={[s.eyebrow, { color: colors.textMuted }]}
                 >
-                    CONTA
+                    {t('profile.eyebrow')}
                 </Text>
                 <Text style={[s.title, { color: colors.text }]}>
-                    Perfil
+                    {t('profile.title')}
                 </Text>
 
                 {!signed && (
@@ -97,7 +122,7 @@ export default function ProfileScreen() {
                                 { color: colors.text }
                             ]}
                         >
-                            Crie sua conta
+                            {t('profile.signInCard.title')}
                         </Text>
                         <Text
                             style={[
@@ -105,9 +130,7 @@ export default function ProfileScreen() {
                                 { color: colors.textSec }
                             ]}
                         >
-                            Sincronize entre dispositivos, recupere
-                            seus dados em qualquer lugar e desbloqueie
-                            recursos premium.
+                            {t('profile.signInCard.body')}
                         </Text>
                         <TouchableOpacity
                             style={[
@@ -119,7 +142,7 @@ export default function ProfileScreen() {
                         >
                             <LogIn size={16} color="#0B0D0F" />
                             <Text style={s.signInBtnText}>
-                                Entrar / Criar conta
+                                {t('profile.signInCard.cta')}
                             </Text>
                         </TouchableOpacity>
                     </View>
@@ -142,7 +165,7 @@ export default function ProfileScreen() {
                                     { color: colors.textMuted }
                                 ]}
                             >
-                                Nome
+                                {t('profile.nameLabel')}
                             </Text>
                             <Text
                                 style={[
@@ -166,7 +189,7 @@ export default function ProfileScreen() {
                                     { color: colors.textMuted }
                                 ]}
                             >
-                                E-mail
+                                {t('profile.emailLabel')}
                             </Text>
                             <Text
                                 style={[
@@ -190,7 +213,7 @@ export default function ProfileScreen() {
                                     { color: colors.textMuted }
                                 ]}
                             >
-                                Plano
+                                {t('profile.planLabel')}
                             </Text>
                             <Text
                                 style={[
@@ -202,7 +225,9 @@ export default function ProfileScreen() {
                                     }
                                 ]}
                             >
-                                {isPremium ? 'Premium' : 'Gratuito'}
+                                {isPremium
+                                    ? t('profile.planPremium')
+                                    : t('profile.planFree')}
                             </Text>
                         </View>
                     </View>
@@ -229,7 +254,41 @@ export default function ProfileScreen() {
                             { color: colors.text }
                         ]}
                     >
-                        Tema {isDark ? 'claro' : 'escuro'}
+                        {isDark
+                            ? t('profile.themeLight')
+                            : t('profile.themeDark')}
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[
+                        s.button,
+                        {
+                            backgroundColor: colors.card,
+                            borderColor: colors.border
+                        }
+                    ]}
+                    onPress={toggleLocale}
+                    activeOpacity={0.85}
+                >
+                    <Languages size={18} color={colors.text} />
+                    <Text
+                        style={[
+                            s.buttonText,
+                            { color: colors.text, flex: 1 }
+                        ]}
+                    >
+                        {t('profile.languageLabel')}
+                    </Text>
+                    <Text
+                        style={[
+                            s.buttonText,
+                            { color: colors.textSec }
+                        ]}
+                    >
+                        {currentLocale === 'pt-BR'
+                            ? t('profile.languagePt')
+                            : t('profile.languageEn')}
                     </Text>
                 </TouchableOpacity>
 
@@ -252,7 +311,7 @@ export default function ProfileScreen() {
                                 { color: '#F87171' }
                             ]}
                         >
-                            Sair
+                            {t('profile.signOut')}
                         </Text>
                     </TouchableOpacity>
                 )}

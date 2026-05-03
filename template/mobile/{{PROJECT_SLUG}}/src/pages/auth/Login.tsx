@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { ChevronLeft } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -23,6 +24,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 export default function LoginScreen({ navigation }: Props) {
     const { signIn } = useAuth();
     const { colors, isDark } = useTheme();
+    const { t } = useTranslation();
     const [email,    setEmail]    = useState<string>('');
     const [password, setPassword] = useState<string>('');
     const [loading,  setLoading]  = useState<boolean>(false);
@@ -30,7 +32,7 @@ export default function LoginScreen({ navigation }: Props) {
 
     async function handleLogin() {
         if (!email || !password) {
-            setError('Preencha todos os campos.');
+            setError(t('auth.login.allFieldsRequired'));
             return;
         }
         setLoading(true);
@@ -41,7 +43,7 @@ export default function LoginScreen({ navigation }: Props) {
             setError(result.error);
             Toast.show({
                 type: 'error',
-                text1: 'Falha no login',
+                text1: t('auth.login.failedTitle'),
                 text2: result.error,
                 position: 'top'
             });
@@ -49,7 +51,7 @@ export default function LoginScreen({ navigation }: Props) {
         }
         Toast.show({
             type: 'success',
-            text1: 'Bem-vindo de volta!',
+            text1: t('auth.login.success'),
             position: 'top',
             visibilityTime: 2000
         });
@@ -84,13 +86,13 @@ export default function LoginScreen({ navigation }: Props) {
                     <Text
                         style={[s.eyebrow, { color: colors.textMuted }]}
                     >
-                        JÁ TEM CONTA
+                        {t('auth.login.eyebrow')}
                     </Text>
                     <Text style={[s.title, { color: colors.text }]}>
-                        Entrar
+                        {t('auth.login.title')}
                     </Text>
                     <Text style={[s.sub, { color: colors.textSec }]}>
-                        Continue de onde parou.
+                        {t('auth.login.sub')}
                     </Text>
 
                     <View style={s.form}>
@@ -101,7 +103,7 @@ export default function LoginScreen({ navigation }: Props) {
                                     { color: colors.textSec }
                                 ]}
                             >
-                                E-mail
+                                {t('auth.login.emailLabel')}
                             </Text>
                             <TextInput
                                 style={[
@@ -114,7 +116,9 @@ export default function LoginScreen({ navigation }: Props) {
                                 ]}
                                 value={email}
                                 onChangeText={setEmail}
-                                placeholder="seu@email.com"
+                                placeholder={t(
+                                    'auth.login.emailPlaceholder'
+                                )}
                                 placeholderTextColor={colors.textMuted}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
@@ -133,7 +137,7 @@ export default function LoginScreen({ navigation }: Props) {
                                         { color: colors.textSec }
                                     ]}
                                 >
-                                    Senha
+                                    {t('auth.login.passwordLabel')}
                                 </Text>
                                 <TouchableOpacity
                                     onPress={() =>
@@ -148,7 +152,7 @@ export default function LoginScreen({ navigation }: Props) {
                                             { color: colors.primary }
                                         ]}
                                     >
-                                        Esqueci minha senha
+                                        {t('auth.login.forgot')}
                                     </Text>
                                 </TouchableOpacity>
                             </View>
@@ -163,7 +167,9 @@ export default function LoginScreen({ navigation }: Props) {
                                 ]}
                                 value={password}
                                 onChangeText={setPassword}
-                                placeholder="••••••••"
+                                placeholder={t(
+                                    'auth.login.passwordPlaceholder'
+                                )}
                                 placeholderTextColor={colors.textMuted}
                                 secureTextEntry
                                 keyboardAppearance={
@@ -188,7 +194,7 @@ export default function LoginScreen({ navigation }: Props) {
                                 ? <ActivityIndicator color="#0B0D0F" />
                                 : (
                                     <Text style={s.btnText}>
-                                        Entrar
+                                        {t('auth.login.cta')}
                                     </Text>
                                 )
                             }

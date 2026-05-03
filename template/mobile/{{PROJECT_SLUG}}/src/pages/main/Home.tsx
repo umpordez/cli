@@ -1,4 +1,3 @@
-
 import {
     View,
     Text,
@@ -7,18 +6,16 @@ import {
     ScrollView
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function HomeScreen() {
     const { colors } = useTheme();
     const { user, signed } = useAuth();
+    const { t } = useTranslation();
 
-    // Greet the user only if we know who they are. Anonymous mode is
-    // first-class — the home screen reads fine without a sign-in.
-    const greeting = user?.display_name
-        ?? user?.name
-        ?? user?.email;
+    const name = user?.display_name ?? user?.name ?? user?.email ?? '';
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -33,13 +30,15 @@ export default function HomeScreen() {
                 <Text
                     style={[s.eyebrow, { color: colors.textMuted }]}
                 >
-                    INÍCIO
+                    {t('home.eyebrow')}
                 </Text>
                 <Text style={[s.title, { color: colors.text }]}>
-                    {signed ? `Olá, ${greeting}.` : 'Olá.'}
+                    {signed
+                        ? t('home.greetingSigned', { name })
+                        : t('home.greetingAnonymous')}
                 </Text>
                 <Text style={[s.sub, { color: colors.textSec }]}>
-                    Esta é a tela inicial. Edite{' '}
+                    {t('home.body')}
                     <Text
                         style={{
                             fontFamily: 'Menlo',
@@ -48,9 +47,7 @@ export default function HomeScreen() {
                     >
                         src/pages/main/Home.tsx
                     </Text>
-                    {' '}para começar.{signed
-                        ? ''
-                        : ' Você está usando o app sem entrar.'}
+                    {!signed && t('home.bodyAnonymousSuffix')}
                 </Text>
 
                 <View
@@ -63,21 +60,22 @@ export default function HomeScreen() {
                     ]}
                 >
                     <Text
-                        style={[s.cardLabel, { color: colors.textMuted }]}
+                        style={[
+                            s.cardLabel,
+                            { color: colors.textMuted }
+                        ]}
                     >
-                        BARE BONES PRONTO
+                        {t('home.cardLabel')}
                     </Text>
                     <Text
                         style={[s.cardTitle, { color: colors.text }]}
                     >
-                        Auth + Theme + Routes wired.
+                        {t('home.cardTitle')}
                     </Text>
                     <Text
                         style={[s.cardBody, { color: colors.textSec }]}
                     >
-                        Próximas fases trazem SQLite offline-first,
-                        backup/restore, content sync, IAP, push e
-                        integração com Apple Health / Health Connect.
+                        {t('home.cardBody')}
                     </Text>
                 </View>
             </ScrollView>

@@ -8,23 +8,24 @@ import {
     Animated
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
 import { OnboardingStackParamList } from '../../routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Welcome'>;
 
-// Three-pillar template — give the app a clear point of view from the
-// first screen. Edit these to fit your product (or remove the section
-// if your app doesn't have multiple core ideas).
-const PILLARS = [
-    { label: 'Discover', accent: '#6EE7B7' },
-    { label: 'Decide',   accent: '#60A5FA' },
-    { label: 'Advance',  accent: '#8B5CF6' }
+// Three pillars — labels resolved via i18n, accent colors stay
+// constant so the visual identity doesn't shift across locales.
+const PILLAR_KEYS = [
+    { key: 'discover' as const, accent: '#6EE7B7' },
+    { key: 'decide'   as const, accent: '#60A5FA' },
+    { key: 'advance'  as const, accent: '#8B5CF6' }
 ];
 
 export default function WelcomeScreen({ navigation }: Props) {
     const { colors } = useTheme();
+    const { t } = useTranslation();
 
     const fade  = useRef(new Animated.Value(0)).current;
     const slide = useRef(new Animated.Value(24)).current;
@@ -82,7 +83,7 @@ export default function WelcomeScreen({ navigation }: Props) {
                             { color: colors.textMuted }
                         ]}
                     >
-                        {{PROJECT_NAME_UPPER}}
+                        {t('onboarding.welcome.wordmark')}
                     </Text>
                 </View>
 
@@ -90,16 +91,16 @@ export default function WelcomeScreen({ navigation }: Props) {
                     <Text
                         style={[s.headline, { color: colors.text }]}
                     >
-                        {{PROJECT_NAME}}
+                        {t('onboarding.welcome.title')}
                     </Text>
                     <Text style={[s.body, { color: colors.textSec }]}>
-                        {{PROJECT_DESCRIPTION}}
+                        {t('onboarding.welcome.subtitle')}
                     </Text>
                 </View>
 
                 <View style={s.pillars}>
-                    {PILLARS.map(p => (
-                        <View key={p.label} style={s.pillarRow}>
+                    {PILLAR_KEYS.map(p => (
+                        <View key={p.key} style={s.pillarRow}>
                             <View
                                 style={[
                                     s.pillarDot,
@@ -112,7 +113,7 @@ export default function WelcomeScreen({ navigation }: Props) {
                                     { color: p.accent }
                                 ]}
                             >
-                                {p.label}
+                                {t(`onboarding.welcome.pillars.${p.key}`)}
                             </Text>
                         </View>
                     ))}
@@ -131,12 +132,14 @@ export default function WelcomeScreen({ navigation }: Props) {
                     onPress={() => navigation.navigate('Onboarding')}
                     activeOpacity={0.87}
                 >
-                    <Text style={s.btnText}>Começar</Text>
+                    <Text style={s.btnText}>
+                        {t('onboarding.welcome.cta')}
+                    </Text>
                 </TouchableOpacity>
                 <Text
                     style={[s.hint, { color: colors.textMuted }]}
                 >
-                    Menos de 2 minutos para começar
+                    {t('onboarding.welcome.hint')}
                 </Text>
             </Animated.View>
         </SafeAreaView>

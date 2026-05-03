@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { ChevronLeft } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -26,6 +27,7 @@ const MIN_PASSWORD = 6;
 export default function SignupScreen({ navigation }: Props) {
     const { signUp } = useAuth();
     const { colors, isDark } = useTheme();
+    const { t } = useTranslation();
     const [name,     setName]     = useState<string>('');
     const [email,    setEmail]    = useState<string>('');
     const [password, setPassword] = useState<string>('');
@@ -34,11 +36,13 @@ export default function SignupScreen({ navigation }: Props) {
 
     async function handleSignup() {
         if (!name || !email || !password) {
-            setError('Preencha todos os campos.');
+            setError(t('auth.signup.allFieldsRequired'));
             return;
         }
         if (password.length < MIN_PASSWORD) {
-            setError(`A senha precisa ter pelo menos ${MIN_PASSWORD} caracteres.`);
+            setError(t('auth.signup.passwordTooShort', {
+                count: MIN_PASSWORD
+            }));
             return;
         }
         setLoading(true);
@@ -49,7 +53,7 @@ export default function SignupScreen({ navigation }: Props) {
             setError(result.error);
             Toast.show({
                 type: 'error',
-                text1: 'Falha no cadastro',
+                text1: t('auth.signup.failedTitle'),
                 text2: result.error,
                 position: 'top'
             });
@@ -57,7 +61,7 @@ export default function SignupScreen({ navigation }: Props) {
         }
         Toast.show({
             type: 'success',
-            text1: 'Conta criada!',
+            text1: t('auth.signup.success'),
             position: 'top',
             visibilityTime: 2000
         });
@@ -92,13 +96,13 @@ export default function SignupScreen({ navigation }: Props) {
                     <Text
                         style={[s.eyebrow, { color: colors.textMuted }]}
                     >
-                        NOVA CONTA
+                        {t('auth.signup.eyebrow')}
                     </Text>
                     <Text style={[s.title, { color: colors.text }]}>
-                        Criar conta
+                        {t('auth.signup.title')}
                     </Text>
                     <Text style={[s.sub, { color: colors.textSec }]}>
-                        Comece em segundos.
+                        {t('auth.signup.sub')}
                     </Text>
 
                     <View style={s.form}>
@@ -109,7 +113,7 @@ export default function SignupScreen({ navigation }: Props) {
                                     { color: colors.textSec }
                                 ]}
                             >
-                                Nome
+                                {t('auth.signup.nameLabel')}
                             </Text>
                             <TextInput
                                 style={[
@@ -122,7 +126,9 @@ export default function SignupScreen({ navigation }: Props) {
                                 ]}
                                 value={name}
                                 onChangeText={setName}
-                                placeholder="Seu nome"
+                                placeholder={t(
+                                    'auth.signup.namePlaceholder'
+                                )}
                                 placeholderTextColor={colors.textMuted}
                                 autoCapitalize="words"
                                 autoCorrect={false}
@@ -139,7 +145,7 @@ export default function SignupScreen({ navigation }: Props) {
                                     { color: colors.textSec }
                                 ]}
                             >
-                                E-mail
+                                {t('auth.signup.emailLabel')}
                             </Text>
                             <TextInput
                                 style={[
@@ -152,7 +158,9 @@ export default function SignupScreen({ navigation }: Props) {
                                 ]}
                                 value={email}
                                 onChangeText={setEmail}
-                                placeholder="seu@email.com"
+                                placeholder={t(
+                                    'auth.signup.emailPlaceholder'
+                                )}
                                 placeholderTextColor={colors.textMuted}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
@@ -170,7 +178,7 @@ export default function SignupScreen({ navigation }: Props) {
                                     { color: colors.textSec }
                                 ]}
                             >
-                                Senha
+                                {t('auth.signup.passwordLabel')}
                             </Text>
                             <TextInput
                                 style={[
@@ -183,7 +191,10 @@ export default function SignupScreen({ navigation }: Props) {
                                 ]}
                                 value={password}
                                 onChangeText={setPassword}
-                                placeholder={`Mínimo ${MIN_PASSWORD} caracteres`}
+                                placeholder={t(
+                                    'auth.signup.passwordPlaceholder',
+                                    { count: MIN_PASSWORD }
+                                )}
                                 placeholderTextColor={colors.textMuted}
                                 secureTextEntry
                                 keyboardAppearance={
@@ -208,7 +219,7 @@ export default function SignupScreen({ navigation }: Props) {
                                 ? <ActivityIndicator color="#0B0D0F" />
                                 : (
                                     <Text style={s.btnText}>
-                                        Criar conta
+                                        {t('auth.signup.cta')}
                                     </Text>
                                 )
                             }

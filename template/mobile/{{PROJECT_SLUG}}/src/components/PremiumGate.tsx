@@ -6,6 +6,7 @@ import {
     StyleSheet
 } from 'react-native';
 import { Lock } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -20,15 +21,23 @@ interface Props {
  * Renders `children` if the user is premium; otherwise renders a
  * gentle paywall card with an "Upgrade" CTA. Wrap any premium feature
  * in this — keeps the gating logic out of the feature's own code.
+ *
+ * Headline / description default to translated strings under
+ * `premiumGate.*` so most callers don't need to pass them.
  */
 export default function PremiumGate({
     children,
     onUpgrade,
-    headline = 'Recurso Premium',
-    description = 'Faça upgrade para desbloquear este recurso.'
+    headline,
+    description
 }: Props) {
     const { user } = useAuth();
     const { colors } = useTheme();
+    const { t } = useTranslation();
+    const finalHeadline =
+        headline ?? t('premiumGate.defaultHeadline');
+    const finalDescription =
+        description ?? t('premiumGate.defaultDescription');
 
     if (user?.is_premium) {
         return <>{children}</>;
@@ -53,10 +62,10 @@ export default function PremiumGate({
                 <Lock size={20} color={colors.primary} />
             </View>
             <Text style={[s.title, { color: colors.text }]}>
-                {headline}
+                {finalHeadline}
             </Text>
             <Text style={[s.body, { color: colors.textSec }]}>
-                {description}
+                {finalDescription}
             </Text>
             {onUpgrade && (
                 <TouchableOpacity
@@ -67,7 +76,9 @@ export default function PremiumGate({
                     onPress={onUpgrade}
                     activeOpacity={0.85}
                 >
-                    <Text style={s.btnText}>Fazer upgrade</Text>
+                    <Text style={s.btnText}>
+                        {t('premiumGate.cta')}
+                    </Text>
                 </TouchableOpacity>
             )}
         </View>

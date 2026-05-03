@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { ChevronLeft } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -26,6 +27,7 @@ type Props = NativeStackScreenProps<
 export default function ForgotPasswordScreen({ navigation }: Props) {
     const { forgotPassword } = useAuth();
     const { colors, isDark } = useTheme();
+    const { t } = useTranslation();
     const [email,   setEmail]   = useState<string>('');
     const [loading, setLoading] = useState<boolean>(false);
     const [sent,    setSent]    = useState<boolean>(false);
@@ -33,7 +35,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
 
     async function handleSubmit() {
         if (!email) {
-            setError('Informe seu e-mail.');
+            setError(t('auth.forgot.emptyEmail'));
             return;
         }
         setLoading(true);
@@ -44,7 +46,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
             setError(result.error);
             Toast.show({
                 type: 'error',
-                text1: 'Erro',
+                text1: t('auth.forgot.errorTitle'),
                 text2: result.error,
                 position: 'top'
             });
@@ -53,8 +55,8 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
         setSent(true);
         Toast.show({
             type: 'success',
-            text1: 'E-mail enviado',
-            text2: 'Verifique sua caixa de entrada.',
+            text1: t('auth.forgot.successTitle'),
+            text2: t('auth.forgot.successBody'),
             position: 'top'
         });
     }
@@ -84,13 +86,13 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                     <Text
                         style={[s.eyebrow, { color: colors.textMuted }]}
                     >
-                        RECUPERAÇÃO
+                        {t('auth.forgot.eyebrow')}
                     </Text>
                     <Text style={[s.title, { color: colors.text }]}>
-                        Esqueci{'\n'}minha senha
+                        {t('auth.forgot.title')}
                     </Text>
                     <Text style={[s.sub, { color: colors.textSec }]}>
-                        Vamos te enviar um link para redefinir.
+                        {t('auth.forgot.sub')}
                     </Text>
 
                     <View style={s.form}>
@@ -101,7 +103,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                                     { color: colors.textSec }
                                 ]}
                             >
-                                E-mail
+                                {t('auth.forgot.emailLabel')}
                             </Text>
                             <TextInput
                                 style={[
@@ -114,7 +116,9 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                                 ]}
                                 value={email}
                                 onChangeText={setEmail}
-                                placeholder="seu@email.com"
+                                placeholder={t(
+                                    'auth.forgot.emailPlaceholder'
+                                )}
                                 placeholderTextColor={colors.textMuted}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
@@ -142,7 +146,9 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                                 <ActivityIndicator color="#0B0D0F" />
                             ) : (
                                 <Text style={s.btnText}>
-                                    {sent ? 'Enviado' : 'Enviar link'}
+                                    {sent
+                                        ? t('auth.forgot.ctaSent')
+                                        : t('auth.forgot.cta')}
                                 </Text>
                             )}
                         </TouchableOpacity>

@@ -14,6 +14,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import Toast from 'react-native-toast-message';
 import { Svg, Path } from 'react-native-svg';
+import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -26,6 +27,7 @@ type ProviderId = 'google' | 'apple' | null;
 export default function AuthLandingScreen({ navigation }: Props) {
     const { continueWithToken, signInWithApple } = useAuth();
     const { colors } = useTheme();
+    const { t } = useTranslation();
     const [provider, setProvider] = useState<ProviderId>(null);
     const [error, setError]       = useState<string>('');
     const [appleAvailable, setAppleAvailable] = useState<boolean>(false);
@@ -56,7 +58,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
         setError(msg);
         Toast.show({
             type: 'error',
-            text1: 'Falha no login',
+            text1: t('auth.landing.signInFailed'),
             text2: msg,
             position: 'top'
         });
@@ -95,7 +97,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 showError(
                     errMatch
                         ? decodeURIComponent(errMatch[1])
-                        : 'Não foi possível obter o token.'
+                        : t('auth.landing.errors.tokenMissing')
                 );
                 return;
             }
@@ -111,7 +113,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
             }
             Toast.show({
                 type: 'success',
-                text1: 'Bem-vindo!',
+                text1: t('auth.landing.success'),
                 position: 'top',
                 visibilityTime: 2000
             });
@@ -119,7 +121,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
             navigation.getParent()?.goBack();
         } catch (err) {
             console.warn('[auth] google error:', err);
-            showError('Erro ao iniciar login com Google.');
+            showError(t('auth.landing.errors.googleStart'));
         } finally {
             setProvider(null);
         }
@@ -140,7 +142,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
             });
 
             if (!credential.identityToken) {
-                showError('Apple não retornou o token de identidade.');
+                showError(t('auth.landing.errors.appleNoToken'));
                 return;
             }
 
@@ -156,7 +158,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
             }
             Toast.show({
                 type: 'success',
-                text1: 'Bem-vindo!',
+                text1: t('auth.landing.success'),
                 position: 'top',
                 visibilityTime: 2000
             });
@@ -169,7 +171,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 return;
             }
             console.warn('[auth] apple error:', err);
-            showError('Erro ao entrar com Apple.');
+            showError(t('auth.landing.errors.appleGeneric'));
         } finally {
             setProvider(null);
         }
@@ -236,14 +238,14 @@ export default function AuthLandingScreen({ navigation }: Props) {
                     <Text
                         style={[s.wordmark, { color: colors.textMuted }]}
                     >
-                        {{PROJECT_NAME_UPPER}}
+                        {t('auth.landing.wordmark')}
                     </Text>
                 </View>
                 <Text style={[s.headline, { color: colors.text }]}>
-                    Bem-vindo.
+                    {t('auth.landing.title')}
                 </Text>
                 <Text style={[s.sub, { color: colors.textSec }]}>
-                    Entre ou crie sua conta para começar.
+                    {t('auth.landing.subtitle')}
                 </Text>
             </Animated.View>
 
@@ -270,7 +272,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
                             <>
                                 <AppleIcon />
                                 <Text style={s.appleTxt}>
-                                    Continuar com Apple
+                                    {t('auth.landing.apple')}
                                 </Text>
                             </>
                         )}
@@ -301,7 +303,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
                                     { color: colors.text }
                                 ]}
                             >
-                                Continuar com Google
+                                {t('auth.landing.google')}
                             </Text>
                         </>
                     )}
@@ -320,7 +322,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
                             { color: colors.textMuted }
                         ]}
                     >
-                        ou
+                        {t('auth.landing.divider')}
                     </Text>
                     <View
                         style={[
@@ -346,7 +348,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
                     <Text
                         style={[s.emailTxt, { color: colors.primary }]}
                     >
-                        Criar conta com e-mail
+                        {t('auth.landing.createWithEmail')}
                     </Text>
                 </TouchableOpacity>
 
@@ -359,12 +361,12 @@ export default function AuthLandingScreen({ navigation }: Props) {
                     <Text
                         style={[s.loginTxt, { color: colors.textSec }]}
                     >
-                        Login com e-mail
+                        {t('auth.landing.loginWithEmail')}
                     </Text>
                 </TouchableOpacity>
 
                 <Text style={[s.terms, { color: colors.textMuted }]}>
-                    Ao continuar, você aceita nossos termos e privacidade.
+                    {t('auth.landing.terms')}
                 </Text>
             </Animated.View>
         </SafeAreaView>

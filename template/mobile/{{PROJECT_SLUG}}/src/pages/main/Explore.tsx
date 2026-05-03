@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
     View,
     Text,
@@ -7,38 +8,26 @@ import {
     TouchableOpacity
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 
-interface FeatureCard {
-    title: string;
-    body: string;
-    accent: string;
-}
-
-// Free content — show value before asking for sign-in. Tranqs's
-// Filosofar/Explore tab works the same way: the user can browse and
-// taste everything; some items are gated behind premium when tapped.
-const FEATURES: FeatureCard[] = [
-    {
-        title: 'Sample feature 1',
-        body: 'Free for everyone. Edit src/pages/main/Explore.tsx.',
-        accent: '#6EE7B7'
-    },
-    {
-        title: 'Sample feature 2',
-        body: 'Mix free and premium content. Wrap premium ones in '
-            + '<PremiumGate />.',
-        accent: '#60A5FA'
-    },
-    {
-        title: 'Sample feature 3',
-        body: 'Auth is reached via Profile or any premium gate.',
-        accent: '#8B5CF6'
-    }
-];
+const ACCENTS = ['#6EE7B7', '#60A5FA', '#8B5CF6'];
 
 export default function ExploreScreen() {
     const { colors } = useTheme();
+    const { t } = useTranslation();
+
+    // Cards from i18n; accent colors stay constant across locales so
+    // the visual identity doesn't shift. returnObjects gets the array
+    // as JS instead of a stringified blob.
+    const cards = useMemo(() => {
+        const list = t('explore.cards', { returnObjects: true }) as
+            unknown as Array<{ title: string; body: string }>;
+        return list.map((c, i) => ({
+            ...c,
+            accent: ACCENTS[i % ACCENTS.length]
+        }));
+    }, [t]);
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -50,19 +39,19 @@ export default function ExploreScreen() {
                 <Text
                     style={[s.eyebrow, { color: colors.textMuted }]}
                 >
-                    EXPLORE
+                    {t('explore.eyebrow')}
                 </Text>
                 <Text style={[s.title, { color: colors.text }]}>
-                    Conteúdo
+                    {t('explore.title')}
                 </Text>
                 <Text style={[s.sub, { color: colors.textSec }]}>
-                    Tudo aqui é livre para qualquer pessoa.
+                    {t('explore.sub')}
                 </Text>
 
                 <View style={s.grid}>
-                    {FEATURES.map(f => (
+                    {cards.map(c => (
                         <TouchableOpacity
-                            key={f.title}
+                            key={c.title}
                             style={[
                                 s.card,
                                 {
@@ -75,7 +64,7 @@ export default function ExploreScreen() {
                             <View
                                 style={[
                                     s.dot,
-                                    { backgroundColor: f.accent }
+                                    { backgroundColor: c.accent }
                                 ]}
                             />
                             <Text
@@ -84,7 +73,7 @@ export default function ExploreScreen() {
                                     { color: colors.text }
                                 ]}
                             >
-                                {f.title}
+                                {c.title}
                             </Text>
                             <Text
                                 style={[
@@ -92,7 +81,7 @@ export default function ExploreScreen() {
                                     { color: colors.textSec }
                                 ]}
                             >
-                                {f.body}
+                                {c.body}
                             </Text>
                         </TouchableOpacity>
                     ))}

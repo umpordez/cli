@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lock } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import PremiumGate from '../../components/PremiumGate';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -25,6 +26,7 @@ type Nav = NativeStackNavigationProp<AppStackParamList>;
 export default function LibraryScreen() {
     const { colors } = useTheme();
     const { signed, isPremium } = useAuth();
+    const { t } = useTranslation();
     const navigation = useNavigation<Nav>();
 
     function openAuth() {
@@ -41,13 +43,13 @@ export default function LibraryScreen() {
                 <Text
                     style={[s.eyebrow, { color: colors.textMuted }]}
                 >
-                    BIBLIOTECA
+                    {t('library.eyebrow')}
                 </Text>
                 <Text style={[s.title, { color: colors.text }]}>
-                    Sua coleção
+                    {t('library.title')}
                 </Text>
                 <Text style={[s.sub, { color: colors.textSec }]}>
-                    Itens livres + alguns recursos premium.
+                    {t('library.sub')}
                 </Text>
 
                 <Text
@@ -56,7 +58,7 @@ export default function LibraryScreen() {
                         { color: colors.textMuted }
                     ]}
                 >
-                    LIVRE
+                    {t('library.sectionFree')}
                 </Text>
                 <View
                     style={[
@@ -70,7 +72,7 @@ export default function LibraryScreen() {
                     <Text
                         style={[s.cardTitle, { color: colors.text }]}
                     >
-                        Item de exemplo (livre)
+                        {t('library.freeCard.title')}
                     </Text>
                     <Text
                         style={[
@@ -78,8 +80,7 @@ export default function LibraryScreen() {
                             { color: colors.textSec }
                         ]}
                     >
-                        Funcionalidades base, sempre disponíveis sem
-                        login.
+                        {t('library.freeCard.body')}
                     </Text>
                 </View>
 
@@ -93,14 +94,14 @@ export default function LibraryScreen() {
                         size={11}
                         color={colors.textMuted}
                     />
-                    {'  '}PREMIUM
+                    {'  '}{t('library.sectionPremium')}
                 </Text>
 
                 <PremiumGate
-                    headline="Sincronização entre dispositivos"
+                    headline={t('library.gateHeadline')}
                     description={signed
-                        ? 'Faça upgrade para sincronizar seus dados.'
-                        : 'Entre e faça upgrade para sincronizar.'}
+                        ? t('library.gateDescriptionSigned')
+                        : t('library.gateDescriptionAnonymous')}
                     onUpgrade={openAuth}
                 >
                     <View
@@ -118,7 +119,7 @@ export default function LibraryScreen() {
                                 { color: colors.text }
                             ]}
                         >
-                            Backup ativo
+                            {t('library.premiumCard.title')}
                         </Text>
                         <Text
                             style={[
@@ -126,8 +127,7 @@ export default function LibraryScreen() {
                                 { color: colors.textSec }
                             ]}
                         >
-                            Seus dados estão salvos na nuvem.
-                            Próximo backup automático: em até 1h.
+                            {t('library.premiumCard.body')}
                         </Text>
                     </View>
                 </PremiumGate>
@@ -139,9 +139,7 @@ export default function LibraryScreen() {
                             { color: colors.textMuted }
                         ]}
                     >
-                        Você ainda pode usar o app sem entrar.
-                        Recursos com cadeado ficam disponíveis após
-                        upgrade.
+                        {t('library.anonymousNote')}
                     </Text>
                 )}
                 {signed && !isPremium && (
@@ -151,8 +149,7 @@ export default function LibraryScreen() {
                             { color: colors.textMuted }
                         ]}
                     >
-                        Conta gratuita ativa. Toque em "Fazer upgrade"
-                        para desbloquear recursos premium.
+                        {t('library.freeAccountNote')}
                     </Text>
                 )}
             </ScrollView>

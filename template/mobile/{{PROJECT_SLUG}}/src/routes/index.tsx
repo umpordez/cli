@@ -22,6 +22,7 @@ import {
     Sparkles
 } from 'lucide-react-native';
 
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { backupToCloud } from '../services/backup';
@@ -152,6 +153,7 @@ function TabIcon({
 function MainTabs() {
     const insets = useSafeAreaInsets();
     const { colors } = useTheme();
+    const { t } = useTranslation();
 
     const tabBarHeight = 64 + Math.max(insets.bottom, 8);
 
@@ -182,7 +184,7 @@ function MainTabs() {
                 name="Home"
                 component={HomeScreen}
                 options={{
-                    title: 'Início',
+                    title: t('tabs.home'),
                     tabBarIcon: props => (
                         <TabIcon Icon={Home} {...props} />
                     )
@@ -192,7 +194,7 @@ function MainTabs() {
                 name="Explore"
                 component={ExploreScreen}
                 options={{
-                    title: 'Explorar',
+                    title: t('tabs.explore'),
                     tabBarIcon: props => (
                         <TabIcon Icon={Compass} {...props} />
                     )
@@ -211,7 +213,7 @@ function MainTabs() {
                 name="Library"
                 component={LibraryScreen}
                 options={{
-                    title: 'Biblioteca',
+                    title: t('tabs.library'),
                     tabBarIcon: props => (
                         <TabIcon Icon={BookOpen} {...props} />
                     )
@@ -221,7 +223,7 @@ function MainTabs() {
                 name="Profile"
                 component={ProfileScreen}
                 options={{
-                    title: 'Perfil',
+                    title: t('tabs.profile'),
                     tabBarIcon: props => (
                         <TabIcon Icon={User} {...props} />
                     )

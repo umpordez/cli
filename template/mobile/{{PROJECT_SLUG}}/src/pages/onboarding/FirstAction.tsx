@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sparkles } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -31,6 +32,7 @@ type Props = NativeStackScreenProps<
 export default function FirstActionScreen(_props: Props) {
     const { colors } = useTheme();
     const { completeOnboarding } = useAuth();
+    const { t } = useTranslation();
 
     const fade  = useRef(new Animated.Value(0)).current;
     const scale = useRef(new Animated.Value(0.92)).current;
@@ -90,12 +92,10 @@ export default function FirstActionScreen(_props: Props) {
                 </View>
 
                 <Text style={[s.title, { color: colors.text }]}>
-                    Tudo pronto.
+                    {t('onboarding.firstAction.title')}
                 </Text>
                 <Text style={[s.body, { color: colors.textSec }]}>
-                    A partir daqui você pode usar o app livremente.
-                    Quando quiser sincronizar entre dispositivos ou
-                    desbloquear recursos premium, é só entrar.
+                    {t('onboarding.firstAction.body')}
                 </Text>
             </Animated.View>
 
@@ -111,7 +111,9 @@ export default function FirstActionScreen(_props: Props) {
                     onPress={handleStart}
                     activeOpacity={0.87}
                 >
-                    <Text style={s.btnText}>Começar a usar</Text>
+                    <Text style={s.btnText}>
+                        {t('onboarding.firstAction.cta')}
+                    </Text>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
