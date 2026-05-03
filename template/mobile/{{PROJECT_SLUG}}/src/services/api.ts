@@ -6,6 +6,7 @@ export interface ApiUser {
     name?: string;
     display_name?: string;
     avatar_id?: string;
+    is_premium?: boolean;
     [extra: string]: unknown;
 }
 

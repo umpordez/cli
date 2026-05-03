@@ -34,7 +34,11 @@ export async function up(knex: Knex): Promise<void> {
             ALTER COLUMN password_hash DROP NOT NULL,
             ADD COLUMN provider VARCHAR(32),
             ADD COLUMN provider_user_id VARCHAR(255),
-            ADD COLUMN avatar_url VARCHAR(1024);
+            ADD COLUMN avatar_url VARCHAR(1024),
+            ADD COLUMN is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN premium_until TIMESTAMP WITH TIME ZONE,
+            ADD COLUMN premium_provider VARCHAR(32),
+            ADD COLUMN premium_external_id VARCHAR(255);
 
         CREATE UNIQUE INDEX idx_users_provider_sub
             ON users(provider, provider_user_id)
@@ -46,6 +50,10 @@ export async function down(knex: Knex): Promise<void> {
     await knex.schema.raw(`
         DROP INDEX IF EXISTS idx_users_provider_sub;
         ALTER TABLE users
+            DROP COLUMN IF EXISTS premium_external_id,
+            DROP COLUMN IF EXISTS premium_provider,
+            DROP COLUMN IF EXISTS premium_until,
+            DROP COLUMN IF EXISTS is_premium,
             DROP COLUMN IF EXISTS avatar_url,
             DROP COLUMN IF EXISTS provider_user_id,
             DROP COLUMN IF EXISTS provider,

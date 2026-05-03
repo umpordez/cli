@@ -7,6 +7,12 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, ApiUser } from '../services/api';
+import {
+    initDb,
+    setDbSigned,
+    clearUserData
+} from '../services/db';
+import { restoreFromCloud, backupToCloud } from '../services/backup';
 
 // AsyncStorage key namespace — all auth-scoped keys live under this prefix so
 // `clearAuth` can list-and-remove without missing one.
@@ -70,6 +76,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function loadStorage() {
         try {
+            // Always run migrations first — tables must exist before
+            // any sync runs and before any UI tries to read.
+            await initDb();
+
             const [storedToken, storedRefresh, storedUser] = await Promise.all([
                 AsyncStorage.getItem(KEYS.token),
                 AsyncStorage.getItem(KEYS.refresh),
@@ -83,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 if (storedToken) {
                     setToken(storedToken);
                 }
+                setDbSigned(true);
             }
 
             if (!storedToken && !storedRefresh) {
@@ -186,13 +197,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         userRefreshToken?: string | null
     ) {
         // If the incoming user differs from the last account that signed in
-        // on this device, the offline DB layer (Phase 2) will clear
-        // user-scoped data — same hook point lives here for now as a no-op.
+        // on this device, wipe user-scoped SQLite data BEFORE initDb runs
+        // again so the new account starts from a known-empty baseline.
+        // Same-user re-login keeps local history intact — that's why we
+        // don't clear on logout, only on user-switch.
         const prevUserId = await AsyncStorage.getItem(KEYS.lastUserId);
         const nextUserId = userData?.id != null ? String(userData.id) : null;
         if (prevUserId && nextUserId && prevUserId !== nextUserId) {
-            // hook point: clear user-scoped local data here when offline DB
-            // ships in Phase 2.
+            await clearUserData();
+        }
+
+        // Re-init now that the gate is open and tables (re)exist.
+        setDbSigned(true);
+        try {
+            await initDb();
+        } catch (err) {
+            console.warn('[auth] initDb after persist error:', err);
         }
 
         const items: [string, string][] = [
@@ -209,9 +229,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         setToken(userToken);
         setUser(userData);
+
+        // Premium users: pull the latest cloud backup. Bumping
+        // dataVersion lets every screen re-render its useFocusEffect
+        // queries to pick up restored rows.
+        if (userData.is_premium && !userToken.startsWith('mock_')) {
+            restoreFromCloud(userToken)
+                .then((res) => {
+                    if (res) {
+                        setDataVersion(v => v + 1);
+                    }
+                })
+                .catch(err => {
+                    console.warn(
+                        '[auth] backup restore failed:',
+                        (err as Error).message
+                    );
+                });
+        }
     }
 
     async function clearAuth() {
+        // Close the write gate FIRST so any in-flight render that fires
+        // off a write between here and the table drop is rejected by
+        // demandSigned(). Order matters — flipping after clearUserData
+        // leaves a window where the just-logged-out user can re-create
+        // rows in tables we just dropped.
+        setDbSigned(false);
+        try {
+            await clearUserData();
+        } catch (err) {
+            console.warn('[auth] clearUserData error:', err);
+        }
         await AsyncStorage.multiRemove([
             KEYS.token,
             KEYS.refresh,
@@ -349,6 +398,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function signOut(): Promise<void> {
         try {
             if (token) {
+                // Premium: best-effort backup before we wipe locally.
+                // We swallow errors — a failed backup shouldn't block
+                // the user's logout intention.
+                if (user?.is_premium && !token.startsWith('mock_')) {
+                    try {
+                        const fresh =
+                            await ensureFreshToken().catch(() => token);
+                        if (fresh) {
+                            await backupToCloud(fresh);
+                        }
+                    } catch (err) {
+                        console.warn(
+                            '[auth] backup on logout failed:',
+                            (err as Error).message
+                        );
+                    }
+                }
                 const refresh = await AsyncStorage.getItem(KEYS.refresh);
                 api.logout(token, refresh).catch(err => {
                     console.warn('[auth] logout request failed:', err);

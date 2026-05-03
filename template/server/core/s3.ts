@@ -1,4 +1,11 @@
-import { S3Client, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import {
+    S3Client,
+    GetObjectCommand,
+    PutObjectCommand,
+    DeleteObjectCommand,
+    CopyObjectCommand,
+    HeadObjectCommand
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import multer from 'multer';
 import multerS3 from 'multer-s3';
@@ -171,6 +178,76 @@ export async function downloadFromS3(key: string): Promise<Buffer> {
     }
 
     return Buffer.concat(chunks);
+}
+
+/**
+ * Sign a PUT URL the client can upload to directly. Used by the
+ * mobile backup flow — server hands out a URL scoped to the user's
+ * key and steps out of the data path.
+ */
+export async function generatePutUrl(
+    key: string,
+    options: {
+        expiresIn?: number;
+        contentType?: string;
+    } = {}
+): Promise<string> {
+    const command = new PutObjectCommand({
+        Bucket: getBucketName(),
+        Key: key,
+        ContentType: options.contentType ?? 'application/json'
+    });
+    return getSignedUrl(
+        getS3Client(),
+        command,
+        { expiresIn: options.expiresIn ?? 600 }
+    );
+}
+
+/**
+ * Server-side copy + delete used by the backup promote step. The
+ * staging key is moved to the canonical key in two operations; if the
+ * delete fails we leave the dangling staging file (cheaper than
+ * leaving the user without a backup).
+ */
+export async function copyS3Object(
+    sourceKey: string,
+    destKey: string
+): Promise<void> {
+    const bucket = getBucketName();
+    await getS3Client().send(new CopyObjectCommand({
+        Bucket: bucket,
+        Key: destKey,
+        CopySource: `${bucket}/${encodeURIComponent(sourceKey)}`
+    }));
+}
+
+/**
+ * HEAD probe — returns object metadata or null if it doesn't exist.
+ * Used by /api/backup/info to surface "no backup yet" cleanly.
+ */
+export async function headS3Object(key: string): Promise<{
+    size: number;
+    lastModified: string;
+} | null> {
+    try {
+        const res = await getS3Client().send(new HeadObjectCommand({
+            Bucket: getBucketName(),
+            Key: key
+        }));
+        return {
+            size: res.ContentLength ?? 0,
+            lastModified:
+                res.LastModified?.toISOString()
+                ?? new Date(0).toISOString()
+        };
+    } catch (err) {
+        const code = (err as { name?: string }).name;
+        if (code === 'NotFound' || code === 'NoSuchKey') {
+            return null;
+        }
+        throw err;
+    }
 }
 
 export async function deleteFromS3(key: string): Promise<void> {

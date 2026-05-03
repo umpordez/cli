@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
     NavigationContainer,
     DefaultTheme,
@@ -8,6 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import {
     ActivityIndicator,
+    AppState,
     View,
     StatusBar
 } from 'react-native';
@@ -16,6 +17,7 @@ import { Home, User } from 'lucide-react-native';
 
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { backupToCloud } from '../services/backup';
 import {
     AuthStackParamList,
     AppStackParamList,
@@ -143,9 +145,54 @@ function AppStack() {
     );
 }
 
+// Premium-gated cloud backup. Runs silently on cold-start and on every
+// foreground return. Throttled to at most once per hour. Errors are
+// swallowed — backup is best-effort and must never block the UI.
+const AUTO_BACKUP_INTERVAL_MS = 60 * 60 * 1000;
+let _lastAutoBackupAt = 0;
+
+function useAutoBackup() {
+    const { signed, user, ensureFreshToken } = useAuth();
+    const isPremium = !!user?.is_premium;
+
+    const tryBackup = useCallback(async () => {
+        if (!signed || !isPremium) {
+            return;
+        }
+        const now = Date.now();
+        if (now - _lastAutoBackupAt < AUTO_BACKUP_INTERVAL_MS) {
+            return;
+        }
+        _lastAutoBackupAt = now;
+        try {
+            const t = await ensureFreshToken();
+            if (t) {
+                await backupToCloud(t);
+            }
+        } catch (err) {
+            console.warn(
+                '[auto-backup] error:',
+                (err as Error).message
+            );
+        }
+    }, [signed, isPremium, ensureFreshToken]);
+
+    useEffect(() => { tryBackup(); }, [tryBackup]);
+
+    useEffect(() => {
+        const sub = AppState.addEventListener('change', state => {
+            if (state === 'active') {
+                tryBackup();
+            }
+        });
+        return () => sub.remove();
+    }, [tryBackup]);
+}
+
 export default function Routes() {
     const { signed, loading } = useAuth();
     const { colors, isDark, ready } = useTheme();
+    useAutoBackup();
 
     if (loading || !ready) {
         return (
