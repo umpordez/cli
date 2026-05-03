@@ -1,0 +1,52 @@
+{
+    "expo": {
+        "name": "{{PROJECT_NAME}}",
+        "slug": "{{PROJECT_SLUG}}",
+        "scheme": "{{MOBILE_SCHEME}}",
+        "version": "0.1.0",
+        "orientation": "portrait",
+        "icon": "./assets/icon.png",
+        "userInterfaceStyle": "automatic",
+        "splash": {
+            "image": "./assets/splash-icon.png",
+            "resizeMode": "contain",
+            "backgroundColor": "{{PRIMARY_COLOR}}"
+        },
+        "ios": {
+            "supportsTablet": false,
+            "bundleIdentifier": "{{IOS_BUNDLE_ID}}",
+            "infoPlist": {
+                "ITSAppUsesNonExemptEncryption": false
+            }
+        },
+        "android": {
+            "package": "{{ANDROID_PACKAGE}}",
+            "versionCode": 1,
+            "adaptiveIcon": {
+                "foregroundImage": "./assets/adaptive-icon.png",
+                "backgroundColor": "{{PRIMARY_COLOR}}"
+            },
+            "permissions": [
+                "android.permission.INTERNET"
+            ]
+        },
+        "web": {
+            "favicon": "./assets/favicon.png"
+        },
+        "plugins": [
+            [
+                "expo-build-properties",
+                {
+                    "android": {
+                        "minSdkVersion": 26
+                    }
+                }
+            ]
+        ],
+        "extra": {
+            "eas": {
+                "projectId": "TODO_EAS_PROJECT_ID"
+            }
+        }
+    }
+}
