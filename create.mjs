@@ -378,12 +378,17 @@ function replacePlaceholders(content, replacements) {
 // recursively copy the whole template tree first then prune what the
 // preset doesn't want — simpler than walking with a filter function and
 // keeps the template layout flat in source.
+// Top-level directories that ship with every preset regardless of
+// what the user picked. Project-level config (Claude rules, editor
+// config, git ignore) doesn't belong to any single sub-app.
+const ALWAYS_KEEP = new Set(['.claude']);
+
 async function copyTemplate(outputDir, preset) {
     const presetDef = PRESETS[preset];
     await fs.promises.cp(TEMPLATE_DIR, outputDir, { recursive: true });
 
     // Top-level dirs to keep
-    const keep = new Set(presetDef.includes);
+    const keep = new Set([...presetDef.includes, ...ALWAYS_KEEP]);
     const entries = await fs.promises.readdir(outputDir, { withFileTypes: true });
 
     for (const entry of entries) {

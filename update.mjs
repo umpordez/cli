@@ -150,9 +150,17 @@ function applyPathPlaceholders(p, slug) {
  * as create.mjs's copyTemplate, expressed as a predicate so we can
  * evaluate per-file instead of pruning a directory.
  */
+// Top-level directories that ship with every preset (project config
+// like .claude/ that doesn't belong to any single sub-app). Mirrors
+// the ALWAYS_KEEP set in create.mjs.
+const ALWAYS_IN_PRESET = new Set(['.claude']);
+
 function isPathInPreset(rel, preset) {
     const includes = PRESET_INCLUDES[preset] ?? PRESET_INCLUDES.everything;
     const top = rel.split('/')[0];
+    if (ALWAYS_IN_PRESET.has(top)) {
+        return true;
+    }
     // ui is special: only the chosen sub-apps live in the preset.
     if (top === 'ui') {
         const sub = rel.split('/')[1];
