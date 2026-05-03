@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { createProject } from './create.mjs';
 import { buildProject, buildDeps } from './build.mjs';
 import { generateIcons } from './icons.mjs';
+import { updateProject } from './update.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
@@ -35,6 +36,7 @@ function showHelp() {
     console.log(`  umpordez build ${dim('<app> <builds>')}       ${dim('Build for production')}`);
     console.log(`  umpordez build-deps ${dim('<builds>')}        ${dim('Install deps in build')}`);
     console.log(`  umpordez icons ${dim('[--from logo.png]')}    ${dim('Generate mobile icons')}`);
+    console.log(`  umpordez update ${dim('<path> [--yes]')}      ${dim('Pull template updates into a project')}`);
     console.log(`  umpordez --help                  ${dim('Show this help')}`);
     console.log(`  umpordez --version               ${dim('Show version')}`);
     console.log('');
@@ -157,6 +159,19 @@ if (!command || command === 'create') {
     await runBuildDeps(args);
 } else if (command === 'icons') {
     await runIcons(args);
+} else if (command === 'update') {
+    const flags = parseFlags(args.slice(1));
+    const projectPath = args[1] && !args[1].startsWith('--')
+        ? args[1]
+        : '.';
+    if (!projectPath) {
+        console.log(red('Usage: umpordez update <path> [--yes]'));
+        console.log(dim(
+            '  --yes  Accept all auto-updates without prompting.'
+        ));
+        process.exit(1);
+    }
+    await updateProject(projectPath, { yes: !!flags.yes });
 } else if (command === '--help' || command === '-h' || command === 'help') {
     showHelp();
 } else if (command === '--version' || command === '-v') {

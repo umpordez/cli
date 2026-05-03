@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildReplacements } from './template-variables.mjs';
 import { generateIcons } from './icons.mjs';
+import { writeInitialManifest } from './update.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.join(__dirname, 'template');
@@ -472,6 +473,11 @@ export async function createProject() {
     }
 
     const replacements = buildReplacements(details);
+    // Lift the random secrets into details so the manifest persists
+    // them — otherwise `umpordez update` would mint fresh ones and
+    // overwrite working .env values on every run.
+    details.contentSecret = replacements['{{CONTENT_SECRET}}'];
+    details.jwtTokenSecret = replacements['{{JWT_TOKEN_SECRET}}'];
 
     console.log('');
 
@@ -571,9 +577,18 @@ export async function createProject() {
 
     console.log(green('[5/6]') + ' Making scripts executable...');
 
-    // [6/6] Git init
+    // [6/6] Manifest + git init
+    // Manifest captures sha256 of every file as it was generated +
+    // the user's prompt answers. `umpordez update <path>` reads it
+    // to know which files are user-edited vs untouched.
+    await writeInitialManifest({
+        projectDir: outputDir,
+        preset: details.preset,
+        details
+    });
+
     execSync('git init', { cwd: outputDir, stdio: 'ignore' });
-    console.log(green('[6/6]') + ' Initializing git repository...');
+    console.log(green('[6/6]') + ' Manifest + git init...');
 
     // Done!
     console.log('');

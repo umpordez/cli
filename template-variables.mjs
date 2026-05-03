@@ -234,7 +234,12 @@ export function buildReplacements(details) {
         '{{IOS_BUNDLE_ID}}': details.iosBundleId,
         '{{ANDROID_PACKAGE}}': details.androidPackage,
         '{{MOBILE_SCHEME}}': details.mobileScheme,
-        '{{CONTENT_SECRET}}': randomSecret(),
-        '{{JWT_TOKEN_SECRET}}': randomSecret(),
+        // Random secrets generated once per project. After scaffold,
+        // the values are saved into the manifest so subsequent
+        // `umpordez update` runs reuse them — otherwise every update
+        // would regenerate the secret and break sessions / signed
+        // URLs already issued by the running app.
+        '{{CONTENT_SECRET}}': details.contentSecret ?? randomSecret(),
+        '{{JWT_TOKEN_SECRET}}': details.jwtTokenSecret ?? randomSecret(),
     };
 }
