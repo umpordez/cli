@@ -12,14 +12,23 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
 
 cd "$APP_DIR"
 
+# If server/.env defines GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, refresh
+# google-play-key.json from there so a rotated key is picked up
+# automatically. Otherwise the manually-placed file is used as-is.
+if [[ -f "$SCRIPT_DIR/../server/.env" ]] && grep -q '^GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=' "$SCRIPT_DIR/../server/.env"; then
+    echo "==> Extracting Play service account key from server/.env..."
+    node "$SCRIPT_DIR/extract-play-key.js"
+fi
+
 if [[ ! -f google-play-key.json ]]; then
     echo "ERROR: google-play-key.json not found at $APP_DIR/google-play-key.json" >&2
-    echo "       Download a service account key from Google Cloud Console:" >&2
-    echo "       IAM & Admin → Service Accounts → keys → ADD KEY → JSON." >&2
+    echo "       Either drop a service account JSON there manually, or" >&2
+    echo "       set GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in server/.env" >&2
+    echo "       so this script can extract it on each run." >&2
     exit 1
 fi
 

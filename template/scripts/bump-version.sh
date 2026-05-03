@@ -15,7 +15,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
 
 CURRENT_VERSION=$(grep -m1 '"version":' "$APP_DIR/app.json" | sed -E 's/.*"version": *"([^"]+)".*/\1/')
 CURRENT_BUILD=$(grep -m1 '"versionCode":' "$APP_DIR/app.json" | sed -E 's/.*"versionCode": *([0-9]+).*/\1/')

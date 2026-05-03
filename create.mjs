@@ -29,7 +29,8 @@ const BINARY_EXTENSIONS = new Set([
 const PRESETS = {
     everything: {
         label: 'Everything (server + admin UI + site + mobile)',
-        includes: ['server', 'ui/admin', 'ui/site', 'mobile', 'misc'],
+        includes: ['server', 'ui/admin', 'ui/site', 'mobile', 'misc',
+                   'scripts', 'doc'],
         wantsMobile: true,
         wantsServer: true,
         wantsAdminUi: true,
@@ -37,7 +38,7 @@ const PRESETS = {
     },
     'web-only': {
         label: 'Web only (server + admin UI + site, no mobile)',
-        includes: ['server', 'ui/admin', 'ui/site', 'misc'],
+        includes: ['server', 'ui/admin', 'ui/site', 'misc', 'doc'],
         wantsMobile: false,
         wantsServer: true,
         wantsAdminUi: true,
@@ -45,7 +46,7 @@ const PRESETS = {
     },
     'mobile-and-server': {
         label: 'Mobile + server only (no admin UI, no site)',
-        includes: ['server', 'mobile', 'misc'],
+        includes: ['server', 'mobile', 'misc', 'scripts', 'doc'],
         wantsMobile: true,
         wantsServer: true,
         wantsAdminUi: false,
@@ -53,7 +54,7 @@ const PRESETS = {
     },
     'just-mobile': {
         label: 'Just mobile (assumes external API)',
-        includes: ['mobile'],
+        includes: ['mobile', 'scripts', 'doc'],
         wantsMobile: true,
         wantsServer: false,
         wantsAdminUi: false,
@@ -551,12 +552,12 @@ export async function createProject() {
     ];
     if (details.presetDef.wantsMobile) {
         scripts.push(
-            `mobile/${details.slug}/scripts/bump-version.sh`,
-            `mobile/${details.slug}/scripts/prebuild.sh`,
-            `mobile/${details.slug}/scripts/run-ios.sh`,
-            `mobile/${details.slug}/scripts/release-android.sh`,
-            `mobile/${details.slug}/scripts/generate-icons.sh`,
-            `mobile/${details.slug}/scripts/install-native.sh`
+            'scripts/bump-version.sh',
+            'scripts/prebuild.sh',
+            'scripts/run-ios.sh',
+            'scripts/release-android.sh',
+            'scripts/generate-icons.sh',
+            'scripts/install-native.sh'
         );
     }
 

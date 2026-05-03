@@ -1,8 +1,22 @@
 #!/bin/bash
 
-# install — install deps for whichever sub-projects this preset shipped.
-# Each block guards on `if [ -d ... ]` so the script is identical across
-# presets (just runs fewer steps).
+# install — install dependencies for every sub-project this preset
+# generated. Each block is guarded on directory existence so the same
+# script runs cleanly across every preset.
+#
+# Flags:
+#   --native   Also run `expo prebuild` and `pod install` for mobile.
+#              Heavy and platform-specific (needs Xcode CLI for iOS).
+#              Skip on first install if you're just kicking the tires.
+
+set -e
+
+WITH_NATIVE=0
+for arg in "$@"; do
+    case "$arg" in
+        --native) WITH_NATIVE=1 ;;
+    esac
+done
 
 echo "Installing Dependencies"
 echo "======================="
@@ -34,6 +48,22 @@ if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
     (cd "mobile/{{PROJECT_SLUG}}" && npm install)
     echo "Mobile dependencies installed"
     echo ""
+
+    if [ "$WITH_NATIVE" = "1" ]; then
+        echo "Generating native iOS / Android projects (expo prebuild)..."
+        (cd "mobile/{{PROJECT_SLUG}}" && npm run prebuild)
+
+        if [[ "$(uname)" == "Darwin" ]]; then
+            if [ -d "mobile/{{PROJECT_SLUG}}/ios" ]; then
+                echo "Installing iOS pods..."
+                (cd "mobile/{{PROJECT_SLUG}}/ios" && pod install)
+            fi
+        fi
+
+        echo "Copying custom native modules + printing manual patches..."
+        (cd "mobile/{{PROJECT_SLUG}}" && ./scripts/install-native.sh)
+        echo ""
+    fi
 fi
 
 echo "Setting up environment files..."
@@ -64,6 +94,11 @@ if [ -d server ]; then
     echo "  3. ./dev.sh        (start all services)"
 fi
 if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
-    echo "     ./dev.sh --mobile  (also start Expo Metro)"
+    echo "     ./dev.sh --mobile    (also start Expo Metro)"
+    if [ "$WITH_NATIVE" != "1" ]; then
+        echo ""
+        echo "  When you need to build native iOS/Android:"
+        echo "     ./install.sh --native    (prebuild + pod install)"
+    fi
 fi
 echo ""

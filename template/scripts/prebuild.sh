@@ -24,5 +24,5 @@ for arg in "$@"; do
     esac
 done
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../mobile/{{PROJECT_SLUG}}"
 exec npx expo prebuild "$@"
