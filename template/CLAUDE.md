@@ -60,7 +60,26 @@ ui/admin/              React SPA (Vite, port {{ADMIN_UI_PORT}})
 ui/site/               Public marketing site (Express + EJS, port {{SITE_PORT}})
   views/               EJS templates (pages/, partials/)
   styles/              TailwindCSS input
+
+mobile/{{PROJECT_SLUG}}/        Expo + React Native + TypeScript (optional)
+  App.tsx              app entry
+  app.json             Expo config (icon, splash, perms, plugins)
+  src/
+    config.ts          API base URL + provider client IDs
+    contexts/          AuthContext (token + refresh), ThemeContext
+    routes/            NavigationContainer + AuthStack/AppStack switch
+    pages/             auth/, main/
+    services/          fetch-api.ts + typed api.ts
+    theme/             palette generated from primary color
+    components/        AnimatedSplash, ToastConfig
+  scripts/             bump-version, prebuild, run-ios, release-android
+  assets/              icon, splash, favicon (regen with generate-icons.sh)
+  native/              cookbook for custom Swift/Kotlin modules (Phase 7)
 ```
+
+The mobile app is opt-in at scaffold time. Folders the preset didn't
+ask for simply aren't generated, and `dev.sh` / `install.sh` guard on
+their existence so they no-op cleanly.
 
 ## Commands
 
