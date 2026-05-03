@@ -12,12 +12,13 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export default function HomeScreen() {
     const { colors } = useTheme();
-    const { user } = useAuth();
+    const { user, signed } = useAuth();
 
+    // Greet the user only if we know who they are. Anonymous mode is
+    // first-class — the home screen reads fine without a sign-in.
     const greeting = user?.display_name
         ?? user?.name
-        ?? user?.email
-        ?? 'amigo';
+        ?? user?.email;
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -35,7 +36,7 @@ export default function HomeScreen() {
                     INÍCIO
                 </Text>
                 <Text style={[s.title, { color: colors.text }]}>
-                    Olá, {greeting}.
+                    {signed ? `Olá, ${greeting}.` : 'Olá.'}
                 </Text>
                 <Text style={[s.sub, { color: colors.textSec }]}>
                     Esta é a tela inicial. Edite{' '}
@@ -47,7 +48,9 @@ export default function HomeScreen() {
                     >
                         src/pages/main/Home.tsx
                     </Text>
-                    {' '}para começar.
+                    {' '}para começar.{signed
+                        ? ''
+                        : ' Você está usando o app sem entrar.'}
                 </Text>
 
                 <View

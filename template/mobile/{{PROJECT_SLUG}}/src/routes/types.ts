@@ -9,12 +9,23 @@ export type AuthStackParamList = {
     ForgotPassword: undefined;
 };
 
+export type OnboardingStackParamList = {
+    Welcome: undefined;
+    Onboarding: undefined;
+    FirstAction: undefined;
+};
+
 export type AppStackParamList = {
     MainTabs: undefined;
+    /** Modal — present from anywhere via navigation.navigate('AuthStack'). */
     AuthStack: undefined;
 };
 
 export type MainTabsParamList = {
     Home: undefined;
+    Explore: undefined;
+    /** Center CTA — primary action of the app. */
+    Action: undefined;
+    Library: undefined;
     Profile: undefined;
 };

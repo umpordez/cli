@@ -1,4 +1,3 @@
-
 import {
     View,
     Text,
@@ -9,18 +8,31 @@ import {
     Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LogOut, Moon, Sun } from 'lucide-react-native';
+import { LogIn, LogOut, Moon, Sun, Sparkles } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { AppStackParamList } from '../../routes/types';
+
+type Nav = NativeStackNavigationProp<AppStackParamList>;
 
 export default function ProfileScreen() {
     const { colors, isDark, toggle } = useTheme();
-    const { user, signOut } = useAuth();
+    const { signed, user, signOut, isPremium } = useAuth();
+    // The Profile screen is a tab inside MainTabs which is itself a
+    // child of AppStack. To present the AuthStack modal, walk up to
+    // AppStack via getParent().
+    const navigation = useNavigation<Nav>();
+
+    function openAuth() {
+        navigation.navigate('AuthStack');
+    }
 
     function confirmSignOut() {
         Alert.alert(
             'Sair da conta',
-            'Tem certeza que deseja sair?',
+            'Você continua usando o app, mas perde sincronização.',
             [
                 { text: 'Cancelar', style: 'cancel' },
                 {
@@ -28,7 +40,10 @@ export default function ProfileScreen() {
                     style: 'destructive',
                     onPress: () => {
                         signOut().catch(err => {
-                            console.warn('[profile] signOut error:', err);
+                            console.warn(
+                                '[profile] signOut error:',
+                                err
+                            );
                         });
                     }
                 }
@@ -52,48 +67,146 @@ export default function ProfileScreen() {
                     Perfil
                 </Text>
 
-                <View
-                    style={[
-                        s.card,
-                        {
-                            backgroundColor: colors.card,
-                            borderColor: colors.border
-                        }
-                    ]}
-                >
-                    <View style={s.row}>
-                        <Text
+                {!signed && (
+                    <View
+                        style={[
+                            s.signInCard,
+                            {
+                                backgroundColor: colors.primary + '12',
+                                borderColor: colors.primary + '40'
+                            }
+                        ]}
+                    >
+                        <View
                             style={[
-                                s.label,
-                                { color: colors.textMuted }
+                                s.signInBubble,
+                                {
+                                    backgroundColor:
+                                        colors.primary + '25'
+                                }
                             ]}
                         >
-                            Nome
-                        </Text>
-                        <Text
-                            style={[s.value, { color: colors.text }]}
-                        >
-                            {user?.display_name ?? user?.name ?? '—'}
-                        </Text>
-                    </View>
-                    <View style={[s.row, s.rowDivider, {
-                        borderTopColor: colors.border
-                    }]}>
+                            <Sparkles
+                                size={18}
+                                color={colors.primary}
+                            />
+                        </View>
                         <Text
                             style={[
-                                s.label,
-                                { color: colors.textMuted }
+                                s.signInTitle,
+                                { color: colors.text }
                             ]}
                         >
-                            E-mail
+                            Crie sua conta
                         </Text>
                         <Text
-                            style={[s.value, { color: colors.text }]}
+                            style={[
+                                s.signInBody,
+                                { color: colors.textSec }
+                            ]}
                         >
-                            {user?.email ?? '—'}
+                            Sincronize entre dispositivos, recupere
+                            seus dados em qualquer lugar e desbloqueie
+                            recursos premium.
                         </Text>
+                        <TouchableOpacity
+                            style={[
+                                s.signInBtn,
+                                { backgroundColor: colors.primary }
+                            ]}
+                            onPress={openAuth}
+                            activeOpacity={0.85}
+                        >
+                            <LogIn size={16} color="#0B0D0F" />
+                            <Text style={s.signInBtnText}>
+                                Entrar / Criar conta
+                            </Text>
+                        </TouchableOpacity>
                     </View>
-                </View>
+                )}
+
+                {signed && (
+                    <View
+                        style={[
+                            s.card,
+                            {
+                                backgroundColor: colors.card,
+                                borderColor: colors.border
+                            }
+                        ]}
+                    >
+                        <View style={s.row}>
+                            <Text
+                                style={[
+                                    s.label,
+                                    { color: colors.textMuted }
+                                ]}
+                            >
+                                Nome
+                            </Text>
+                            <Text
+                                style={[
+                                    s.value,
+                                    { color: colors.text }
+                                ]}
+                            >
+                                {user?.display_name ?? user?.name ?? '—'}
+                            </Text>
+                        </View>
+                        <View
+                            style={[
+                                s.row,
+                                s.rowDivider,
+                                { borderTopColor: colors.border }
+                            ]}
+                        >
+                            <Text
+                                style={[
+                                    s.label,
+                                    { color: colors.textMuted }
+                                ]}
+                            >
+                                E-mail
+                            </Text>
+                            <Text
+                                style={[
+                                    s.value,
+                                    { color: colors.text }
+                                ]}
+                            >
+                                {user?.email ?? '—'}
+                            </Text>
+                        </View>
+                        <View
+                            style={[
+                                s.row,
+                                s.rowDivider,
+                                { borderTopColor: colors.border }
+                            ]}
+                        >
+                            <Text
+                                style={[
+                                    s.label,
+                                    { color: colors.textMuted }
+                                ]}
+                            >
+                                Plano
+                            </Text>
+                            <Text
+                                style={[
+                                    s.value,
+                                    {
+                                        color: isPremium
+                                            ? colors.primary
+                                            : colors.text
+                                    }
+                                ]}
+                            >
+                                {isPremium ? 'Premium' : 'Gratuito'}
+                            </Text>
+                        </View>
+                    </View>
+                )}
 
                 <TouchableOpacity
                     style={[
@@ -111,30 +224,38 @@ export default function ProfileScreen() {
                         : <Moon size={18} color={colors.text} />
                     }
                     <Text
-                        style={[s.buttonText, { color: colors.text }]}
+                        style={[
+                            s.buttonText,
+                            { color: colors.text }
+                        ]}
                     >
                         Tema {isDark ? 'claro' : 'escuro'}
                     </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[
-                        s.button,
-                        {
-                            backgroundColor: colors.card,
-                            borderColor: colors.border
-                        }
-                    ]}
-                    onPress={confirmSignOut}
-                    activeOpacity={0.85}
-                >
-                    <LogOut size={18} color="#F87171" />
-                    <Text
-                        style={[s.buttonText, { color: '#F87171' }]}
+                {signed && (
+                    <TouchableOpacity
+                        style={[
+                            s.button,
+                            {
+                                backgroundColor: colors.card,
+                                borderColor: colors.border
+                            }
+                        ]}
+                        onPress={confirmSignOut}
+                        activeOpacity={0.85}
                     >
-                        Sair
-                    </Text>
-                </TouchableOpacity>
+                        <LogOut size={18} color="#F87171" />
+                        <Text
+                            style={[
+                                s.buttonText,
+                                { color: '#F87171' }
+                            ]}
+                        >
+                            Sair
+                        </Text>
+                    </TouchableOpacity>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
@@ -157,6 +278,44 @@ const s = StyleSheet.create({
         fontSize: 32,
         fontWeight: '300',
         marginBottom: 12
+    },
+    signInCard: {
+        borderWidth: 1,
+        borderRadius: 16,
+        padding: 24,
+        gap: 8,
+        alignItems: 'flex-start'
+    },
+    signInBubble: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 8
+    },
+    signInTitle: {
+        fontSize: 17,
+        fontWeight: '600'
+    },
+    signInBody: {
+        fontSize: 14,
+        lineHeight: 20,
+        marginBottom: 6
+    },
+    signInBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 12,
+        paddingHorizontal: 18,
+        borderRadius: 12,
+        marginTop: 4
+    },
+    signInBtnText: {
+        color: '#0B0D0F',
+        fontSize: 14,
+        fontWeight: '700'
     },
     card: {
         borderWidth: 1,

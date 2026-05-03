@@ -55,30 +55,21 @@ function pickForeground(bgHex) {
     return lum > 0.55 ? '#0B0D0F' : '#FFFFFF';
 }
 
-// SVG describing one icon — single character glyph centered on a
-// colored rounded square. We render it via sharp so the output is a
-// pixel PNG, no native font rendering required (sharp ships its own).
-function buildSvg({
-    size,
-    bg,
-    fg,
-    letter,
-    cornerRadius,
-    glyphScale = 0.58,
-    drawCard = true
-}) {
-    const card = drawCard
-        ? `<rect x="0" y="0" width="${size}" height="${size}" `
-            + `rx="${cornerRadius}" ry="${cornerRadius}" `
-            + `fill="${bg}" />`
-        : '';
+// We can't trust SVG `dominant-baseline="central"` to render
+// consistently across sharp's resvg backend — for some fonts the
+// glyph ends up biased toward the top of the cell. Two-pass approach
+// fixes that: render the glyph alone on a transparent canvas, then
+// trim + center-composite it onto the icon background. Trim removes
+// the empty space above/below the glyph so what gets centered IS
+// the glyph itself, not its baseline-anchored bounding box.
+
+function buildGlyphSvg({ size, fg, letter, glyphScale }) {
     const fontSize = Math.round(size * glyphScale);
     return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg"
      width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  ${card}
   <text x="50%" y="50%" text-anchor="middle"
-        dominant-baseline="central"
+        dominant-baseline="middle"
         font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
         font-weight="700"
         font-size="${fontSize}"
@@ -86,48 +77,97 @@ function buildSvg({
 </svg>`;
 }
 
+function buildBackgroundSvg({ size, bg, cornerRadius }) {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  <rect x="0" y="0" width="${size}" height="${size}"
+        rx="${cornerRadius}" ry="${cornerRadius}"
+        fill="${bg}" />
+</svg>`;
+}
+
+// Render a glyph PNG with the visible pixels trimmed to their bbox.
+// Returned buffer is much smaller than the input canvas; sharp's
+// `composite` will then center it perfectly via gravity.
+async function trimmedGlyph({ canvasSize, fg, letter, glyphScale }) {
+    const svg = buildGlyphSvg({
+        size: canvasSize, fg, letter, glyphScale
+    });
+    return sharp(Buffer.from(svg))
+        .png()
+        .trim()
+        .toBuffer();
+}
+
 async function renderFromScratch({ outDir, primaryColor, letter }) {
     const fg = pickForeground(primaryColor);
 
     for (const target of TARGETS) {
-        let svg;
         if (target.mode === 'splash') {
-            // Splash logo sits over a separately-painted background
-            // (set via app.json splash.backgroundColor). Render only
-            // the glyph on transparent so the splash bg shows through.
-            svg = buildSvg({
-                size: target.size,
-                bg: 'transparent',
+            // Splash: glyph centered on a transparent canvas. The
+            // colored background lives in app.json's splash.bgColor,
+            // so the splash bg frames the trimmed glyph.
+            const glyph = await trimmedGlyph({
+                canvasSize: target.size,
                 fg: primaryColor,
                 letter,
-                cornerRadius: 0,
-                glyphScale: 0.55,
-                drawCard: false
+                glyphScale: 0.55
             });
-        } else if (target.mode === 'adaptive') {
-            // Android adaptive: foreground only, content within the
-            // central 66% safe zone. Background lives in app.json.
-            svg = buildSvg({
-                size: target.size,
-                bg: 'transparent',
-                fg: primaryColor,
-                letter,
-                cornerRadius: 0,
-                glyphScale: 0.40,
-                drawCard: false
-            });
-        } else {
-            svg = buildSvg({
-                size: target.size,
-                bg: primaryColor,
-                fg,
-                letter,
-                cornerRadius: Math.round(target.size * 0.22),
-                glyphScale: 0.58
-            });
+            await sharp({
+                create: {
+                    width: target.size,
+                    height: target.size,
+                    channels: 4,
+                    background: { r: 0, g: 0, b: 0, alpha: 0 }
+                }
+            })
+                .composite([{ input: glyph, gravity: 'center' }])
+                .png()
+                .toFile(path.join(outDir, target.name));
+            continue;
         }
-        const outPath = path.join(outDir, target.name);
-        await sharp(Buffer.from(svg)).png().toFile(outPath);
+
+        if (target.mode === 'adaptive') {
+            // Android adaptive: foreground only inside the central
+            // 66% safe zone. Background lives in app.json.
+            const glyph = await trimmedGlyph({
+                canvasSize: target.size,
+                fg: primaryColor,
+                letter,
+                glyphScale: 0.40
+            });
+            await sharp({
+                create: {
+                    width: target.size,
+                    height: target.size,
+                    channels: 4,
+                    background: { r: 0, g: 0, b: 0, alpha: 0 }
+                }
+            })
+                .composite([{ input: glyph, gravity: 'center' }])
+                .png()
+                .toFile(path.join(outDir, target.name));
+            continue;
+        }
+
+        // Square icon — bg + glyph composited center.
+        const cornerRadius = Math.round(target.size * 0.22);
+        const bgSvg = buildBackgroundSvg({
+            size: target.size,
+            bg: primaryColor,
+            cornerRadius
+        });
+        const glyph = await trimmedGlyph({
+            canvasSize: target.size,
+            fg,
+            letter,
+            glyphScale: 0.58
+        });
+        await sharp(Buffer.from(bgSvg))
+            .composite([{ input: glyph, gravity: 'center' }])
+            .png()
+            .toFile(path.join(outDir, target.name));
     }
 }
 

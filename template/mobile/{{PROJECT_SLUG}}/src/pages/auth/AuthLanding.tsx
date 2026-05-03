@@ -115,6 +115,8 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 position: 'top',
                 visibilityTime: 2000
             });
+            // Dismiss the AuthStack modal back to MainTabs.
+            navigation.getParent()?.goBack();
         } catch (err) {
             console.warn('[auth] google error:', err);
             showError('Erro ao iniciar login com Google.');
@@ -158,6 +160,8 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 position: 'top',
                 visibilityTime: 2000
             });
+            // Dismiss the AuthStack modal back to MainTabs.
+            navigation.getParent()?.goBack();
         } catch (err) {
             // ERR_CANCELED = user dismissed the sheet — silent
             const code = (err as { code?: string }).code;
@@ -173,12 +177,41 @@ export default function AuthLandingScreen({ navigation }: Props) {
 
     const busy = !!provider;
 
+    function dismiss() {
+        // Pop the whole AuthStack modal back to wherever it was opened
+        // from. Works whether the user is in MainTabs or any nested
+        // screen.
+        const parent = navigation.getParent();
+        if (parent) {
+            parent.goBack();
+            return;
+        }
+        navigation.goBack();
+    }
+
     return (
         <SafeAreaView style={[s.safe, { backgroundColor: colors.bg }]}>
             <StatusBar
                 barStyle={colors.statusBar}
                 backgroundColor={colors.bg}
             />
+
+            <TouchableOpacity
+                style={[
+                    s.closeBtn,
+                    {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border
+                    }
+                ]}
+                onPress={dismiss}
+                activeOpacity={0.7}
+                disabled={busy}
+            >
+                <Text style={[s.closeX, { color: colors.textMuted }]}>
+                    ✕
+                </Text>
+            </TouchableOpacity>
 
             <Animated.View
                 style={[
@@ -374,6 +407,22 @@ function GoogleIcon() {
 
 const s = StyleSheet.create({
     safe: { flex: 1 },
+    closeBtn: {
+        position: 'absolute',
+        top: 56,
+        right: 24,
+        zIndex: 10,
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        borderWidth: 1,
+        justifyContent: 'center',
+        alignItems: 'center'
+    },
+    closeX: {
+        fontSize: 13,
+        fontWeight: '600'
+    },
     content: {
         flex: 1,
         justifyContent: 'center',

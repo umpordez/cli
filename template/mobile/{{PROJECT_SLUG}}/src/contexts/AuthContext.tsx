@@ -18,10 +18,12 @@ import { fetchPremiumStatus } from '../services/iap';
 // AsyncStorage key namespace — all auth-scoped keys live under this prefix so
 // `clearAuth` can list-and-remove without missing one.
 const KEYS = {
-    token:       '@{{PROJECT_SLUG}}:token',
-    refresh:     '@{{PROJECT_SLUG}}:refresh_token',
-    user:        '@{{PROJECT_SLUG}}:user',
-    lastUserId:  '@{{PROJECT_SLUG}}:last_user_id'
+    token:           '@{{PROJECT_SLUG}}:token',
+    refresh:         '@{{PROJECT_SLUG}}:refresh_token',
+    user:            '@{{PROJECT_SLUG}}:user',
+    lastUserId:      '@{{PROJECT_SLUG}}:last_user_id',
+    onboardingDone:  '@{{PROJECT_SLUG}}:onboarding_done',
+    onboardingData:  '@{{PROJECT_SLUG}}:onboarding_data'
 } as const;
 
 type AuthResult = { success: true } | { success: false; error: string };
@@ -33,6 +35,7 @@ interface AuthContextValue {
     loading: boolean;
     isPremium: boolean;
     dataVersion: number;
+    hasCompletedOnboarding: boolean;
     bumpDataVersion: () => void;
     signIn: (email: string, password: string) => Promise<AuthResult>;
     signUp: (
@@ -54,6 +57,12 @@ interface AuthContextValue {
     }) => Promise<AuthResult>;
     activatePremium: (updatedUser: ApiUser) => Promise<void>;
     refreshPremiumStatus: () => Promise<void>;
+    /**
+     * Mark onboarding done. Persists the answers so screens / server
+     * can read them later. Flips the route gate so the next render
+     * shows the main tabs instead of the onboarding stack.
+     */
+    completeOnboarding: (data?: Record<string, unknown>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -73,6 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [token, setToken]             = useState<string | null>(null);
     const [loading, setLoading]         = useState<boolean>(true);
     const [dataVersion, setDataVersion] = useState<number>(0);
+    const [hasCompletedOnboarding, setHasCompletedOnboarding] =
+        useState<boolean>(false);
 
     useEffect(() => {
         loadStorage();
@@ -84,11 +95,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // any sync runs and before any UI tries to read.
             await initDb();
 
-            const [storedToken, storedRefresh, storedUser] = await Promise.all([
+            const [
+                storedToken,
+                storedRefresh,
+                storedUser,
+                onboardingDone
+            ] = await Promise.all([
                 AsyncStorage.getItem(KEYS.token),
                 AsyncStorage.getItem(KEYS.refresh),
-                AsyncStorage.getItem(KEYS.user)
+                AsyncStorage.getItem(KEYS.user),
+                AsyncStorage.getItem(KEYS.onboardingDone)
             ]);
+
+            if (onboardingDone === 'true') {
+                setHasCompletedOnboarding(true);
+            }
 
             // Restore cached session immediately so the UI doesn't flash to
             // the auth stack on every cold start.
@@ -473,6 +494,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setDataVersion(v => v + 1);
     }
 
+    async function completeOnboarding(
+        data?: Record<string, unknown>
+    ): Promise<void> {
+        const items: [string, string][] = [
+            [KEYS.onboardingDone, 'true']
+        ];
+        if (data) {
+            items.push([KEYS.onboardingData, JSON.stringify(data)]);
+        }
+        await AsyncStorage.multiSet(items);
+        setHasCompletedOnboarding(true);
+    }
+
     /**
      * Apply a user object that came back from /api/iap/validate. The
      * server has already confirmed premium with Apple/Google, so we
@@ -534,7 +568,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             continueWithToken,
             signInWithApple,
             activatePremium,
-            refreshPremiumStatus
+            refreshPremiumStatus,
+            hasCompletedOnboarding,
+            completeOnboarding
         }}>
             {children}
         </AuthContext.Provider>

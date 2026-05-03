@@ -61,6 +61,7 @@ export default function SignupScreen({ navigation }: Props) {
             position: 'top',
             visibilityTime: 2000
         });
+        navigation.getParent()?.goBack();
     }
 
     return (

@@ -9,11 +9,18 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import {
     ActivityIndicator,
     AppState,
+    StyleSheet,
     View,
     StatusBar
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, User } from 'lucide-react-native';
+import {
+    Home,
+    Compass,
+    BookOpen,
+    User,
+    Sparkles
+} from 'lucide-react-native';
 
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -21,8 +28,13 @@ import { backupToCloud } from '../services/backup';
 import {
     AuthStackParamList,
     AppStackParamList,
-    MainTabsParamList
+    MainTabsParamList,
+    OnboardingStackParamList
 } from './types';
+
+import WelcomeScreen from '../pages/onboarding/Welcome';
+import OnboardingScreen from '../pages/onboarding/Onboarding';
+import FirstActionScreen from '../pages/onboarding/FirstAction';
 
 import AuthLandingScreen from '../pages/auth/AuthLanding';
 import LoginScreen from '../pages/auth/Login';
@@ -30,11 +42,43 @@ import SignupScreen from '../pages/auth/Signup';
 import ForgotPasswordScreen from '../pages/auth/ForgotPassword';
 
 import HomeScreen from '../pages/main/Home';
+import ExploreScreen from '../pages/main/Explore';
+import ActionScreen from '../pages/main/Action';
+import LibraryScreen from '../pages/main/Library';
 import ProfileScreen from '../pages/main/Profile';
 
+const OnboardingNav = createNativeStackNavigator<OnboardingStackParamList>();
 const AuthStackNav = createNativeStackNavigator<AuthStackParamList>();
 const AppStackNav  = createNativeStackNavigator<AppStackParamList>();
 const TabsNav      = createBottomTabNavigator<MainTabsParamList>();
+
+// ── Stacks ────────────────────────────────────────────────────────────
+
+function OnboardingStack() {
+    return (
+        <OnboardingNav.Navigator
+            screenOptions={{
+                headerShown: false,
+                animation: 'slide_from_right'
+            }}
+        >
+            <OnboardingNav.Screen
+                name="Welcome"
+                component={WelcomeScreen}
+                options={{ animation: 'fade' }}
+            />
+            <OnboardingNav.Screen
+                name="Onboarding"
+                component={OnboardingScreen}
+            />
+            <OnboardingNav.Screen
+                name="FirstAction"
+                component={FirstActionScreen}
+                options={{ animation: 'fade' }}
+            />
+        </OnboardingNav.Navigator>
+    );
+}
 
 function AuthStack() {
     return (
@@ -62,6 +106,46 @@ function AuthStack() {
                 component={ForgotPasswordScreen}
             />
         </AuthStackNav.Navigator>
+    );
+}
+
+// Center tab — overlapping CTA button. Sticks above the tab bar
+// because that's the canonical product-app pattern for "primary
+// action" (Tranqs, Strava, Instagram, etc.). Lift via negative top
+// + a soft shadow tinted with the primary color.
+function CenterButton() {
+    const { colors } = useTheme();
+    return (
+        <View
+            style={[
+                tabStyles.centerBtn,
+                {
+                    backgroundColor: colors.primary,
+                    shadowColor: colors.primary
+                }
+            ]}
+        >
+            <Sparkles size={22} color="#0B0D0F" strokeWidth={1.8} />
+        </View>
+    );
+}
+
+function TabIcon({
+    Icon,
+    focused,
+    color
+}: {
+    Icon: typeof Home;
+    focused: boolean;
+    color: string;
+}) {
+    return (
+        <Icon
+            size={22}
+            color={color}
+            strokeWidth={focused ? 2 : 1.6}
+            opacity={focused ? 1 : 0.55}
+        />
     );
 }
 
@@ -99,13 +183,37 @@ function MainTabs() {
                 component={HomeScreen}
                 options={{
                     title: 'Início',
-                    tabBarIcon: ({ focused, color }) => (
-                        <Home
-                            size={22}
-                            color={color}
-                            strokeWidth={focused ? 2 : 1.6}
-                            opacity={focused ? 1 : 0.6}
-                        />
+                    tabBarIcon: props => (
+                        <TabIcon Icon={Home} {...props} />
+                    )
+                }}
+            />
+            <TabsNav.Screen
+                name="Explore"
+                component={ExploreScreen}
+                options={{
+                    title: 'Explorar',
+                    tabBarIcon: props => (
+                        <TabIcon Icon={Compass} {...props} />
+                    )
+                }}
+            />
+            <TabsNav.Screen
+                name="Action"
+                component={ActionScreen}
+                options={{
+                    title: '',
+                    tabBarLabel: () => null,
+                    tabBarIcon: () => <CenterButton />
+                }}
+            />
+            <TabsNav.Screen
+                name="Library"
+                component={LibraryScreen}
+                options={{
+                    title: 'Biblioteca',
+                    tabBarIcon: props => (
+                        <TabIcon Icon={BookOpen} {...props} />
                     )
                 }}
             />
@@ -114,13 +222,8 @@ function MainTabs() {
                 component={ProfileScreen}
                 options={{
                     title: 'Perfil',
-                    tabBarIcon: ({ focused, color }) => (
-                        <User
-                            size={22}
-                            color={color}
-                            strokeWidth={focused ? 2 : 1.6}
-                            opacity={focused ? 1 : 0.6}
-                        />
+                    tabBarIcon: props => (
+                        <TabIcon Icon={User} {...props} />
                     )
                 }}
             />
@@ -128,6 +231,25 @@ function MainTabs() {
     );
 }
 
+const tabStyles = StyleSheet.create({
+    centerBtn: {
+        position: 'absolute',
+        top: -22,
+        width: 58,
+        height: 58,
+        borderRadius: 29,
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.5,
+        shadowRadius: 18,
+        elevation: 14
+    }
+});
+
+// AppStack hosts the tab navigator and the AuthStack as a modal.
+// `navigation.navigate('AuthStack')` from anywhere inside MainTabs
+// presents the auth flow without unmounting the tab tree.
 function AppStack() {
     const { colors } = useTheme();
     return (
@@ -141,33 +263,46 @@ function AppStack() {
                 name="MainTabs"
                 component={MainTabs}
             />
+            <AppStackNav.Screen
+                name="AuthStack"
+                component={AuthStack}
+                options={{
+                    presentation: 'modal',
+                    animation: 'slide_from_bottom'
+                }}
+            />
         </AppStackNav.Navigator>
     );
 }
+
+// ── Cross-cutting concerns ────────────────────────────────────────────
 
 // Re-check premium status on every foreground transition — catches
 // cancellations the user did externally (App Store / Play Store /
 // settings). Apple and Google never push us a webhook so we poll.
 function PremiumStatusRefresher() {
-    const { refreshPremiumStatus } = useAuth();
+    const { refreshPremiumStatus, signed } = useAuth();
     const ref = useRef(refreshPremiumStatus);
     ref.current = refreshPremiumStatus;
 
     useEffect(() => {
+        if (!signed) {
+            return;
+        }
         const sub = AppState.addEventListener('change', state => {
             if (state === 'active') {
                 ref.current().catch(() => { /* swallow — silent */ });
             }
         });
         return () => sub.remove();
-    }, []);
+    }, [signed]);
 
     return null;
 }
 
 // Premium-gated cloud backup. Runs silently on cold-start and on every
-// foreground return. Throttled to at most once per hour. Errors are
-// swallowed — backup is best-effort and must never block the UI.
+// foreground return. Throttled to once per hour. Errors are swallowed
+// — backup is best-effort and must never block the UI.
 const AUTO_BACKUP_INTERVAL_MS = 60 * 60 * 1000;
 let _lastAutoBackupAt = 0;
 
@@ -209,8 +344,10 @@ function useAutoBackup() {
     }, [tryBackup]);
 }
 
+// ── Root ──────────────────────────────────────────────────────────────
+
 export default function Routes() {
-    const { signed, loading } = useAuth();
+    const { loading, hasCompletedOnboarding } = useAuth();
     const { colors, isDark, ready } = useTheme();
     useAutoBackup();
 
@@ -232,8 +369,6 @@ export default function Routes() {
         );
     }
 
-    // React Navigation theme — keeps the modal animations and screen
-    // backgrounds aligned with our palette.
     const navTheme = isDark
         ? {
             ...DarkTheme,
@@ -265,7 +400,7 @@ export default function Routes() {
                 backgroundColor={colors.bg}
             />
             <NavigationContainer theme={navTheme}>
-                {signed ? <AppStack /> : <AuthStack />}
+                {hasCompletedOnboarding ? <AppStack /> : <OnboardingStack />}
             </NavigationContainer>
             <PremiumStatusRefresher />
         </>
