@@ -10,6 +10,7 @@
 // These are the strings replaced in template files during project creation.
 //
 // {{PROJECT_NAME}}        — Display name (e.g. "Minha Empresa")
+// {{PROJECT_NAME_UPPER}}  — Uppercased display name for wordmarks
 // {{PROJECT_SLUG}}        — URL-safe name (e.g. "minha-empresa") — also used in filenames
 // {{PROJECT_DESCRIPTION}} — Short description
 // {{DOMAIN}}              — Production domain (e.g. "minhaempresa.com.br")
@@ -23,6 +24,17 @@
 // {{LIGHT_THEME_CSS}}     — Generated CSS variables for light mode
 // {{DARK_THEME_CSS}}      — Generated CSS variables for dark mode
 // {{DEFAULT_THEME}}       — Default theme: "light", "dark", or "system"
+// {{PRIMARY_COLOR}}        — Hex primary color (#xxxxxx)
+// {{PRIMARY_COLOR_LIGHT}}  — Same color, ~10% alpha (rgba)
+// {{PRIMARY_COLOR_DARK}}   — Lifted variant for dark mode
+// {{PRIMARY_COLOR_DARK_LIGHT}} — Dark-variant color at ~10% alpha
+// {{IOS_BUNDLE_ID}}        — iOS bundle identifier (com.brand.app)
+// {{ANDROID_PACKAGE}}      — Android package (br.com.brand)
+// {{MOBILE_SCHEME}}        — App URL scheme for deep links
+// {{CONTENT_SECRET}}       — HMAC secret shared between server and
+//                            mobile for signed content URLs (random
+//                            per project)
+// {{JWT_TOKEN_SECRET}}     — JWT signing secret (random per project)
 
 // ─── Theme Generation ───────────────────────────────────────────────────────
 
@@ -58,6 +70,33 @@ function hexToHsl(hex) {
 
 function hsl(h, s, l) {
     return `${h} ${s}% ${l}%`;
+}
+
+// Lift a hex color toward white by `pct` (0..1) — used to derive the
+// dark-mode primary so it stays legible against a near-black background.
+function liftHex(hex, pct) {
+    const clean = hex.replace(/^#/, '');
+    const r = parseInt(clean.substring(0, 2), 16);
+    const g = parseInt(clean.substring(2, 4), 16);
+    const b = parseInt(clean.substring(4, 6), 16);
+    const lift = (c) => Math.round(c + (255 - c) * pct);
+    const toHex = (n) => n.toString(16).padStart(2, '0');
+    return `#${toHex(lift(r))}${toHex(lift(g))}${toHex(lift(b))}`;
+}
+
+function hexToRgba(hex, alpha) {
+    const clean = hex.replace(/^#/, '');
+    const r = parseInt(clean.substring(0, 2), 16);
+    const g = parseInt(clean.substring(2, 4), 16);
+    const b = parseInt(clean.substring(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function randomSecret(bytes = 32) {
+    const a = new Uint8Array(bytes);
+    // Node 19+ exposes globalThis.crypto.getRandomValues
+    globalThis.crypto.getRandomValues(a);
+    return Array.from(a).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function generateThemeFromColor(hex) {
@@ -166,10 +205,16 @@ function themeToCSS(vars, indent = '        ') {
  */
 export function buildReplacements(details) {
     const theme = generateThemeFromColor(details.primaryColor);
+    const primaryDark = liftHex(details.primaryColor, 0.35);
 
     return {
         '{{PROJECT_NAME}}': details.name,
+        '{{PROJECT_NAME_UPPER}}': details.name.toUpperCase(),
+        '{{PROJECT_NAME_INITIAL}}': details.name.charAt(0).toUpperCase(),
         '{{PROJECT_SLUG}}': details.slug,
+        '{{PROJECT_SLUG_UPPER}}': details.slug
+            .toUpperCase()
+            .replace(/-/g, '_'),
         '{{PROJECT_DESCRIPTION}}': details.description,
         '{{DOMAIN}}': details.domain,
         '{{DB_NAME}}': details.dbName,
@@ -182,5 +227,19 @@ export function buildReplacements(details) {
         '{{LIGHT_THEME_CSS}}': themeToCSS(theme.light),
         '{{DARK_THEME_CSS}}': themeToCSS(theme.dark),
         '{{DEFAULT_THEME}}': details.defaultTheme,
+        '{{PRIMARY_COLOR}}': details.primaryColor,
+        '{{PRIMARY_COLOR_LIGHT}}': hexToRgba(details.primaryColor, 0.08),
+        '{{PRIMARY_COLOR_DARK}}': primaryDark,
+        '{{PRIMARY_COLOR_DARK_LIGHT}}': hexToRgba(primaryDark, 0.1),
+        '{{IOS_BUNDLE_ID}}': details.iosBundleId,
+        '{{ANDROID_PACKAGE}}': details.androidPackage,
+        '{{MOBILE_SCHEME}}': details.mobileScheme,
+        // Random secrets generated once per project. After scaffold,
+        // the values are saved into the manifest so subsequent
+        // `umpordez update` runs reuse them — otherwise every update
+        // would regenerate the secret and break sessions / signed
+        // URLs already issued by the running app.
+        '{{CONTENT_SECRET}}': details.contentSecret ?? randomSecret(),
+        '{{JWT_TOKEN_SECRET}}': details.jwtTokenSecret ?? randomSecret(),
     };
 }

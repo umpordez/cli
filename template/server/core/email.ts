@@ -1,11 +1,9 @@
 import nodemailer from 'nodemailer';
 import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import path from 'node:path';
 import _ from 'lodash';
 import logger from './logger.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import dirname from '#root/dirname.js';
 
 let _transporter: nodemailer.Transporter | null = null;
 
@@ -26,7 +24,7 @@ function getTransporter(): nodemailer.Transporter {
 }
 
 function loadTemplate(templateName: string, variables: Record<string, unknown>): string {
-    const emailsDir = path.resolve(__dirname, '../emails');
+    const emailsDir = path.resolve(dirname, 'emails');
 
     const stylesPath = path.join(emailsDir, '_styles.css');
     const styles = fs.existsSync(stylesPath)

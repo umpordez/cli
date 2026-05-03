@@ -12,28 +12,28 @@
             <div class="max-w-3xl mx-auto text-center">
                 <div class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-full px-4 py-2 mb-8">
                     <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-                    <span class="text-sm font-medium text-white/90">Plataforma completa para sua empresa</span>
+                    <span class="text-sm font-medium text-white/90"><%= t('hero.badge') %></span>
                 </div>
 
                 <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight mb-6">
-                    {{PROJECT_NAME}}
+                    <%= t('hero.titleEyebrow') %>
                 </h1>
 
                 <p class="text-xl text-white/70 mb-10 max-w-2xl mx-auto">
-                    {{PROJECT_DESCRIPTION}}
+                    <%= t('hero.subtitle') %>
                 </p>
 
                 <div class="flex flex-col sm:flex-row gap-4 justify-center mb-12">
                     <a href="<%= baseAdminUrl %>/signup"
                        class="inline-flex items-center justify-center gap-2 bg-white text-gray-900 px-8 py-3.5 rounded-xl hover:bg-gray-100 transition-all font-semibold text-sm shadow-lg hover:shadow-xl hover:-translate-y-0.5">
-                        Começar Agora
+                        <%= t('hero.ctaPrimary') %>
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                         </svg>
                     </a>
-                    <a href="#funcionalidades"
+                    <a href="#features"
                        class="inline-flex items-center justify-center gap-2 border border-white/30 text-white px-8 py-3.5 rounded-xl hover:bg-white/10 transition-all font-medium text-sm backdrop-blur-sm">
-                        Saiba Mais
+                        <%= t('hero.ctaSecondary') %>
                     </a>
                 </div>
 
@@ -42,19 +42,19 @@
                         <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                         </svg>
-                        <span>Seguro</span>
+                        <span><%= t('hero.trust.secure') %></span>
                     </div>
                     <div class="flex items-center gap-2">
                         <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
                         </svg>
-                        <span>100% na Nuvem</span>
+                        <span><%= t('hero.trust.cloud') %></span>
                     </div>
                     <div class="flex items-center gap-2">
                         <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                         </svg>
-                        <span>Rápido</span>
+                        <span><%= t('hero.trust.fast') %></span>
                     </div>
                 </div>
             </div>
@@ -67,142 +67,84 @@
         </div>
     </section>
 
+    <%# Feature accent classes — kept here so we don't translate %>
+    <%# Tailwind class names. Order matches features.items array. %>
+    <% const featureAccents = [
+        { bg: 'bg-blue-50',    bgHover: 'group-hover:bg-blue-100',    fg: 'text-blue-600',
+          path: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z' },
+        { bg: 'bg-emerald-50', bgHover: 'group-hover:bg-emerald-100', fg: 'text-emerald-600',
+          path: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' },
+        { bg: 'bg-violet-50',  bgHover: 'group-hover:bg-violet-100',  fg: 'text-violet-600',
+          path: 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z' },
+        { bg: 'bg-amber-50',   bgHover: 'group-hover:bg-amber-100',   fg: 'text-amber-600',
+          path: 'M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12' },
+        { bg: 'bg-rose-50',    bgHover: 'group-hover:bg-rose-100',    fg: 'text-rose-600',
+          path: 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z' },
+        { bg: 'bg-cyan-50',    bgHover: 'group-hover:bg-cyan-100',    fg: 'text-cyan-600',
+          path: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' }
+    ]; %>
+
     <!-- Features -->
-    <section id="funcionalidades" class="py-20 lg:py-28 bg-white">
+    <section id="features" class="py-20 lg:py-28 bg-white">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-16">
                 <span class="inline-block bg-gray-100 text-gray-700 text-sm font-semibold px-4 py-1.5 rounded-full mb-4">
-                    Funcionalidades
+                    <%= t('features.eyebrow') %>
                 </span>
                 <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                    Tudo que você precisa em uma plataforma
+                    <%= t('features.title') %>
                 </h2>
                 <p class="text-lg text-gray-600 max-w-2xl mx-auto">
-                    Ferramentas poderosas para gerenciar sua operação com eficiência e segurança.
+                    <%= t('features.sub') %>
                 </p>
             </div>
 
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <% (t('features.items', { returnObjects: true }) || []).forEach(function(item, i) {
+                       const a = featureAccents[i] || featureAccents[0]; %>
                 <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-lg transition-all group">
-                    <div class="w-14 h-14 bg-blue-50 group-hover:bg-blue-100 rounded-xl flex items-center justify-center mb-6 transition-colors">
-                        <svg class="w-7 h-7 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <div class="w-14 h-14 <%= a.bg %> <%= a.bgHover %> rounded-xl flex items-center justify-center mb-6 transition-colors">
+                        <svg class="w-7 h-7 <%= a.fg %>" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="<%= a.path %>"/>
                         </svg>
                     </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Multi-Tenant</h3>
+                    <h3 class="text-xl font-bold text-gray-900 mb-3"><%= item.title %></h3>
                     <p class="text-gray-600">
-                        Gerencie múltiplas contas e organizações com controle de acesso por papel e permissões granulares.
+                        <%= item.body %>
                     </p>
                 </div>
-
-                <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-lg transition-all group">
-                    <div class="w-14 h-14 bg-emerald-50 group-hover:bg-emerald-100 rounded-xl flex items-center justify-center mb-6 transition-colors">
-                        <svg class="w-7 h-7 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Seguro</h3>
-                    <p class="text-gray-600">
-                        Autenticação robusta com cookies httpOnly, uploads seguros via S3 e validação em todas as camadas.
-                    </p>
-                </div>
-
-                <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-lg transition-all group">
-                    <div class="w-14 h-14 bg-violet-50 group-hover:bg-violet-100 rounded-xl flex items-center justify-center mb-6 transition-colors">
-                        <svg class="w-7 h-7 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Moderno</h3>
-                    <p class="text-gray-600">
-                        Interface responsiva com tema claro/escuro, componentes acessíveis e experiência fluida em qualquer dispositivo.
-                    </p>
-                </div>
-
-                <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-lg transition-all group">
-                    <div class="w-14 h-14 bg-amber-50 group-hover:bg-amber-100 rounded-xl flex items-center justify-center mb-6 transition-colors">
-                        <svg class="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Upload de Arquivos</h3>
-                    <p class="text-gray-600">
-                        Envie e gerencie arquivos com armazenamento seguro na nuvem via AWS S3 e URLs assinadas.
-                    </p>
-                </div>
-
-                <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-lg transition-all group">
-                    <div class="w-14 h-14 bg-rose-50 group-hover:bg-rose-100 rounded-xl flex items-center justify-center mb-6 transition-colors">
-                        <svg class="w-7 h-7 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Emails Automáticos</h3>
-                    <p class="text-gray-600">
-                        Notificações por email com templates bonitos para boas-vindas, recuperação de senha e alertas.
-                    </p>
-                </div>
-
-                <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-lg transition-all group">
-                    <div class="w-14 h-14 bg-cyan-50 group-hover:bg-cyan-100 rounded-xl flex items-center justify-center mb-6 transition-colors">
-                        <svg class="w-7 h-7 text-cyan-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-gray-900 mb-3">Relatórios</h3>
-                    <p class="text-gray-600">
-                        Dashboards com gráficos e métricas em tempo real para acompanhar o desempenho da sua operação.
-                    </p>
-                </div>
+                <% }); %>
             </div>
         </div>
     </section>
 
     <!-- How It Works -->
-    <section id="como-funciona" class="py-20 lg:py-28 bg-gray-50">
+    <section id="how-it-works" class="py-20 lg:py-28 bg-gray-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-16">
                 <span class="inline-block bg-gray-200 text-gray-700 text-sm font-semibold px-4 py-1.5 rounded-full mb-4">
-                    Como Funciona
+                    <%= t('howItWorks.eyebrow') %>
                 </span>
                 <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                    Comece em poucos minutos
+                    <%= t('howItWorks.title') %>
                 </h2>
                 <p class="text-lg text-gray-600 max-w-2xl mx-auto">
-                    Um processo simples para você começar a usar hoje mesmo.
+                    <%= t('howItWorks.sub') %>
                 </p>
             </div>
 
             <div class="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
+                <% (t('howItWorks.steps', { returnObjects: true }) || []).forEach(function(step, i) { %>
                 <div class="text-center">
                     <div class="w-16 h-16 bg-gray-900 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
-                        1
+                        <%= i + 1 %>
                     </div>
-                    <h3 class="text-lg font-bold text-gray-900 mb-2">Crie sua conta</h3>
+                    <h3 class="text-lg font-bold text-gray-900 mb-2"><%= step.title %></h3>
                     <p class="text-gray-600 text-sm">
-                        Cadastre-se gratuitamente em menos de um minuto. Sem cartão de crédito.
+                        <%= step.body %>
                     </p>
                 </div>
-
-                <div class="text-center">
-                    <div class="w-16 h-16 bg-gray-900 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
-                        2
-                    </div>
-                    <h3 class="text-lg font-bold text-gray-900 mb-2">Configure sua organização</h3>
-                    <p class="text-gray-600 text-sm">
-                        Adicione sua equipe, defina papéis e configure as permissões de acesso.
-                    </p>
-                </div>
-
-                <div class="text-center">
-                    <div class="w-16 h-16 bg-gray-900 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
-                        3
-                    </div>
-                    <h3 class="text-lg font-bold text-gray-900 mb-2">Comece a usar</h3>
-                    <p class="text-gray-600 text-sm">
-                        Sua plataforma está pronta. Gerencie tudo de um único lugar.
-                    </p>
-                </div>
+                <% }); %>
             </div>
         </div>
     </section>
@@ -218,8 +160,8 @@
                         </svg>
                     </div>
                     <div>
-                        <p class="font-semibold text-gray-900">SSL/TLS</p>
-                        <p class="text-sm text-gray-400">Criptografado</p>
+                        <p class="font-semibold text-gray-900"><%= t('trust.ssl.title') %></p>
+                        <p class="text-sm text-gray-400"><%= t('trust.ssl.sub') %></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3 text-gray-600">
@@ -229,8 +171,8 @@
                         </svg>
                     </div>
                     <div>
-                        <p class="font-semibold text-gray-900">LGPD</p>
-                        <p class="text-sm text-gray-400">Compliant</p>
+                        <p class="font-semibold text-gray-900"><%= t('trust.lgpd.title') %></p>
+                        <p class="text-sm text-gray-400"><%= t('trust.lgpd.sub') %></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3 text-gray-600">
@@ -240,8 +182,8 @@
                         </svg>
                     </div>
                     <div>
-                        <p class="font-semibold text-gray-900">Cloud</p>
-                        <p class="text-sm text-gray-400">AWS</p>
+                        <p class="font-semibold text-gray-900"><%= t('trust.cloud.title') %></p>
+                        <p class="text-sm text-gray-400"><%= t('trust.cloud.sub') %></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3 text-gray-600">
@@ -251,8 +193,8 @@
                         </svg>
                     </div>
                     <div>
-                        <p class="font-semibold text-gray-900">Backup</p>
-                        <p class="text-sm text-gray-400">Diário</p>
+                        <p class="font-semibold text-gray-900"><%= t('trust.backup.title') %></p>
+                        <p class="text-sm text-gray-400"><%= t('trust.backup.sub') %></p>
                     </div>
                 </div>
             </div>
@@ -260,7 +202,7 @@
     </section>
 
     <!-- CTA -->
-    <section id="contato" class="py-20 lg:py-28 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white relative overflow-hidden">
+    <section id="contact" class="py-20 lg:py-28 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white relative overflow-hidden">
         <div class="absolute inset-0 opacity-10">
             <div class="absolute top-0 right-0 w-96 h-96 bg-blue-500 rounded-full filter blur-3xl translate-x-1/2 -translate-y-1/2"></div>
             <div class="absolute bottom-0 left-0 w-96 h-96 bg-violet-500 rounded-full filter blur-3xl -translate-x-1/2 translate-y-1/2"></div>
@@ -268,22 +210,22 @@
 
         <div class="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             <h2 class="text-3xl sm:text-4xl lg:text-5xl font-bold mb-6">
-                Pronto para começar?
+                <%= t('cta.title') %>
             </h2>
             <p class="text-xl text-white/70 mb-10 max-w-2xl mx-auto">
-                Crie sua conta gratuitamente e descubra como o {{PROJECT_NAME}} pode transformar sua operação.
+                <%= t('cta.body') %>
             </p>
             <div class="flex flex-col sm:flex-row gap-4 justify-center">
                 <a href="<%= baseAdminUrl %>/signup"
                    class="inline-flex items-center justify-center gap-2 bg-white text-gray-900 px-8 py-3.5 rounded-xl hover:bg-gray-100 transition-all font-semibold text-sm shadow-lg hover:shadow-xl hover:-translate-y-0.5">
-                    Criar Conta Grátis
+                    <%= t('cta.primary') %>
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                     </svg>
                 </a>
                 <a href="mailto:contato@{{DOMAIN}}"
                    class="inline-flex items-center justify-center gap-2 border border-white/30 text-white px-8 py-3.5 rounded-xl hover:bg-white/10 transition-all font-medium text-sm backdrop-blur-sm">
-                    Falar com a Equipe
+                    <%= t('cta.secondary') %>
                 </a>
             </div>
         </div>

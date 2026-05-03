@@ -69,12 +69,12 @@ async function handleAddMember(req: Request, res: Response): Promise<void> {
 
 async function handleUpdateMemberRole(req: Request, res: Response): Promise<void> {
     const { role } = updateMemberRoleSchema.parse(req.body);
-    await req.context.account.updateMemberRole(req.accountId!, req.params.userId, role);
+    await req.context.account.updateMemberRole(req.accountId!, (req.params.userId as string), role);
     res.json({ ok: true });
 }
 
 async function handleRemoveMember(req: Request, res: Response): Promise<void> {
-    await req.context.account.removeMember(req.accountId!, req.params.userId);
+    await req.context.account.removeMember(req.accountId!, (req.params.userId as string));
     res.json({ ok: true });
 }
 
