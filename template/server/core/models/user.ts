@@ -100,7 +100,17 @@ class UserModel extends BaseModel {
 
     async findById(id: string) {
         const user = await this.knex('users')
-            .select('id', 'name', 'email', 'role', 'avatar_key', 'utc_created_on')
+            .select(
+                'id',
+                'name',
+                'email',
+                'role',
+                'avatar_key',
+                'is_premium',
+                'premium_until',
+                'premium_provider',
+                'utc_created_on'
+            )
             .where({ id })
             .first();
 
@@ -109,6 +119,54 @@ class UserModel extends BaseModel {
         }
 
         return user;
+    }
+
+    /**
+     * Set the premium state for a user. Called from the IAP route
+     * after server-side receipt validation succeeds (or from
+     * /api/iap/simulate during dev). Returns the updated row.
+     */
+    async setPremium(
+        userId: string,
+        args: {
+            active: boolean;
+            until: Date | null;
+            provider: 'apple' | 'google' | null;
+            externalId: string | null;
+        }
+    ) {
+        await this.findById(userId);
+        await this.knex('users')
+            .where({ id: userId })
+            .update({
+                is_premium: args.active,
+                premium_until: args.until,
+                premium_provider: args.provider,
+                premium_external_id: args.externalId
+            });
+        logger.info(
+            `{user} premium-${args.active ? 'on' : 'off'} `
+            + `user_id=${userId} provider=${args.provider ?? 'none'}`
+        );
+        return this.findById(userId);
+    }
+
+    /**
+     * Read just the premium fields. Used by /api/iap/status which
+     * is hit on every foreground transition by the mobile app.
+     */
+    async getPremiumStatus(userId: string): Promise<{
+        is_premium: boolean;
+        premium_until: string | null;
+    }> {
+        const row = await this.knex('users')
+            .select('is_premium', 'premium_until')
+            .where({ id: userId })
+            .first();
+        return {
+            is_premium: !!row?.is_premium,
+            premium_until: row?.premium_until ?? null
+        };
     }
 
     async updateAvatar(userId: string, avatarKey: string | null) {

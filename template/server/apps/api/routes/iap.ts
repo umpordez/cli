@@ -14,36 +14,6 @@ import logger from '#core/logger.js';
 
 const router = express.Router();
 
-interface PremiumRow {
-    is_premium: boolean;
-    premium_until: string | null;
-    premium_provider: string | null;
-}
-
-async function setPremium(
-    req: Request,
-    args: {
-        active: boolean;
-        until: Date | null;
-        provider: 'apple' | 'google' | null;
-        externalId: string | null;
-    }
-): Promise<PremiumRow> {
-    const knex = req.context.knex;
-    await knex('users')
-        .where({ id: req.user!.id })
-        .update({
-            is_premium: args.active,
-            premium_until: args.until,
-            premium_provider: args.provider,
-            premium_external_id: args.externalId
-        });
-    return knex('users')
-        .select('is_premium', 'premium_until', 'premium_provider')
-        .where({ id: req.user!.id })
-        .first() as Promise<PremiumRow>;
-}
-
 const validateSchema = z.discriminatedUnion('platform', [
     z.object({
         platform: z.literal('ios'),
@@ -92,19 +62,17 @@ async function handleValidate(
         throw new ValidationError('Compra inativa ou expirada');
     }
 
-    const updated = await setPremium(req, {
+    const updated = await req.context.user.setPremium(req.user!.id, {
         active: true,
         until: verified.until,
         provider: body.platform === 'ios' ? 'apple' : 'google',
         externalId: verified.externalId
     });
 
-    const user = await req.context.user.findById(req.user!.id);
-
     res.json({
         ok: true,
         is_premium: updated.is_premium,
-        user
+        user: updated
     });
 }
 
@@ -112,20 +80,17 @@ async function handleStatus(
     req: Request,
     res: Response
 ): Promise<void> {
-    const row = await req.context.knex('users')
-        .select('is_premium', 'premium_until')
-        .where({ id: req.user!.id })
-        .first() as PremiumRow;
+    const row = await req.context.user.getPremiumStatus(req.user!.id);
 
     // If premium_until is set and elapsed, lazily expire here. Cheaper
-    // than a cron and the only place that matters is when a client
+    // than a cron — the only place expiry matters is when a client
     // actually asks for status.
     if (
-        row?.is_premium
+        row.is_premium
         && row.premium_until
         && new Date(row.premium_until) < new Date()
     ) {
-        await setPremium(req, {
+        await req.context.user.setPremium(req.user!.id, {
             active: false,
             until: null,
             provider: null,
@@ -137,8 +102,8 @@ async function handleStatus(
 
     res.json({
         ok: true,
-        is_premium: !!row?.is_premium,
-        premium_until: row?.premium_until ?? null
+        is_premium: row.is_premium,
+        premium_until: row.premium_until
     });
 }
 
@@ -159,13 +124,12 @@ async function handleSimulate(
         throw new ForbiddenError('Simulação não disponível em produção');
     }
     const { active } = simulateSchema.parse(req.body);
-    await setPremium(req, {
+    const user = await req.context.user.setPremium(req.user!.id, {
         active,
         until: null,
         provider: null,
         externalId: null
     });
-    const user = await req.context.user.findById(req.user!.id);
     res.json({ ok: true, is_premium: active, user });
 }
 

@@ -1,74 +1,62 @@
-# Native modules cookbook
+# Native modules
 
-This directory holds **custom native code** — Swift/Objective-C for iOS,
-Kotlin/Java for Android — plus the bridges that expose it to the JS layer.
+Custom-native code that ships with this template — copied into the
+right places after `expo prebuild` by `scripts/install-native.sh`.
 
-## Why custom native?
+## What ships here
 
-Expo's prebuilt modules cover most cases (`expo-notifications`,
-`expo-audio`, `expo-sqlite`, etc.). Drop to custom native when you hit one of:
+| Module | iOS | Android | Notes |
+|---|---|---|---|
+| `AppNotifications` | `ios/AppNotificationsModule.{swift,m}` | `android/AppNotificationsModule.kt` + `AppNotificationsPackage.kt` + `AppNotificationReceiver.kt` | Local notifications with cold-start tap dispatch. Phase 5. |
 
-1. **Lifecycle gaps in JS** — e.g. you need to react to a notification tap
-   that arrived *before* JavaScript was ready (cold start). The Expo APIs
-   surface this only after JS boots, which can be too late if your UX
-   depends on consuming the tap immediately.
-2. **Platform features without a binding yet** — Live Activity widgets,
-   custom audio sessions with backgrounding, watch app integrations,
-   App Intents, glance widgets.
-3. **Reliability of background work** — iOS audio session management,
-   foreground services on Android.
+## Install flow
 
-If none of these apply, **stay on the prebuilt modules**. Custom native
-adds friction (eject from Expo Go, run on EAS Build / local prebuild).
+```bash
+# 1. Generate the native dirs (only needed if you don't have them yet)
+./scripts/prebuild.sh
 
-## What lives here (filled in during Phase 7)
-
-```
-native/
-├── ios/
-│   ├── HelloModule.swift             # canonical RCT_EXTERN module
-│   ├── HelloModule.m                 # Objective-C bridge
-│   ├── live-activity/                # WidgetKit Live Activity scaffold
-│   └── notes.md                      # iOS gotchas (Linking, AppDelegate)
-├── android/
-│   ├── HelloModule.kt                # ReactContextBaseJavaModule
-│   ├── HelloPackage.kt               # ReactPackage registration
-│   └── notes.md                      # Android gotchas (DeviceEventEmitter)
-└── cookbook/
-    ├── notifications.md              # custom notif tap-dispatch pattern
-    ├── audio-loop.md                 # background audio loop module
-    └── widget-toggle.md              # control widget from JS
+# 2. Copy our custom modules into the right places + patch
+#    AppDelegate.swift / MainActivity.kt / MainApplication.kt
+./scripts/install-native.sh
 ```
 
-## Phase 7 roadmap
+The install script:
+- copies `native/ios/*.{swift,m}` to `ios/<slug>/`
+- copies `native/android/*.kt` to
+  `android/app/src/main/java/<package-path>/`
+- substitutes `<ANDROID_PACKAGE>` in the Kotlin sources for the
+  project's actual package
+- prints **manual steps** that need a human eye:
+  - register `UNUserNotificationCenterDelegate` in `AppDelegate.swift`
+  - intercept `from_notification` extras in `MainActivity.kt`
+  - add `AppNotificationsPackage()` to `MainApplication.getPackages()`
+  - add the `<receiver>` declaration to `AndroidManifest.xml`
 
-The mobile barebones (Phase 1) ships *only* this README. Subsequent
-phases drop in modules as they're integrated:
+The patches are **not** auto-applied because the surrounding files
+get edited frequently by Expo and other plugins; clobbering them
+would lose work. The manual-step output gives you the exact diff.
 
-- **Phase 5** (push notifications) seeds `notifications.md` with the
-  battle-tested tap-dispatch pattern: iOS `Linking` from AppDelegate,
-  Android `DeviceEventEmitter` from `MainActivity.onCreate` /
-  `onNewIntent`, cold-start `consumePendingNotification()` polling.
-- **Phase 7** (cookbook proper) ships the canonical Hello modules,
-  Live Activity scaffold, and the rest.
+## Why custom-native instead of expo-notifications?
 
-Until then, see the parent project (tranqs) for working examples:
-`~/dev/tranqs/app/mobile/tranqs/{ios,android}` is the reference
-implementation that informed every pattern in this template.
+The bottom line: cold-start tap dispatch + per-button action intents.
 
-## Important: `expo prebuild` is destructive
+- `expo-notifications` surfaces a tap only after the JS bridge boots,
+  which can be too late if your UX wants to react instantly to a
+  cold-start tap.
+- Our native module writes the tap into UserDefaults /
+  SharedPreferences from the platform's *first* callback. JS calls
+  `consumePendingNotification()` whenever it's ready and gets the tap.
+- Action buttons get full per-button intents (so a "quick reply"
+  button can flip state without launching the app at all).
 
-Once you generate `ios/` and `android/` directories, you own them.
-`expo prebuild --clean` will overwrite changes you've made. The pattern
-this template uses (and that tranqs uses):
+If you don't need either feature, swap to `expo-notifications` and
+delete this whole directory + the install-script lines that touch it.
 
-1. **Use Expo config plugins** for anything that *can* be expressed via
-   plugins (entitlements, Info.plist keys, AndroidManifest permissions).
-   Plugins are reproducible — `prebuild --clean` preserves them.
-2. **For things that can't be expressed in plugins** (custom Swift code,
-   Live Activity targets), commit the native dirs and skip
-   `--clean`. Run plain `expo prebuild` to refresh only the parts that
-   plugins manage.
+## Phase 7
 
-Phase 7 ships both: a sample config plugin (`plugins/with-feature.js`)
-and a sample committed native module.
+The cookbook (Phase 7) layers on:
+- canonical iOS Swift hello module (RCT_EXTERN_MODULE pattern)
+- canonical Android Kotlin hello module (ReactPackage + ReactModule)
+- iOS WidgetKit Live Activity scaffold
+- gotchas notes (Linking trick on iOS, NativeEventEmitter pitfalls,
+  CFBundleVersion matching, etc.)

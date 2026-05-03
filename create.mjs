@@ -555,7 +555,8 @@ export async function createProject() {
             `mobile/${details.slug}/scripts/prebuild.sh`,
             `mobile/${details.slug}/scripts/run-ios.sh`,
             `mobile/${details.slug}/scripts/release-android.sh`,
-            `mobile/${details.slug}/scripts/generate-icons.sh`
+            `mobile/${details.slug}/scripts/generate-icons.sh`,
+            `mobile/${details.slug}/scripts/install-native.sh`
         );
     }
 
