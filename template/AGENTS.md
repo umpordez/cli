@@ -276,7 +276,86 @@ const ok = await confirm({
 if (!ok) return;
 ```
 
-## Multi-Tenancy
+## Non-Negotiables
+
+### Code Style
+- 4-space indent, semicolons, max 80 cols, LF, always braces
+- TypeScript strict (no `any`, use `unknown`)
+- Code in English; user-facing strings in Portuguese (pt-BR)
+- Path aliases: `#core/*`, `#shared/*`, `#api/*` (server), `@/*` (admin UI / mobile)
+- No relative paths beyond single `../`
+
+### Server
+- Routes go through models (never `req.context.knex()` in routes)
+- `buildHandler()` wraps every async handler; Zod validates input
+- Raw SQL in migrations (`knex.schema.raw()`)
+- Models extend `BaseModel` — get `this.knex`, `this.context`, `this.db`
+- Errors: `ValidationError` (400), `NotFoundError` (404), `ConflictError` (409), `ForbiddenError` (403)
+- Pagination: `{ rows, total, page, limit, totalPages }`
+- Every table: `id UUID`, `utc_created_on`, `utc_updated_on`; multi-tenant tables also `account_id`
+
+### Admin UI
+- `fetchApi()` for every API call (handles cookies, JSON, FormData)
+- React Query for all server state; `keepPreviousData` on paginated queries
+- Query keys centralized in `lib/query-keys.ts`
+- shadcn/ui primitives under `components/ui/` (compose, don't fork)
+- `useConfirm()` instead of `window.confirm()`, `toast` from sonner
+
+### Site
+- Every string through `t()` — no bare text in templates
+- URL strategy: `/` → pt-BR, `/en/...` → English (middleware strips prefix)
+- Hreflang alternates + canonical + sitemap.xml on every page
+
+### Mobile
+- **Free-first**: never gate behind sign-in; anonymous usage is the default
+- **Anonymous-first**: synthetic UUID device-account on first boot, never gate behind login
+- **Services own data access** — pages never call `getDb()` directly
+- **User-scoped writes check `demandSigned()`** — reads always work, writes no-op when gate closed
+- Every string through `t()` — no bare text in JSX
+- NitroModules crash in Expo Go — lazy-load with `try/require`
+- Never `expo prebuild --clean` (wipes native code; use `scripts/prebuild.sh`)
+
+### i18n Coverage
+| Layer | pt-BR | en | Additional |
+|-------|-------|----|------------|
+| Server | ✓ | ✓ | Extensible via i18next |
+| Admin UI | ✓ | ✗ | pt-BR only (Brazil market) |
+| Site | ✓ | ✓ | URL-prefixed (/ vs /en/) |
+| Mobile | ✓ | ✓ | Extensible per project |
+
+## Key Patterns (TL;DR)
+
+### Adding a domain entity
+1. `migrations/YYYYMMDDHHMMSS_create-thing.ts` — raw SQL
+2. `core/models/thing.ts` — extends `BaseModel`
+3. Register on `Context` in `core/context.ts`
+4. `apps/api/routes/thing.ts` — `buildHandler()` + Zod
+5. Admin UI: page + `hooks/queries/use-thing.ts`
+6. Mobile (optional): `src/services/thing/`
+
+### Context DI
+```typescript
+const users = await req.context.user.list({ page: 1 });
+this.user = new UserModel(this);  // in context.ts
+```
+
+### Route handler
+```typescript
+router.post('/things', buildHandler(async (req, res) => {
+    const data = z.object({ name: z.string().min(1) }).parse(req.body);
+    const result = await req.context.thing.create(req.accountId!, data);
+    res.json({ ok: true, result });
+}));
+```
+
+### Transaction
+```typescript
+await req.context.knexTransaction(async () => {
+    const user = await req.context.user.create(data);
+    await req.context.account.addMember(accountId, { ... });
+});
+```
+
 
 ```
 users (global identity) → user_in_accounts (many-to-many + role) → accounts (tenant) → [domain entities]

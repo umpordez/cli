@@ -63,10 +63,17 @@ hasCompletedOnboarding
   render an "auth required" screen at the entry point. Wrap
   premium features in `<PremiumGate onUpgrade={openAuth} />`.
 
-- **Routes go through models** — same rule as server. Mobile
+- **Anonymous-first.** `AuthContext` fabricates a synthetic device-
+  account on first boot (`services/auth/anonymous.ts` returns a
+  UUID v4 stored in AsyncStorage). `signed: true` always;
+  `isAnonymous: true` for the default state. Never gate app entry
+  behind sign-in. The opt-in AuthStack lives in Profile's footer
+  link only.
+
+- **Services own data access** — same rule as server. Mobile
   doesn't have models; the equivalent is: **services own data
-  access**. Pages call `getContentByType('post')`, not
-  `getDb().getAllAsync(...)`. New SQLite reads/writes go in the
+  access**. Pages call `services/crops`, `services/events`, … —
+  never `getDb()` directly. New SQLite reads/writes go in the
   matching `services/<thing>/` folder.
 
 - **User-scoped writes check `demandSigned()`** at the top of the
@@ -150,7 +157,7 @@ Client → /api/auth/google/app
 ```
 
 `signOut()` clears auth + onboarding state so the next user starts
-from Welcome (matches tranqs's pattern; onboarding is per-account).
+from Welcome (onboarding is per-account).
 
 ## Premium
 

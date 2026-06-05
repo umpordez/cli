@@ -14,7 +14,7 @@ class FetchApi {
     async doRequest(
         url: string,
         body: unknown,
-        method: 'GET' | 'POST' | 'DELETE',
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
         headers: Record<string, string> = {}
     ): Promise<any> {
         const isFormData = body instanceof FormData;
@@ -25,17 +25,29 @@ class FetchApi {
         }
 
         let parsedBody = body;
-
         if (parsedBody && typeof parsedBody === 'string') {
-            parsedBody = JSON.parse(parsedBody);
+            try {
+                parsedBody = JSON.parse(parsedBody);
+            } catch {
+                // Keep original string if parse fails
+            }
         }
 
         let requestUrl = `${API_BASE_URL}/api/${url}`;
         let requestBody: string | FormData | null = null;
 
-        if (method === 'GET' && parsedBody) {
-            requestUrl = `${requestUrl}?${new URLSearchParams(parsedBody as Record<string, string>)}`;
-        } else if (parsedBody) {
+        if (method === 'GET' && parsedBody && typeof parsedBody === 'object') {
+            const params = new URLSearchParams();
+            for (const [key, val] of Object.entries(parsedBody as Record<string, unknown>)) {
+                if (val !== undefined && val !== null) {
+                    params.append(key, String(val));
+                }
+            }
+            const qs = params.toString();
+            if (qs) {
+                requestUrl = `${requestUrl}?${qs}`;
+            }
+        } else if (method !== 'GET' && parsedBody) {
             requestBody = isFormData
                 ? (parsedBody as FormData)
                 : JSON.stringify(parsedBody);
@@ -92,7 +104,7 @@ class FetchApi {
 export default function fetchApi(
     url: string,
     body?: unknown,
-    method: 'GET' | 'POST' | 'DELETE' = 'GET',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET',
     headers?: Record<string, string>,
     abortController?: AbortController
 ): Promise<any> {

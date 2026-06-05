@@ -70,8 +70,8 @@ Path alias: `@/*` → `./src/*`. Use it everywhere.
 
 Admin UI ships pt-BR strings inline today (the admin is for the
 operator, not the customer). If you need EN admin support later,
-mirror the mobile app's pattern: `src/i18n/{index,locales/*}` with
-`react-i18next` + `i18next`. The mobile app is the reference.
+mirror the pattern: `src/i18n/{index,locales/*}` with
+`react-i18next` + `i18next`.
 
 ## Charts
 
