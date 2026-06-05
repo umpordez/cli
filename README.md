@@ -198,6 +198,20 @@ umpordez --version                check version
 | Uploads    | AWS S3 with signed URLs |
 | Email      | Nodemailer + HTML templates |
 
+## What changed in 1.2
+
+- **Non-Negotiables** section in AGENTS.md — codifies rules per layer
+  (server, admin UI, site, mobile) so teams don't have to rediscover
+  them.
+- **Key Patterns (TL;DR)** — quick reference for adding entities,
+  context DI, route handlers, and transactions.
+- **i18n Coverage** table — shows which layers speak which
+  languages at a glance.
+- **Anonymous-first mobile** — synthetic device-account on first
+  boot, never gate behind sign-in.
+- **fetch-api** now supports PUT and PATCH methods plus safer
+  URL parameter filtering (skips null/undefined values).
+
 ## What changed in 1.1
 
 The big one. v1.0.x was server + web only. v1.1 adds:
