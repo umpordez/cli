@@ -48,6 +48,13 @@ export default function AnimatedSplash({ onDone }: Props) {
     const exitSc = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
+        // Safety timeout: if the animation callback never fires
+        // (which can happen in Release builds with Hermes/new arch),
+        // force `onDone` after 4s so the app never hangs forever.
+        const fallback = setTimeout(() => {
+            onDone?.();
+        }, 4000);
+
         Animated.sequence([
             // Phase 1: entrance
             Animated.parallel([
@@ -126,10 +133,13 @@ export default function AnimatedSplash({ onDone }: Props) {
                 })
             ])
         ]).start(() => {
+            clearTimeout(fallback);
             if (onDone) {
                 onDone();
             }
         });
+
+        return () => clearTimeout(fallback);
     }, []);
 
     return (

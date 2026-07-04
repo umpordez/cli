@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Toast from 'react-native-toast-message';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -28,6 +29,13 @@ export default function App() {
         // `splashDone` flips, and screens read from SQLite which
         // serves cached data while the network sync runs.
         SplashScreen.hideAsync().catch(() => { /* best-effort */ });
+
+        // Force-hide the splash after 5s no matter what, so a stuck
+        // animation never keeps the user out of the app. In Release
+        // there's no red box — without this timeout a render-time
+        // crash is invisible.
+        const fallback = setTimeout(() => setSplashDone(true), 5000);
+
         (async () => {
             try {
                 await initDb();
@@ -55,21 +63,26 @@ export default function App() {
                 });
             }
         });
-        return () => sub.remove();
+        return () => {
+            sub.remove();
+            clearTimeout(fallback);
+        };
     }, []);
 
     return (
-        <SafeAreaProvider>
-            <ThemeProvider>
-                <AuthProvider>
-                    <Routes />
-                    <Toast config={toastConfig} />
-                </AuthProvider>
-            </ThemeProvider>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+            <SafeAreaProvider>
+                <ThemeProvider>
+                    <AuthProvider>
+                        <Routes />
+                        <Toast config={toastConfig} />
+                    </AuthProvider>
+                </ThemeProvider>
 
-            {!splashDone && (
-                <AnimatedSplash onDone={() => setSplashDone(true)} />
-            )}
-        </SafeAreaProvider>
+                {!splashDone && (
+                    <AnimatedSplash onDone={() => setSplashDone(true)} />
+                )}
+            </SafeAreaProvider>
+        </GestureHandlerRootView>
     );
 }
