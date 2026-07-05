@@ -15,13 +15,16 @@ import AnimatedSplash from './src/components/AnimatedSplash';
 import { toastConfig } from './src/components/ToastConfig';
 import { initDb } from './src/services/db';
 import { syncAllContent } from './src/services/content';
+import { SPLASH_ANIMATED } from './src/config';
 
 // Hide the native splash screen so our AnimatedSplash takes over the
 // transition. Best-effort — if the call fails (rare), we just continue.
 SplashScreen.preventAutoHideAsync().catch(() => { /* best-effort */ });
 
 export default function App() {
-    const [splashDone, setSplashDone] = useState<boolean>(false);
+    // Instant show-up (SPLASH_ANIMATED = false) starts already "done" so
+    // no overlay ever mounts — the app appears the moment fonts load.
+    const [splashDone, setSplashDone] = useState<boolean>(!SPLASH_ANIMATED);
 
     useEffect(() => {
         // Init runs in the background. App rendering doesn't wait on
@@ -79,7 +82,7 @@ export default function App() {
                     </AuthProvider>
                 </ThemeProvider>
 
-                {!splashDone && (
+                {SPLASH_ANIMATED && !splashDone && (
                     <AnimatedSplash onDone={() => setSplashDone(true)} />
                 )}
             </SafeAreaProvider>

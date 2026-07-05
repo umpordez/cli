@@ -41,13 +41,15 @@ function showHelp() {
     console.log(`  umpordez --version               ${dim('Show version')}`);
     console.log('');
     console.log(green.bold('What you get:'));
+    console.log(`  ${green('>')} Presets: everything / web-only / mobile+site / mobile+server / just-mobile`);
     console.log(`  ${green('>')} Multi-tenant auth (cookie-based JWT)`);
     console.log(`  ${green('>')} Admin API + Site API (Express)`);
     console.log(`  ${green('>')} React admin panel (Vite + shadcn/ui)`);
     console.log(`  ${green('>')} PostgreSQL + Knex.js migrations`);
     console.log(`  ${green('>')} S3 file uploads with signed URLs`);
-    console.log(`  ${green('>')} EJS-based public site`);
-    console.log(`  ${green('>')} Console task runner`);
+    console.log(`  ${green('>')} Public site — SaaS or app-store landing (EJS + i18n + SEO)`);
+    console.log(`  ${green('>')} Mobile app (Expo + TS) — instant or animated splash`);
+    console.log(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`);
     console.log(`  ${green('>')} Role-based access (admin/owner/manager/user)`);
     console.log(`  ${green('>')} Production build system with versioning`);
     console.log('');

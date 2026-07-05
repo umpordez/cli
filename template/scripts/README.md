@@ -16,7 +16,23 @@ you find every command in one place.
 | `generate-icons.sh` | (Re)generate the icon/splash asset set. From-scratch (uses primary color + first letter) or from a source PNG. |
 | `extract-play-key.js` | Pull `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` out of `server/.env` and write it to `mobile/<slug>/google-play-key.json` for `eas submit`. Called automatically by `release-android.sh`. |
 
+## Store screenshots
+
+| Script | What it does |
+|---|---|
+| `gen-mockups.mjs` | Render headless store-screen mockups (branded, no simulator) → `mobile/<slug>/screenshots/raw[/-tablet]`. Starting point — edit `SCREENS` + `LABELS` to match your app. |
+| `screenshots-capture.sh` | Drive the Maestro flow on a booted sim/emulator for both locales → raw PNGs. `phone` or `tablet`. Tune labels to your nav. |
+| `screenshots.flow.yaml` | The Maestro flow (reset → onboarding → language → walk tabs → capture). |
+| `frame-shots.mjs` | Frame raw PNGs into branded, captioned, store-ready sizes (iPhone/Android/iPad/tablet). `--selftest`, `--preset=`, `--locale=`. |
+| `appstore-resize.sh` | Re-encode iPhone PNG screenshots to the exact App Store Connect JPEG sizes (6.5/6.7/6.9in), stripping alpha. |
+
+See [`../mobile/<slug>/docs/screenshots.md`](../mobile) for the full
+capture → frame → upload workflow, and `docs/store-listing.md` /
+`store-copy.md` / `releases.md` for the listing + release copy.
+
 ## Server / web stack
+
+These live at the project root (one level up from this dir):
 
 These live at the project root (one level up from this dir):
 
@@ -24,7 +40,8 @@ These live at the project root (one level up from this dir):
 |---|---|
 | `install.sh` | Install npm deps for every sub-project. Pass `--native` to also run `expo prebuild`, `pod install`, and `install-native.sh` for mobile. |
 | `seed.sh` | Create the database, run migrations, seed admin user. |
-| `dev.sh` | Start every service that exists (server, admin UI, site UI). Pass `--mobile` to also start Expo Metro. |
+| `dev.sh` | Start every service that exists (server, admin UI, site UI). Mobile Metro starts by default; pass `--no-mobile` to skip it. |
+| `misc/build-local.sh` | Production build of server + admin SPA + site into `../builds/` with a build number. `--push` to commit + push the builds repo. |
 
 ## Conventions
 

@@ -35,6 +35,38 @@
 //                            mobile for signed content URLs (random
 //                            per project)
 // {{JWT_TOKEN_SECRET}}     — JWT signing secret (random per project)
+// {{SPLASH_ANIMATED}}      — "true"/"false" — whether the mobile app
+//                            plays the AnimatedSplash on boot or shows
+//                            up instantly (native splash hides on font
+//                            load). Consumed by mobile src/config.ts.
+
+// ─── Site landing variants ────────────────────────────────────────────────────
+// The public site ships two landing flavors. The SaaS landing (CTAs →
+// admin signup) is the canonical set under ui/site/. The app-marketing
+// landing (App Store / Play buttons, pricing, download) lives under
+// ui/site/_variants/app/ and is swapped over the canonical files for
+// presets flagged `appLanding` (see create.mjs / update.mjs). Both tools
+// import these so create-time scaffolding and `umpordez update` stay in
+// lockstep — otherwise update would clobber an app project's landing with
+// the SaaS one.
+
+export const SITE_VARIANT_DIR = 'ui/site/_variants';
+
+// [variantPath, canonicalPath] — relative to the project root.
+export const APP_LANDING_SWAPS = [
+    ['ui/site/_variants/app/home.ejs',
+        'ui/site/views/pages/home.ejs'],
+    ['ui/site/_variants/app/header.ejs',
+        'ui/site/views/partials/header.ejs'],
+    ['ui/site/_variants/app/footer.ejs',
+        'ui/site/views/partials/footer.ejs'],
+    ['ui/site/_variants/app/not-found.ejs',
+        'ui/site/views/pages/not-found.ejs'],
+    ['ui/site/_variants/app/pt-BR.ts',
+        'ui/site/i18n/locales/pt-BR.ts'],
+    ['ui/site/_variants/app/en.ts',
+        'ui/site/i18n/locales/en.ts'],
+];
 
 // ─── Theme Generation ───────────────────────────────────────────────────────
 
@@ -241,5 +273,7 @@ export function buildReplacements(details) {
         // URLs already issued by the running app.
         '{{CONTENT_SECRET}}': details.contentSecret ?? randomSecret(),
         '{{JWT_TOKEN_SECRET}}': details.jwtTokenSecret ?? randomSecret(),
+        '{{SPLASH_ANIMATED}}':
+            details.splashStyle === 'animated' ? 'true' : 'false',
     };
 }

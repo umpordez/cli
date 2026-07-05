@@ -32,7 +32,10 @@ import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import chalk from 'chalk';
-import { buildReplacements } from './template-variables.mjs';
+import {
+    buildReplacements,
+    APP_LANDING_SWAPS
+} from './template-variables.mjs';
 import { generateIcons, ICON_TARGETS } from './icons.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -46,10 +49,16 @@ const PRESET_INCLUDES = {
     everything: ['server', 'ui/admin', 'ui/site', 'mobile', 'misc',
                  'scripts', 'doc'],
     'web-only': ['server', 'ui/admin', 'ui/site', 'misc', 'doc'],
+    'mobile-and-site': ['mobile', 'ui/site', 'scripts', 'doc'],
     'mobile-and-server': ['server', 'mobile', 'misc', 'scripts',
                           'doc'],
     'just-mobile': ['mobile', 'scripts', 'doc']
 };
+
+// Presets that use the app-marketing landing instead of the SaaS one.
+// Mirror of create.mjs's `appLanding` preset flag — kept in sync
+// manually (see PRESET_INCLUDES note above).
+const APP_LANDING_PRESETS = new Set(['mobile-and-site']);
 
 const green = chalk.hex('#02e027');
 const cyan = chalk.hex('#00fff9');
@@ -195,6 +204,26 @@ async function loadTemplate(details, preset) {
             );
         }
         out.set(rel, content);
+    }
+
+    // Landing-page variant resolution — mirror create.mjs's copyTemplate
+    // swap. For app-landing presets the canonical landing files are
+    // sourced from ui/site/_variants/app/ so `umpordez update` compares
+    // against the SAME flavor the project was scaffolded with (otherwise
+    // it would try to push the SaaS landing over an app project). The
+    // _variants/ staging files never ship, so drop them from the map for
+    // every preset.
+    if (APP_LANDING_PRESETS.has(preset)) {
+        for (const [variant, canonical] of APP_LANDING_SWAPS) {
+            if (out.has(variant)) {
+                out.set(canonical, out.get(variant));
+            }
+        }
+    }
+    for (const key of [...out.keys()]) {
+        if (key.startsWith('ui/site/_variants/')) {
+            out.delete(key);
+        }
     }
 
     return out;

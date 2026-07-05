@@ -41,6 +41,12 @@ const APP_VERSION = '0.1.0';
 const GOOGLE_CLIENT_ID = 'TODO_GOOGLE_WEB_CLIENT_ID';
 const GOOGLE_IOS_CLIENT_ID = 'TODO_GOOGLE_IOS_CLIENT_ID';
 
+// Splash behavior. `false` (instant show-up) hides the native splash the
+// moment fonts load — the app feels immediate, no decorative delay.
+// `true` plays the AnimatedSplash (glow + logo + pulse) before the app
+// appears. Set at scaffold time via `umpordez create`.
+export const SPLASH_ANIMATED = {{SPLASH_ANIMATED}};
+
 if (__DEV__) {
     console.log(
         `[config] API: ${baseApiUrl} | prod=${isProdBuild} `

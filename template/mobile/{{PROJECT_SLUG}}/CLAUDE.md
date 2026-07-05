@@ -6,7 +6,7 @@ auth, 5-tab navigator, offline SQLite, custom-native modules.
 ```
 src/
 ├── App.tsx, index.ts
-├── config.ts                  API base URL + provider client IDs
+├── config.ts                  API base URL + client IDs + SPLASH_ANIMATED
 ├── theme/colors.ts            Palette generated from primary color
 ├── i18n/                      pt-BR default + en (react-i18next)
 ├── contexts/
@@ -94,6 +94,15 @@ hasCompletedOnboarding
 - **`expo prebuild --clean` will silently delete native code.**
   Use `./scripts/prebuild.sh` (refuses --clean). To genuinely
   reset, move customizations into `plugins/` first.
+
+## Splash
+
+`config.ts` exports `SPLASH_ANIMATED` (set at scaffold time). When
+`false` (instant show-up, the default) the native splash hides the
+moment fonts load and the app appears immediately — `AnimatedSplash`
+never mounts. When `true`, `App.tsx` overlays `AnimatedSplash`
+(glow + logo + pulse ring, ~2s) until it finishes. The component ships
+either way; flip the flag to switch behavior.
 
 ## Adding a screen
 

@@ -4,7 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildReplacements } from './template-variables.mjs';
+import {
+    buildReplacements,
+    APP_LANDING_SWAPS,
+    SITE_VARIANT_DIR
+} from './template-variables.mjs';
 import { generateIcons } from './icons.mjs';
 import { writeInitialManifest } from './update.mjs';
 
@@ -45,6 +49,17 @@ const PRESETS = {
         wantsAdminUi: true,
         wantsSite: true,
     },
+    'mobile-and-site': {
+        label: 'Mobile app + landing page (no server, no admin)',
+        includes: ['mobile', 'ui/site', 'scripts', 'doc'],
+        wantsMobile: true,
+        wantsServer: false,
+        wantsAdminUi: false,
+        wantsSite: true,
+        // Swaps the SaaS landing for the app-marketing landing
+        // (App Store / Play buttons, pricing, download CTA).
+        appLanding: true,
+    },
     'mobile-and-server': {
         label: 'Mobile + server only (no admin UI, no site)',
         includes: ['server', 'mobile', 'misc', 'scripts', 'doc'],
@@ -70,6 +85,8 @@ const ROOT_FILES_BY_PRESET = {
     'web-only':           ['CLAUDE.md', 'AGENTS.md', 'README.md',
                            'architecture.md', 'code.md',
                            'install.sh', 'seed.sh', 'dev.sh'],
+    'mobile-and-site':    ['CLAUDE.md', 'AGENTS.md', 'README.md',
+                           'code.md', 'install.sh', 'dev.sh'],
     'mobile-and-server':  ['CLAUDE.md', 'AGENTS.md', 'README.md',
                            'architecture.md', 'code.md',
                            'install.sh', 'seed.sh', 'dev.sh'],
@@ -266,6 +283,16 @@ async function promptProjectDetails() {
                 ? true
                 : 'Lowercase alphanumeric, dashes allowed',
         },
+        {
+            type: 'list',
+            name: 'splashStyle',
+            message: 'Splash screen:',
+            choices: [
+                { name: 'Instant show-up (recommended)', value: 'instant' },
+                { name: 'Animated (glow + logo + pulse)', value: 'animated' },
+            ],
+            default: 'instant',
+        },
     ];
 
     const answers = await inquirer.prompt([
@@ -296,6 +323,7 @@ async function promptProjectDetails() {
         androidPackage: answers.androidPackage
             ?? toReverseDomain(answers.domain),
         mobileScheme:   answers.mobileScheme ?? answers.slug,
+        splashStyle:    answers.splashStyle  ?? 'instant',
         ...answers,
     };
 }
@@ -331,17 +359,28 @@ function showSummary(details) {
     }
     console.log(`  ${chalk.bold('Color:')}        ${chalk.hex(details.primaryColor)('██')} ${details.primaryColor}`);
     console.log(`  ${chalk.bold('Theme:')}        ${details.defaultTheme}`);
+    if (presetDef.wantsSite) {
+        console.log(`  ${chalk.bold('Landing:')}      ${cyan(
+            presetDef.appLanding ? 'app store (download)' : 'SaaS (signup)'
+        )}`);
+    }
     if (presetDef.wantsMobile) {
         console.log(`  ${chalk.bold('iOS:')}          ${details.iosBundleId}`);
         console.log(`  ${chalk.bold('Android:')}      ${details.androidPackage}`);
         console.log(`  ${chalk.bold('Scheme:')}       ${details.mobileScheme}://`);
+        console.log(`  ${chalk.bold('Splash:')}       ${details.splashStyle === 'animated'
+            ? 'animated (glow + logo)'
+            : 'instant show-up'}`);
     }
     console.log('');
     console.log(dim('  Generates:'));
     if (presetDef.wantsServer)  console.log(dim(`  ${green('>')} Admin API + Site API (Express + TS)`));
     if (presetDef.wantsAdminUi) console.log(dim(`  ${green('>')} React admin panel (Vite + shadcn/ui)`));
-    if (presetDef.wantsSite)    console.log(dim(`  ${green('>')} Public site (EJS + Tailwind)`));
+    if (presetDef.wantsSite)    console.log(dim(`  ${green('>')} ${presetDef.appLanding
+        ? 'App landing page (store buttons + pricing)'
+        : 'Public site (EJS + Tailwind)'}`));
     if (presetDef.wantsMobile)  console.log(dim(`  ${green('>')} Mobile app (Expo + TS + auth + theme)`));
+    if (presetDef.wantsMobile)  console.log(dim(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`));
     if (presetDef.wantsServer)  console.log(dim(`  ${green('>')} PostgreSQL migrations + seed`));
     console.log('');
 }
@@ -383,7 +422,7 @@ function replacePlaceholders(content, replacements) {
 // config, git ignore) doesn't belong to any single sub-app.
 const ALWAYS_KEEP = new Set(['.claude']);
 
-async function copyTemplate(outputDir, preset) {
+export async function copyTemplate(outputDir, preset) {
     const presetDef = PRESETS[preset];
     await fs.promises.cp(TEMPLATE_DIR, outputDir, { recursive: true });
 
@@ -442,6 +481,25 @@ async function copyTemplate(outputDir, preset) {
             await fs.promises.rm(path.join(outputDir, entry.name));
         }
     }
+
+    // Landing-page variant swap. App-focused presets replace the SaaS
+    // landing with the app-marketing one before placeholder replacement
+    // runs (so the swapped files get their placeholders filled too). The
+    // _variants staging dir is always removed — it never ships.
+    if (presetDef.appLanding) {
+        for (const [variant, canonical] of APP_LANDING_SWAPS) {
+            const from = path.join(outputDir, variant);
+            const to = path.join(outputDir, canonical);
+            if (fs.existsSync(from)) {
+                await fs.promises.rm(to, { force: true });
+                await fs.promises.rename(from, to);
+            }
+        }
+    }
+    await fs.promises.rm(
+        path.join(outputDir, SITE_VARIANT_DIR),
+        { recursive: true, force: true }
+    );
 }
 
 export async function createProject() {
@@ -565,8 +623,13 @@ export async function createProject() {
             'scripts/run-ios.sh',
             'scripts/release-android.sh',
             'scripts/generate-icons.sh',
-            'scripts/install-native.sh'
+            'scripts/install-native.sh',
+            'scripts/appstore-resize.sh',
+            'scripts/screenshots-capture.sh'
         );
+    }
+    if (details.presetDef.wantsServer) {
+        scripts.push('misc/build-local.sh');
     }
 
     for (const script of scripts) {
@@ -638,8 +701,10 @@ function showNextSteps(details) {
         console.log(`  ${green('3.')} ./seed.sh`);
         console.log(`  ${green('4.')} ./dev.sh`);
     } else {
-        console.log(`  ${green('2.')} cd mobile/${details.slug} && npm install`);
-        console.log(`  ${green('3.')} npm run start`);
+        // No DB to seed, but install.sh + dev.sh still orchestrate the
+        // site + mobile (they guard on directory existence).
+        console.log(`  ${green('2.')} ./install.sh`);
+        console.log(`  ${green('3.')} ./dev.sh`);
     }
     console.log('');
     if (presetDef.wantsAdminUi) {
@@ -653,6 +718,7 @@ function showNextSteps(details) {
     }
     if (presetDef.wantsMobile) {
         console.log(dim(`  Mobile:       cd mobile/${details.slug} && npm run ios | android | web`));
+        console.log(dim(`  Store kit:    mobile/${details.slug}/docs/ (listing, copy, screenshots) + CHANGELOG.md`));
     }
     console.log('');
     console.log(dim('  Happy hacking! - ') + cyan('youtube.com/ligeiro'));

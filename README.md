@@ -98,11 +98,19 @@ It asks **what to generate** first:
 |---|---|
 | everything          | server + admin UI + site + mobile |
 | web-only            | server + admin UI + site (no mobile) |
+| mobile-and-site     | mobile app + app-store landing page (no server, no admin) |
 | mobile-and-server   | server + mobile (no UI) |
 | just-mobile         | mobile only (assumes external API) |
 
+The **public site** ships two landing flavors and the CLI picks by
+preset: a **SaaS landing** (CTAs → admin signup) for server/admin
+presets, and an **app-store landing** (App Store / Play buttons,
+pricing, download) for `mobile-and-site`, branded from your primary
+color.
+
 Then a few questions (name, domain, ports, primary color, mobile
-bundle ID if applicable). After scaffold:
+bundle ID + **splash style** — instant show-up or animated — if
+applicable). After scaffold:
 
 ```bash
 cd my-project
@@ -211,6 +219,25 @@ umpordez --version                check version
   boot, never gate behind sign-in.
 - **fetch-api** now supports PUT and PATCH methods plus safer
   URL parameter filtering (skips null/undefined values).
+
+## What's new in 1.3
+
+Ship a mobile app + its marketing site in one shot:
+
+- **`mobile-and-site` preset** — mobile app + app-store landing page,
+  no server or admin. The "indie mobile app" shape.
+- **App-store landing** — App Store / Play buttons, phone mockup,
+  pricing, download CTAs; branded from your primary color. The CLI
+  picks SaaS vs app landing by preset (and `umpordez update` keeps
+  the right flavor).
+- **Splash choice** — instant show-up (default; native splash hides on
+  font load) or the animated splash, chosen at scaffold time.
+- **Store launch kit** (every mobile preset) — `CHANGELOG.md` +
+  `docs/store-listing.md`, `store-copy.md`, `releases.md`,
+  `screenshots.md`.
+- **Screenshot + release automation** — `frame-shots.mjs`,
+  `gen-mockups.mjs`, `screenshots-capture.sh` + Maestro flow,
+  `appstore-resize.sh`, and `misc/build-local.sh`.
 
 ## What changed in 1.1
 

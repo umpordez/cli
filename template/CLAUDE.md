@@ -58,7 +58,7 @@ URLs:
 Folders that the preset didn't ship are simply absent. `dev.sh`
 and `install.sh` guard on existence per directory, so the same
 script works for every preset (everything / web-only /
-mobile-and-server / just-mobile).
+mobile-and-site / mobile-and-server / just-mobile).
 
 ## Multi-tenancy model
 

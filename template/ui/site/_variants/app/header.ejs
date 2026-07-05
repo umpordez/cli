@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="<%= htmlLang %>">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof title !== 'undefined' ? title : t('meta.siteTitle') %></title>
+    <meta name="description" content="<%= t('meta.siteDescription') %>">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="{{PRIMARY_COLOR}}">
+
+    <%# SEO: hreflang alternates — tells Google about every translated %>
+    <%# version of this page. x-default points at the primary locale %>
+    <%# so users in unmapped regions see the right language. %>
+    <% hreflangAlternates.forEach(function(alt) { %>
+        <link rel="alternate" hreflang="<%= alt.hreflang %>" href="<%= alt.url %>">
+    <% }); %>
+    <link rel="alternate" hreflang="x-default" href="<%= urlForLocale('pt-BR') %>">
+
+    <%# Canonical URL — avoids duplicate-content issues if the same %>
+    <%# content is reachable via multiple URLs. %>
+    <link rel="canonical" href="<%= canonicalUrl %>">
+
+    <%# Open Graph — locale + alternates for social shares. %>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="<%= typeof title !== 'undefined' ? title : t('meta.siteTitle') %>">
+    <meta property="og:description" content="<%= t('meta.siteDescription') %>">
+    <meta property="og:locale" content="<%= ogLocale %>">
+    <% ogLocaleAlternates.forEach(function(alt) { %>
+        <meta property="og:locale:alternate" content="<%= alt %>">
+    <% }); %>
+    <meta property="og:url" content="<%= canonicalUrl %>">
+
+    <link rel="stylesheet" href="/css/output.css">
+</head>
+<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-primary/30">
+    <header class="sticky top-0 z-50 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
+        <nav class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a href="<%= urlForLocale(locale) %>" class="flex items-center gap-2.5 group">
+                    <span class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center font-black text-zinc-950 text-lg leading-none">
+                        {{PROJECT_NAME_INITIAL}}
+                    </span>
+                    <span class="text-lg font-bold tracking-tight text-zinc-100">{{PROJECT_NAME}}</span>
+                </a>
+
+                <div class="hidden md:flex items-center gap-1">
+                    <a href="<%= urlForLocale(locale) %>#features" class="px-4 py-2 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <%= t('nav.features') %>
+                    </a>
+                    <a href="<%= urlForLocale(locale) %>#how-it-works" class="px-4 py-2 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <%= t('nav.howItWorks') %>
+                    </a>
+                    <a href="<%= urlForLocale(locale) %>#pricing" class="px-4 py-2 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <%= t('nav.pricing') %>
+                    </a>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <a href="<%= urlForLocale(locale === 'pt-BR' ? 'en' : 'pt-BR') %>"
+                       class="hidden sm:inline-flex items-center px-3 py-2 text-xs font-bold tracking-wide text-zinc-400 hover:text-zinc-100 transition-colors"
+                       hreflang="<%= locale === 'pt-BR' ? 'en' : 'pt-BR' %>">
+                        <%= t('nav.languageToggle') %>
+                    </a>
+                    <a href="<%= urlForLocale(locale) %>#download"
+                       class="inline-flex items-center gap-2 bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl hover:bg-white transition-colors text-sm font-semibold">
+                        <%= t('nav.download') %>
+                    </a>
+
+                    <button id="mobile-menu-btn" class="md:hidden p-2 text-zinc-400 hover:text-zinc-100 transition-colors" aria-label="Menu">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="mobile-menu" class="hidden md:hidden pb-4">
+                <div class="flex flex-col gap-1 pt-3 border-t border-zinc-800">
+                    <a href="<%= urlForLocale(locale) %>#features" class="px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <%= t('nav.features') %>
+                    </a>
+                    <a href="<%= urlForLocale(locale) %>#how-it-works" class="px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <%= t('nav.howItWorks') %>
+                    </a>
+                    <a href="<%= urlForLocale(locale) %>#pricing" class="px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <%= t('nav.pricing') %>
+                    </a>
+                    <a href="<%= urlForLocale(locale === 'pt-BR' ? 'en' : 'pt-BR') %>"
+                       class="px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors"
+                       hreflang="<%= locale === 'pt-BR' ? 'en' : 'pt-BR' %>">
+                        <%= t('nav.languageToggle') %>
+                    </a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <script>
+        document.getElementById('mobile-menu-btn').addEventListener('click', function () {
+            document.getElementById('mobile-menu').classList.toggle('hidden');
+        });
+    </script>

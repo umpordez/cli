@@ -1,0 +1,54 @@
+# Maestro flow — capture store screenshots deterministically.
+#
+# Runs on any booted iOS simulator OR Android emulator. It resets the
+# app, gets past onboarding (labels matched in BOTH languages so it works
+# whatever the device language is), switches the in-app language to the
+# target, then walks the main tabs and saves raw PNGs.
+#
+# This is a STARTING POINT — tune the tab labels + steps to your actual
+# navigation. If you seed demo content via a dev-only action, add a tapOn
+# for it after onboarding.
+#
+# Do not run this directly for both locales — use
+# scripts/screenshots-capture.sh, which sets OUT + labels per locale.
+#
+# Raw output lands in screenshots/<OUT>/NN-name.png. iOS bundle is
+# {{IOS_BUNDLE_ID}}; for Android pass --app-id {{ANDROID_PACKAGE}} on the CLI.
+appId: {{IOS_BUNDLE_ID}}
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+
+# ── Get past onboarding (tolerant to device language) ───────────────
+- tapOn:
+    text: "Começar|Get started|Vamos|Continue"
+    retryTapIfNoChange: true
+    optional: true
+- tapOn:
+    text: "Pular|Skip|Começar a usar|Start using"
+    optional: true
+
+# ── Force the target language via Profile → language picker ─────────
+- tapOn: "${PROFILE}|Perfil|Profile"
+- tapOn:
+    text: "${IDIOMA}|Idioma|Language"
+    optional: true
+- tapOn:
+    text: "${LANG_LABEL}"
+    optional: true
+
+# ── 03 Profile ──────────────────────────────────────────────────────
+- takeScreenshot: "screenshots/${OUT}/03-profile"
+
+# ── 00 Home ─────────────────────────────────────────────────────────
+- tapOn: "${HOME}"
+- takeScreenshot: "screenshots/${OUT}/00-home"
+
+# ── 01 Explore ──────────────────────────────────────────────────────
+- tapOn: "${EXPLORE}"
+- takeScreenshot: "screenshots/${OUT}/01-explore"
+
+# ── 02 Library ──────────────────────────────────────────────────────
+- tapOn: "${LIBRARY}"
+- takeScreenshot: "screenshots/${OUT}/02-library"

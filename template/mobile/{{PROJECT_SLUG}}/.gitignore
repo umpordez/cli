@@ -20,6 +20,9 @@ google-play-key.json
 *.jks
 *.keystore
 
+# Store screenshots (raw captures + framed output — regenerate anytime)
+screenshots/
+
 # OS / IDE
 .DS_Store
 .idea/
