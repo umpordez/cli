@@ -422,6 +422,12 @@ function replacePlaceholders(content, replacements) {
 // config, git ignore) doesn't belong to any single sub-app.
 const ALWAYS_KEEP = new Set(['.claude']);
 
+// Top-level files kept for every preset (not tied to any sub-app).
+// The gitignore ships under a dot-less name because npm strips any
+// file literally named `.gitignore` from published tarballs — it is
+// renamed back to `.gitignore` during the file-rename pass below.
+const ALWAYS_KEEP_FILES = new Set(['gitignore', '.editorconfig']);
+
 export async function copyTemplate(outputDir, preset) {
     const presetDef = PRESETS[preset];
     await fs.promises.cp(TEMPLATE_DIR, outputDir, { recursive: true });
@@ -477,7 +483,8 @@ export async function copyTemplate(outputDir, preset) {
         if (entry.isDirectory()) {
             continue;
         }
-        if (!allowedFiles.has(entry.name)) {
+        if (!allowedFiles.has(entry.name)
+            && !ALWAYS_KEEP_FILES.has(entry.name)) {
             await fs.promises.rm(path.join(outputDir, entry.name));
         }
     }
@@ -578,6 +585,12 @@ export async function createProject() {
             const newName = basename.replaceAll('{{PROJECT_SLUG}}', details.slug);
             const newPath = path.join(dir, newName);
             await fs.promises.rename(filePath, newPath);
+        }
+
+        // Restore the dot on gitignore files. They ship dot-less because
+        // npm strips any file named `.gitignore` from published packages.
+        if (basename === 'gitignore') {
+            await fs.promises.rename(filePath, path.join(dir, '.gitignore'));
         }
     }
 

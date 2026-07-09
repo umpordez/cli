@@ -143,7 +143,13 @@ function applyPlaceholders(content, replacements) {
 
 function applyPathPlaceholders(p, slug) {
     // Mirrors create.mjs renameDirs + per-file substitution.
-    return p.replaceAll('{{PROJECT_SLUG}}', slug);
+    let out = p.replaceAll('{{PROJECT_SLUG}}', slug);
+    // Gitignore files ship dot-less (npm strips `.gitignore` from
+    // published packages) and are restored to `.gitignore` on write.
+    if (path.basename(out) === 'gitignore') {
+        out = path.join(path.dirname(out), '.gitignore');
+    }
+    return out;
 }
 
 /**
