@@ -47,6 +47,15 @@ const GOOGLE_IOS_CLIENT_ID = 'TODO_GOOGLE_IOS_CLIENT_ID';
 // appears. Set at scaffold time via `umpordez create`.
 export const SPLASH_ANIMATED = {{SPLASH_ANIMATED}};
 
+// Sign-in providers, chosen at scaffold time via `umpordez create`.
+// Email+password always ships; these gate the extra buttons on
+// AuthLanding. Flipping appleAuth back on also requires restoring
+// `usesAppleSignIn` + the `expo-apple-authentication` plugin in
+// app.json (the scaffold strips them when Apple is disabled so iOS
+// builds don't demand the Sign in with Apple capability).
+const GOOGLE_AUTH_ENABLED = {{AUTH_GOOGLE_ENABLED}};
+const APPLE_AUTH_ENABLED = {{AUTH_APPLE_ENABLED}};
+
 if (__DEV__) {
     console.log(
         `[config] API: ${baseApiUrl} | prod=${isProdBuild} `
@@ -62,5 +71,7 @@ export default {
     version: APP_VERSION,
     googleClientId: GOOGLE_CLIENT_ID,
     googleIosClientId: GOOGLE_IOS_CLIENT_ID,
+    googleAuth: GOOGLE_AUTH_ENABLED,
+    appleAuth: APPLE_AUTH_ENABLED,
     scheme: '{{MOBILE_SCHEME}}'
 };

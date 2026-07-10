@@ -7,24 +7,11 @@
         "orientation": "portrait",
         "icon": "./assets/icon.png",
         "userInterfaceStyle": "automatic",
-        "splash": {
-            "image": "./assets/splash-icon.png",
-            "resizeMode": "contain",
-            "backgroundColor": "{{PRIMARY_COLOR}}"
-        },
         "ios": {
             "supportsTablet": false,
-            "bundleIdentifier": "{{IOS_BUNDLE_ID}}",
-            "usesAppleSignIn": true,
-            "entitlements": {
-                "com.apple.developer.healthkit": true
-            },
+            "bundleIdentifier": "{{IOS_BUNDLE_ID}}",{{IOS_APPLE_SIGNIN_JSON}}
             "infoPlist": {
-                "ITSAppUsesNonExemptEncryption": false,
-                "NSHealthShareUsageDescription":
-                    "{{PROJECT_NAME}} reads activity data to keep your fitness summaries accurate.",
-                "NSHealthUpdateUsageDescription":
-                    "{{PROJECT_NAME}} writes session data so it shows up in Apple Health alongside your other apps."
+                "ITSAppUsesNonExemptEncryption": false
             }
         },
         "android": {
@@ -44,6 +31,15 @@
         },
         "plugins": [
             [
+                "expo-splash-screen",
+                {
+                    "image": "./assets/splash-icon.png",
+                    "imageWidth": 200,
+                    "resizeMode": "contain",
+                    "backgroundColor": "{{PRIMARY_COLOR}}"
+                }
+            ],
+            [
                 "expo-build-properties",
                 {
                     "android": {
@@ -54,23 +50,9 @@
                     }
                 }
             ],
-            "expo-web-browser",
-            "expo-apple-authentication",
+            "expo-web-browser",{{APPLE_AUTH_PLUGIN_JSON}}
             "expo-sqlite",
-            "react-native-iap",
-            [
-                "react-native-health",
-                {
-                    "healthSharePermission":
-                        "{{PROJECT_NAME}} reads activity data to keep your fitness summaries accurate.",
-                    "healthUpdatePermission":
-                        "{{PROJECT_NAME}} writes session data so it shows up in Apple Health alongside your other apps."
-                }
-            ],
-            [
-                "./plugins/withAndroidHealthConnect",
-                { "permissions": ["READ_STEPS", "WRITE_EXERCISE"] }
-            ]
+            "react-native-iap"
         ],
         "extra": {
             "eas": {

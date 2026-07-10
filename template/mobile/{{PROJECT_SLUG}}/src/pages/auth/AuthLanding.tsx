@@ -47,7 +47,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
             })
         ]).start();
 
-        if (Platform.OS === 'ios') {
+        if (Platform.OS === 'ios' && config.appleAuth) {
             AppleAuthentication.isAvailableAsync()
                 .then(setAppleAvailable)
                 .catch(() => setAppleAvailable(false));
@@ -279,58 +279,63 @@ export default function AuthLandingScreen({ navigation }: Props) {
                     </TouchableOpacity>
                 )}
 
-                <TouchableOpacity
-                    style={[
-                        s.googleBtn,
-                        {
-                            backgroundColor: colors.card,
-                            borderColor: colors.border
-                        },
-                        busy && s.btnDisabled
-                    ]}
-                    onPress={handleGoogle}
-                    activeOpacity={0.88}
-                    disabled={busy}
-                >
-                    {provider === 'google' ? (
-                        <ActivityIndicator color={colors.text} />
-                    ) : (
-                        <>
-                            <GoogleIcon />
-                            <Text
-                                style={[
-                                    s.googleTxt,
-                                    { color: colors.text }
-                                ]}
-                            >
-                                {t('auth.landing.google')}
-                            </Text>
-                        </>
-                    )}
-                </TouchableOpacity>
-
-                <View style={s.divRow}>
-                    <View
+                {config.googleAuth && (
+                    <TouchableOpacity
                         style={[
-                            s.divLine,
-                            { backgroundColor: colors.border }
+                            s.googleBtn,
+                            {
+                                backgroundColor: colors.card,
+                                borderColor: colors.border
+                            },
+                            busy && s.btnDisabled
                         ]}
-                    />
-                    <Text
-                        style={[
-                            s.divLabel,
-                            { color: colors.textMuted }
-                        ]}
+                        onPress={handleGoogle}
+                        activeOpacity={0.88}
+                        disabled={busy}
                     >
-                        {t('auth.landing.divider')}
-                    </Text>
-                    <View
-                        style={[
-                            s.divLine,
-                            { backgroundColor: colors.border }
-                        ]}
-                    />
-                </View>
+                        {provider === 'google' ? (
+                            <ActivityIndicator color={colors.text} />
+                        ) : (
+                            <>
+                                <GoogleIcon />
+                                <Text
+                                    style={[
+                                        s.googleTxt,
+                                        { color: colors.text }
+                                    ]}
+                                >
+                                    {t('auth.landing.google')}
+                                </Text>
+                            </>
+                        )}
+                    </TouchableOpacity>
+                )}
+
+                {(config.googleAuth
+                    || (Platform.OS === 'ios' && appleAvailable)) && (
+                    <View style={s.divRow}>
+                        <View
+                            style={[
+                                s.divLine,
+                                { backgroundColor: colors.border }
+                            ]}
+                        />
+                        <Text
+                            style={[
+                                s.divLabel,
+                                { color: colors.textMuted }
+                            ]}
+                        >
+                            {t('auth.landing.divider')}
+                        </Text>
+                        <View
+                            style={[
+                                s.divLine,
+                                { backgroundColor: colors.border }
+                            ]}
+                        />
+                    </View>
+                )}
 
                 <TouchableOpacity
                     style={[

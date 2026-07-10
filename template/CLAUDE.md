@@ -55,10 +55,11 @@ URLs:
 └── .claude/settings.json   Permission allowlist for routine commands
 ```
 
-Folders that the preset didn't ship are simply absent. `dev.sh`
-and `install.sh` guard on existence per directory, so the same
-script works for every preset (everything / web-only /
-mobile-and-site / mobile-and-server / just-mobile).
+Folders the scaffold didn't ship are simply absent. Components
+(server API / admin webapp / public site / mobile app) are picked
+one-by-one at create time; `dev.sh` and `install.sh` guard on
+existence per directory, so the same script works for every
+combination.
 
 ## Multi-tenancy model
 

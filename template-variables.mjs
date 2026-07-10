@@ -39,6 +39,19 @@
 //                            plays the AnimatedSplash on boot or shows
 //                            up instantly (native splash hides on font
 //                            load). Consumed by mobile src/config.ts.
+// {{AUTH_GOOGLE_ENABLED}}  — "true"/"false" — Google sign-in button in
+//                            the mobile app. Consumed by src/config.ts.
+// {{AUTH_APPLE_ENABLED}}   — "true"/"false" — Apple sign-in button in
+//                            the mobile app. Consumed by src/config.ts.
+// {{IOS_APPLE_SIGNIN_JSON}} — app.json fragment: `"usesAppleSignIn":
+//                            true,` (with leading newline+indent) when
+//                            Apple sign-in is on, empty when off.
+// {{APPLE_AUTH_PLUGIN_JSON}} — app.json fragment: the
+//                            `"expo-apple-authentication",` plugins
+//                            entry when Apple sign-in is on, empty
+//                            when off (the plugin adds the Sign in
+//                            with Apple entitlement unconditionally,
+//                            so it must not ship when disabled).
 
 // ─── Site landing variants ────────────────────────────────────────────────────
 // The public site ships two landing flavors. The SaaS landing (CTAs →
@@ -51,6 +64,101 @@
 // the SaaS one.
 
 export const SITE_VARIANT_DIR = 'ui/site/_variants';
+
+// ─── Components ──────────────────────────────────────────────────────────────
+// A project is any combination of four components, each picked with a
+// yes/no at create time:
+//
+//   server   — Admin API + Site API (Express + PostgreSQL)
+//   adminUi  — React admin webapp (requires server)
+//   site     — Public site / landing page (EJS + i18n)
+//   mobile   — Expo + React Native app
+//
+// Both create.mjs and update.mjs derive "which template paths ship"
+// from these flags via the helpers below, so the two tools can never
+// drift. The legacy preset names are kept as manifest labels (old
+// projects only recorded a preset string).
+
+export const LEGACY_PRESET_COMPONENTS = {
+    everything:          { server: true,  adminUi: true,
+                           site: true,   mobile: true  },
+    'web-only':          { server: true,  adminUi: true,
+                           site: true,   mobile: false },
+    'mobile-and-site':   { server: false, adminUi: false,
+                           site: true,   mobile: true  },
+    'mobile-and-server': { server: true,  adminUi: false,
+                           site: false,  mobile: true  },
+    'just-mobile':       { server: false, adminUi: false,
+                           site: false,  mobile: true  }
+};
+
+/** Components for a manifest that only recorded a preset name. */
+export function componentsForPreset(preset) {
+    return LEGACY_PRESET_COMPONENTS[preset]
+        ?? LEGACY_PRESET_COMPONENTS.everything;
+}
+
+/**
+ * Manifest label for a component combo. Combos matching a legacy
+ * preset keep its exact name (older CLI versions still understand
+ * the manifest); anything else is "custom".
+ */
+export function presetNameForComponents(c) {
+    for (const [name, def] of
+        Object.entries(LEGACY_PRESET_COMPONENTS)) {
+        if (def.server === !!c.server
+            && def.adminUi === !!c.adminUi
+            && def.site === !!c.site
+            && def.mobile === !!c.mobile) {
+            return name;
+        }
+    }
+    return 'custom';
+}
+
+/** Top-level template dirs a component combo ships. */
+export function includesForComponents(c) {
+    const includes = ['doc'];
+    if (c.server) {
+        includes.push('server', 'misc');
+    }
+    if (c.adminUi) {
+        includes.push('ui/admin');
+    }
+    if (c.site) {
+        includes.push('ui/site');
+    }
+    if (c.mobile) {
+        includes.push('mobile', 'scripts');
+    }
+    return includes;
+}
+
+/** Root-level template files a component combo ships. */
+export function rootFilesForComponents(c) {
+    const files = ['CLAUDE.md', 'README.md', 'code.md',
+                   'install.sh', 'dev.sh'];
+    if (c.server) {
+        files.push('architecture.md', 'seed.sh');
+    }
+    if (c.server || c.site || c.adminUi) {
+        files.push('AGENTS.md');
+    }
+    return files;
+}
+
+/**
+ * Whether the public site ships the app-marketing landing (store
+ * buttons + download CTA) instead of the SaaS landing (signup CTA).
+ * New projects store the decision in details.appLanding; legacy
+ * manifests fall back to the preset that implied it.
+ */
+export function wantsAppLanding(details, preset) {
+    if (typeof details?.appLanding === 'boolean') {
+        return details.appLanding;
+    }
+    return preset === 'mobile-and-site';
+}
 
 // [variantPath, canonicalPath] — relative to the project root.
 export const APP_LANDING_SWAPS = [
@@ -275,5 +383,24 @@ export function buildReplacements(details) {
         '{{JWT_TOKEN_SECRET}}': details.jwtTokenSecret ?? randomSecret(),
         '{{SPLASH_ANIMATED}}':
             details.splashStyle === 'animated' ? 'true' : 'false',
+        // Sign-in providers chosen at scaffold time. Email+password
+        // always ships; these gate the extra buttons in the mobile
+        // app. Default to enabled so legacy manifests (which never
+        // recorded a choice) keep their current behavior on update.
+        '{{AUTH_GOOGLE_ENABLED}}':
+            details.authGoogle === false ? 'false' : 'true',
+        '{{AUTH_APPLE_ENABLED}}':
+            details.authApple === false ? 'false' : 'true',
+        // app.json fragments — the expo-apple-authentication config
+        // plugin adds the Sign in with Apple entitlement
+        // unconditionally when listed, so when Apple is disabled the
+        // plugin entry (and usesAppleSignIn) must disappear from the
+        // JSON entirely, not just flip to false.
+        '{{IOS_APPLE_SIGNIN_JSON}}': details.authApple === false
+            ? ''
+            : '\n            "usesAppleSignIn": true,',
+        '{{APPLE_AUTH_PLUGIN_JSON}}': details.authApple === false
+            ? ''
+            : '\n            "expo-apple-authentication",',
     };
 }

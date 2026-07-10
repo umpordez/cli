@@ -34,7 +34,11 @@ import { fileURLToPath } from 'node:url';
 import chalk from 'chalk';
 import {
     buildReplacements,
-    APP_LANDING_SWAPS
+    APP_LANDING_SWAPS,
+    componentsForPreset,
+    includesForComponents,
+    rootFilesForComponents,
+    wantsAppLanding
 } from './template-variables.mjs';
 import { generateIcons, ICON_TARGETS } from './icons.mjs';
 
@@ -42,23 +46,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.join(__dirname, 'template');
 const MANIFEST_PATH = '.umpordez/manifest.json';
 
-// Mirror of the preset → top-level includes mapping in create.mjs.
-// Kept in sync manually because importing from create.mjs would pull
-// inquirer + the prompt code into the update command unnecessarily.
-const PRESET_INCLUDES = {
-    everything: ['server', 'ui/admin', 'ui/site', 'mobile', 'misc',
-                 'scripts', 'doc'],
-    'web-only': ['server', 'ui/admin', 'ui/site', 'misc', 'doc'],
-    'mobile-and-site': ['mobile', 'ui/site', 'scripts', 'doc'],
-    'mobile-and-server': ['server', 'mobile', 'misc', 'scripts',
-                          'doc'],
-    'just-mobile': ['mobile', 'scripts', 'doc']
-};
-
-// Presets that use the app-marketing landing instead of the SaaS one.
-// Mirror of create.mjs's `appLanding` preset flag — kept in sync
-// manually (see PRESET_INCLUDES note above).
-const APP_LANDING_PRESETS = new Set(['mobile-and-site']);
+// Which components a project shipped. New manifests record the
+// components object in details; legacy ones only stored a preset
+// name — map it through the shared table in template-variables.mjs.
+function componentsFromManifest(manifest) {
+    if (manifest.details?.components) {
+        return manifest.details.components;
+    }
+    return componentsForPreset(manifest.preset);
+}
 
 const green = chalk.hex('#02e027');
 const cyan = chalk.hex('#00fff9');
@@ -153,30 +149,26 @@ function applyPathPlaceholders(p, slug) {
 }
 
 /**
- * Walk the template, resolve each file's contents (post-replacement)
- * + final relative path. Returns a map of relative-path → buffer.
- *
- * Skips files outside the project's preset by checking against the
- * project's existing top-level layout — we only want to update what
- * the project actually shipped.
+ * Whether a relative path belongs to the project's component combo.
+ * Same prune rules as create.mjs's copyTemplate, expressed as a
+ * predicate so we can evaluate per-file instead of pruning a
+ * directory.
  */
-/**
- * Whether a relative path belongs to the preset. Same prune rules
- * as create.mjs's copyTemplate, expressed as a predicate so we can
- * evaluate per-file instead of pruning a directory.
- */
-// Top-level directories that ship with every preset (project config
+// Top-level dirs/files that ship with every combo (project config
 // like .claude/ that doesn't belong to any single sub-app). Mirrors
-// the ALWAYS_KEEP set in create.mjs.
-const ALWAYS_IN_PRESET = new Set(['.claude']);
+// the ALWAYS_KEEP sets in create.mjs. Note: rel arrives post
+// path-placeholder pass, so the dot-less `gitignore` the template
+// ships is already `.gitignore` here.
+const ALWAYS_IN_PROJECT = new Set(['.claude']);
+const ALWAYS_ROOT_FILES = new Set(['.gitignore', '.editorconfig']);
 
-function isPathInPreset(rel, preset) {
-    const includes = PRESET_INCLUDES[preset] ?? PRESET_INCLUDES.everything;
+function isPathInComponents(rel, components) {
+    const includes = includesForComponents(components);
     const top = rel.split('/')[0];
-    if (ALWAYS_IN_PRESET.has(top)) {
+    if (ALWAYS_IN_PROJECT.has(top)) {
         return true;
     }
-    // ui is special: only the chosen sub-apps live in the preset.
+    // ui is special: only the chosen sub-apps ship.
     if (top === 'ui') {
         const sub = rel.split('/')[1];
         return includes.includes(`ui/${sub}`);
@@ -184,22 +176,34 @@ function isPathInPreset(rel, preset) {
     if (includes.includes(top)) {
         return true;
     }
-    // Top-level files (CLAUDE.md, dev.sh, etc) — let create.mjs's
-    // root-files filter decide. For update we ship them all and let
-    // the manifest comparison do the right thing per file.
-    return rel.indexOf('/') === -1;
+    // Top-level files: same filter create.mjs applies at scaffold
+    // time, so update never re-adds a root file the combo doesn't
+    // ship (e.g. seed.sh on a project without the server).
+    if (rel.indexOf('/') === -1) {
+        return ALWAYS_ROOT_FILES.has(rel)
+            || rootFilesForComponents(components).includes(rel);
+    }
+    return false;
 }
 
-async function loadTemplate(details, preset) {
+/**
+ * Walk the template, resolve each file's contents (post-replacement)
+ * + final relative path. Returns a map of relative-path → buffer.
+ * Skips files outside the project's component combo — we only want
+ * to update what the project actually shipped.
+ */
+
+async function loadTemplate(details, manifest) {
     const replacements = buildReplacements(details);
     const files = await getAllFiles(TEMPLATE_DIR);
     const out = new Map();
+    const components = componentsFromManifest(manifest);
 
     for (const abs of files) {
         const relRaw = path.relative(TEMPLATE_DIR, abs);
         const rel = applyPathPlaceholders(relRaw, details.slug);
 
-        if (preset && !isPathInPreset(rel, preset)) {
+        if (!isPathInComponents(rel, components)) {
             continue;
         }
 
@@ -213,13 +217,13 @@ async function loadTemplate(details, preset) {
     }
 
     // Landing-page variant resolution — mirror create.mjs's copyTemplate
-    // swap. For app-landing presets the canonical landing files are
+    // swap. For app-landing projects the canonical landing files are
     // sourced from ui/site/_variants/app/ so `umpordez update` compares
     // against the SAME flavor the project was scaffolded with (otherwise
     // it would try to push the SaaS landing over an app project). The
-    // _variants/ staging files never ship, so drop them from the map for
-    // every preset.
-    if (APP_LANDING_PRESETS.has(preset)) {
+    // _variants/ staging files never ship, so drop them from the map
+    // in every case.
+    if (wantsAppLanding(details, manifest.preset)) {
         for (const [variant, canonical] of APP_LANDING_SWAPS) {
             if (out.has(variant)) {
                 out.set(canonical, out.get(variant));
@@ -366,7 +370,7 @@ export async function updateProject(projectDirArg, opts = {}) {
     ));
     console.log('');
 
-    const template = await loadTemplate(details, manifest.preset);
+    const template = await loadTemplate(details, manifest);
     const newHashes = {};
 
     let acceptAll = !!opts.yes;

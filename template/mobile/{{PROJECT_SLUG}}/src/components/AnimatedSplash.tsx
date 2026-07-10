@@ -193,7 +193,11 @@ const RING_SIZE = width * 0.58;
 
 const s = StyleSheet.create({
     root: {
-        ...StyleSheet.absoluteFillObject,
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
         backgroundColor: BG,
         alignItems: 'center',
         justifyContent: 'center',

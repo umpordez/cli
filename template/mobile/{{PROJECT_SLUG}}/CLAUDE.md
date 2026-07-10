@@ -26,8 +26,7 @@ src/
 │   ├── backup/                Two-phase S3 backup (premium)
 │   ├── content/               Versioned catalog + HMAC-signed URLs
 │   ├── iap/                   react-native-iap wrapped lazily
-│   ├── notifications/         Custom-native, cold-start tap dispatch
-│   └── health/                Apple Health + Health Connect unified
+│   └── notifications/         Custom-native, cold-start tap dispatch
 └── components/
     ├── AnimatedSplash.tsx
     ├── ToastConfig.tsx
@@ -94,6 +93,16 @@ hasCompletedOnboarding
 - **`expo prebuild --clean` will silently delete native code.**
   Use `./scripts/prebuild.sh` (refuses --clean). To genuinely
   reset, move customizations into `plugins/` first.
+
+- **Dependency versions follow the Expo SDK.** Never bump
+  `react`, `react-native`, or any `expo-*` / `react-native-*`
+  native package by hand — run `npx expo install --check` (or
+  `--fix`) so everything stays on the SDK's bundled versions.
+  `typescript` is intentionally in `expo.install.exclude`
+  (package.json): the SDK wants TS 6 but `react-i18next@15`
+  peer-requires TS 5 — keep `~5.9.x` until react-i18next is
+  bumped to v17+ (which drags i18next to v26 and drops the
+  `compatibilityJSON: 'v3'` Hermes escape hatch in `src/i18n/`).
 
 ## Splash
 

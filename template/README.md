@@ -16,7 +16,7 @@ integrations.
 ```bash
 ./install.sh           # install all node deps + scaffold .env files
 ./seed.sh              # create db + run migrations + seed admin user
-./dev.sh               # start every web service this preset shipped
+./dev.sh               # start every service this project shipped
 ./dev.sh --mobile      # also start Expo Metro
 ```
 
@@ -60,9 +60,9 @@ URLs (web):
 └── misc/                 systemd units, nginx samples
 ```
 
-Folders the preset didn't ship are simply absent — `dev.sh` /
+Folders the scaffold didn't ship are simply absent — `dev.sh` /
 `install.sh` guard on directory existence so the scripts work for
-every preset.
+every component combination.
 
 ## Multi-tenancy model
 

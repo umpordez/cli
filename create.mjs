@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 import {
     buildReplacements,
     APP_LANDING_SWAPS,
-    SITE_VARIANT_DIR
+    SITE_VARIANT_DIR,
+    includesForComponents,
+    rootFilesForComponents,
+    presetNameForComponents
 } from './template-variables.mjs';
 import { generateIcons } from './icons.mjs';
 import { writeInitialManifest } from './update.mjs';
@@ -28,71 +31,12 @@ const BINARY_EXTENSIONS = new Set([
     '.pdf', '.mp3', '.mp4', '.webm', '.ogg',
 ]);
 
-// Presets describe which top-level template directories ship in a new
-// project. The CLI scrubs the rest after copying — keeps the template
-// structure unconditional and the create-time logic dead simple.
-const PRESETS = {
-    everything: {
-        label: 'Everything (server + admin UI + site + mobile)',
-        includes: ['server', 'ui/admin', 'ui/site', 'mobile', 'misc',
-                   'scripts', 'doc'],
-        wantsMobile: true,
-        wantsServer: true,
-        wantsAdminUi: true,
-        wantsSite: true,
-    },
-    'web-only': {
-        label: 'Web only (server + admin UI + site, no mobile)',
-        includes: ['server', 'ui/admin', 'ui/site', 'misc', 'doc'],
-        wantsMobile: false,
-        wantsServer: true,
-        wantsAdminUi: true,
-        wantsSite: true,
-    },
-    'mobile-and-site': {
-        label: 'Mobile app + landing page (no server, no admin)',
-        includes: ['mobile', 'ui/site', 'scripts', 'doc'],
-        wantsMobile: true,
-        wantsServer: false,
-        wantsAdminUi: false,
-        wantsSite: true,
-        // Swaps the SaaS landing for the app-marketing landing
-        // (App Store / Play buttons, pricing, download CTA).
-        appLanding: true,
-    },
-    'mobile-and-server': {
-        label: 'Mobile + server only (no admin UI, no site)',
-        includes: ['server', 'mobile', 'misc', 'scripts', 'doc'],
-        wantsMobile: true,
-        wantsServer: true,
-        wantsAdminUi: false,
-        wantsSite: false,
-    },
-    'just-mobile': {
-        label: 'Just mobile (assumes external API)',
-        includes: ['mobile', 'scripts', 'doc'],
-        wantsMobile: true,
-        wantsServer: false,
-        wantsAdminUi: false,
-        wantsSite: false,
-    },
-};
-
-const ROOT_FILES_BY_PRESET = {
-    everything:           ['CLAUDE.md', 'AGENTS.md', 'README.md',
-                           'architecture.md', 'code.md',
-                           'install.sh', 'seed.sh', 'dev.sh'],
-    'web-only':           ['CLAUDE.md', 'AGENTS.md', 'README.md',
-                           'architecture.md', 'code.md',
-                           'install.sh', 'seed.sh', 'dev.sh'],
-    'mobile-and-site':    ['CLAUDE.md', 'AGENTS.md', 'README.md',
-                           'code.md', 'install.sh', 'dev.sh'],
-    'mobile-and-server':  ['CLAUDE.md', 'AGENTS.md', 'README.md',
-                           'architecture.md', 'code.md',
-                           'install.sh', 'seed.sh', 'dev.sh'],
-    'just-mobile':        ['CLAUDE.md', 'README.md', 'code.md',
-                           'install.sh', 'dev.sh'],
-};
+// A project is any combination of four components picked one-by-one
+// at create time (see template-variables.mjs for the component →
+// template-paths mapping shared with `umpordez update`). The CLI
+// copies the whole template then scrubs what wasn't picked — keeps
+// the template structure unconditional and the create-time logic
+// dead simple.
 
 function slugify(text) {
     return text
@@ -113,23 +57,124 @@ function toReverseDomain(domain) {
     return parts.reverse().join('.');
 }
 
+// Ask for each component one-by-one instead of a fixed preset list.
+// The questions adapt to earlier answers:
+//   - the server API pitch changes when a mobile app was picked (a
+//     mobile-only backend for auth / IAP validation / file serving
+//     is a first-class use case, not "everything minus stuff")
+//   - the admin webapp is only offered when there's an API for it
+//   - the landing-page flavor is only asked when it's genuinely
+//     ambiguous (site + mobile + admin webapp)
+async function promptComponents() {
+    const { mobile } = await inquirer.prompt([{
+        type: 'confirm',
+        name: 'mobile',
+        message: 'Mobile app? (Expo + React Native + offline SQLite '
+            + '+ IAP)',
+        default: true,
+    }]);
+
+    const { server } = await inquirer.prompt([{
+        type: 'confirm',
+        name: 'server',
+        message: mobile
+            ? 'Server API? (Express + PostgreSQL — powers auth, '
+                + 'IAP validation, file serving and backups for the '
+                + 'app)'
+            : 'Server API? (Express + PostgreSQL, multi-tenant auth)',
+        default: true,
+    }]);
+
+    let adminUi = false;
+    if (server) {
+        ({ adminUi } = await inquirer.prompt([{
+            type: 'confirm',
+            name: 'adminUi',
+            message: 'Admin webapp? (React SPA + shadcn/ui, '
+                + 'role-based)',
+            default: true,
+        }]));
+    } else {
+        console.log(dim(
+            '    (admin webapp skipped — it needs the server API)'
+        ));
+    }
+
+    const { site } = await inquirer.prompt([{
+        type: 'confirm',
+        name: 'site',
+        message: 'Public site? (EJS + i18n + SEO landing page)',
+        default: true,
+    }]);
+
+    const components = { server, adminUi, site, mobile };
+
+    if (!server && !adminUi && !site && !mobile) {
+        console.log(red('  Pick at least one component.'));
+        console.log('');
+        return promptComponents();
+    }
+
+    // Landing flavor. Only ambiguous when the site coexists with
+    // both an app to advertise and an admin webapp to sign up into.
+    let appLanding = false;
+    if (site && mobile && !adminUi) {
+        appLanding = true;
+        console.log(dim(
+            '    (landing page: app-store flavor — download CTAs, '
+            + 'no signup to point at)'
+        ));
+    } else if (site && mobile && adminUi) {
+        const { landing } = await inquirer.prompt([{
+            type: 'list',
+            name: 'landing',
+            message: 'Landing page flavor:',
+            choices: [
+                { name: 'SaaS (CTAs → admin signup)', value: 'saas' },
+                { name: 'App store (download buttons + pricing)',
+                    value: 'app' },
+            ],
+            default: 'saas',
+        }]);
+        appLanding = landing === 'app';
+    }
+
+    // Sign-in providers for the mobile app. Email+password always
+    // ships; Apple and Google are opt-out. Disabling Apple also
+    // strips the entitlement + config plugin from app.json so local
+    // iOS builds don't require the capability on the provisioning
+    // profile.
+    let authApple = true;
+    let authGoogle = true;
+    if (mobile) {
+        ({ authApple } = await inquirer.prompt([{
+            type: 'confirm',
+            name: 'authApple',
+            message: 'Mobile sign-in with Apple? (email+password '
+                + 'always included)',
+            default: true,
+        }]));
+        ({ authGoogle } = await inquirer.prompt([{
+            type: 'confirm',
+            name: 'authGoogle',
+            message: 'Mobile sign-in with Google? (server-side '
+                + 'OAuth flow)',
+            default: true,
+        }]));
+    }
+
+    return { components, appLanding, authApple, authGoogle };
+}
+
 async function promptProjectDetails() {
     console.log(green.bold('  Project Setup'));
     console.log(chalk.hex('#2c2c2c')('  ' + '─'.repeat(40)));
     console.log('');
 
-    const { preset } = await inquirer.prompt([{
-        type: 'list',
-        name: 'preset',
-        message: 'What do you want to generate?',
-        choices: Object.entries(PRESETS).map(([value, def]) => ({
-            name: def.label,
-            value,
-        })),
-        default: 'everything',
-    }]);
-
-    const presetDef = PRESETS[preset];
+    const {
+        components, appLanding, authApple, authGoogle
+    } = await promptComponents();
+    const preset = presetNameForComponents(components);
 
     const { name } = await inquirer.prompt([{
         type: 'input',
@@ -165,7 +210,7 @@ async function promptProjectDetails() {
         },
     ];
 
-    const serverQuestions = !presetDef.wantsServer ? [] : [
+    const serverQuestions = !components.server ? [] : [
         {
             type: 'input',
             name: 'dbName',
@@ -204,7 +249,7 @@ async function promptProjectDetails() {
         },
     ];
 
-    const webUiQuestions = !presetDef.wantsAdminUi ? [] : [
+    const webUiQuestions = !components.adminUi ? [] : [
         {
             type: 'input',
             name: 'adminUiPort',
@@ -214,7 +259,7 @@ async function promptProjectDetails() {
         },
     ];
 
-    const siteQuestions = !presetDef.wantsSite ? [] : [
+    const siteQuestions = !components.site ? [] : [
         {
             type: 'input',
             name: 'sitePort',
@@ -254,7 +299,7 @@ async function promptProjectDetails() {
         },
     ];
 
-    const mobileQuestions = !presetDef.wantsMobile ? [] : [
+    const mobileQuestions = !components.mobile ? [] : [
         {
             type: 'input',
             name: 'iosBundleId',
@@ -306,7 +351,10 @@ async function promptProjectDetails() {
 
     return {
         preset,
-        presetDef,
+        components,
+        appLanding,
+        authApple,
+        authGoogle,
         name: name.trim(),
         // Defaults for the parts the user didn't see — they're still
         // referenced by replacements (some unconditionally), so we fill
@@ -334,54 +382,67 @@ function validatePort(v) {
         : 'Must be a valid port number';
 }
 
+function componentsLabel(c) {
+    const parts = [];
+    if (c.server)  parts.push('server API');
+    if (c.adminUi) parts.push('admin webapp');
+    if (c.site)    parts.push('site');
+    if (c.mobile)  parts.push('mobile');
+    return parts.join(' + ');
+}
+
 function showSummary(details) {
-    const { presetDef } = details;
+    const c = details.components;
     console.log('');
     console.log(green.bold('  Project Summary'));
     console.log(chalk.hex('#2c2c2c')('  ' + '─'.repeat(40)));
     console.log('');
-    console.log(`  ${chalk.bold('Preset:')}       ${cyan(presetDef.label)}`);
+    console.log(`  ${chalk.bold('Components:')}   ${cyan(componentsLabel(c))}`);
     console.log(`  ${chalk.bold('Name:')}         ${cyan(details.name)}`);
     console.log(`  ${chalk.bold('Slug:')}         ${details.slug}`);
     console.log(`  ${chalk.bold('Description:')}  ${details.description || dim('(none)')}`);
     console.log(`  ${chalk.bold('Domain:')}       ${cyan(details.domain)}`);
-    if (presetDef.wantsServer) {
+    if (c.server) {
         console.log(`  ${chalk.bold('Database:')}     ${details.dbName}`);
         console.log(`  ${chalk.bold('Admin:')}        ${details.adminEmail}`);
     }
     console.log(`  ${chalk.bold('Output:')}       ${details.outputDir}`);
     const ports = [];
-    if (presetDef.wantsServer)  ports.push(`API ${cyan(details.apiPort)} | Site API ${cyan(details.siteApiPort)}`);
-    if (presetDef.wantsAdminUi) ports.push(`Admin ${cyan(details.adminUiPort)}`);
-    if (presetDef.wantsSite)    ports.push(`Site ${cyan(details.sitePort)}`);
+    if (c.server)  ports.push(`API ${cyan(details.apiPort)} | Site API ${cyan(details.siteApiPort)}`);
+    if (c.adminUi) ports.push(`Admin ${cyan(details.adminUiPort)}`);
+    if (c.site)    ports.push(`Site ${cyan(details.sitePort)}`);
     if (ports.length) {
         console.log(`  ${chalk.bold('Ports:')}        ${ports.join(' | ')}`);
     }
     console.log(`  ${chalk.bold('Color:')}        ${chalk.hex(details.primaryColor)('██')} ${details.primaryColor}`);
     console.log(`  ${chalk.bold('Theme:')}        ${details.defaultTheme}`);
-    if (presetDef.wantsSite) {
+    if (c.site) {
         console.log(`  ${chalk.bold('Landing:')}      ${cyan(
-            presetDef.appLanding ? 'app store (download)' : 'SaaS (signup)'
+            details.appLanding ? 'app store (download)' : 'SaaS (signup)'
         )}`);
     }
-    if (presetDef.wantsMobile) {
+    if (c.mobile) {
         console.log(`  ${chalk.bold('iOS:')}          ${details.iosBundleId}`);
         console.log(`  ${chalk.bold('Android:')}      ${details.androidPackage}`);
         console.log(`  ${chalk.bold('Scheme:')}       ${details.mobileScheme}://`);
         console.log(`  ${chalk.bold('Splash:')}       ${details.splashStyle === 'animated'
             ? 'animated (glow + logo)'
             : 'instant show-up'}`);
+        const providers = ['email+password'];
+        if (details.authApple)  providers.push('Apple');
+        if (details.authGoogle) providers.push('Google');
+        console.log(`  ${chalk.bold('Sign-in:')}      ${providers.join(' | ')}`);
     }
     console.log('');
     console.log(dim('  Generates:'));
-    if (presetDef.wantsServer)  console.log(dim(`  ${green('>')} Admin API + Site API (Express + TS)`));
-    if (presetDef.wantsAdminUi) console.log(dim(`  ${green('>')} React admin panel (Vite + shadcn/ui)`));
-    if (presetDef.wantsSite)    console.log(dim(`  ${green('>')} ${presetDef.appLanding
+    if (c.server)  console.log(dim(`  ${green('>')} Admin API + Site API (Express + TS)`));
+    if (c.adminUi) console.log(dim(`  ${green('>')} React admin panel (Vite + shadcn/ui)`));
+    if (c.site)    console.log(dim(`  ${green('>')} ${details.appLanding
         ? 'App landing page (store buttons + pricing)'
         : 'Public site (EJS + Tailwind)'}`));
-    if (presetDef.wantsMobile)  console.log(dim(`  ${green('>')} Mobile app (Expo + TS + auth + theme)`));
-    if (presetDef.wantsMobile)  console.log(dim(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`));
-    if (presetDef.wantsServer)  console.log(dim(`  ${green('>')} PostgreSQL migrations + seed`));
+    if (c.mobile)  console.log(dim(`  ${green('>')} Mobile app (Expo + TS + auth + theme)`));
+    if (c.mobile)  console.log(dim(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`));
+    if (c.server)  console.log(dim(`  ${green('>')} PostgreSQL migrations + seed`));
     console.log('');
 }
 
@@ -428,12 +489,12 @@ const ALWAYS_KEEP = new Set(['.claude']);
 // renamed back to `.gitignore` during the file-rename pass below.
 const ALWAYS_KEEP_FILES = new Set(['gitignore', '.editorconfig']);
 
-export async function copyTemplate(outputDir, preset) {
-    const presetDef = PRESETS[preset];
+export async function copyTemplate(outputDir, components, appLanding) {
+    const includes = includesForComponents(components);
     await fs.promises.cp(TEMPLATE_DIR, outputDir, { recursive: true });
 
     // Top-level dirs to keep
-    const keep = new Set([...presetDef.includes, ...ALWAYS_KEEP]);
+    const keep = new Set([...includes, ...ALWAYS_KEEP]);
     const entries = await fs.promises.readdir(outputDir, { withFileTypes: true });
 
     for (const entry of entries) {
@@ -442,7 +503,7 @@ export async function copyTemplate(outputDir, preset) {
         }
         // Special-case ui/: keep only the requested children
         if (entry.name === 'ui') {
-            const wantedChildren = presetDef.includes
+            const wantedChildren = includes
                 .filter(p => p.startsWith('ui/'))
                 .map(p => p.slice('ui/'.length));
             if (wantedChildren.length === 0) {
@@ -475,7 +536,7 @@ export async function copyTemplate(outputDir, preset) {
     }
 
     // Top-level files: drop dev.sh / seed.sh etc. when not relevant
-    const allowedFiles = new Set(ROOT_FILES_BY_PRESET[preset] ?? []);
+    const allowedFiles = new Set(rootFilesForComponents(components));
     const rootEntries = await fs.promises.readdir(outputDir, {
         withFileTypes: true
     });
@@ -489,11 +550,11 @@ export async function copyTemplate(outputDir, preset) {
         }
     }
 
-    // Landing-page variant swap. App-focused presets replace the SaaS
+    // Landing-page variant swap. App-focused projects replace the SaaS
     // landing with the app-marketing one before placeholder replacement
     // runs (so the swapped files get their placeholders filled too). The
     // _variants staging dir is always removed — it never ships.
-    if (presetDef.appLanding) {
+    if (appLanding) {
         for (const [variant, canonical] of APP_LANDING_SWAPS) {
             const from = path.join(outputDir, variant);
             const to = path.join(outputDir, canonical);
@@ -551,9 +612,11 @@ export async function createProject() {
 
     console.log('');
 
-    // [1/5] Copy template (preset-aware pruning)
+    // [1/5] Copy template (component-aware pruning)
     console.log(green('[1/5]') + ' Copying template files...');
-    await copyTemplate(outputDir, details.preset);
+    await copyTemplate(
+        outputDir, details.components, details.appLanding
+    );
 
     // [2/5] Replace placeholders
     const files = await getAllFiles(outputDir);
@@ -604,7 +667,7 @@ export async function createProject() {
     // primary color + first letter of the project name. A failure
     // here is fatal (without these files, expo prebuild + the app
     // splash both break), so we surface the error instead of swallowing.
-    if (details.presetDef.wantsMobile) {
+    if (details.components.mobile) {
         const mobileAssets = path.join(
             outputDir, 'mobile', details.slug, 'assets'
         );
@@ -629,7 +692,7 @@ export async function createProject() {
         'seed.sh',
         'server/knex.sh',
     ];
-    if (details.presetDef.wantsMobile) {
+    if (details.components.mobile) {
         scripts.push(
             'scripts/bump-version.sh',
             'scripts/prebuild.sh',
@@ -641,7 +704,7 @@ export async function createProject() {
             'scripts/screenshots-capture.sh'
         );
     }
-    if (details.presetDef.wantsServer) {
+    if (details.components.server) {
         scripts.push('misc/build-local.sh');
     }
 
@@ -706,10 +769,10 @@ async function renameDirs(root, slug) {
 }
 
 function showNextSteps(details) {
-    const { presetDef } = details;
+    const c = details.components;
     console.log(chalk.bold('  Next steps:'));
     console.log(`  ${green('1.')} cd ${details.outputDir}`);
-    if (presetDef.wantsServer) {
+    if (c.server) {
         console.log(`  ${green('2.')} ./install.sh`);
         console.log(`  ${green('3.')} ./seed.sh`);
         console.log(`  ${green('4.')} ./dev.sh`);
@@ -720,16 +783,16 @@ function showNextSteps(details) {
         console.log(`  ${green('3.')} ./dev.sh`);
     }
     console.log('');
-    if (presetDef.wantsAdminUi) {
+    if (c.adminUi) {
         console.log(dim(`  Admin panel:  ${cyan(`http://localhost:${details.adminUiPort}`)}`));
     }
-    if (presetDef.wantsServer) {
+    if (c.server) {
         console.log(dim(`  Admin API:    ${cyan(`http://localhost:${details.apiPort}`)}`));
     }
-    if (presetDef.wantsSite) {
+    if (c.site) {
         console.log(dim(`  Site:         ${cyan(`http://localhost:${details.sitePort}`)}`));
     }
-    if (presetDef.wantsMobile) {
+    if (c.mobile) {
         console.log(dim(`  Mobile:       cd mobile/${details.slug} && npm run ios | android | web`));
         console.log(dim(`  Store kit:    mobile/${details.slug}/docs/ (listing, copy, screenshots) + CHANGELOG.md`));
     }
