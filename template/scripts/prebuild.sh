@@ -24,5 +24,12 @@ for arg in "$@"; do
     esac
 done
 
-cd "$(dirname "$0")/../mobile/{{PROJECT_SLUG}}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}"
+
+# Strip macOS AppleDouble `._*` files before prebuild — CocoaPods
+# chokes on `._Foo.podspec` when the project lives on exFAT/NTFS/network
+# volumes. No-op on APFS. See scripts/clean-appledouble.sh.
+"$SCRIPT_DIR/clean-appledouble.sh" "$PWD"
+
 exec npx expo prebuild "$@"

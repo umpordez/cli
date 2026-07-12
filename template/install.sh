@@ -55,6 +55,10 @@ if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
 
         if [[ "$(uname)" == "Darwin" ]]; then
             if [ -d "mobile/{{PROJECT_SLUG}}/ios" ]; then
+                # Strip AppleDouble `._*` files (exFAT/NTFS/network
+                # volumes) so pod install doesn't choke on a
+                # `._Foo.podspec`. No-op on APFS.
+                ./scripts/clean-appledouble.sh "mobile/{{PROJECT_SLUG}}"
                 echo "Installing iOS pods..."
                 (cd "mobile/{{PROJECT_SLUG}}/ios" && pod install)
             fi

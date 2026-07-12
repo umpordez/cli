@@ -53,6 +53,11 @@ done
 
 cd "$APP_DIR"
 
+# Strip macOS AppleDouble `._*` files so the pod install triggered by
+# `expo run:ios` doesn't choke on `._Foo.podspec` (exFAT/NTFS/network
+# volumes). No-op on APFS. See scripts/clean-appledouble.sh.
+"$SCRIPT_DIR/clean-appledouble.sh" "$APP_DIR"
+
 if [[ $CLEAN -eq 1 ]]; then
     echo "==> Cleaning iOS build artifacts..."
     rm -rf ios/build

@@ -394,6 +394,104 @@ function validatePort(v) {
         : 'Must be a valid port number';
 }
 
+// Filesystems that can't store extended attributes or symlinks. On
+// macOS these make the OS scatter AppleDouble `._*` sidecar files next
+// to everything npm installs — CocoaPods then fails parsing a
+// `._Foo.podspec` during `expo prebuild`, and node_modules symlinks
+// break. Generating an Expo project on one of these is a trap, so we
+// warn before doing it.
+const NON_NATIVE_FS = new Set([
+    'exfat', 'msdos', 'fat32', 'vfat',
+    'ntfs', 'ntfs-3g', 'fuseblk',
+    'smbfs', 'cifs', 'nfs', 'afpfs', 'webdav',
+]);
+
+// Resolve the filesystem type backing `targetPath`. The output dir
+// usually doesn't exist yet, so we walk up to the nearest existing
+// ancestor, then match it against the longest mount point in `mount`.
+// Returns { mountPoint, fsType } or null (non-darwin, or undetectable).
+function volumeInfo(targetPath) {
+    if (process.platform !== 'darwin') {
+        return null;
+    }
+
+    let dir = path.resolve(targetPath);
+    while (dir !== path.dirname(dir) && !fs.existsSync(dir)) {
+        dir = path.dirname(dir);
+    }
+
+    let mounts;
+    try {
+        mounts = execSync('mount', { encoding: 'utf-8' });
+    } catch {
+        return null;
+    }
+
+    // Lines look like: `/dev/disk10s1 on /Volumes/big (exfat, local, …)`
+    let best = null;
+    for (const line of mounts.split('\n')) {
+        const m = line.match(/ on (.+?) \(([^,)]+)/);
+        if (!m) {
+            continue;
+        }
+        const mountPoint = m[1];
+        const fsType = m[2].trim().toLowerCase();
+        const prefix = mountPoint.endsWith('/') ? mountPoint : mountPoint + '/';
+        if (dir === mountPoint || dir.startsWith(prefix)) {
+            if (!best || mountPoint.length > best.mountPoint.length) {
+                best = { mountPoint, fsType };
+            }
+        }
+    }
+    return best;
+}
+
+// Warn (and confirm) before generating a mobile project onto a
+// filesystem macOS can't build native code on. Returns true to
+// proceed, false to abort. Only meaningful when a mobile app is part
+// of the project — the acute failure is CocoaPods + `expo prebuild`.
+async function confirmFilesystem(outputDir, components) {
+    if (!components.mobile) {
+        return true;
+    }
+    const vol = volumeInfo(outputDir);
+    if (!vol || !NON_NATIVE_FS.has(vol.fsType)) {
+        return true;
+    }
+
+    console.log('');
+    console.log(red.bold(
+        `  ⚠  ${vol.mountPoint} is a ${vol.fsType} volume.`
+    ));
+    console.log(dim(
+        '     macOS can\'t store extended attributes or symlinks there,'
+    ));
+    console.log(dim(
+        '     so it scatters AppleDouble `._*` files next to everything'
+    ));
+    console.log(dim(
+        '     npm installs. `expo prebuild` then fails when CocoaPods'
+    ));
+    console.log(dim(
+        '     tries to parse a `._Foo.podspec`, and node_modules'
+    ));
+    console.log(dim('     symlinks break.'));
+    console.log('');
+    console.log(dim(
+        '     Recommended: generate on your internal drive (e.g. ~/dev),'
+    ));
+    console.log(dim('     an APFS / Mac OS Extended volume.'));
+    console.log('');
+
+    const { proceed } = await inquirer.prompt([{
+        type: 'confirm',
+        name: 'proceed',
+        message: `Generate on the ${vol.fsType} volume anyway?`,
+        default: false,
+    }]);
+    return proceed;
+}
+
 function componentsLabel(c) {
     const parts = [];
     if (c.server)  parts.push('server API');
@@ -604,6 +702,11 @@ export async function createProject() {
 
     const outputDir = path.resolve(details.outputDir);
 
+    if (!await confirmFilesystem(outputDir, details.components)) {
+        console.log(chalk.yellow('Aborted. No files were created.'));
+        return;
+    }
+
     if (fs.existsSync(outputDir)) {
         const { overwrite } = await inquirer.prompt([{
             type: 'confirm',
@@ -710,6 +813,7 @@ export async function createProject() {
     if (details.components.mobile) {
         scripts.push(
             'scripts/bump-version.sh',
+            'scripts/clean-appledouble.sh',
             'scripts/prebuild.sh',
             'scripts/run-ios.sh',
             'scripts/release-android.sh',

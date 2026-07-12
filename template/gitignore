@@ -5,6 +5,8 @@ build/
 dist/
 *.log
 .DS_Store
+._*
+.AppleDouble
 *.swp
 *.swo
 *~
