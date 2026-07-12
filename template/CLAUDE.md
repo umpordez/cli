@@ -97,7 +97,7 @@ HTTP request builds a fresh `Context` with every model instantiated
 | 1 | auth flows, theme, navigation, splash, toasts, typed fetch |
 | 2 | offline SQLite (USER vs SHARED tables), cloud backup/restore |
 | 3 | server-driven content sync + HMAC-signed presigned asset URLs |
-| 4 | IAP via `react-native-iap`, premium gate, foreground re-check |
+| 4 | IAP via `expo-iap` (optional at scaffold), premium gate, foreground re-check |
 | 5 | custom-native local notifications with cold-start tap dispatch |
 | 6 | Apple Health + Android Health Connect unified surface |
 | 7 | native cookbook (Hello iOS/Android + Live Activity scaffold) |

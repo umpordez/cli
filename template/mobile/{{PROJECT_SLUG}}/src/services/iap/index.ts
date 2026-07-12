@@ -1,7 +1,7 @@
 /**
- * In-App Purchase service — wraps `react-native-iap` v15 with:
+ * In-App Purchase service — wraps `expo-iap` (OpenIAP) with:
  *
- *  - Lazy-load via try/require so Expo Go (no NitroModules) gets
+ *  - Lazy-load via try/require so Expo Go (no native module) gets
  *    graceful no-ops instead of crashing on import.
  *  - One source of truth for product IDs (PRODUCT_IDS below — change
  *    them to match what you set up in App Store Connect / Play Console).
@@ -13,6 +13,7 @@
  */
 
 import { Platform } from 'react-native';
+import config from '../../config';
 import { fetchApi } from '../fetch-api';
 import type { ApiUser } from '../api';
 
@@ -35,22 +36,13 @@ interface IAPNative {
         isConsumable: boolean;
     }) => Promise<unknown>;
     getAvailablePurchases: () => Promise<NativePurchase[]>;
-    deepLinkToSubscriptionsIOS?: () => Promise<unknown>;
-    deepLinkToSubscriptions?: (args: {
-        packageNameAndroid: string;
-        skuAndroid: string;
-    }) => Promise<unknown>;
+    deepLinkToSubscriptions?: (args?: {
+        packageNameAndroid?: string;
+        skuAndroid?: string;
+    } | null) => Promise<unknown>;
 }
 
-let _iap: IAPNative | null = null;
-try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    _iap = require('react-native-iap') as IAPNative;
-} catch {
-    console.info(
-        '[iap] react-native-iap not available (Expo Go) — IAP disabled'
-    );
-}
+{{IAP_REQUIRE_BLOCK}}
 
 const isAvailable = !!_iap;
 
@@ -60,8 +52,8 @@ const isAvailable = !!_iap;
 // product IDs) and Google Play Console (Monetize → Subscriptions). The
 // strings can be anything but must match across all three places.
 export const PRODUCT_IDS = {
-    monthly: '{{PROJECT_SLUG}}_premium_monthly',
-    annual:  '{{PROJECT_SLUG}}_premium_annual'
+    monthly: '{{PROJECT_SLUG_UNDERSCORE}}_premium_monthly',
+    annual:  '{{PROJECT_SLUG_UNDERSCORE}}_premium_annual'
 } as const;
 
 const PRODUCT_ID_LIST = Object.values(PRODUCT_IDS);
@@ -314,7 +306,7 @@ export async function openSubscriptionManagement(): Promise<boolean> {
     }
     try {
         if (Platform.OS === 'ios') {
-            await _iap!.deepLinkToSubscriptionsIOS?.();
+            await _iap!.deepLinkToSubscriptions?.();
             return true;
         }
         await _iap!.deepLinkToSubscriptions?.({
@@ -350,9 +342,9 @@ export async function validateWithServer(
 ): Promise<ValidateResponse> {
     let body: Record<string, unknown>;
     if (Platform.OS === 'ios') {
-        // StoreKit 2 / react-native-iap v15 no longer exposes a
-        // receipt blob — server validates via transactionId using the
-        // App Store Server API.
+        // StoreKit 2 / expo-iap no longer exposes a receipt blob —
+        // server validates via transactionId using the App Store
+        // Server API.
         const originalTransactionId =
             purchase.originalTransactionIdentifierIOS
             ?? purchase.transactionId;
@@ -397,6 +389,9 @@ export async function fetchPremiumStatus(token: string): Promise<{
     ok: boolean;
     is_premium: boolean;
 }> {
+    if (!config.iap) {
+        return { ok: false, is_premium: false };
+    }
     try {
         return await fetchApi('/api/iap/status', { token });
     } catch (err) {

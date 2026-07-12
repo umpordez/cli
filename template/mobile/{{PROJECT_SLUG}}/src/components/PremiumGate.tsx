@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { Lock } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import config from '../config';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -39,7 +40,9 @@ export default function PremiumGate({
     const finalDescription =
         description ?? t('premiumGate.defaultDescription');
 
-    if (user?.is_premium) {
+    // Projects scaffolded without in-app purchases have nothing to
+    // sell — every feature renders unlocked.
+    if (!config.iap || user?.is_premium) {
         return <>{children}</>;
     }
 

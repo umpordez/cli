@@ -52,6 +52,29 @@
 //                            when off (the plugin adds the Sign in
 //                            with Apple entitlement unconditionally,
 //                            so it must not ship when disabled).
+// {{PROJECT_SLUG_UNDERSCORE}} — Slug with dashes → underscores. Used
+//                            for IAP product IDs (Apple rejects
+//                            dashes in product identifiers).
+// {{IAP_ENABLED}}          — "true"/"false" — in-app purchases picked
+//                            at scaffold time. Consumed by mobile
+//                            src/config.ts; gates PremiumGate and the
+//                            iap service.
+// {{IAP_DEP_JSON}}         — package.json fragment: the `"expo-iap"`
+//                            dependency line when IAP is on, empty
+//                            when off (expo-iap autolinks its native
+//                            billing code whenever installed, so the
+//                            dep itself must not ship when disabled).
+// {{IAP_PLUGIN_JSON}}      — app.json fragment: the `"expo-iap"`
+//                            plugins entry when IAP is on, empty
+//                            when off.
+// {{IAP_BILLING_PERMISSION_JSON}} — app.json fragment: the Android
+//                            `com.android.vending.BILLING` permission
+//                            when IAP is on, empty when off.
+// {{IAP_REQUIRE_BLOCK}}    — services/iap/index.ts fragment: the lazy
+//                            try/require of expo-iap when IAP is on;
+//                            a stub comment when off (Metro resolves
+//                            require() statically, so the literal
+//                            must not appear when the dep is absent).
 
 // ─── Site landing variants ────────────────────────────────────────────────────
 // The public site ships two landing flavors. The SaaS landing (CTAs →
@@ -355,6 +378,7 @@ export function buildReplacements(details) {
         '{{PROJECT_SLUG_UPPER}}': details.slug
             .toUpperCase()
             .replace(/-/g, '_'),
+        '{{PROJECT_SLUG_UNDERSCORE}}': details.slug.replace(/-/g, '_'),
         '{{PROJECT_DESCRIPTION}}': details.description,
         '{{DOMAIN}}': details.domain,
         '{{DB_NAME}}': details.dbName,
@@ -402,5 +426,37 @@ export function buildReplacements(details) {
         '{{APPLE_AUTH_PLUGIN_JSON}}': details.authApple === false
             ? ''
             : '\n            "expo-apple-authentication",',
+        // In-app purchases chosen at scaffold time. Defaults to
+        // enabled so legacy manifests (which never recorded a
+        // choice) keep their current behavior on update. When
+        // disabled, the expo-iap dependency / config plugin /
+        // BILLING permission / require() all disappear — the iap
+        // service and PremiumGate degrade to graceful no-ops.
+        '{{IAP_ENABLED}}': details.iap === false ? 'false' : 'true',
+        '{{IAP_DEP_JSON}}': details.iap === false
+            ? ''
+            : '\n        "expo-iap": "^4.4.0",',
+        '{{IAP_PLUGIN_JSON}}': details.iap === false
+            ? ''
+            : ',\n            "expo-iap"',
+        '{{IAP_BILLING_PERMISSION_JSON}}': details.iap === false
+            ? ''
+            : ',\n                "com.android.vending.BILLING"',
+        '{{IAP_REQUIRE_BLOCK}}': details.iap === false
+            ? '// IAP disabled at scaffold time (`umpordez create`\n'
+                + '// without in-app purchases) — expo-iap is not\n'
+                + '// installed and every function below no-ops.\n'
+                + 'const _iap: IAPNative | null = null;'
+            : 'let _iap: IAPNative | null = null;\n'
+                + 'try {\n'
+                + '    // eslint-disable-next-line '
+                + '@typescript-eslint/no-require-imports\n'
+                + '    _iap = require(\'expo-iap\') as IAPNative;\n'
+                + '} catch {\n'
+                + '    console.info(\n'
+                + '        \'[iap] expo-iap not available (Expo Go)'
+                + ' — IAP disabled\'\n'
+                + '    );\n'
+                + '}',
     };
 }

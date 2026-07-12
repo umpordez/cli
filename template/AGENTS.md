@@ -312,7 +312,7 @@ if (!ok) return;
 - **Services own data access** — pages never call `getDb()` directly
 - **User-scoped writes check `demandSigned()`** — reads always work, writes no-op when gate closed
 - Every string through `t()` — no bare text in JSX
-- NitroModules crash in Expo Go — lazy-load with `try/require`
+- Native-module crash in Expo Go (e.g. `expo-iap`) — lazy-load with `try/require`
 - Never `expo prebuild --clean` (wipes native code; use `scripts/prebuild.sh`)
 
 ### i18n Coverage

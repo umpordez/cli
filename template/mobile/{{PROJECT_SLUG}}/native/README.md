@@ -89,9 +89,9 @@ these are auto-installed** — copy out what you need:
   `scripts/prebuild.sh` refuses `--clean`. To genuinely reset, move
   customizations into config plugins under `./plugins/` first.
 
-- **NitroModules + Expo Go = crash on import.** Anything using nitro
-  (e.g. react-native-iap v15) needs to be lazy-loaded with
-  `try/require` so Expo Go doesn't blow up. See
+- **Native modules + Expo Go = crash on import.** Anything whose
+  native side isn't in Expo Go (e.g. expo-iap) needs to be
+  lazy-loaded with `try/require` so Expo Go doesn't blow up. See
   `src/services/iap/index.ts` for the pattern.
 
 - **iOS HealthKit needs an entitlement.** It's wired in `app.json`

@@ -19,7 +19,8 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 
 // CHANGE THIS to a long random string and keep it in sync with
 // server/.env CONTENT_SECRET. Same value at both ends.
-export const CONTENT_SECRET = '{{CONTENT_SECRET}}';
+export const CONTENT_SECRET =
+    '{{CONTENT_SECRET}}';
 
 interface SignedHeaders {
     'X-Content-Timestamp': string;

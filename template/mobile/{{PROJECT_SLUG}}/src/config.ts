@@ -56,6 +56,15 @@ export const SPLASH_ANIMATED = {{SPLASH_ANIMATED}};
 const GOOGLE_AUTH_ENABLED = {{AUTH_GOOGLE_ENABLED}};
 const APPLE_AUTH_ENABLED = {{AUTH_APPLE_ENABLED}};
 
+// In-app purchases, chosen at scaffold time via `umpordez create`.
+// When disabled the expo-iap dependency, config plugin and Android
+// BILLING permission were stripped from the scaffold — PremiumGate
+// renders its children unlocked and the iap service no-ops. To turn
+// IAP on later: `npx expo install expo-iap`, add "expo-iap" to
+// app.json plugins, re-add com.android.vending.BILLING, restore the
+// try/require in src/services/iap/index.ts and flip this to true.
+const IAP_ENABLED = {{IAP_ENABLED}};
+
 if (__DEV__) {
     console.log(
         `[config] API: ${baseApiUrl} | prod=${isProdBuild} `
@@ -73,5 +82,6 @@ export default {
     googleIosClientId: GOOGLE_IOS_CLIENT_ID,
     googleAuth: GOOGLE_AUTH_ENABLED,
     appleAuth: APPLE_AUTH_ENABLED,
+    iap: IAP_ENABLED,
     scheme: '{{MOBILE_SCHEME}}'
 };

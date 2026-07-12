@@ -11,7 +11,18 @@ export default [
         rules: {
             "@stylistic/indent": ["error", 4],
             "@stylistic/semi": ["error", "always"],
-            "@stylistic/max-len": ["error", { "code": 80 }],
+            // ignorePattern: SVG path data (brand icons) can't be
+            // wrapped without corrupting the artwork.
+            "@stylistic/max-len": ["error", {
+                "code": 80,
+                "ignorePattern": "\\sd=\""
+            }],
+            // Underscore prefix = intentionally unused (e.g. a screen
+            // that takes navigation props but doesn't read them yet).
+            "@typescript-eslint/no-unused-vars": ["error", {
+                "argsIgnorePattern": "^_",
+                "varsIgnorePattern": "^_"
+            }],
             "curly": ["error", "all"]
         }
     }

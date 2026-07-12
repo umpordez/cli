@@ -146,6 +146,7 @@ async function promptComponents() {
     // profile.
     let authApple = true;
     let authGoogle = true;
+    let iap = true;
     if (mobile) {
         ({ authApple } = await inquirer.prompt([{
             type: 'confirm',
@@ -161,9 +162,19 @@ async function promptComponents() {
                 + 'OAuth flow)',
             default: true,
         }]));
+        // Disabling IAP strips the expo-iap dependency, its config
+        // plugin and the Android BILLING permission — PremiumGate
+        // then renders everything unlocked (a fully free app).
+        ({ iap } = await inquirer.prompt([{
+            type: 'confirm',
+            name: 'iap',
+            message: 'In-app purchases? (premium subscriptions via '
+                + 'expo-iap + server receipt validation)',
+            default: true,
+        }]));
     }
 
-    return { components, appLanding, authApple, authGoogle };
+    return { components, appLanding, authApple, authGoogle, iap };
 }
 
 async function promptProjectDetails() {
@@ -172,7 +183,7 @@ async function promptProjectDetails() {
     console.log('');
 
     const {
-        components, appLanding, authApple, authGoogle
+        components, appLanding, authApple, authGoogle, iap
     } = await promptComponents();
     const preset = presetNameForComponents(components);
 
@@ -355,6 +366,7 @@ async function promptProjectDetails() {
         appLanding,
         authApple,
         authGoogle,
+        iap,
         name: name.trim(),
         // Defaults for the parts the user didn't see — they're still
         // referenced by replacements (some unconditionally), so we fill
@@ -432,6 +444,9 @@ function showSummary(details) {
         if (details.authApple)  providers.push('Apple');
         if (details.authGoogle) providers.push('Google');
         console.log(`  ${chalk.bold('Sign-in:')}      ${providers.join(' | ')}`);
+        console.log(`  ${chalk.bold('IAP:')}          ${details.iap
+            ? 'premium subscriptions (expo-iap)'
+            : 'none (all features unlocked)'}`);
     }
     console.log('');
     console.log(dim('  Generates:'));

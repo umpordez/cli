@@ -25,6 +25,10 @@ const { width, height } = Dimensions.get('window');
 const BG = DARK.bg;
 const GLOW_COLOR = DARK.primary;
 
+// Static asset — require() is the RN idiom for bundled images.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const SPLASH_ICON = require('../../assets/splash-icon.png');
+
 // Glow + ring sit at screen-centre because our generated splash-icon
 // is a trimmed glyph composited onto a transparent square canvas (see
 // icons.mjs renderFromScratch — splash mode). With resizeMode:contain
@@ -177,7 +181,7 @@ export default function AnimatedSplash({ onDone }: Props) {
             />
 
             <Animated.Image
-                source={require('../../assets/splash-icon.png')}
+                source={SPLASH_ICON}
                 style={[
                     s.splash,
                     { opacity: logoOp, transform: [{ scale: logoSc }] }

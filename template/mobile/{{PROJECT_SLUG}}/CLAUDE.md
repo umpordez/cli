@@ -25,7 +25,7 @@ src/
 │   ├── db/                    SQLite (USER_TABLES vs SHARED_TABLES)
 │   ├── backup/                Two-phase S3 backup (premium)
 │   ├── content/               Versioned catalog + HMAC-signed URLs
-│   ├── iap/                   react-native-iap wrapped lazily
+│   ├── iap/                   expo-iap wrapped lazily (optional)
 │   └── notifications/         Custom-native, cold-start tap dispatch
 └── components/
     ├── AnimatedSplash.tsx
@@ -86,9 +86,12 @@ hasCompletedOnboarding
 - **Every user-facing string goes through `t()`.** Even pt-BR
   default strings. No bare strings in JSX.
 
-- **NitroModules + Expo Go = crash on import.** Anything using
-  nitro (e.g. `react-native-iap` v15) must be lazy-loaded with
-  `try/require`. See `services/iap/index.ts`.
+- **Native modules + Expo Go = crash on import.** Anything whose
+  native side isn't bundled in Expo Go (e.g. `expo-iap`) must be
+  lazy-loaded with `try/require`. See `services/iap/index.ts`.
+  IAP itself is optional at scaffold time: `config.iap === false`
+  means the expo-iap dependency was never installed and PremiumGate
+  renders everything unlocked.
 
 - **`expo prebuild --clean` will silently delete native code.**
   Use `./scripts/prebuild.sh` (refuses --clean). To genuinely

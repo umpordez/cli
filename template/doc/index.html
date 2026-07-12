@@ -514,8 +514,11 @@ POST /api/logout</code></pre>
         <section id="iap">
             <h2>IAP &amp; premium <span class="badge">Phase 4</span></h2>
             <p>
-                <code>react-native-iap</code> v15 lazy-loaded with
-                try/require so Expo Go gets graceful no-ops.
+                <code>expo-iap</code> lazy-loaded with try/require so
+                Expo Go gets graceful no-ops. Optional at scaffold
+                time &mdash; when disabled, the dependency ships
+                stripped and PremiumGate renders everything
+                unlocked.
             </p>
             <pre><code>const { activatePremium } = useAuth();
 const purchase = await purchaseSubscription(PRODUCT_IDS.annual);
