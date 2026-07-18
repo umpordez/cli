@@ -15,9 +15,9 @@ const router = express.Router();
 // events at once.
 const eventSchema = z.object({
     kind: z.string().min(1).max(64),
-    occurredAt: z.string().datetime(),
+    occurredAt: z.iso.datetime(),
     durationMs: z.number().int().nonnegative().optional(),
-    payload: z.record(z.unknown()).optional()
+    payload: z.record(z.string(), z.unknown()).optional()
 });
 
 const syncSchema = z.object({

@@ -6,11 +6,26 @@ typed fetch client pointed at the project's admin API.
 
 ## Quick start
 
+**This is a development-build app, not an Expo Go app.** It ships
+native modules (Apple Sign-In, `expo-build-properties`, and optionally
+`expo-iap`) and rides the newest Expo SDK, so the public Expo Go from
+the App Store either won't run it (`"requires a newer version of Expo
+Go"` right after an SDK release) or crashes on a native import. Use a
+development build instead — `expo-dev-client` is already a dependency:
+
 ```bash
 npm install
-npm run start          # Metro + QR — open with Expo Go for the JS-only flow
-npm run ios            # build + run on iOS (requires Xcode)
+npm run ios            # build + run a dev client on iOS (requires Xcode)
 npm run android        # build + run on Android (requires Android Studio)
+npm run start          # Metro — connect from an installed dev build
+```
+
+Need a device build without Xcode/Android Studio, or want the Expo Go
+experience on the current SDK? Use EAS-hosted Expo Go, which always
+matches the SDK you target (unlike the store build):
+
+```bash
+npx eas go             # installs a matching Expo Go for this SDK
 ```
 
 For a clean iOS run that picks a connected device automatically:

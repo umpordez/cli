@@ -3,6 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import fetchApi from '@/lib/fetch-api';
 import { toast } from 'sonner';
 
+interface LoginResponse {
+    ok: boolean;
+    message?: string;
+    user: { role: string };
+}
+
 export default function LoginPage() {
     const navigate = useNavigate();
     const [email, setEmail] = useState('');
@@ -14,7 +20,11 @@ export default function LoginPage() {
         setLoading(true);
 
         try {
-            const res = await fetchApi('login', { email, password }, 'POST');
+            const res = await fetchApi<LoginResponse>(
+                'login',
+                { email, password },
+                'POST'
+            );
 
             if (res.ok) {
                 localStorage.setItem('user', JSON.stringify(res.user));
@@ -30,8 +40,8 @@ export default function LoginPage() {
                     }
                 }
             }
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao fazer login');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao fazer login');
         } finally {
             setLoading(false);
         }

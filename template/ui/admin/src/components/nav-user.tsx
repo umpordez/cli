@@ -26,7 +26,9 @@ export function NavUser() {
     const navigate = useNavigate();
     const isCollapsed = state === 'collapsed';
 
-    if (!user) return null;
+    if (!user) {
+        return null;
+    }
 
     const initials = user.name
         ? user.name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
@@ -66,7 +68,7 @@ export function NavUser() {
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
-                        className="w-[--radix-dropdown-menu-trigger-width] min-w-56"
+                        className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
                         side="top"
                         align="start"
                         sideOffset={4}

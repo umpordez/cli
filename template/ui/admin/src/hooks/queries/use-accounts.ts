@@ -1,5 +1,10 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import fetchApi from '@/lib/fetch-api';
+import {
+    useQuery,
+    useMutation,
+    useQueryClient,
+    keepPreviousData
+} from '@tanstack/react-query';
+import fetchApi, { type ApiResponse } from '@/lib/fetch-api';
 import { queryKeys, type PaginationFilters } from '@/lib/query-keys';
 
 export interface Account {
@@ -24,12 +29,23 @@ export function useAccounts(filters: PaginationFilters) {
         placeholderData: keepPreviousData,
         queryFn: async (): Promise<AccountsResponse> => {
             const params: Record<string, string> = {};
-            if (filters.page) params.page = String(filters.page);
-            if (filters.limit) params.limit = String(filters.limit);
-            if (filters.search) params.search = filters.search;
+            if (filters.page) {
+                params.page = String(filters.page);
+            }
+            if (filters.limit) {
+                params.limit = String(filters.limit);
+            }
+            if (filters.search) {
+                params.search = filters.search;
+            }
 
-            const res = await fetchApi('admin/accounts', params);
-            if (!res.ok) throw new Error(res.message || 'Erro ao carregar contas');
+            const res = await fetchApi<ApiResponse & AccountsResponse>(
+                'admin/accounts',
+                params
+            );
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao carregar contas');
+            }
             return res;
         }
     });
@@ -41,7 +57,9 @@ export function useUpdateAccountSettings() {
     return useMutation({
         mutationFn: async ({ accountId, data }: { accountId: string; data: { name: string } }) => {
             const res = await fetchApi(`account/${accountId}/settings`, data, 'POST');
-            if (!res.ok) throw new Error(res.message || 'Erro ao salvar configurações');
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao salvar configurações');
+            }
             return res;
         },
         onSuccess: () => {
@@ -56,7 +74,9 @@ export function useDeleteAccount() {
     return useMutation({
         mutationFn: async (accountId: string) => {
             const res = await fetchApi(`account/${accountId}/delete`, null, 'DELETE');
-            if (!res.ok) throw new Error(res.message || 'Erro ao excluir conta');
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao excluir conta');
+            }
             return res;
         },
         onSuccess: () => {

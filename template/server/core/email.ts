@@ -23,7 +23,10 @@ function getTransporter(): nodemailer.Transporter {
     return _transporter;
 }
 
-function loadTemplate(templateName: string, variables: Record<string, unknown>): string {
+function loadTemplate(
+    templateName: string,
+    variables: Record<string, unknown>
+): string {
     const emailsDir = path.resolve(dirname, 'emails');
 
     const stylesPath = path.join(emailsDir, '_styles.css');
@@ -52,7 +55,11 @@ function loadTemplate(templateName: string, variables: Record<string, unknown>):
 }
 
 export function isEmailConfigured(): boolean {
-    return !!(process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASSWORD);
+    return !!(
+        process.env.EMAIL_HOST
+        && process.env.EMAIL_USER
+        && process.env.EMAIL_PASSWORD
+    );
 }
 
 export async function sendEmail(

@@ -1,6 +1,11 @@
 import BaseModel from './base.js';
 import logger from '#core/logger.js';
-import { NotFoundError, ForbiddenError, ConflictError, ValidationError } from '#core/errors.js';
+import {
+    NotFoundError,
+    ForbiddenError,
+    ConflictError,
+    ValidationError
+} from '#core/errors.js';
 
 interface PaginatedResult<T> {
     rows: T[];
@@ -75,12 +80,19 @@ class AccountModel extends BaseModel {
         };
     }
 
-    async update(id: string, data: { name?: string; settings?: Record<string, unknown> }) {
+    async update(
+        id: string,
+        data: { name?: string; settings?: Record<string, unknown> }
+    ) {
         await this.findById(id);
 
         const updateData: Record<string, unknown> = {};
-        if (data.name) updateData.name = data.name;
-        if (data.settings) updateData.settings = JSON.stringify(data.settings);
+        if (data.name) {
+            updateData.name = data.name;
+        }
+        if (data.settings) {
+            updateData.settings = JSON.stringify(data.settings);
+        }
 
         if (Object.keys(updateData).length > 0) {
             await this.knex('accounts').where({ id }).update(updateData);
@@ -93,7 +105,9 @@ class AccountModel extends BaseModel {
 
     async delete(id: string, userId: string, userRole: string) {
         if (userRole !== 'owner' && userRole !== 'admin') {
-            throw new ForbiddenError('Apenas proprietários podem excluir contas');
+            throw new ForbiddenError(
+                'Apenas proprietários podem excluir contas'
+            );
         }
 
         await this.findById(id);
@@ -134,7 +148,8 @@ class AccountModel extends BaseModel {
             });
         }
 
-        const [{ count }] = await baseQuery.clone().count('ua.user_id as count');
+        const [{ count }] = await baseQuery.clone()
+            .count('ua.user_id as count');
         const total = parseInt(String(count), 10);
 
         const rows = await baseQuery.clone()
@@ -170,11 +185,14 @@ class AccountModel extends BaseModel {
         if (!user) {
             if (!data.password || data.password.length < 6) {
                 throw new ValidationError(
-                    'Senha é obrigatória (mínimo 6 caracteres) para novos usuários'
+                    'Senha é obrigatória (mínimo 6 caracteres) '
+                    + 'para novos usuários'
                 );
             }
             if (!data.name) {
-                throw new ValidationError('Nome é obrigatório para novos usuários');
+                throw new ValidationError(
+                    'Nome é obrigatório para novos usuários'
+                );
             }
 
             user = await this.context.user.create({
@@ -200,7 +218,10 @@ class AccountModel extends BaseModel {
             role: data.role || 'user'
         });
 
-        logger.info(`{account} added member user_id=${user.id} to account_id=${accountId} role=${data.role}`);
+        logger.info(
+            `{account} added member user_id=${user.id}`
+            + ` to account_id=${accountId} role=${data.role}`
+        );
 
         return {
             id: user.id,
@@ -223,7 +244,10 @@ class AccountModel extends BaseModel {
             .where({ user_id: userId, account_id: accountId })
             .update({ role });
 
-        logger.info(`{account} updated member role user_id=${userId} account_id=${accountId} role=${role}`);
+        logger.info(
+            `{account} updated member role user_id=${userId}`
+            + ` account_id=${accountId} role=${role}`
+        );
     }
 
     async removeMember(accountId: string, userId: string) {
@@ -236,14 +260,19 @@ class AccountModel extends BaseModel {
         }
 
         if (member.role === 'owner') {
-            throw new ForbiddenError('Não é possível remover o proprietário da conta');
+            throw new ForbiddenError(
+                'Não é possível remover o proprietário da conta'
+            );
         }
 
         await this.knex('user_in_accounts')
             .where({ user_id: userId, account_id: accountId })
             .delete();
 
-        logger.info(`{account} removed member user_id=${userId} from account_id=${accountId}`);
+        logger.info(
+            `{account} removed member user_id=${userId}`
+            + ` from account_id=${accountId}`
+        );
     }
 
     async getAccountDashboard(accountId: string) {
@@ -277,7 +306,8 @@ class AccountModel extends BaseModel {
 
     async getDashboardStats() {
         const [usersCount] = await this.knex('users').count('id as count');
-        const [accountsCount] = await this.knex('accounts').count('id as count');
+        const [accountsCount] = await this.knex('accounts')
+            .count('id as count');
 
         const recentUsers = await this.knex('users')
             .select('id', 'name', 'email', 'role', 'utc_created_on')

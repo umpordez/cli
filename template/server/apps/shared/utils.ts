@@ -11,7 +11,7 @@ export function buildHandler(handler: AsyncHandler) {
             await handler(req, res);
         } catch (error) {
             if (error instanceof ZodError) {
-                const messages = error.errors.map((e) => e.message).join(', ');
+                const messages = error.issues.map((e) => e.message).join(', ');
                 logger.warn(`{route} ValidationError: ${messages}`, {
                     path: req.originalUrl,
                     method: req.method,
@@ -20,7 +20,7 @@ export function buildHandler(handler: AsyncHandler) {
                 res.status(400).json({
                     ok: false,
                     message: messages,
-                    errors: error.errors.map((e) => ({
+                    errors: error.issues.map((e) => ({
                         field: e.path.join('.'),
                         message: e.message
                     }))

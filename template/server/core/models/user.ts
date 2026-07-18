@@ -90,7 +90,10 @@ class UserModel extends BaseModel {
                 role: 'owner'
             });
 
-            logger.info(`{user} created user=${user.email} role=${user.role} account_id=${account.id}`);
+            logger.info(
+                `{user} created user=${user.email}`
+                + ` role=${user.role} account_id=${account.id}`
+            );
         } else {
             logger.info(`{user} created user=${user.email} role=${user.role}`);
         }
@@ -171,7 +174,9 @@ class UserModel extends BaseModel {
 
     async updateAvatar(userId: string, avatarKey: string | null) {
         await this.findById(userId);
-        await this.knex('users').where({ id: userId }).update({ avatar_key: avatarKey });
+        await this.knex('users')
+            .where({ id: userId })
+            .update({ avatar_key: avatarKey });
         logger.info(`{user} avatar-updated user_id=${userId}`);
         return this.findById(userId);
     }
@@ -203,7 +208,7 @@ class UserModel extends BaseModel {
             .limit(limit)
             .offset(offset);
 
-        const userIds = users.map((u: any) => u.id);
+        const userIds = users.map((u: { id: string }) => u.id);
 
         const accountLinks = userIds.length > 0
             ? await this.knex('user_in_accounts as ua')
@@ -217,7 +222,8 @@ class UserModel extends BaseModel {
                 )
             : [];
 
-        const accountsByUser: Record<string, any[]> = {};
+        const accountsByUser:
+        Record<string, UserWithAccounts['accounts']> = {};
         for (const link of accountLinks) {
             if (!accountsByUser[link.user_id]) {
                 accountsByUser[link.user_id] = [];
@@ -229,10 +235,12 @@ class UserModel extends BaseModel {
             });
         }
 
-        const rows = users.map((u: any) => ({
-            ...u,
-            accounts: accountsByUser[u.id] || []
-        }));
+        const rows = users.map(
+            (u: Omit<UserWithAccounts, 'accounts'>) => ({
+                ...u,
+                accounts: accountsByUser[u.id] || []
+            })
+        );
 
         return {
             rows,
@@ -245,13 +253,22 @@ class UserModel extends BaseModel {
 
     async adminUpdate(
         id: string,
-        data: { name?: string; email?: string; role?: string; password?: string }
+        data: {
+            name?: string;
+            email?: string;
+            role?: string;
+            password?: string;
+        }
     ) {
         await this.findById(id);
 
         const updateData: Record<string, string> = {};
-        if (data.name) updateData.name = data.name;
-        if (data.role) updateData.role = data.role;
+        if (data.name) {
+            updateData.name = data.name;
+        }
+        if (data.role) {
+            updateData.role = data.role;
+        }
 
         if (data.email) {
             const email = data.email.toLowerCase().trim();
@@ -311,7 +328,9 @@ class UserModel extends BaseModel {
         }
 
         const updateData: Record<string, string> = {};
-        if (data.name) updateData.name = data.name;
+        if (data.name) {
+            updateData.name = data.name;
+        }
 
         if (data.email) {
             const email = data.email.toLowerCase().trim();
@@ -326,7 +345,9 @@ class UserModel extends BaseModel {
             updateData.email = email;
         }
 
-        if (Object.keys(updateData).length === 0) return this.findById(userId);
+        if (Object.keys(updateData).length === 0) {
+            return this.findById(userId);
+        }
 
         await this.knex('users').where({ id: userId }).update(updateData);
 
@@ -346,10 +367,12 @@ class UserModel extends BaseModel {
                 .select('id', 'name', 'status')
                 .orderBy('name');
 
-            return accounts.map((account: any) => ({
-                account,
-                role: 'admin'
-            }));
+            return accounts.map(
+                (account: UserAccount['account']) => ({
+                    account,
+                    role: 'admin'
+                })
+            );
         }
 
         const rows = await this.knex('user_in_accounts as ua')
@@ -357,14 +380,21 @@ class UserModel extends BaseModel {
             .where('ua.user_id', userId)
             .select('a.id', 'a.name', 'a.status', 'ua.role');
 
-        return rows.map((row: any) => ({
-            account: {
-                id: row.id,
-                name: row.name,
-                status: row.status
-            },
-            role: row.role
-        }));
+        return rows.map(
+            (row: {
+                id: string;
+                name: string;
+                status: string;
+                role: string;
+            }) => ({
+                account: {
+                    id: row.id,
+                    name: row.name,
+                    status: row.status
+                },
+                role: row.role
+            })
+        );
     }
 
     async getAccount(
@@ -377,7 +407,9 @@ class UserModel extends BaseModel {
                 .where({ id: accountId })
                 .first();
 
-            if (!account) return null;
+            if (!account) {
+                return null;
+            }
 
             return {
                 account: {
@@ -395,7 +427,9 @@ class UserModel extends BaseModel {
             .select('a.id', 'a.name', 'a.status', 'ua.role')
             .first();
 
-        if (!row) return null;
+        if (!row) {
+            return null;
+        }
 
         return {
             account: {

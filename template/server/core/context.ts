@@ -27,7 +27,7 @@ class Context {
         try {
             await knex.transaction(async (trx) => {
                 for (const key in this) {
-                    const model = (this as any)[key];
+                    const model: unknown = this[key];
                     if (model instanceof BaseModel) {
                         model.knex = trx;
                     }
@@ -37,7 +37,7 @@ class Context {
             });
         } finally {
             for (const key in this) {
-                const model = (this as any)[key];
+                const model: unknown = this[key];
                 if (model instanceof BaseModel) {
                     model.knex = knex;
                 }

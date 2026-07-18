@@ -271,7 +271,10 @@ class AuthModel extends BaseModel {
                 role: 'owner'
             });
 
-            logger.info(`{auth} signup existing user=${email}, new account=${account.name}`);
+            logger.info(
+                `{auth} signup existing user=${email},`
+                + ` new account=${account.name}`
+            );
 
             return {
                 existingUser: true,
@@ -354,7 +357,8 @@ class AuthModel extends BaseModel {
             expires_at: expiresAt
         });
 
-        const baseUiUrl = process.env.BASE_UI_URL || 'http://localhost:{{ADMIN_UI_PORT}}';
+        const baseUiUrl = process.env.BASE_UI_URL
+            || 'http://localhost:{{ADMIN_UI_PORT}}';
         const recoverPasswordUrl = `${baseUiUrl}/recover/${token}`;
 
         if (!isEmailConfigured()) {
@@ -436,7 +440,10 @@ class AuthModel extends BaseModel {
             throw new NotFoundError('Usuário não encontrado');
         }
 
-        const isValid = await bcrypt.compare(currentPassword, user.password_hash);
+        const isValid = await bcrypt.compare(
+            currentPassword,
+            user.password_hash
+        );
         if (!isValid) {
             throw new ValidationError('Senha atual incorreta');
         }

@@ -16,8 +16,8 @@ export default function ForgotPasswordPage() {
             await fetchApi('forgot-password', { email }, 'POST');
             setSent(true);
             toast.success('Verifique seu email');
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao enviar email');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao enviar email');
         } finally {
             setLoading(false);
         }

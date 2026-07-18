@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { formatDate } from '@/lib/utils';
 import { useAccounts } from '@/hooks/queries/use-accounts';
 import {
@@ -24,7 +23,6 @@ const STATUS_LABELS: Record<string, string> = {
 const PAGE_SIZE = 20;
 
 export default function AdminAccountsPage() {
-    const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [page, setPage] = useState(1);
@@ -150,7 +148,8 @@ export default function AdminAccountsPage() {
                             {page} / {totalPages}
                         </span>
                         <button
-                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                            onClick={() =>
+                                setPage((p) => Math.min(totalPages, p + 1))}
                             disabled={page >= totalPages}
                             className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent disabled:opacity-50 disabled:pointer-events-none transition-colors"
                         >

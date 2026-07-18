@@ -1,25 +1,29 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import trySetUserByTokenMiddleware from '#shared/middlewares/try-set-user-by-token.js';
+import trySetUserByTokenMiddleware
+    from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import demandAdminUserMiddleware from '#shared/middlewares/demand-admin-user.js';
+import demandAdminUserMiddleware
+    from '#shared/middlewares/demand-admin-user.js';
 import { buildHandler } from '#shared/utils.js';
 
 const router = express.Router();
 
 const createUserSchema = z.object({
     name: z.string().min(1, 'Nome é obrigatório'),
-    email: z.string().email('Email inválido'),
+    email: z.email('Email inválido'),
     password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres'),
     role: z.enum(['admin', 'user']).default('user')
 });
 
 const updateUserSchema = z.object({
     name: z.string().min(1, 'Nome é obrigatório'),
-    email: z.string().email('Email inválido'),
+    email: z.email('Email inválido'),
     role: z.enum(['admin', 'user']).optional(),
-    password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres').optional()
+    password: z.string()
+        .min(6, 'Senha deve ter no mínimo 6 caracteres')
+        .optional()
 });
 
 async function handleGetDashboard(req: Request, res: Response): Promise<void> {
@@ -53,7 +57,10 @@ async function handleCreateUser(req: Request, res: Response): Promise<void> {
 
 async function handleUpdateUser(req: Request, res: Response): Promise<void> {
     const data = updateUserSchema.parse(req.body);
-    const user = await req.context.user.adminUpdate((req.params.id as string), data);
+    const user = await req.context.user.adminUpdate(
+        req.params.id as string,
+        data
+    );
     res.json({ ok: true, user });
 }
 

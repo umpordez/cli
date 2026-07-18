@@ -8,7 +8,11 @@ const task: ConsoleTask = {
 
     async run(context, args) {
         if (!args.email || !args.password) {
-            logger.error('Usage: npm run console -- --task=seed-admin --email=admin@example.com --password=yourpassword [--name=Admin]');
+            logger.error(
+                'Usage: npm run console -- --task=seed-admin '
+                + '--email=admin@example.com '
+                + '--password=yourpassword [--name=Admin]'
+            );
             process.exit(1);
         }
 
@@ -59,7 +63,9 @@ const task: ConsoleTask = {
                 logger.info('Welcome email sent', { email });
             } catch (error) {
                 logger.error('Failed to send welcome email', {
-                    error: error instanceof Error ? error.message : String(error)
+                    error: error instanceof Error
+                        ? error.message
+                        : String(error)
                 });
             }
         } else {

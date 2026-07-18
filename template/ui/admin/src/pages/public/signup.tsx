@@ -3,6 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import fetchApi from '@/lib/fetch-api';
 import { toast } from 'sonner';
 
+interface SignupResponse {
+    ok: boolean;
+    message?: string;
+    existingUser?: boolean;
+    user?: { id: string };
+    account: { id: string };
+}
+
 export default function SignupPage() {
     const navigate = useNavigate();
     const [name, setName] = useState('');
@@ -16,7 +24,7 @@ export default function SignupPage() {
         setLoading(true);
 
         try {
-            const res = await fetchApi('signup', {
+            const res = await fetchApi<SignupResponse>('signup', {
                 name,
                 email,
                 password,
@@ -33,8 +41,8 @@ export default function SignupPage() {
                 localStorage.setItem('user', JSON.stringify(res.user));
                 navigate(`/account/${res.account.id}`);
             }
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao criar conta');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao criar conta');
         } finally {
             setLoading(false);
         }

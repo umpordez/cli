@@ -1,9 +1,15 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
-import trySetUserByTokenMiddleware from '#shared/middlewares/try-set-user-by-token.js';
+import trySetUserByTokenMiddleware
+    from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import { buildHandler } from '#shared/utils.js';
-import { createS3Upload, generateSignedUrl, extractS3Key, downloadFromS3 } from '#core/s3.js';
+import {
+    createS3Upload,
+    generateSignedUrl,
+    extractS3Key,
+    downloadFromS3
+} from '#core/s3.js';
 import { ValidationError, NotFoundError } from '#core/errors.js';
 
 const router = express.Router();
@@ -16,7 +22,8 @@ const upload = createS3Upload({
         'image/png',
         'image/jpg',
         'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument'
+            + '.wordprocessingml.document',
         'application/vnd.ms-excel',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     ],
@@ -60,8 +67,10 @@ async function handleGetSignedUrl(req: Request, res: Response): Promise<void> {
 }
 
 async function handleDownload(req: Request, res: Response): Promise<void> {
+    // Express 5 wildcard params arrive as an array of path
+    // segments — rejoin them into the S3 key.
     const rawKey = req.params.key;
-    const key = Array.isArray(rawKey) ? rawKey[0] : rawKey;
+    const key = Array.isArray(rawKey) ? rawKey.join('/') : rawKey;
 
     if (!key) {
         throw new ValidationError('Chave do arquivo é obrigatória');
@@ -81,7 +90,7 @@ async function handleDownload(req: Request, res: Response): Promise<void> {
 
 router.post('/upload', upload.single('file'), buildHandler(handleUpload));
 router.get('/signed-url', buildHandler(handleGetSignedUrl));
-router.get('/download/:key(*)', buildHandler(handleDownload));
+router.get('/download/*key', buildHandler(handleDownload));
 
 export default function makeEndpoint(app: Express): void {
     app.use(

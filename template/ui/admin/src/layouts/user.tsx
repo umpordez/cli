@@ -28,7 +28,9 @@ function UserLayoutInner() {
         );
     }
 
-    if (!user) return null;
+    if (!user) {
+        return null;
+    }
 
     const navItems = [
         { label: 'Contas', href: '/user/select-account', icon: Building2 },

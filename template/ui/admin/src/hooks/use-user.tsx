@@ -32,7 +32,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
     async function loadUser() {
         try {
             setLoading(true);
-            const res = await fetchApi('auth');
+            const res = await fetchApi<{
+                ok: boolean;
+                user?: User;
+            }>('auth');
             if (res.ok && res.user) {
                 setUser(res.user);
                 localStorage.setItem('user', JSON.stringify(res.user));

@@ -18,8 +18,7 @@ ui/site/
 │   │   └── footer.ejs
 │   └── pages/                home, not-found, ...
 ├── public/                   static assets + Tailwind output
-├── styles/input.css          Tailwind input
-└── tailwind.config.js
+└── styles/input.css          Tailwind v4 input (@theme + @source)
 ```
 
 ## i18n & SEO (the non-negotiables)

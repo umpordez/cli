@@ -4,7 +4,8 @@ import {
     PutObjectCommand,
     DeleteObjectCommand,
     CopyObjectCommand,
-    HeadObjectCommand
+    HeadObjectCommand,
+    type GetObjectCommandInput
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import multer from 'multer';
@@ -22,7 +23,9 @@ export function getS3Client(): S3Client {
 
         if (!accessKeyId || !secretAccessKey) {
             throw new Error(
-                'AWS credentials not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables.'
+                'AWS credentials not configured. Set '
+                + 'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY '
+                + 'environment variables.'
             );
         }
 
@@ -70,15 +73,15 @@ export function createS3Upload(options: CreateS3UploadOptions = {}) {
         s3: getS3Client(),
         bucket: getBucketName(),
         contentType: multerS3.AUTO_CONTENT_TYPE,
-        metadata: (_req: any, file: any, cb: any) => {
+        metadata: (req, file, cb) => {
             cb(null, {
                 fieldName: file.fieldname,
                 originalName: file.originalname,
-                uploadedBy: (_req as any).user?.id || 'unknown',
+                uploadedBy: req.user?.id || 'unknown',
                 uploadedAt: new Date().toISOString()
             });
         },
-        key: (_req: any, file: any, cb: any) => {
+        key: (_req, file, cb) => {
             const timestamp = Date.now();
             const randomString = crypto.randomBytes(8).toString('hex');
             const ext = path.extname(file.originalname);
@@ -88,7 +91,7 @@ export function createS3Upload(options: CreateS3UploadOptions = {}) {
     };
 
     if (acl === 'public-read') {
-        (storageOptions as any).acl = 'public-read';
+        storageOptions.acl = 'public-read';
     }
 
     return multer({
@@ -98,14 +101,18 @@ export function createS3Upload(options: CreateS3UploadOptions = {}) {
             if (allowedMimeTypes.includes(file.mimetype)) {
                 cb(null, true);
             } else {
-                cb(new Error(`Tipo de arquivo não permitido: ${file.mimetype}`));
+                cb(new Error(
+                    `Tipo de arquivo não permitido: ${file.mimetype}`
+                ));
             }
         }
     });
 }
 
 export function normalizeS3Url(url: string): string {
-    if (!url) return url;
+    if (!url) {
+        return url;
+    }
 
     const virtualHostedMatch = url.match(
         /https?:\/\/([^.]+)\.s3\.([^.]+)\.amazonaws\.com\/(.+)/
@@ -120,19 +127,27 @@ export function normalizeS3Url(url: string): string {
 }
 
 export function extractS3Key(url: string): string | null {
-    if (!url) return null;
+    if (!url) {
+        return null;
+    }
 
     const virtualHostedMatch = url.match(
         /https?:\/\/[^.]+\.s3\.[^.]+\.amazonaws\.com\/(.+)/
     );
-    if (virtualHostedMatch) return virtualHostedMatch[1];
+    if (virtualHostedMatch) {
+        return virtualHostedMatch[1];
+    }
 
     const pathStyleMatch = url.match(
         /https?:\/\/s3\.[^.]+\.amazonaws\.com\/[^/]+\/(.+)/
     );
-    if (pathStyleMatch) return pathStyleMatch[1];
+    if (pathStyleMatch) {
+        return pathStyleMatch[1];
+    }
 
-    if (!url.startsWith('http')) return url;
+    if (!url.startsWith('http')) {
+        return url;
+    }
 
     return null;
 }
@@ -142,7 +157,7 @@ export async function generateSignedUrl(
     expiresIn: number = 3600,
     options?: { filename?: string; contentType?: string }
 ): Promise<string> {
-    const commandParams: Record<string, unknown> = {
+    const commandParams: GetObjectCommandInput = {
         Bucket: getBucketName(),
         Key: key
     };
@@ -156,7 +171,7 @@ export async function generateSignedUrl(
         commandParams.ResponseContentType = options.contentType;
     }
 
-    const command = new GetObjectCommand(commandParams as any);
+    const command = new GetObjectCommand(commandParams);
     return getSignedUrl(getS3Client(), command, { expiresIn });
 }
 

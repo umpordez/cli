@@ -4,8 +4,8 @@
     "type": "module",
     "scripts": {
         "start": "tsx watch app.ts",
-        "build:css": "npx tailwindcss -i ./styles/input.css -o ./public/css/output.css --watch",
-        "build:css:once": "npx tailwindcss -i ./styles/input.css -o ./public/css/output.css --minify",
+        "build:css": "npx @tailwindcss/cli -i ./styles/input.css -o ./public/css/output.css --watch",
+        "build:css:once": "npx @tailwindcss/cli -i ./styles/input.css -o ./public/css/output.css --minify",
         "dev": "concurrently \"npm:build:css\" \"npm:start\"",
         "build": "tsc && npm run build:css:once",
         "lint": "eslint \"**/*.{ts,tsx}\"",
@@ -13,22 +13,22 @@
     },
     "dependencies": {
         "cookie-parser": "^1.4.7",
-        "dotenv": "^16.4.7",
-        "ejs": "^3.1.10",
-        "express": "^4.21.2",
-        "i18next": "^23.16.5",
-        "nodemailer": "^7.0.13"
+        "dotenv": "^17.4.2",
+        "ejs": "^6.0.1",
+        "express": "^5.2.1",
+        "i18next": "^26.3.6"
     },
     "devDependencies": {
-        "@stylistic/eslint-plugin": "^5.7.1",
-        "@types/cookie-parser": "^1.4.7",
-        "@types/express": "^5.0.0",
-        "@types/node": "^22.10.0",
-        "concurrently": "^9.2.1",
-        "tailwindcss": "^3.4.0",
-        "eslint": "^9.39.2",
-        "tsx": "^4.19.2",
-        "typescript": "^5.7.3",
-        "typescript-eslint": "^8.53.1"
+        "@stylistic/eslint-plugin": "^5.10.0",
+        "@tailwindcss/cli": "^4.3.3",
+        "@types/cookie-parser": "^1.4.10",
+        "@types/express": "^5.0.6",
+        "@types/node": "^24.13.3",
+        "concurrently": "^10.0.3",
+        "tailwindcss": "^4.3.3",
+        "eslint": "^10.7.0",
+        "tsx": "^4.23.1",
+        "typescript": "~6.0.3",
+        "typescript-eslint": "^8.64.0"
     }
 }

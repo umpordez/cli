@@ -51,7 +51,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     return (
         <ConfirmContext.Provider value={confirm}>
             {children}
-            <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(false); }}>
+            <Dialog open={open} onOpenChange={(v) => { if (!v) {handleClose(false);} }}>
                 <DialogContent className="max-w-sm">
                     <DialogHeader>
                         <DialogTitle>

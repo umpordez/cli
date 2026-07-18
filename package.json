@@ -1,7 +1,7 @@
 {
     "name": "umpordez",
     "type": "module",
-    "version": "1.5.1",
+    "version": "1.6.0",
     "description": "SaaS starter kit generator — server, admin SPA, public site (i18n), mobile app (offline-first, IAP, native push)",
     "main": "cli.mjs",
     "scripts": {
@@ -24,9 +24,9 @@
     },
     "homepage": "https://github.com/umpordez/cli#readme",
     "dependencies": {
-        "chalk": "^5.4.1",
-        "figlet": "^1.8.2",
-        "inquirer": "^12.7.0",
-        "sharp": "^0.33.5"
+        "chalk": "^5.6.2",
+        "figlet": "^1.11.2",
+        "inquirer": "^14.0.2",
+        "sharp": "^0.35.3"
     }
 }

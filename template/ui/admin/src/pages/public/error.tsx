@@ -1,7 +1,10 @@
 import { useRouteError, Link } from 'react-router-dom';
 
 export default function ErrorPage() {
-    const error = useRouteError() as any;
+    const error = useRouteError() as {
+        status?: number;
+        statusText?: string;
+    } | null;
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-background">

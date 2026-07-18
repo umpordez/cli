@@ -1,3 +1,11 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@source "../views/**/*.ejs";
+
+@theme {
+    /* Brand accent, injected from the project's primary color at
+       scaffold time. Used by the app-marketing landing
+       (bg-primary / text-primary); harmless for the SaaS landing,
+       which sticks to Tailwind's stock palette. */
+    --color-primary: {{PRIMARY_COLOR}};
+}

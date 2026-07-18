@@ -33,7 +33,8 @@ export const queryKeys = {
     // Account members
     members: {
         all: ['members'] as const,
-        list: (accountId: string, filters?: PaginationFilters) => [...queryKeys.members.all, accountId, filters] as const
+        list: (accountId: string, filters?: PaginationFilters) =>
+            [...queryKeys.members.all, accountId, filters] as const,
     },
 
     // Auth / user-scoped

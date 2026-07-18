@@ -59,7 +59,7 @@ ui/site/               Public marketing site (Express + EJS, port 3000)
 ## Tech Stack
 
 - **Backend:** TypeScript, Express.js, PostgreSQL, Knex.js, Zod
-- **Admin UI:** React 18, Vite, TailwindCSS, shadcn/ui (Radix), React Router DOM 6, React Query (TanStack Query v5), React Hook Form + Zod, Recharts
+- **Admin UI:** React 19, Vite 8, TailwindCSS v4, shadcn/ui (Radix), React Router DOM 7, React Query (TanStack Query v5)
 - **Site UI:** Express + EJS + TailwindCSS
 - **Auth:** httpOnly JWT cookies (30-day expiry)
 - **Uploads:** AWS S3 via multer-s3 with signed URLs

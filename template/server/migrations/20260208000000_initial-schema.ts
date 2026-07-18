@@ -41,8 +41,10 @@ export async function up(knex: Knex): Promise<void> {
 
         CREATE INDEX idx_users_email ON users(email);
         CREATE INDEX idx_user_in_accounts_user ON user_in_accounts(user_id);
-        CREATE INDEX idx_user_in_accounts_account ON user_in_accounts(account_id);
-        CREATE INDEX idx_password_reset_tokens_token ON password_reset_tokens(token);
+        CREATE INDEX idx_user_in_accounts_account
+            ON user_in_accounts(account_id);
+        CREATE INDEX idx_password_reset_tokens_token
+            ON password_reset_tokens(token);
     `);
 }
 

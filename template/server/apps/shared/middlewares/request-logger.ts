@@ -25,7 +25,9 @@ export default function requestLogger(
             idsMsg = ` u=${usr}`;
         }
 
-        const msg = `{req} [${ip}] ${method} ${url}${idsMsg} : http=${res.statusCode} ${Date.now() - started}ms`;
+        const msg = `{req} [${ip}] ${method} ${url}${idsMsg}`
+            + ` : http=${res.statusCode}`
+            + ` ${Date.now() - started}ms`;
 
         if (res.statusCode >= 500) {
             logger.error(msg);

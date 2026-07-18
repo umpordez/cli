@@ -110,14 +110,16 @@ export default function AccountMembersPage() {
             toast.success('Usuário adicionado');
             setShowAddDialog(false);
             setForm(EMPTY_FORM);
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao adicionar usuário');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao adicionar usuário');
         }
     }
 
     async function handleUpdateRole(e: React.FormEvent) {
         e.preventDefault();
-        if (!editingMember) return;
+        if (!editingMember) {
+            return;
+        }
 
         try {
             await updateRoleMutation.mutateAsync({
@@ -127,8 +129,8 @@ export default function AccountMembersPage() {
             toast.success('Função atualizada');
             setShowRoleDialog(false);
             setEditingMember(null);
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao atualizar função');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao atualizar função');
         }
     }
 
@@ -139,13 +141,15 @@ export default function AccountMembersPage() {
             confirmLabel: 'Remover',
             variant: 'destructive'
         });
-        if (!ok) return;
+        if (!ok) {
+            return;
+        }
 
         try {
             await removeMutation.mutateAsync(member.id);
             toast.success('Usuário removido');
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao remover usuário');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao remover usuário');
         }
     }
 
@@ -237,7 +241,8 @@ export default function AccountMembersPage() {
                                         </button>
                                         {member.role !== 'owner' && (
                                             <button
-                                                onClick={() => handleRemove(member)}
+                                                onClick={() =>
+                                                    handleRemove(member)}
                                                 disabled={removeMutation.isPending}
                                                 className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive transition-colors disabled:opacity-50"
                                                 title="Remover"
@@ -284,7 +289,8 @@ export default function AccountMembersPage() {
                             {page} / {totalPages}
                         </span>
                         <button
-                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                            onClick={() =>
+                                setPage((p) => Math.min(totalPages, p + 1))}
                             disabled={page >= totalPages}
                             className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent disabled:opacity-50 disabled:pointer-events-none transition-colors"
                         >
@@ -338,7 +344,9 @@ export default function AccountMembersPage() {
                                 <input
                                     type="text"
                                     value={form.name}
-                                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                                    onChange={(e) =>
+                                        setForm((f) =>
+                                            ({ ...f, name: e.target.value }))}
                                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                                     placeholder="Obrigatório se novo usuário"
                                 />
@@ -348,7 +356,9 @@ export default function AccountMembersPage() {
                                 <input
                                     type="password"
                                     value={form.password}
-                                    onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                                    onChange={(e) =>
+                                        setForm((f) =>
+                                            ({ ...f, password: e.target.value }))}
                                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                                     placeholder="Mínimo 6 caracteres"
                                     minLength={6}

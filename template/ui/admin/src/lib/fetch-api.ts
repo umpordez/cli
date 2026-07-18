@@ -2,6 +2,14 @@ import { API_BASE_URL } from './config';
 
 export { API_BASE_URL };
 
+// Default response envelope. API payloads carry arbitrary extra
+// fields; callers narrow them via the generic parameter.
+export interface ApiResponse {
+    ok: boolean;
+    message?: string;
+    [key: string]: unknown;
+}
+
 class FetchApi {
     private abortController?: AbortController;
     public error: Error | null = null;
@@ -11,12 +19,12 @@ class FetchApi {
         this.abortController = abortController;
     }
 
-    async doRequest(
+    async doRequest<T>(
         url: string,
         body: unknown,
         method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
         headers: Record<string, string> = {}
-    ): Promise<any> {
+    ): Promise<T> {
         const isFormData = body instanceof FormData;
 
         if (!isFormData) {
@@ -38,7 +46,10 @@ class FetchApi {
 
         if (method === 'GET' && parsedBody && typeof parsedBody === 'object') {
             const params = new URLSearchParams();
-            for (const [key, val] of Object.entries(parsedBody as Record<string, unknown>)) {
+            const entries = Object.entries(
+                parsedBody as Record<string, unknown>
+            );
+            for (const [key, val] of entries) {
                 if (val !== undefined && val !== null) {
                     params.append(key, String(val));
                 }
@@ -71,20 +82,32 @@ class FetchApi {
             }
 
             throw response;
-        } catch (ex: any) {
+        } catch (ex) {
             console.error(ex);
-            this.error = ex;
+            // Either a thrown Response (HTTP error) or a network
+            // error — narrow to the fields we read from both.
+            const failure = ex as Error & {
+                body?: unknown;
+                status?: number;
+                statusText?: string;
+                json?: () => Promise<{
+                    message?: string;
+                    msg?: string;
+                }>;
+            };
+            this.error = failure;
 
-            if (ex.body) {
+            if (failure.body && failure.json) {
                 try {
-                    const json = await ex.json();
-                    ex.message = json.message || json.msg;
+                    const json = await failure.json();
+                    failure.message =
+                        json.message || json.msg || failure.message;
                 } catch {
                     // ignore parse error
                 }
             }
 
-            if (ex.status === 401 || ex.status === 403) {
+            if (failure.status === 401 || failure.status === 403) {
                 if (!window.location.pathname.includes('/login')) {
                     sessionStorage.clear();
                     localStorage.removeItem('lastAccountId');
@@ -93,7 +116,8 @@ class FetchApi {
                 }
             }
 
-            errorStack.message = ex.message || ex.statusText;
+            errorStack.message =
+                failure.message || failure.statusText || 'Erro de rede';
             throw errorStack;
         } finally {
             this.isLoading = false;
@@ -101,13 +125,13 @@ class FetchApi {
     }
 }
 
-export default function fetchApi(
+export default function fetchApi<T = ApiResponse>(
     url: string,
     body?: unknown,
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET',
     headers?: Record<string, string>,
     abortController?: AbortController
-): Promise<any> {
+): Promise<T> {
     const instance = new FetchApi(abortController);
-    return instance.doRequest(url, body, method, headers || {});
+    return instance.doRequest<T>(url, body, method, headers || {});
 }

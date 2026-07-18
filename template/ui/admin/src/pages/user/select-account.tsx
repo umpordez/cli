@@ -25,7 +25,9 @@ export default function SelectAccountPage() {
     const { data: accounts = [], isLoading } = useUserAccounts();
 
     const filtered = accounts.filter((a) => {
-        if (!search) return true;
+        if (!search) {
+            return true;
+        }
         return a.account.name.toLowerCase().includes(search.toLowerCase());
     });
 

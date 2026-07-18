@@ -1,5 +1,10 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import fetchApi from '@/lib/fetch-api';
+import {
+    useQuery,
+    useMutation,
+    useQueryClient,
+    keepPreviousData
+} from '@tanstack/react-query';
+import fetchApi, { type ApiResponse } from '@/lib/fetch-api';
 import { queryKeys, type PaginationFilters } from '@/lib/query-keys';
 
 export interface User {
@@ -26,12 +31,23 @@ export function useUsers(filters: PaginationFilters) {
         placeholderData: keepPreviousData,
         queryFn: async (): Promise<UsersResponse> => {
             const params: Record<string, string> = {};
-            if (filters.page) params.page = String(filters.page);
-            if (filters.limit) params.limit = String(filters.limit);
-            if (filters.search) params.search = filters.search;
+            if (filters.page) {
+                params.page = String(filters.page);
+            }
+            if (filters.limit) {
+                params.limit = String(filters.limit);
+            }
+            if (filters.search) {
+                params.search = filters.search;
+            }
 
-            const res = await fetchApi('admin/users', params);
-            if (!res.ok) throw new Error(res.message || 'Erro ao carregar usuários');
+            const res = await fetchApi<ApiResponse & UsersResponse>(
+                'admin/users',
+                params
+            );
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao carregar usuários');
+            }
             return res;
         }
     });
@@ -50,7 +66,9 @@ export function useCreateUser() {
     return useMutation({
         mutationFn: async (data: CreateUserData) => {
             const res = await fetchApi('admin/users', data, 'POST');
-            if (!res.ok) throw new Error(res.message || 'Erro ao criar usuário');
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao criar usuário');
+            }
             return res;
         },
         onSuccess: () => {
@@ -73,7 +91,9 @@ export function useUpdateUser() {
     return useMutation({
         mutationFn: async ({ id, data }: { id: string; data: UpdateUserData }) => {
             const res = await fetchApi(`admin/users/${id}`, data, 'POST');
-            if (!res.ok) throw new Error(res.message || 'Erro ao atualizar usuário');
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao atualizar usuário');
+            }
             return res;
         },
         onSuccess: () => {
@@ -88,7 +108,9 @@ export function useDeleteUser() {
     return useMutation({
         mutationFn: async (id: string) => {
             const res = await fetchApi(`admin/users/${id}`, null, 'DELETE');
-            if (!res.ok) throw new Error(res.message || 'Erro ao excluir usuário');
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao excluir usuário');
+            }
             return res;
         },
         onSuccess: () => {

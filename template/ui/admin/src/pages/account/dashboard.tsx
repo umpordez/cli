@@ -1,6 +1,9 @@
 import { useParams } from 'react-router-dom';
 import { useAccountContext } from '@/layouts/account';
-import { useAccountDashboard, type ChartDataPoint } from '@/hooks/queries/use-dashboard';
+import {
+    useAccountDashboard,
+    type ChartDataPoint
+} from '@/hooks/queries/use-dashboard';
 import {
     Tooltip,
     TooltipContent,
@@ -10,7 +13,9 @@ import {
 import { Building2, Shield, Users } from 'lucide-react';
 
 function BarChart({ data, label }: { data: ChartDataPoint[]; label: string }) {
-    if (!data.length) return null;
+    if (!data.length) {
+        return null;
+    }
 
     const maxCount = Math.max(...data.map((d) => d.count), 1);
 
@@ -45,7 +50,9 @@ function BarChart({ data, label }: { data: ChartDataPoint[]; label: string }) {
                                                 {point.count}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
-                                                {point.count === 1 ? 'novo membro' : 'novos membros'}
+                                                {point.count === 1
+                                                    ? 'novo membro'
+                                                    : 'novos membros'}
                                             </p>
                                         </div>
                                     </TooltipContent>

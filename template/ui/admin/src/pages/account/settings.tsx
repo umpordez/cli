@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAccountContext } from '@/layouts/account';
-import { useUpdateAccountSettings, useDeleteAccount } from '@/hooks/queries/use-accounts';
+import {
+    useUpdateAccountSettings,
+    useDeleteAccount
+} from '@/hooks/queries/use-accounts';
 import { toast } from 'sonner';
 import { Settings, AlertOctagon, Trash2 } from 'lucide-react';
 
@@ -20,7 +23,9 @@ export default function AccountSettingsPage() {
     const deleteMutation = useDeleteAccount();
 
     useEffect(() => {
-        if (account) setName(account.name);
+        if (account) {
+            setName(account.name);
+        }
     }, [account]);
 
     async function handleSubmit(e: React.FormEvent) {
@@ -33,20 +38,22 @@ export default function AccountSettingsPage() {
             });
             toast.success('Configurações salvas');
             await reload();
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao salvar');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao salvar');
         }
     }
 
     async function handleDeleteAccount() {
-        if (deleteConfirm !== account?.name) return;
+        if (deleteConfirm !== account?.name) {
+            return;
+        }
 
         try {
             await deleteMutation.mutateAsync(accountId!);
             toast.success('Conta excluída com sucesso');
             navigate('/user/select-account');
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao excluir conta');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao excluir conta');
         }
     }
 
@@ -123,7 +130,7 @@ export default function AccountSettingsPage() {
                                 </div>
                                 <button
                                     type="button"
-                                    className="flex-shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors text-sm font-medium"
+                                    className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors text-sm font-medium"
                                     onClick={() => setShowDeleteModal(true)}
                                 >
                                     <Trash2 className="h-4 w-4" />
@@ -174,7 +181,8 @@ export default function AccountSettingsPage() {
                                 <input
                                     type="text"
                                     value={deleteConfirm}
-                                    onChange={(e) => setDeleteConfirm(e.target.value)}
+                                    onChange={(e) =>
+                                        setDeleteConfirm(e.target.value)}
                                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                                     placeholder={account?.name}
                                     autoFocus
@@ -196,10 +204,13 @@ export default function AccountSettingsPage() {
                             <button
                                 type="button"
                                 onClick={handleDeleteAccount}
-                                disabled={deleteConfirm !== account?.name || deleteMutation.isPending}
+                                disabled={deleteConfirm !== account?.name
+                                    || deleteMutation.isPending}
                                 className="h-10 px-4 rounded-md bg-destructive text-destructive-foreground text-sm font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors"
                             >
-                                {deleteMutation.isPending ? 'Excluindo...' : 'Excluir Permanentemente'}
+                                {deleteMutation.isPending
+                                    ? 'Excluindo...'
+                                    : 'Excluir Permanentemente'}
                             </button>
                         </div>
                     </div>

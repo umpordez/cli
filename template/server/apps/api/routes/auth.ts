@@ -1,7 +1,8 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import trySetUserByTokenMiddleware from '#shared/middlewares/try-set-user-by-token.js';
+import trySetUserByTokenMiddleware
+    from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import { buildHandler } from '#shared/utils.js';
 import { ForbiddenError, ValidationError } from '#core/errors.js';
@@ -18,7 +19,9 @@ const router = express.Router();
 const COOKIE_OPTIONS = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: (process.env.NODE_ENV === 'production' ? 'strict' : 'lax') as 'strict' | 'lax',
+    sameSite: (process.env.NODE_ENV === 'production'
+        ? 'strict'
+        : 'lax') as 'strict' | 'lax',
     maxAge: 30 * 24 * 60 * 60 * 1000,
     path: '/'
 };
@@ -32,19 +35,19 @@ function clearAuthCookie(res: Response): void {
 }
 
 const loginSchema = z.object({
-    email: z.string().email('Email inválido'),
+    email: z.email('Email inválido'),
     password: z.string().min(1, 'Senha é obrigatória')
 });
 
 const signupSchema = z.object({
-    email: z.string().email('Email inválido'),
+    email: z.email('Email inválido'),
     password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres'),
     name: z.string().min(1, 'Nome é obrigatório'),
     account_name: z.string().optional()
 });
 
 const forgotPasswordSchema = z.object({
-    email: z.string().email('Email inválido')
+    email: z.email('Email inválido')
 });
 
 const resetPasswordSchema = z.object({
@@ -53,12 +56,13 @@ const resetPasswordSchema = z.object({
 
 const updateProfileSchema = z.object({
     name: z.string().min(1, 'Nome é obrigatório'),
-    email: z.string().email('Email inválido')
+    email: z.email('Email inválido')
 });
 
 const changePasswordSchema = z.object({
     current_password: z.string().min(1, 'Senha atual é obrigatória'),
-    new_password: z.string().min(6, 'Nova senha deve ter no mínimo 6 caracteres')
+    new_password: z.string()
+        .min(6, 'Nova senha deve ter no mínimo 6 caracteres')
 });
 
 const avatarUpload = createS3Upload({
@@ -67,18 +71,30 @@ const avatarUpload = createS3Upload({
     maxFileSize: 2 * 1024 * 1024, // 2MB
 });
 
-async function resolveAvatarUrl(avatarKey: string | null): Promise<string | null> {
-    if (!avatarKey) return null;
+async function resolveAvatarUrl(
+    avatarKey: string | null
+): Promise<string | null> {
+    if (!avatarKey) {
+        return null;
+    }
     return generateSignedUrl(avatarKey, 3600);
 }
 
-async function userWithAvatar(user: any) {
+interface UserRow {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    avatar_key?: string | null;
+}
+
+async function userWithAvatar(user: UserRow) {
     return {
         id: user.id,
         email: user.email,
         name: user.name,
         role: user.role,
-        avatar_url: await resolveAvatarUrl(user.avatar_key)
+        avatar_url: await resolveAvatarUrl(user.avatar_key ?? null)
     };
 }
 
@@ -115,7 +131,8 @@ async function handleLogin(req: Request, res: Response): Promise<void> {
 }
 
 async function handleSignup(req: Request, res: Response): Promise<void> {
-    const { email, password, name, account_name } = signupSchema.parse(req.body);
+    const { email, password, name, account_name } =
+        signupSchema.parse(req.body);
     const result = await req.context.auth.signup({
         email, password, name, accountName: account_name
     });
@@ -124,7 +141,8 @@ async function handleSignup(req: Request, res: Response): Promise<void> {
         res.json({
             ok: true,
             existingUser: true,
-            message: 'Uma nova conta foi criada. Como seu email já estava cadastrado, faça login para acessá-la.'
+            message: 'Uma nova conta foi criada. Como seu email '
+                + 'já estava cadastrado, faça login para acessá-la.'
         });
         return;
     }
@@ -366,20 +384,35 @@ async function handleGoogleCallback(
     );
 }
 
-async function handleForgotPassword(req: Request, res: Response): Promise<void> {
+async function handleForgotPassword(
+    req: Request,
+    res: Response
+): Promise<void> {
     const { email } = forgotPasswordSchema.parse(req.body);
     await req.context.auth.forgotPassword(email);
-    res.json({ ok: true, message: 'Se o email existir, você receberá um link de recuperação' });
+    res.json({
+        ok: true,
+        message: 'Se o email existir, você receberá um link de '
+            + 'recuperação'
+    });
 }
 
-async function handleValidateResetToken(req: Request, res: Response): Promise<void> {
-    const valid = await req.context.auth.validateResetToken((req.params.token as string));
+async function handleValidateResetToken(
+    req: Request,
+    res: Response
+): Promise<void> {
+    const valid = await req.context.auth.validateResetToken(
+        req.params.token as string
+    );
     res.json({ ok: valid });
 }
 
 async function handleResetPassword(req: Request, res: Response): Promise<void> {
     const { password } = resetPasswordSchema.parse(req.body);
-    await req.context.auth.resetPassword((req.params.token as string), password);
+    await req.context.auth.resetPassword(
+        req.params.token as string,
+        password
+    );
     res.json({ ok: true, message: 'Senha alterada com sucesso' });
 }
 
@@ -402,7 +435,12 @@ async function handleAuth(req: Request, res: Response): Promise<void> {
         throw new ForbiddenError('Acesso negado a esta conta');
     }
 
-    res.json({ ok: true, user, account: userAccount.account, role: userAccount.role });
+    res.json({
+        ok: true,
+        user,
+        account: userAccount.account,
+        role: userAccount.role
+    });
 }
 
 async function handleGetAccounts(req: Request, res: Response): Promise<void> {
@@ -412,13 +450,24 @@ async function handleGetAccounts(req: Request, res: Response): Promise<void> {
 
 async function handleUpdateProfile(req: Request, res: Response): Promise<void> {
     const { name, email } = updateProfileSchema.parse(req.body);
-    const user = await req.context.user.updateProfile(req.user!.id, { name, email });
+    const user = await req.context.user.updateProfile(
+        req.user!.id,
+        { name, email }
+    );
     res.json({ ok: true, user });
 }
 
-async function handleChangePassword(req: Request, res: Response): Promise<void> {
-    const { current_password, new_password } = changePasswordSchema.parse(req.body);
-    await req.context.auth.changePassword(req.user!.id, current_password, new_password);
+async function handleChangePassword(
+    req: Request,
+    res: Response
+): Promise<void> {
+    const { current_password, new_password } =
+        changePasswordSchema.parse(req.body);
+    await req.context.auth.changePassword(
+        req.user!.id,
+        current_password,
+        new_password
+    );
     res.json({ ok: true, message: 'Senha alterada com sucesso' });
 }
 
@@ -470,12 +519,43 @@ router.post('/forgot-password', buildHandler(handleForgotPassword));
 router.get('/reset-password/:token', buildHandler(handleValidateResetToken));
 router.post('/reset-password/:token', buildHandler(handleResetPassword));
 
-router.get('/auth', trySetUserByTokenMiddleware, demandUserMiddleware, buildHandler(handleAuth));
-router.get('/user/accounts', trySetUserByTokenMiddleware, demandUserMiddleware, buildHandler(handleGetAccounts));
-router.post('/user/update-profile', trySetUserByTokenMiddleware, demandUserMiddleware, buildHandler(handleUpdateProfile));
-router.post('/user/change-password', trySetUserByTokenMiddleware, demandUserMiddleware, buildHandler(handleChangePassword));
-router.post('/user/avatar', trySetUserByTokenMiddleware, demandUserMiddleware, avatarUpload.single('avatar'), buildHandler(handleUploadAvatar));
-router.delete('/user/avatar', trySetUserByTokenMiddleware, demandUserMiddleware, buildHandler(handleDeleteAvatar));
+router.get(
+    '/auth',
+    trySetUserByTokenMiddleware,
+    demandUserMiddleware,
+    buildHandler(handleAuth)
+);
+router.get(
+    '/user/accounts',
+    trySetUserByTokenMiddleware,
+    demandUserMiddleware,
+    buildHandler(handleGetAccounts)
+);
+router.post(
+    '/user/update-profile',
+    trySetUserByTokenMiddleware,
+    demandUserMiddleware,
+    buildHandler(handleUpdateProfile)
+);
+router.post(
+    '/user/change-password',
+    trySetUserByTokenMiddleware,
+    demandUserMiddleware,
+    buildHandler(handleChangePassword)
+);
+router.post(
+    '/user/avatar',
+    trySetUserByTokenMiddleware,
+    demandUserMiddleware,
+    avatarUpload.single('avatar'),
+    buildHandler(handleUploadAvatar)
+);
+router.delete(
+    '/user/avatar',
+    trySetUserByTokenMiddleware,
+    demandUserMiddleware,
+    buildHandler(handleDeleteAvatar)
+);
 
 export default function makeEndpoint(app: Express): void {
     app.use('/api', router);

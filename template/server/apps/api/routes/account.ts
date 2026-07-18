@@ -1,20 +1,22 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import trySetUserByTokenMiddleware from '#shared/middlewares/try-set-user-by-token.js';
+import trySetUserByTokenMiddleware
+    from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import demandAccountAccessMiddleware from '#shared/middlewares/demand-account-access.js';
+import demandAccountAccessMiddleware
+    from '#shared/middlewares/demand-account-access.js';
 import { buildHandler } from '#shared/utils.js';
 
 const router = express.Router();
 
 const updateSettingsSchema = z.object({
     name: z.string().min(1, 'Nome é obrigatório'),
-    settings: z.record(z.unknown()).optional()
+    settings: z.record(z.string(), z.unknown()).optional()
 });
 
 const addMemberSchema = z.object({
-    email: z.string().email('Email inválido'),
+    email: z.email('Email inválido'),
     role: z.enum(['owner', 'manager', 'user']).default('user'),
     name: z.string().min(1).optional(),
     password: z.string().min(6).optional()
@@ -41,14 +43,21 @@ async function handleGetSettings(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, account });
 }
 
-async function handleUpdateSettings(req: Request, res: Response): Promise<void> {
+async function handleUpdateSettings(
+    req: Request,
+    res: Response
+): Promise<void> {
     const data = updateSettingsSchema.parse(req.body);
     const account = await req.context.account.update(req.accountId!, data);
     res.json({ ok: true, account });
 }
 
 async function handleDeleteAccount(req: Request, res: Response): Promise<void> {
-    await req.context.account.delete(req.accountId!, req.user!.id, req.accountRole!);
+    await req.context.account.delete(
+        req.accountId!,
+        req.user!.id,
+        req.accountRole!
+    );
     res.json({ ok: true });
 }
 
@@ -57,7 +66,10 @@ async function handleListMembers(req: Request, res: Response): Promise<void> {
     const limit = parseInt(req.query.limit as string) || 20;
     const search = (req.query.search as string) || '';
 
-    const result = await req.context.account.listMembers(req.accountId!, { page, limit, search });
+    const result = await req.context.account.listMembers(
+        req.accountId!,
+        { page, limit, search }
+    );
     res.json({ ok: true, ...result });
 }
 
@@ -67,14 +79,24 @@ async function handleAddMember(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, member });
 }
 
-async function handleUpdateMemberRole(req: Request, res: Response): Promise<void> {
+async function handleUpdateMemberRole(
+    req: Request,
+    res: Response
+): Promise<void> {
     const { role } = updateMemberRoleSchema.parse(req.body);
-    await req.context.account.updateMemberRole(req.accountId!, (req.params.userId as string), role);
+    await req.context.account.updateMemberRole(
+        req.accountId!,
+        req.params.userId as string,
+        role
+    );
     res.json({ ok: true });
 }
 
 async function handleRemoveMember(req: Request, res: Response): Promise<void> {
-    await req.context.account.removeMember(req.accountId!, (req.params.userId as string));
+    await req.context.account.removeMember(
+        req.accountId!,
+        req.params.userId as string
+    );
     res.json({ ok: true });
 }
 

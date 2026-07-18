@@ -1,6 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { formatDate } from '@/lib/utils';
-import { useAdminDashboard, type ChartDataPoint } from '@/hooks/queries/use-dashboard';
+import {
+    useAdminDashboard,
+    type ChartDataPoint
+} from '@/hooks/queries/use-dashboard';
 import {
     Tooltip,
     TooltipContent,
@@ -15,7 +18,9 @@ import {
 } from 'lucide-react';
 
 function BarChart({ data, label }: { data: ChartDataPoint[]; label: string }) {
-    if (!data.length) return null;
+    if (!data.length) {
+        return null;
+    }
 
     const maxCount = Math.max(...data.map((d) => d.count), 1);
 
@@ -50,7 +55,9 @@ function BarChart({ data, label }: { data: ChartDataPoint[]; label: string }) {
                                                 {point.count}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
-                                                {point.count === 1 ? 'novo registro' : 'novos registros'}
+                                                {point.count === 1
+                                                    ? 'novo registro'
+                                                    : 'novos registros'}
                                             </p>
                                         </div>
                                     </TooltipContent>

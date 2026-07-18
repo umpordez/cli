@@ -20,7 +20,9 @@ export default function ResetPasswordPage() {
                 setValidToken(false);
             }
         }
-        if (token) validate();
+        if (token) {
+            validate();
+        }
     }, [token]);
 
     async function handleSubmit(e: React.FormEvent) {
@@ -38,8 +40,8 @@ export default function ResetPasswordPage() {
                 toast.success('Senha alterada com sucesso');
                 navigate('/login');
             }
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao redefinir senha');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao redefinir senha');
         } finally {
             setLoading(false);
         }

@@ -56,8 +56,8 @@ export default function ProfilePage() {
             await updateProfileMutation.mutateAsync({ name, email });
             toast.success('Perfil atualizado');
             await loadUser();
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao atualizar perfil');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao atualizar perfil');
         }
     }
 
@@ -72,14 +72,16 @@ export default function ProfilePage() {
             toast.success('Senha alterada com sucesso');
             setCurrentPassword('');
             setNewPassword('');
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao alterar senha');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao alterar senha');
         }
     }
 
     async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
-        if (!file) return;
+        if (!file) {
+            return;
+        }
 
         if (file.size > 2 * 1024 * 1024) {
             toast.error('A imagem deve ter no máximo 2MB');
@@ -90,12 +92,14 @@ export default function ProfilePage() {
             await uploadAvatarMutation.mutateAsync(file);
             toast.success('Foto atualizada');
             await loadUser();
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao enviar foto');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao enviar foto');
         }
 
         // Reset input so the same file can be re-selected
-        if (fileInputRef.current) fileInputRef.current.value = '';
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
     }
 
     async function handleDeleteAvatar() {
@@ -103,8 +107,8 @@ export default function ProfilePage() {
             await deleteAvatarMutation.mutateAsync();
             toast.success('Foto removida');
             await loadUser();
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao remover foto');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao remover foto');
         }
     }
 
@@ -245,7 +249,8 @@ export default function ProfilePage() {
                         accounts.map(({ account, role }) => (
                             <button
                                 key={account.id}
-                                onClick={() => navigate(`/account/${account.id}`)}
+                                onClick={() =>
+                                    navigate(`/account/${account.id}`)}
                                 className="w-full flex items-center gap-3 p-4 hover:bg-accent transition-colors text-left group"
                             >
                                 <div className="flex items-center gap-2 flex-1 min-w-0">

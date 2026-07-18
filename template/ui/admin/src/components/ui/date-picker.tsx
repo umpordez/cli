@@ -30,13 +30,13 @@ export function DatePicker({
     const [open, setOpen] = React.useState(false);
 
     const selectedDate = React.useMemo(() => {
-        if (!value) return undefined;
+        if (!value) {return undefined;}
         const date = parse(value, "yyyy-MM-dd", new Date());
         return isValid(date) ? date : undefined;
     }, [value]);
 
     const displayValue = React.useMemo(() => {
-        if (!selectedDate) return "";
+        if (!selectedDate) {return "";}
         return format(selectedDate, "dd/MM/yyyy", { locale: ptBR });
     }, [selectedDate]);
 
@@ -70,7 +70,7 @@ export function DatePicker({
                     mode="single"
                     selected={selectedDate}
                     onSelect={handleSelect}
-                    initialFocus
+                    autoFocus
                 />
             </PopoverContent>
         </Popover>

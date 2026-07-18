@@ -1,6 +1,7 @@
 # ui/admin/
 
-React 18 + Vite + TypeScript + TailwindCSS + shadcn/ui (Radix + CVA).
+React 19 + Vite 8 + TypeScript + TailwindCSS v4 + shadcn/ui
+(Radix + CVA).
 SPA on port {{ADMIN_UI_PORT}} that talks to the admin API on
 {{API_PORT}}.
 
@@ -75,9 +76,9 @@ mirror the pattern: `src/i18n/{index,locales/*}` with
 
 ## Charts
 
-Pure CSS/Tailwind bars with Radix Tooltip. recharts is installed
-but the convention is to compose the pattern in `code.md` (search
-for `Charts`). Saves a render and matches the rest of the UI.
+Pure CSS/Tailwind bars with Radix Tooltip — no chart library is
+installed. Compose the pattern in `code.md` (search for `Charts`).
+Saves a render and matches the rest of the UI.
 
 ## Commands (from ui/admin/)
 

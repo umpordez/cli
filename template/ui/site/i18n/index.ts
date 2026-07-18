@@ -50,7 +50,6 @@ const OG_LOCALE_BY_LOCALE: Record<SupportedLocale, string> = {
 };
 
 void i18next.init({
-    compatibilityJSON: 'v3',
     resources: {
         'pt-BR': { translation: ptBR },
         en: { translation: en }

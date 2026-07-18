@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import fetchApi from '@/lib/fetch-api';
+import fetchApi, { type ApiResponse } from '@/lib/fetch-api';
 import { queryKeys } from '@/lib/query-keys';
 
 export interface ChartDataPoint {
@@ -40,8 +40,12 @@ export function useAdminDashboard() {
     return useQuery({
         queryKey: queryKeys.dashboard.admin(),
         queryFn: async (): Promise<AdminDashboardData> => {
-            const res = await fetchApi('admin/dashboard');
-            if (!res.ok) throw new Error(res.message || 'Erro ao carregar dashboard');
+            const res = await fetchApi<
+                ApiResponse & AdminDashboardData
+            >('admin/dashboard');
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao carregar dashboard');
+            }
             return {
                 stats: res.stats,
                 recentUsers: res.recentUsers || [],
@@ -57,8 +61,12 @@ export function useAccountDashboard(accountId: string) {
     return useQuery({
         queryKey: queryKeys.dashboard.account(accountId),
         queryFn: async (): Promise<AccountDashboardData> => {
-            const res = await fetchApi(`account/${accountId}/dashboard`);
-            if (!res.ok) throw new Error(res.message || 'Erro ao carregar dashboard');
+            const res = await fetchApi<
+                ApiResponse & AccountDashboardData
+            >(`account/${accountId}/dashboard`);
+            if (!res.ok) {
+                throw new Error(res.message || 'Erro ao carregar dashboard');
+            }
             return {
                 accountId: res.accountId,
                 stats: res.stats,

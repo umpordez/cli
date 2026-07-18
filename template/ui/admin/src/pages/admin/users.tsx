@@ -7,7 +7,8 @@ import {
     useCreateUser,
     useUpdateUser,
     useDeleteUser,
-    type User
+    type User,
+    type UpdateUserData
 } from '@/hooks/queries/use-users';
 import {
     Plus,
@@ -98,14 +99,19 @@ export default function AdminUsersPage() {
 
         try {
             if (editingUser) {
-                const body: Record<string, string> = {
+                const body: UpdateUserData = {
                     name: form.name,
                     email: form.email,
                     role: form.role
                 };
-                if (form.password) body.password = form.password;
+                if (form.password) {
+                    body.password = form.password;
+                }
 
-                await updateMutation.mutateAsync({ id: editingUser.id, data: body });
+                await updateMutation.mutateAsync({
+                    id: editingUser.id,
+                    data: body
+                });
                 toast.success('Usuário atualizado');
                 closeDialog();
             } else {
@@ -118,8 +124,8 @@ export default function AdminUsersPage() {
                 toast.success('Usuário criado');
                 closeDialog();
             }
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao salvar usuário');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao salvar usuário');
         }
     }
 
@@ -130,13 +136,15 @@ export default function AdminUsersPage() {
             confirmLabel: 'Excluir',
             variant: 'destructive'
         });
-        if (!ok) return;
+        if (!ok) {
+            return;
+        }
 
         try {
             await deleteMutation.mutateAsync(user.id);
             toast.success('Usuário excluído');
-        } catch (error: any) {
-            toast.error(error.message || 'Erro ao excluir usuário');
+        } catch (error) {
+            toast.error((error as Error).message || 'Erro ao excluir usuário');
         }
     }
 
@@ -293,7 +301,8 @@ export default function AdminUsersPage() {
                             {page} / {totalPages}
                         </span>
                         <button
-                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                            onClick={() =>
+                                setPage((p) => Math.min(totalPages, p + 1))}
                             disabled={page >= totalPages}
                             className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent disabled:opacity-50 disabled:pointer-events-none transition-colors"
                         >

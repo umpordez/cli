@@ -2,10 +2,15 @@ import {
     createContext,
     useContext,
     useEffect,
-    useState,
-    type ReactNode
+    useState
 } from 'react';
-import { Outlet, useNavigate, useParams, Link, useLocation } from 'react-router-dom';
+import {
+    Outlet,
+    useNavigate,
+    useParams,
+    Link,
+    useLocation
+} from 'react-router-dom';
 import { UserProvider, useUser } from '@/hooks/use-user';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { NavUser } from '@/components/nav-user';
@@ -210,11 +215,17 @@ function AccountLayoutInner() {
     const [loading, setLoading] = useState(true);
 
     async function loadAccount() {
-        if (!accountId) return;
+        if (!accountId) {
+            return;
+        }
 
         try {
             setLoading(true);
-            const res = await fetchApi(`auth`, { account: accountId });
+            const res = await fetchApi<{
+                ok: boolean;
+                account: Account;
+                role: string;
+            }>('auth', { account: accountId });
             if (res.ok) {
                 setAccount(res.account);
                 setAccountRole(res.role);
@@ -246,7 +257,9 @@ function AccountLayoutInner() {
         );
     }
 
-    if (!user || !account) return null;
+    if (!user || !account) {
+        return null;
+    }
 
     const basePath = `/account/${accountId}`;
 
