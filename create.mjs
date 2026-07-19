@@ -126,7 +126,7 @@ async function promptComponents() {
         ));
     } else if (site && mobile && adminUi) {
         const { landing } = await inquirer.prompt([{
-            type: 'list',
+            type: 'select',
             name: 'landing',
             message: 'Landing page flavor:',
             choices: [
@@ -298,7 +298,7 @@ async function promptProjectDetails() {
             filter: (v) => v.trim().startsWith('#') ? v.trim() : `#${v.trim()}`,
         },
         {
-            type: 'list',
+            type: 'select',
             name: 'defaultTheme',
             message: 'Default theme:',
             choices: [
@@ -340,7 +340,7 @@ async function promptProjectDetails() {
                 : 'Lowercase alphanumeric, dashes allowed',
         },
         {
-            type: 'list',
+            type: 'select',
             name: 'splashStyle',
             message: 'Splash screen:',
             choices: [
