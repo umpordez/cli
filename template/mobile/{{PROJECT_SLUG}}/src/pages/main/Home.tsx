@@ -19,10 +19,7 @@ export default function HomeScreen() {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
             <ScrollView
                 contentContainerStyle={s.content}
                 showsVerticalScrollIndicator={false}

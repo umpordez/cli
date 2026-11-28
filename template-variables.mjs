@@ -435,7 +435,7 @@ export function buildReplacements(details) {
         '{{IAP_ENABLED}}': details.iap === false ? 'false' : 'true',
         '{{IAP_DEP_JSON}}': details.iap === false
             ? ''
-            : '\n        "expo-iap": "^4.5.2",',
+            : '\n        "expo-iap": "^6.6.0",',
         '{{IAP_PLUGIN_JSON}}': details.iap === false
             ? ''
             : ',\n            "expo-iap"',

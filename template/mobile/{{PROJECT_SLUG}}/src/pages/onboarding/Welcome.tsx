@@ -47,10 +47,7 @@ export default function WelcomeScreen({ navigation }: Props) {
         <SafeAreaView
             style={[s.safe, { backgroundColor: colors.bg }]}
         >
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
 
             <Animated.View
                 style={[

@@ -193,10 +193,7 @@ export default function AuthLandingScreen({ navigation }: Props) {
 
     return (
         <SafeAreaView style={[s.safe, { backgroundColor: colors.bg }]}>
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
 
             <TouchableOpacity
                 style={[

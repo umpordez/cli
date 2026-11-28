@@ -70,10 +70,7 @@ export default function SignupScreen({ navigation }: Props) {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={{ flex: 1 }}

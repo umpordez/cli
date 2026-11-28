@@ -31,10 +31,7 @@ export default function ExploreScreen() {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
             <ScrollView contentContainerStyle={s.content}>
                 <Text
                     style={[s.eyebrow, { color: colors.textMuted }]}

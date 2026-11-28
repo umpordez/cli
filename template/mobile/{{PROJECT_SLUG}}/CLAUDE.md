@@ -101,11 +101,9 @@ hasCompletedOnboarding
   `react`, `react-native`, or any `expo-*` / `react-native-*`
   native package by hand — run `npx expo install --check` (or
   `--fix`) so everything stays on the SDK's bundled versions.
-  `typescript` is intentionally in `expo.install.exclude`
-  (package.json): the SDK wants TS 6 but `react-i18next@15`
-  peer-requires TS 5 — keep `~5.9.x` until react-i18next is
-  bumped to v17+ (which drags i18next to v26 and drops the
-  `compatibilityJSON: 'v3'` Hermes escape hatch in `src/i18n/`).
+  i18n uses the default v4 JSON format (no `compatibilityJSON`):
+  Hermes ships `Intl.PluralRules`, so plural keys are
+  `key_one` / `key_other`, never the legacy `key_plural`.
 
 ## Splash
 

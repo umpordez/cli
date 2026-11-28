@@ -110,10 +110,7 @@ export default function OnboardingScreen({ navigation }: Props) {
         <SafeAreaView
             style={[s.safe, { backgroundColor: colors.bg }]}
         >
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
 
             <View style={s.topBar}>
                 <View style={s.progressRow}>

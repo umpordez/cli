@@ -198,10 +198,10 @@ umpordez --version                check version
 
 | Layer | Tech |
 |---|---|
-| Backend    | TypeScript, Express, PostgreSQL, Knex.js, Zod |
-| Admin UI   | React 18, Vite, Tailwind, shadcn/ui (Radix), React Query v5, React Hook Form |
-| Public site| Express + EJS + Tailwind + i18next (with hreflang/canonical/sitemap) |
-| Mobile     | Expo, React Native, TypeScript, expo-sqlite, react-native-iap, react-native-health, custom-native push |
+| Backend    | TypeScript 6, Express 5, PostgreSQL, Knex.js, Zod 4 |
+| Admin UI   | React 19, Vite 8, Tailwind 4, shadcn/ui (Radix), React Router 7, TanStack Query v5 |
+| Public site| Express 5 + EJS 7 + Tailwind 4 + i18next 27 (with hreflang/canonical/sitemap) |
+| Mobile     | Expo SDK 58 (React Native 0.88, React 19.3), TypeScript 6, expo-sqlite, expo-iap, i18next, custom-native push |
 | Auth       | httpOnly JWT cookies (web) + Bearer + refresh rotation (mobile), Apple + Google OAuth |
 | Uploads    | AWS S3 with signed URLs |
 | Email      | Nodemailer + HTML templates |

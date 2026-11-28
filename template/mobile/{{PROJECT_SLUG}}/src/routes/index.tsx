@@ -397,10 +397,7 @@ export default function Routes() {
 
     return (
         <>
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
             <NavigationContainer theme={navTheme}>
                 {hasCompletedOnboarding ? <AppStack /> : <OnboardingStack />}
             </NavigationContainer>

@@ -223,7 +223,7 @@ class UserModel extends BaseModel {
             : [];
 
         const accountsByUser:
-        Record<string, UserWithAccounts['accounts']> = {};
+            Record<string, UserWithAccounts['accounts']> = {};
         for (const link of accountLinks) {
             if (!accountsByUser[link.user_id]) {
                 accountsByUser[link.user_id] = [];

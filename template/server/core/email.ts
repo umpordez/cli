@@ -1,13 +1,13 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Mail } from 'nodemailer';
 import fs from 'fs';
 import path from 'node:path';
 import _ from 'lodash';
 import logger from './logger.js';
 import dirname from '#root/dirname.js';
 
-let _transporter: nodemailer.Transporter | null = null;
+let _transporter: Mail | null = null;
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Mail {
     if (!_transporter) {
         _transporter = nodemailer.createTransport({
             host: process.env.EMAIL_HOST,

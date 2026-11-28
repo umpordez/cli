@@ -22,8 +22,8 @@ interface IAPNative {
     endConnection: () => unknown;
     fetchProducts: (args: {
         skus: string[];
-        type: 'subs' | 'inapp';
-    }) => Promise<RawProduct[]>;
+        type: 'subs' | 'in-app';
+    }) => Promise<RawProduct[] | null>;
     requestPurchase: (args: unknown) => Promise<unknown>;
     purchaseUpdatedListener: (
         cb: (purchase: NativePurchase) => void
@@ -33,7 +33,7 @@ interface IAPNative {
     ) => { remove: () => void };
     finishTransaction: (args: {
         purchase: NativePurchase;
-        isConsumable: boolean;
+        isConsumable?: boolean;
     }) => Promise<unknown>;
     getAvailablePurchases: () => Promise<NativePurchase[]>;
     deepLinkToSubscriptions?: (args?: {
@@ -58,18 +58,16 @@ export const PRODUCT_IDS = {
 
 const PRODUCT_ID_LIST = Object.values(PRODUCT_IDS);
 
+// Subset of expo-iap's ProductSubscription (OpenIAP shape). Android
+// base plans + offers come back as `subscriptionOffers`, each with
+// its own `displayPrice` and `offerTokenAndroid`.
 interface RawProduct {
     id: string;
-    localizedPrice?: string;
-    price?: string;
-    subscriptionOfferDetails?: Array<{
-        pricingPhases?: {
-            pricingPhaseList?: Array<{
-                priceAmountMicros?: string;
-                formattedPrice?: string;
-            }>;
-        };
-    }>;
+    displayPrice?: string;
+    subscriptionOffers?: Array<{
+        displayPrice?: string;
+        offerTokenAndroid?: string | null;
+    }> | null;
 }
 
 export interface Product {
@@ -116,16 +114,12 @@ export function disconnectIAP(): void {
 
 function localizedPriceOf(product: RawProduct): string {
     if (Platform.OS === 'android') {
-        const phase = product.subscriptionOfferDetails
-            ?.[0]
-            ?.pricingPhases
-            ?.pricingPhaseList
-            ?.[0];
-        if (phase?.formattedPrice) {
-            return phase.formattedPrice;
+        const offerPrice = product.subscriptionOffers?.[0]?.displayPrice;
+        if (offerPrice) {
+            return offerPrice;
         }
     }
-    return product.localizedPrice ?? product.price ?? '';
+    return product.displayPrice ?? '';
 }
 
 export async function fetchProducts(): Promise<Product[]> {
@@ -138,7 +132,7 @@ export async function fetchProducts(): Promise<Product[]> {
             skus: PRODUCT_ID_LIST as unknown as string[],
             type: 'subs'
         });
-        return subs.map(raw => ({
+        return (subs ?? []).map(raw => ({
             id: raw.id,
             localizedPrice: localizedPriceOf(raw),
             raw
@@ -167,9 +161,9 @@ export async function purchaseSubscription(
     }
 
     const request = Platform.OS === 'ios'
-        ? { ios: { sku: productId } }
+        ? { apple: { sku: productId } }
         : {
-            android: {
+            google: {
                 skus: [productId],
                 ...(offerToken
                     ? {

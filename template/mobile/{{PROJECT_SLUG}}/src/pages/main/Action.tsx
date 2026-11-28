@@ -25,10 +25,7 @@ export default function ActionScreen() {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            <StatusBar
-                barStyle={colors.statusBar}
-                backgroundColor={colors.bg}
-            />
+            <StatusBar barStyle={colors.statusBar} />
             <View style={s.content}>
                 <View
                     style={[

@@ -40,9 +40,6 @@ function detectDeviceLocale(): SupportedLocale {
 i18n
     .use(initReactI18next)
     .init({
-        // v3 avoids Intl.PluralRules which Hermes (React Native) ships
-        // a stub of — v4+ would raise at runtime in production builds.
-        compatibilityJSON: 'v3',
         resources: {
             'pt-BR': { translation: ptBR },
             en: { translation: en }

@@ -96,7 +96,7 @@ function jwkToPem(jwk: Jwk): string {
     // signature for [key: string], which our minimal Jwk shape
     // doesn't (intentionally; we only consume the fields we trust).
     const key = crypto.createPublicKey({
-        key: jwk as unknown as crypto.JsonWebKey,
+        key: jwk as unknown as crypto.webcrypto.JsonWebKey,
         format: 'jwk'
     });
     return key.export({ type: 'spki', format: 'pem' }).toString();
