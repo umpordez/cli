@@ -42,9 +42,10 @@ change it, own it.
 │                              Apple Health + Health Connect
 ├── scripts/                  All helpers in one place (mobile, deploy,
 │                              version bumping, icon generation)
-├── doc/index.html            HTML docs themed in your primary color
+├── doc/api.md                Every endpoint, checked by a test
+├── architecture.md, code.md  How to add a feature, code standards
 ├── .claude/                  Claude Code permission allowlist
-└── CLAUDE.md (× 5)           Per-app rules for AI agents
+└── AGENTS.md (one per app)   Guide for Claude and other coding agents
 ```
 
 ## Architecture (the bones)
@@ -66,9 +67,11 @@ change it, own it.
   mid-failure).
 - **Content sync** — versioned catalog + HMAC-signed presigned
   asset URLs cached for 55 min, server out of the streaming path.
-- **i18n done right** — pt-BR default + en, every string via
-  `t()`. Site uses URL prefixes (`/` vs `/en/`) for SEO with full
-  hreflang + canonical + sitemap.xml.
+- **i18n everywhere** — server errors and emails, admin, site and
+  mobile. You pick the languages (pt-BR, en, es) and the default. The
+  site uses URL prefixes with hreflang + canonical + sitemap.xml.
+- **Docs that match the project** — they only talk about the pieces you
+  picked.
 - **Custom-native push** with cold-start tap dispatch (the bit
   expo-notifications can't do reliably).
 - **Context DI** — fresh `Context` per request, all models
@@ -94,7 +97,7 @@ npm install -g umpordez
 umpordez
 ```
 
-Three steps: **what are you building → name → create**. Everything
+A few steps: **what are you building → name → languages → create**. Everything
 else has a default, shown in a summary; pick "Customize" there to
 change only the groups you care about (ids, look, database, ports...).
 
@@ -111,6 +114,7 @@ Flags skip questions, and `--yes` skips all of them:
 ```bash
 umpordez create --preset local --name "Meu App" --yes
 umpordez create --preset mobile-api --name "Meu App" --db-user $USER --yes
+umpordez create --preset web --name "Meu App" --languages en,es --yes
 ```
 
 #### Local app
@@ -151,6 +155,7 @@ umpordez add admin      # React admin webapp (brings the server)
 umpordez add site       # public site / landing page
 umpordez add mobile     # mobile app
 umpordez add store      # store listing, screenshots, release scripts
+umpordez add es         # a language, in every app: pt-BR, en, es
 ```
 
 Files you edited are never overwritten; the command lists the ones
@@ -225,7 +230,7 @@ umpordez build-deps ../builds
 ```
 umpordez                          create a new project
 umpordez create [flags]           same; flags skip questions
-umpordez add <piece> [path]       grow a project (server, admin, site, mobile, store)
+umpordez add <piece> [path]       grow a project (server, admin, site, mobile, store, es...)
 umpordez build <app> <builds>     compile for production
 umpordez build-deps <builds>      install prod deps on target machine
 umpordez icons [--from logo.png]  generate the mobile icon set
@@ -246,25 +251,31 @@ umpordez --version                check version
 | Uploads    | AWS S3 with signed URLs |
 | Email      | Nodemailer + HTML templates |
 
-## How the generator works
+## Working on the CLI
 
-`template/` is the full product. `layers.mjs` lists the adaptations
-(files to exclude, overlays in `template/_layers/<name>/`, JSON
-patches) and `render.mjs` turns project details into files. `create`,
-`update` and `add` all use that one renderer, so a new flavor is one
-entry in `layers.mjs`. Defaults and presets live in `details.mjs`.
-`npm test` scaffolds every preset and checks that updating is a no-op.
+[AGENTS.md](./AGENTS.md) explains how the generator works, with recipes
+to change the template, add a language or a question. `npm test` before
+sending a change.
 
 ## What's new in 1.7
 
 - **`local` preset** — a lean, device-only mobile app.
-- **Gradual create** — three steps, a "Customize" menu, and flags for
+- **Languages** — pick them on create or add later; server and admin are
+  translated too. Errors have a stable `code` and a translated `message`.
+- **New docs** — `doc/api.md`, one `AGENTS.md` per app, only about what
+  the project has. `CLAUDE.md` imports it; `doc/index.html` is gone.
+- **Security fixes** — account members could change roles, any signed-in
+  user could read any file of the bucket, and `content/reload` was open.
+  **Update existing projects**: `umpordez update <path>`.
+- **Gradual create** — a few steps, a "Customize" menu, and flags for
   non-interactive use.
 - **`umpordez add`** — grow a project piece by piece.
 - `create` into an existing directory no longer deletes folders that
   aren't part of the template.
 - `update` no longer overwrites, on the next run, an edited file you
   chose to keep; it also covers `native/ios` and `native/android` now.
+- `umpordez build` ships the server's `content/`; `misc/build-local.sh`,
+  which did the same and was broken, is gone.
 - Node 26 (`.nvmrc`), inquirer 16, Expo SDK 58.1 and minor bumps
   everywhere.
 

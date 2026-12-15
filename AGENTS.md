@@ -1,0 +1,94 @@
+# umpordez CLI
+
+Generates and updates projects (server, admin, site, mobile) from
+`template/`. Guide for coding agents and contributors; `CLAUDE.md` only
+imports this file.
+
+```
+cli.mjs                  commands and flags
+create.mjs               the questions, writes a new project
+add.mjs                  umpordez add: turns a piece on in a project
+update.mjs               brings template changes into a project
+render.mjs               project details → files. The only renderer
+details.mjs              presets, defaults and validation of the answers
+layers.mjs               variations of the template, flags for the docs
+languages.mjs            languages that ship, i18n/locales/index.ts
+template-variables.mjs   {{PLACEHOLDERS}}, theme colors
+build.mjs, icons.mjs     production build, app icons
+template/                the full product, as real code
+template/_layers/<name>/ files a layer adds or replaces
+tests/                   npm test
+```
+
+## How a project is made
+
+```
+answers → resolveDetails() → renderTemplate() → files + manifest
+```
+
+`.umpordez/manifest.json` saves the details and a hash of each file.
+`update` and `add` render again from it and compare: a file nobody
+touched is updated, an edited one is kept or asked about.
+
+So **the same details must always give the same files**. Never write to
+a project outside `renderTemplate()`, and give new details a default
+that keeps old manifests working (`detailsFromManifest`).
+
+## Recipes
+
+**Change the template.** Edit `template/` like a normal app. Names that
+vary are placeholders (`{{PROJECT_SLUG}}`), also in paths.
+
+**Make a file or dependency optional.** A layer in `layers.mjs`:
+`exclude`, `patch` (edits a JSON) and files in `template/_layers/`.
+
+**Write a doc.** Markdown can have blocks by component; the flags are in
+`docFlags()`:
+
+```md
+<!-- if server !admin -->
+Only for projects with a server and no admin webapp.
+<!-- end -->
+```
+
+Blocks don't nest. Each app has one `AGENTS.md`, and its `CLAUDE.md`
+only imports it.
+
+**Add an endpoint.** The route in `template/server/apps/` and a row in
+`template/doc/api.md`.
+
+**Add a text.** The key in every `<code>.ts` of that app's
+`i18n/locales/`. Layers have their own.
+
+**Add a language.** One entry in `LANGUAGES` (`languages.mjs`) and a
+`<code>.ts` next to each `en.ts` in `template/`. The tests list what is
+missing.
+
+**Add a question to create.** Default and validator in `details.mjs`,
+the question in a group of `GROUPS` (`create.mjs`), the flag in
+`CREATE_FLAGS` (`cli.mjs`).
+
+## Check
+
+`npm test` scaffolds every preset and checks: no placeholder left,
+`update` changes nothing, languages, doc links and API reference. It
+doesn't compile the result. After changing template code, generate and
+check the app you changed:
+
+```bash
+node cli.mjs create --preset saas --name "Test" --out /tmp/test --yes
+cd /tmp/test/server && npm i && npx tsc --noEmit && npm run lint
+```
+
+| Preset | Has |
+|---|---|
+| `local` | mobile, data only on the device |
+| `mobile-api` | mobile + server |
+| `web` | server + admin + site |
+| `saas` | everything |
+
+## Style
+
+The template's [code.md](./template/code.md) applies here too. The CLI
+is plain ESM JavaScript, with no build step. Mobile dependencies follow
+the Expo SDK: check with `npx expo install --check` in a generated app.
