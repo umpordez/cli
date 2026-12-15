@@ -1,156 +1,165 @@
 # Architecture
 
-This document describes the architecture patterns and how-tos for
-the project. Read `code.md` for coding standards and style rules.
+How the code is organized and how to add to it. Style rules are in
+[code.md](./code.md), endpoints in [doc/api.md](./doc/api.md).
 
----
+## The idea
 
-## Context-Based Dependency Injection
+```
+route  →  model  →  PostgreSQL
+  │         │
+  │         └─ the rules and the SQL, one class per entity
+  └─ reads the request, calls a model, answers
+```
 
-Every request gets a fresh `Context` (created in middleware). The
-Context holds all model instances. **ALL data access goes through
-models — never raw queries in routes.**
+- **Two APIs, one core.** `server/apps/api` serves signed-in clients and
+  `server/apps/site-api` the public. Both use the models in
+  `server/core`. For a third one, copy `site-api`.
+- **A `Context` per request.** It holds the models and the language, so
+  there is no shared state: `req.context.user.list()` in a route,
+  `this.context.user.findById(id)` in a model.
+- **Many accounts in one database.** Data belongs to an account, and
+  every query filters by `account_id`.
 
-```typescript
-// How it works:
-req.context = new Context();
+```
+users ── user_in_accounts (role) ── accounts ── your tables (account_id)
+```
 
-// In a route handler:
-const users = await req.context.user.list({ page: 1 });
-const account = await req.context.account.findById(id);
+| Role | Where | Can |
+|---|---|---|
+| `admin` | `users.role` | Everything, in every account |
+| `owner` | `user_in_accounts.role` | Everything in the account, delete it |
+| `manager` | `user_in_accounts.role` | Settings and members, except owners |
+| `user` | `user_in_accounts.role` | Use the account |
 
-// Models access each other via context:
-class SomeModel extends BaseModel {
-    async doSomething() {
-        const user = await this.context.user.findById(userId);
-    }
+## Add a feature
+
+Example: products that belong to an account.
+
+### 1. Table
+
+`cd server && npm run migrate:make create-products`, then:
+
+```ts
+import type { Knex } from 'knex';
+
+export async function up(knex: Knex): Promise<void> {
+    await knex.schema.raw(`
+        CREATE TABLE products (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            account_id UUID NOT NULL
+                REFERENCES accounts(id) ON DELETE CASCADE,
+            name VARCHAR(255) NOT NULL,
+            utc_created_on TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            utc_updated_on TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX idx_products_account ON products(account_id);
+    `);
+}
+
+export async function down(knex: Knex): Promise<void> {
+    await knex.schema.raw('DROP TABLE products');
 }
 ```
 
-**Adding a new model:**
-1. Create `server/core/models/my-entity.ts` extending `BaseModel`
-2. Add to `server/core/context.ts`:
-   `myEntity: MyEntityModel;` +
-   `this.myEntity = new MyEntityModel(this);`
-3. Access everywhere via `req.context.myEntity` or
-   `this.context.myEntity`
+Apply it with `npm run migrate:latest`.
 
----
+### 2. Model
 
-## Model Pattern
+`server/core/models/product.ts`:
 
-```typescript
+```ts
 import BaseModel from './base.js';
-import { NotFoundError, ValidationError } from '#core/errors.js';
+import { NotFoundError } from '#core/errors.js';
 
-class MyEntityModel extends BaseModel {
-    // this.knex — Knex instance for queries
-    // this.context — access to other models
-    // this.db — Db singleton
-
-    async list(options: {
-        page?: number;
-        limit?: number;
-        search?: string;
-    } = {}) {
-        const page = Math.max(1, options.page || 1);
-        const limit = Math.min(100, Math.max(1, options.limit || 20));
-        const offset = (page - 1) * limit;
-
-        const baseQuery = this.knex('my_entities')
-            .where('account_id', accountId);
-
-        if (options.search?.trim()) {
-            baseQuery.whereILike(
-                'name',
-                `%${options.search.trim()}%`
-            );
-        }
-
-        const [{ count }] = await baseQuery.clone()
-            .count('id as count');
-        const total = parseInt(String(count), 10);
-        const rows = await baseQuery.clone()
-            .select('*')
-            .orderBy('utc_created_on', 'desc')
-            .limit(limit)
-            .offset(offset);
-
-        return {
-            rows,
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit),
-        };
+class ProductModel extends BaseModel {
+    async list(accountId: string) {
+        return this.knex('products')
+            .where({ account_id: accountId })
+            .orderBy('name');
     }
 
-    async findById(id: string) {
-        const row = await this.knex('my_entities')
-            .where({ id })
-            .first();
+    async create(accountId: string, data: { name: string }) {
+        const [product] = await this.knex('products')
+            .insert({ ...data, account_id: accountId })
+            .returning('*');
+        return product;
+    }
 
-        if (!row) {
-            throw new NotFoundError('Entidade não encontrada');
+    async delete(accountId: string, id: string) {
+        const deleted = await this.knex('products')
+            .where({ id, account_id: accountId })
+            .delete();
+        if (!deleted) {
+            throw new NotFoundError('productNotFound');
         }
-
-        return row;
     }
 }
+
+export default ProductModel;
 ```
 
-**Key rules:**
-- Always filter by `account_id` in multi-tenant queries
-- Use `PaginatedResult<T>` pattern:
-  `{ rows, total, page, limit, totalPages }`
-- Use `whereILike` for case-insensitive search
-- Parse JSON fields when reading, stringify when writing
-- Throw `AppError` subclasses
-  (`ValidationError`, `NotFoundError`, etc.)
+Register it in `server/core/context.ts`:
 
----
+```ts
+product: ProductModel;                        // with the other fields
+this.product = new ProductModel(this);        // in the constructor
+```
 
-## Route Handler Pattern
+For search and pages, copy `list` from `core/models/account.ts`.
 
-Routes use `buildHandler()` which catches errors and handles Zod
-validation automatically.
+### 3. Texts
 
-```typescript
+Add `productNotFound` to `errors` in every file of
+`server/i18n/locales/`.
+
+### 4. Route
+
+`server/apps/api/routes/product.ts`:
+
+```ts
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware
-    from '#shared/middlewares/demand-user.js';
+import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import demandAccountAccessMiddleware
     from '#shared/middlewares/demand-account-access.js';
+import demandAccountRole from '#shared/middlewares/demand-account-role.js';
+import { nameField } from '#shared/schemas.js';
 import { buildHandler } from '#shared/utils.js';
 
 const router = express.Router();
+const demandManager = demandAccountRole('owner', 'manager');
+const createSchema = z.object({ name: nameField });
 
-const createSchema = z.object({
-    name: z.string().min(1, 'Nome é obrigatório'),
-});
-
-async function handleCreate(
-    req: Request,
-    res: Response,
-): Promise<void> {
-    const data = createSchema.parse(req.body);
-    const result = await req.context.myEntity.create(
-        req.accountId!,
-        data,
-    );
-    res.json({ ok: true, result });
+async function handleList(req: Request, res: Response): Promise<void> {
+    const products = await req.context.product.list(req.accountId!);
+    res.json({ ok: true, products });
 }
 
-router.post('/my-entities', buildHandler(handleCreate));
+async function handleCreate(req: Request, res: Response): Promise<void> {
+    const data = createSchema.parse(req.body);
+    const product = await req.context.product.create(req.accountId!, data);
+    res.json({ ok: true, product });
+}
 
-// Export pattern — ALWAYS use makeEndpoint or makeRoutes
+async function handleDelete(req: Request, res: Response): Promise<void> {
+    await req.context.product.delete(
+        req.accountId!,
+        req.params.id as string
+    );
+    res.json({ ok: true });
+}
+
+router.get('/', buildHandler(handleList));
+router.post('/', demandManager, buildHandler(handleCreate));
+router.delete('/:id', demandManager, buildHandler(handleDelete));
+
 export default function makeEndpoint(app: Express): void {
     app.use(
-        '/api/account/:accountId',
+        '/api/account/:accountId/products',
         trySetUserByTokenMiddleware,
         demandUserMiddleware,
         demandAccountAccessMiddleware,
@@ -159,360 +168,69 @@ export default function makeEndpoint(app: Express): void {
 }
 ```
 
-**Adding new routes:**
-1. Create route file in `apps/api/routes/` following the pattern
-2. Import and call from `apps/api/routes/index.ts`
-3. Use appropriate middleware chain:
-   - Public routes: just `trySetUserByTokenMiddleware`
-   - User routes: `+ demandUserMiddleware`
-   - Admin routes: `+ demandAdminUserMiddleware`
-   - Account routes: `+ demandAccountAccessMiddleware`
-     (sets `req.accountId`, `req.accountRole`)
+Call it in `routes/index.ts`, add the three endpoints to `doc/api.md`
+and run `npm test`.
 
----
+### 5. Screens
 
-## Middleware Chain
+<!-- if admin -->
+- Admin webapp: [ui/admin/AGENTS.md](./ui/admin/AGENTS.md#add-a-page).
+<!-- end -->
+<!-- if mobile -->
+- Mobile app:
+  [its AGENTS.md](./mobile/{{PROJECT_SLUG}}/AGENTS.md#add-a-screen).
+<!-- end -->
+<!-- if site -->
+- Public page: an endpoint in `server/apps/site-api`, then
+  [ui/site/AGENTS.md](./ui/site/AGENTS.md#add-a-page).
+<!-- end -->
 
-```
-requestLogger → contextInjection → trySetUserByToken
-    → [demand*] → routes → errorHandler
-```
+## Who can call a route
 
-| Middleware | Does |
+Pick the chain in `makeEndpoint`. Each step needs the ones above it.
+
+| Middleware | Guarantees |
 |---|---|
-| `try-set-user-by-token` | Reads `auth_token` cookie, sets `req.user` if valid, always continues |
-| `demand-user` | Requires `req.user`, returns 401 if missing |
-| `demand-admin-user` | Requires `req.user.role === 'admin'`, returns 403 otherwise |
-| `demand-account-access` | Checks user has access to `:accountId`, sets `req.accountId` + `req.accountRole`. Admins bypass check |
-| `error-handler` | Final handler, catches all errors, returns JSON |
+| `trySetUserByToken` | `req.user`, if there is a valid login |
+| `demandUser` | Signed in, or 401 |
+| `demandAdminUser` | Platform admin, or 403 |
+| `demandAccountAccess` | Member of `:accountId`; sets `req.accountId` and `req.accountRole` |
+| `demandAccountRole('owner', …)` | Has one of these roles in the account |
 
----
+## More than one write
 
-## Error Classes
-
-```typescript
-import {
-    ValidationError,
-    NotFoundError,
-    ConflictError,
-    ForbiddenError,
-    UnauthorizedError,
-} from '#core/errors.js';
-
-// 400
-throw new ValidationError(
-    'A senha deve ter pelo menos 6 caracteres'
-);
-// 401
-throw new UnauthorizedError('Não autorizado');
-// 403
-throw new ForbiddenError('Acesso negado');
-// 404
-throw new NotFoundError('Usuário não encontrado');
-// 409
-throw new ConflictError('Este email já está em uso');
-```
-
----
-
-## Transactions
-
-```typescript
+```ts
 await req.context.knexTransaction(async () => {
-    // All model operations here share the same transaction
-    const user = await req.context.user.create(data);
-    await req.context.account.addMember(accountId, { ... });
-    // If anything throws, everything rolls back
+    await req.context.account.update(accountId, data);
+    await req.context.product.create(accountId, product);
+    // if anything throws, nothing is saved
 });
 ```
 
----
+## Files
 
-## Migrations
-
-**Always use raw SQL:**
-```typescript
-export async function up(knex: Knex): Promise<void> {
-    await knex.schema.raw(`
-        CREATE TABLE my_entities (
-            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-            account_id UUID NOT NULL REFERENCES accounts(id),
-            name VARCHAR(255) NOT NULL,
-            status VARCHAR(50) NOT NULL DEFAULT 'active',
-            settings JSONB DEFAULT '{}',
-            utc_created_on TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-            utc_updated_on TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-        );
-
-        CREATE INDEX idx_my_entities_account
-            ON my_entities(account_id);
-    `);
-}
-```
-
-**Conventions:** Always include `id` (UUID), `utc_created_on`,
-`utc_updated_on`. Use PostgreSQL ENUMs for roles/statuses.
-Filename: `YYYYMMDDHHMMSS_description.ts`.
-
----
-
-## Authentication
-
-- Backend sets `auth_token` httpOnly cookie on login/signup via
-  `setAuthCookie()`
-- Frontend uses `credentials: 'include'` (handled by `fetchApi()`)
-- Token read from `req.cookies?.auth_token` in
-  `try-set-user-by-token` middleware
-- JWT contains `user_id`, 30-day expiration
-- No Authorization header needed — cookies are automatic
-
----
-
-## Multi-Tenancy
-
-```
-users (global identity)
-    ↓ (many-to-many)
-user_in_accounts (user_id + account_id + role)
-    ↓
-accounts (tenant)
-    ↓
-[domain entities scoped by account_id]
-```
-
-**Roles:** `admin` (platform-wide), `owner` (account owner),
-`manager` (account manager), `user` (regular user)
-
-**Access control:** `demand-account-access` middleware verifies
-access and sets `req.accountId` + `req.accountRole`. Admin users
-bypass the `user_in_accounts` check.
-
----
-
-## File Uploads (S3)
-
-```typescript
-import { createS3Upload, generateSignedUrl } from '#core/s3.js';
-
+```ts
 const upload = createS3Upload({
     folder: 'documents',
-    maxFileSize: 10 * 1024 * 1024,
+    allowedMimeTypes: ['application/pdf'],
+    maxFileSize: 10 * 1024 * 1024
 });
 
-router.post(
-    '/upload',
-    upload.single('file'),
-    buildHandler(async (req, res) => {
-        const file = req.file as Express.MulterS3.File;
-        // Store file.key in the database — never file.location
-        res.json({ ok: true, key: file.key });
-    }),
-);
-
-// Serve securely via signed URL (1-hour expiry)
-const signedUrl = await generateSignedUrl(s3Key, 3600);
+router.post('/', upload.single('file'), buildHandler(async (req, res) => {
+    const file = req.file as Express.MulterS3.File;
+    // save file.key; clients get generateSignedUrl(key)
+    res.json({ ok: true, key: file.key });
+}));
 ```
 
-**Rules:**
-- Store only the S3 **key** in the database, never the full URL
-- Serve via **signed URLs** with short expiry
-- Never expose raw S3 URLs to the frontend
-- Delete old files from S3 when replacing
+## Emails
 
----
+1. Template in `server/emails/<name>.html`, with `t()` for the texts.
+2. `emails.<name>` in every `i18n/locales/*.ts`, with a `subject`.
+3. `await sendEmail(to, '<name>', vars, this.context.locale)`.
 
-## Frontend: fetchApi
+## Console tasks
 
-```typescript
-import fetchApi from '@/lib/fetch-api';
-
-// GET (body becomes query params)
-const data = await fetchApi('user/accounts');
-const data = await fetchApi(
-    'admin/users',
-    { page: 1, search: 'john' },
-);
-
-// POST/DELETE
-const data = await fetchApi(
-    'login',
-    { email, password },
-    'POST',
-);
-const data = await fetchApi(
-    `admin/users/${id}`,
-    null,
-    'DELETE',
-);
-
-// FormData (auto-detected, skips Content-Type)
-const formData = new FormData();
-formData.append('file', file);
-const data = await fetchApi('files/upload', formData, 'POST');
-```
-
-- Uses `credentials: 'include'` for cookie auth
-- On 401/403: clears storage, redirects to `/login`
-- Always check `res.ok` before using data
-
----
-
-## Frontend: React Query Hooks
-
-All server state uses TanStack Query v5 with a structured query
-key factory.
-
-```typescript
-// Query hook pattern
-export function useMyEntities(
-    accountId: string,
-    filters: PaginationFilters,
-) {
-    return useQuery({
-        queryKey: queryKeys.myEntities.list(accountId, filters),
-        placeholderData: keepPreviousData,
-        queryFn: async () => {
-            const res = await fetchApi(
-                `account/${accountId}/my-entities`,
-                filters,
-            );
-            if (!res.ok) {
-                throw new Error(res.message);
-            }
-            return res;
-        },
-    });
-}
-
-// Mutation hook pattern
-export function useCreateMyEntity(accountId: string) {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async (data) => {
-            const res = await fetchApi(
-                `account/${accountId}/my-entities`,
-                data,
-                'POST',
-            );
-            if (!res.ok) {
-                throw new Error(res.message);
-            }
-            return res;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({
-                queryKey: queryKeys.myEntities.all,
-            });
-        },
-    });
-}
-```
-
-**Key rules:**
-- Use `keepPreviousData` on paginated/searchable queries
-  (prevents UI flash)
-- Invalidate related queries in `onSuccess`
-- Add query keys to `lib/query-keys.ts`
-
----
-
-## Frontend: Layouts and Routing
-
-Routes are nested under layouts by role scope. Each layout
-provides context:
-
-| Layout | Auth | Provides | Route prefix |
-|---|---|---|---|
-| `PublicLayout` | None | — | `/` |
-| `UserLayout` | `useUser()` | user, logout | `/user` |
-| `AdminLayout` | admin role | sidebar, user | `/admin` |
-| `AccountLayout` | account access | `useAccountContext()` | `/account/:accountId` |
-
-**Adding a new account page:**
-1. Create `src/pages/account/my-page.tsx`
-2. Add route to `src/router.tsx`:
-   `{ path: 'my-entities', element: <MyPage /> }`
-3. Add nav item to `src/layouts/account.tsx` in `getNavSections()`
-
----
-
-## Frontend: Page Pattern (pagination + search)
-
-```typescript
-export default function MyPage() {
-    const { accountId } = useParams<{ accountId: string }>();
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [page, setPage] = useState(1);
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setDebouncedSearch(search);
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(timer);
-    }, [search]);
-
-    const { data, isLoading } = useMyEntities(accountId!, {
-        page,
-        limit: 20,
-        search: debouncedSearch || undefined,
-    });
-
-    const rows = data?.rows || [];
-    const total = data?.total || 0;
-    const totalPages = data?.totalPages || 0;
-
-    // ... render table with search input and pagination
-}
-```
-
----
-
-## Frontend: Confirm Modal
-
-Use `useConfirm()` instead of `window.confirm()`:
-
-```typescript
-const confirm = useConfirm();
-
-async function handleDelete(item) {
-    const ok = await confirm({
-        title: 'Excluir Item',
-        description: `Tem certeza que deseja excluir "${item.name}"?`,
-        confirmLabel: 'Excluir',
-        variant: 'destructive',
-    });
-
-    if (!ok) {
-        return;
-    }
-
-    await deleteMutation.mutateAsync(item.id);
-}
-```
-
----
-
-## Console Tasks
-
-```bash
-npm run console -- --task=seed-admin
-```
-
-Create tasks in `server/console/tasks/`:
-```typescript
-import type { ConsoleTask } from '../runner.js';
-
-const task: ConsoleTask = {
-    name: 'my-task',
-    description: 'Does something useful',
-    async run(context, args) {
-        // context has all models
-        const users = await context.user.list();
-    },
-};
-export default task;
-```
-
-Register in `console/index.ts`.
+One-off jobs with access to the models. Copy
+`server/console/tasks/example.ts`, register it in `console/index.ts`
+and run `npm run console -- --task=my-task`.

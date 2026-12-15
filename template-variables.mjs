@@ -29,6 +29,7 @@ import { LANGUAGES } from './languages.mjs';
 // {{DARK_THEME_CSS}}      — Generated CSS variables for dark mode
 // {{DEFAULT_THEME}}       — Default theme: "light", "dark", or "system"
 // {{DEFAULT_LOCALE}}      — First of the picked languages (e.g. "pt-BR")
+// {{LOCALE_LIST}}         — For the docs: "`pt-BR` (default), `en`"
 // {{DATE_FNS_NAMES}}      — date-fns locales to import ("ptBR, enUS")
 // {{DATE_FNS_ENTRIES}}    — "'pt-BR': ptBR, en: enUS" object entries
 // {{PRIMARY_COLOR}}        — Hex primary color (#xxxxxx)
@@ -136,9 +137,9 @@ export function presetNameForComponents(c) {
 
 /** Top-level template dirs a component combo ships. */
 export function includesForComponents(c) {
-    const includes = ['doc'];
+    const includes = [];
     if (c.server) {
-        includes.push('server', 'misc');
+        includes.push('server', 'misc', 'doc');
     }
     if (c.adminUi) {
         includes.push('ui/admin');
@@ -154,13 +155,10 @@ export function includesForComponents(c) {
 
 /** Root-level template files a component combo ships. */
 export function rootFilesForComponents(c) {
-    const files = ['CLAUDE.md', 'README.md', 'code.md',
+    const files = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'code.md',
                    'install.sh', 'dev.sh'];
     if (c.server) {
         files.push('architecture.md', 'seed.sh');
-    }
-    if (c.server || c.site || c.adminUi) {
-        files.push('AGENTS.md');
     }
     return files;
 }
@@ -374,6 +372,8 @@ export function buildReplacements(details) {
         '{{DARK_THEME_CSS}}': themeToCSS(theme.dark),
         '{{DEFAULT_THEME}}': details.defaultTheme,
         '{{DEFAULT_LOCALE}}': details.locales[0],
+        '{{LOCALE_LIST}}': details.locales
+            .map((c, i) => `\`${c}\`${i ? '' : ' (default)'}`).join(', '),
         '{{DATE_FNS_NAMES}}': details.locales
             .map(c => LANGUAGES[c].dateFns).join(', '),
         '{{DATE_FNS_ENTRIES}}': details.locales

@@ -7,7 +7,7 @@ right places after `expo prebuild` by `scripts/install-native.sh`.
 
 | Module | iOS | Android | Notes |
 |---|---|---|---|
-| `AppNotifications` | `ios/AppNotificationsModule.{swift,m}` | `android/AppNotificationsModule.kt` + `AppNotificationsPackage.kt` + `AppNotificationReceiver.kt` | Local notifications with cold-start tap dispatch. Phase 5. |
+| `AppNotifications` | `ios/AppNotificationsModule.{swift,m}` | `android/AppNotificationsModule.kt` + `AppNotificationsPackage.kt` + `AppNotificationReceiver.kt` | Local notifications with cold-start tap dispatch. |
 
 ## Install flow
 
@@ -35,6 +35,22 @@ The install script:
 The patches are **not** auto-applied because the surrounding files
 get edited frequently by Expo and other plugins; clobbering them
 would lose work. The manual-step output gives you the exact diff.
+
+## Signing and capabilities
+
+**iOS.** Open `ios/*.xcworkspace`, pick your team in *Signing &
+Capabilities* and add what the app uses: Sign in with Apple, HealthKit,
+Push Notifications, App Groups (Live Activities). Enable the same ones
+for `{{IOS_BUNDLE_ID}}` in the Apple Developer portal, or signing fails.
+
+**Android.** Create a release keystore and reference it in
+`signingConfigs` of `android/app/build.gradle`, with the passwords in
+`~/.gradle/gradle.properties`, never in the repository:
+
+```bash
+keytool -genkey -v -keystore release.jks -alias key \
+    -keyalg RSA -keysize 2048 -validity 10000
+```
 
 ## Why custom-native instead of expo-notifications?
 

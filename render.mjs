@@ -13,7 +13,7 @@ import {
     rootFilesForComponents
 } from './template-variables.mjs';
 import { applyLocales } from './languages.mjs';
-import { LAYERS } from './layers.mjs';
+import { LAYERS, docFlags } from './layers.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.join(__dirname, 'template');
@@ -85,6 +85,26 @@ function applyPlaceholders(content, replacements) {
     return out;
 }
 
+/**
+ * Markdown only talks about what the project has:
+ *
+ *   <!-- if server !admin -->   every flag must hold (docFlags)
+ *   ...
+ *   <!-- end -->
+ */
+function applyConditions(markdown, flags) {
+    return markdown.replace(
+        /^[ ]*<!-- if (.+?) -->\n([^]*?)^[ ]*<!-- end -->\n/gm,
+        (_, condition, body) => condition.split(' ').every(word => {
+            const name = word.replace('!', '');
+            if (!Object.hasOwn(flags, name)) {
+                throw new Error(`Unknown flag in a doc: ${name}`);
+            }
+            return flags[name] !== word.startsWith('!');
+        }) ? body : ''
+    ).replace(/\n{3,}/g, '\n\n');
+}
+
 // Template path → path inside the generated project.
 function projectPath(rel, slug) {
     const out = rel.replaceAll('{{PROJECT_SLUG}}', slug);
@@ -130,13 +150,16 @@ export async function renderTemplate(details) {
     }
 
     const replacements = buildReplacements(details);
+    const flags = docFlags(details);
     const out = new Map();
     for (const [rel, abs] of sources) {
         let content = await fs.promises.readFile(abs);
         if (!isBinary(abs)) {
-            let text = applyPlaceholders(
-                content.toString('utf8'), replacements
-            );
+            let text = content.toString('utf8');
+            if (rel.endsWith('.md')) {
+                text = applyConditions(text, flags);
+            }
+            text = applyPlaceholders(text, replacements);
             for (const [target, patch] of patches) {
                 if (target === rel) {
                     const json = JSON.parse(text);

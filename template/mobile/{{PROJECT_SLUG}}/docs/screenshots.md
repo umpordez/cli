@@ -1,5 +1,10 @@
 # Store screenshots
 
+> The samples and scripts of the store kit come in pt-BR and en. For
+> other languages, copy a block here and an entry in `CAPTIONS`
+> (`scripts/frame-shots.mjs`), `gen-mockups.mjs` and
+> `screenshots-capture.sh`.
+
 Produce the full set — **N screens × 2 locales (pt-BR, en) × store sizes**
 (iPhone, Android phone, iPad, Android tablet) — with a brand caption and no
 design tool. Both routes below feed the same framer,

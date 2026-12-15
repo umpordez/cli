@@ -30,7 +30,7 @@ async function handleSync(
 ): Promise<void> {
     const { events } = syncSchema.parse(req.body);
 
-    // Phase 6 ships this stub on purpose: where the events actually
+    // A stub on purpose: where the events actually
     // live (DB table? analytics pipeline? both?) is per-project.
     // Wire to a model method (e.g. context.health.append(events))
     // when you decide. For now we just log the count so you can see

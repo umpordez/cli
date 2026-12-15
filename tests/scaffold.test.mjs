@@ -1,5 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -161,6 +162,56 @@ describe('languages', () => {
         p.write(file, JSON.stringify(manifest));
         await updateProject(p.dir, { yes: true });
         assert.deepEqual(localeFiles(p.dir), before);
+    });
+});
+
+describe('docs', () => {
+    // Anchor GitHub gives a heading.
+    const anchor = heading => heading.toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-');
+
+    for (const preset of Object.keys(PRESETS)) {
+        it(`${preset}: links work, absent apps aren't mentioned`,
+            async () => {
+                const p = await scaffold(preset, `${preset}-docs`);
+                const absent = ['server/', 'ui/admin/', 'ui/site/', 'doc/']
+                    .filter(dir => !p.has(dir));
+                const docs = Object.keys(snapshot(p.dir))
+                    .filter(rel => rel.endsWith('.md'));
+
+                for (const rel of docs) {
+                    const text = p.read(rel);
+                    assert.doesNotMatch(text, /<!-- (if|end)/, rel);
+                    for (const dir of absent) {
+                        assert.ok(!text.includes(dir), `${rel}: ${dir}`);
+                    }
+                    const links = text.matchAll(
+                        /\]\((?!https?:)([^)#]*)(?:#([^)]+))?\)/g
+                    );
+                    for (const [link, target, hash] of links) {
+                        const file = target
+                            ? path.join(path.dirname(rel), target)
+                            : rel;
+                        assert.ok(p.has(file), `${rel}: ${link}`);
+                        if (hash) {
+                            const anchors = [...p.read(file)
+                                .matchAll(/^#+ (.+)$/gm)]
+                                .map(m => anchor(m[1]));
+                            assert.ok(
+                                anchors.includes(hash), `${rel}: ${link}`
+                            );
+                        }
+                    }
+                }
+            });
+    }
+
+    it('doc/api.md matches the routes', async () => {
+        const p = await scaffold('web', 'api-docs');
+        // The same test every project with a server ships.
+        execFileSync(process.execPath, [
+            '--test', path.join(p.dir, 'server/tests/api/docs.test.ts')
+        ], { env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
     });
 });
 

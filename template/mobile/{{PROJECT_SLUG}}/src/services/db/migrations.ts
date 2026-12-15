@@ -8,7 +8,7 @@
  * Two table classes:
  *   USER       data tied to a specific account. Cleared on logout
  *              (clearUserData) so the next account starts fresh.
- *              Backed up to the cloud for premium users (Phase 2).
+ *              Backed up to the cloud for premium users.
  *   SHARED     content/cache that's the same regardless of who's
  *              signed in (e.g. content_catalog populated by
  *              contentSync). Persists across logout — saves a re-sync

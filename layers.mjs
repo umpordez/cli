@@ -24,10 +24,21 @@ export function isLocalApp(details) {
         && details.mobileStarter === 'local';
 }
 
-/** The whole repo is just that local app — nothing server-side. */
-function isLocalProject(details) {
+/** What `<!-- if … -->` blocks in the template's Markdown can test. */
+export function docFlags(details) {
     const c = details.components;
-    return isLocalApp(details) && !c.server && !c.adminUi && !c.site;
+    return {
+        server: !!c.server,
+        admin: !!c.adminUi,
+        site: !!c.site,
+        mobile: !!c.mobile,
+        localApp: isLocalApp(details),
+        fullApp: !!c.mobile && !isLocalApp(details),
+        apple: details.authApple !== false,
+        google: details.authGoogle !== false,
+        iap: details.iap !== false,
+        storeKit: !!c.mobile && details.storeKit !== false
+    };
 }
 
 export const LAYERS = [
@@ -75,12 +86,6 @@ export const LAYERS = [
         name: 'local-app-api',
         when: d => isLocalApp(d) && !!d.components.server,
         include: [`${MOBILE}/src/services/fetch-api.ts`]
-    },
-    {
-        // Root docs that don't talk about servers that aren't there.
-        name: 'local-project',
-        when: isLocalProject,
-        exclude: ['doc']
     },
     {
         // Store listing, screenshots and release automation opted out.

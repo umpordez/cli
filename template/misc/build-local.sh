@@ -4,7 +4,7 @@
 # repo ships (server, admin SPA, public site) into a sibling `builds/`
 # directory, bump a build number and (optionally) commit + push it.
 #
-# Layout produced (matches CLAUDE.md → Deployment):
+# Layout produced (see README.md → Production):
 #   ../builds/server/         server `npm run build` output + deps
 #   ../builds/ui/admin/dist/  Vite build (nginx serves this)
 #   ../builds/ui/site/        compiled site + views + public
