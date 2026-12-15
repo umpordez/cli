@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { RoleBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
-import { Field, RoleField } from '@/components/field';
+import { Field } from '@/components/field';
 import { PageHeader } from '@/components/page';
+import { RoleField } from '@/components/role-field';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,

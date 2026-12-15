@@ -85,6 +85,27 @@ describe('create', () => {
         );
     });
 
+    it('local-web is one package, with the same versions', async () => {
+        const p = await scaffold('local-web', 'one-package');
+        for (const rel of ['ui', 'server/package.json', 'install.sh',
+            'doc', 'mobile']) {
+            assert.ok(!p.has(rel), rel);
+        }
+        const versions = text => {
+            const json = JSON.parse(text);
+            return { ...json.dependencies, ...json.devDependencies };
+        };
+        const known = ['server', 'ui/admin'].map(app => versions(
+            fs.readFileSync(`template/${app}/package.json`, 'utf8')
+        ));
+        for (const [dep, range] of
+            Object.entries(versions(p.read('package.json')))) {
+            for (const app of known) {
+                assert.equal(app[dep] ?? range, range, dep);
+            }
+        }
+    });
+
     it('never touches other files in an existing directory', async () => {
         const mine = path.join(root, 'existing', 'mine', 'a.txt');
         fs.mkdirSync(path.dirname(mine), { recursive: true });
@@ -230,6 +251,17 @@ describe('add', () => {
         await addToProject('store', p.dir, { yes: true });
         assert.ok(p.has(`${APP}/eas.json`));
         assert.equal(p.read(ROUTES), '// mine');
+    });
+
+    it('local-web only takes languages', async () => {
+        const p = await scaffold('local-web', 'web-add');
+        const before = snapshot(p.dir);
+        await addToProject('server', p.dir, { yes: true });
+        assert.equal(process.exitCode, 1);
+        process.exitCode = 0;
+        assert.deepEqual(snapshot(p.dir), before);
+        await addToProject('es', p.dir, { yes: true });
+        assert.ok(p.has('web/src/i18n/locales/es.ts'));
     });
 
     it('matches a project created with the same pieces', async () => {

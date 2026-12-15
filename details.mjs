@@ -24,6 +24,13 @@ export const PRESETS = {
             storeKit: false
         }
     },
+    'local-web': {
+        label: 'Local web — UI over your PostgreSQL, opens with one command',
+        details: {
+            components: { server: false, adminUi: false, site: false,
+                          mobile: false, localWeb: true }
+        }
+    },
     'mobile-api': {
         label: 'Mobile + API — app, Express and your local PostgreSQL',
         details: {
@@ -101,6 +108,7 @@ export function resolveDetails(answers) {
         siteApiPort: '4001',
         adminUiPort: '5173',
         sitePort: '3000',
+        webPort: '5858',
         outputDir: `./${slug}`,
         defaultTheme: 'light',
         iosBundleId: `${appId}.app`,
@@ -121,6 +129,9 @@ export function resolveDetails(answers) {
 
 /** Label stored in the manifest (informational for new projects). */
 export function presetName(details) {
+    if (details.components.localWeb) {
+        return 'local-web';
+    }
     return details.mobileStarter === 'local'
         ? 'local'
         : presetNameForComponents(details.components);
@@ -177,6 +188,7 @@ export const VALIDATORS = {
     siteApiPort: port,
     adminUiPort: port,
     sitePort: port,
+    webPort: port,
     iosBundleId: matches(
         /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/i,
         'Must be reverse-DNS (e.g. com.brand.app)'

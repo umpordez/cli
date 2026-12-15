@@ -2,9 +2,11 @@
  * Template layers — how one template produces different flavors.
  *
  * `template/` is the full product. A layer adapts it when `when()`
- * matches the project details, in three optional ways:
+ * matches the project details, in these optional ways:
  *
  *   exclude  paths (files or whole dirs) that don't ship
+ *   reuse    { from, to, paths } — ships files of another app in a
+ *            different place, so they exist once in the template
  *   files    everything under `template/_layers/<name>/`, mirrored
  *            from the template root, replaces / adds files
  *   patch    { path: (parsedJson, details) => void } — edits a JSON
@@ -24,6 +26,11 @@ export function isLocalApp(details) {
         && details.mobileStarter === 'local';
 }
 
+/** One package: CLI + API + web UI over the local PostgreSQL. */
+export function isLocalWeb(details) {
+    return !!details.components.localWeb;
+}
+
 /** What `<!-- if … -->` blocks in the template's Markdown can test. */
 export function docFlags(details) {
     const c = details.components;
@@ -32,6 +39,7 @@ export function docFlags(details) {
         admin: !!c.adminUi,
         site: !!c.site,
         mobile: !!c.mobile,
+        localWeb: isLocalWeb(details),
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
@@ -42,6 +50,35 @@ export function docFlags(details) {
 }
 
 export const LAYERS = [
+    {
+        name: 'local-web',
+        when: isLocalWeb,
+        reuse: {
+            from: 'ui/admin',
+            to: 'web',
+            paths: [
+                'index.html',
+                'src/main.tsx',
+                'src/index.css',
+                'src/vite-env.d.ts',
+                'src/i18n/index.ts',
+                'src/lib/query-client.ts',
+                'src/lib/utils.ts',
+                'src/hooks/use-confirm.tsx',
+                'src/hooks/use-paged-search.ts',
+                'src/components/data-table.tsx',
+                'src/components/field.tsx',
+                'src/components/language-menu.tsx',
+                'src/components/page.tsx',
+                'src/components/theme-provider.tsx',
+                'src/components/theme-toggle.tsx',
+                ...[
+                    'button', 'dialog', 'dropdown-menu', 'input',
+                    'label', 'skeleton', 'sonner', 'textarea'
+                ].map(name => `src/components/ui/${name}.tsx`)
+            ]
+        }
+    },
     {
         // App-store landing (store buttons, pricing) over the SaaS one.
         name: 'app-landing',

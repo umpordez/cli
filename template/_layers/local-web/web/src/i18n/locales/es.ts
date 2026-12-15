@@ -1,0 +1,50 @@
+export default {
+    common: {
+        save: 'Guardar',
+        saving: 'Guardando...',
+        cancel: 'Cancelar',
+        confirm: 'Confirmar',
+        confirmTitle: 'Confirma',
+        delete: 'Eliminar',
+        edit: 'Editar',
+        actions: 'Acciones',
+        noResults: 'Nada coincide con esta búsqueda.',
+        previousPage: 'Página anterior',
+        nextPage: 'Página siguiente',
+        toggleTheme: 'Cambiar tema',
+        language: 'Idioma'
+    },
+    nav: {
+        items: 'Elementos'
+    },
+    status: {
+        todo: 'Por hacer',
+        doing: 'En curso',
+        done: 'Hecho'
+    },
+    items: {
+        title: 'Elementos',
+        new: 'Nuevo elemento',
+        edit: 'Editar elemento',
+        all: 'Todos',
+        name: 'Nombre',
+        status: 'Estado',
+        dueOn: 'Fecha límite',
+        notes: 'Notas',
+        search: 'Buscar por nombre o notas...',
+        empty: 'Todavía no hay nada. Crea el primero.',
+        count: '{{count}} elementos',
+        count_one: '{{count}} elemento',
+        saved: 'Guardado',
+        deleted: 'Eliminado',
+        deleteTitle: 'Eliminar elemento',
+        deleteBody: '¿Seguro que quieres eliminar "{{name}}"?'
+    },
+    errors: {
+        invalid: 'Revisa los campos e inténtalo de nuevo.',
+        notFound: 'Esto ya no existe.',
+        forbidden: 'Acceso denegado.',
+        internal: 'Algo salió mal. Inténtalo de nuevo.',
+        network: 'Sin conexión con el servidor. ¿Está en marcha?'
+    }
+};

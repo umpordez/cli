@@ -15,7 +15,7 @@ import {
     LANGUAGES,
     parseLocales
 } from './languages.mjs';
-import { isLocalApp } from './layers.mjs';
+import { isLocalApp, isLocalWeb } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import { generateIcons } from './icons.mjs';
 import { writeInitialManifest } from './update.mjs';
@@ -108,7 +108,9 @@ const GROUPS = {
         questions: d => [
             ask(d, 'slug', 'Project slug:'),
             ask(d, 'description', 'Short description:'),
-            ask(d, 'domain', 'Domain (e.g. "minhaempresa.com.br"):'),
+            ...(isLocalWeb(d) ? [] : [
+                ask(d, 'domain', 'Domain (e.g. "minhaempresa.com.br"):'),
+            ]),
             ask(d, 'outputDir', 'Output directory:', {
                 default: undefined,
                 message: `Output directory (empty = ${d.outputDir}):`,
@@ -176,6 +178,14 @@ const GROUPS = {
             ask(d, 'dbPassword', 'PostgreSQL password:'),
             ask(d, 'adminEmail', 'Admin email:'),
             ask(d, 'adminPassword', 'Admin password:'),
+        ],
+    },
+    localWeb: {
+        label: 'Database name & port',
+        when: isLocalWeb,
+        questions: d => [
+            ask(d, 'dbName', 'Database name:'),
+            ask(d, 'webPort', 'Port:'),
         ],
     },
     ports: {
@@ -430,12 +440,18 @@ function showSummary(details) {
         [c.server, 'server API'],
         [c.adminUi, 'admin webapp'],
         [c.site, details.appLanding ? 'app landing page' : 'site'],
-        [c.mobile, 'mobile']
+        [c.mobile, 'mobile'],
+        [c.localWeb, 'local web app']
     ])));
     row('Name', cyan(details.name));
     row('Description', details.description || dim('(none)'));
     row('Output', details.outputDir);
-    row('Domain', details.domain);
+    if (c.localWeb) {
+        row('Database', details.dbName);
+        row('Port', details.webPort);
+    } else {
+        row('Domain', details.domain);
+    }
     row('Languages', details.locales
         .map((code, i) => i ? code : `${code} ${dim('(default)')}`)
         .join(', '));
@@ -576,17 +592,24 @@ export async function createProject(given = {}, { yes = false } = {}) {
 }
 
 function showNextSteps({
-    components: c, slug, outputDir, storeKit, adminUiPort, apiPort, sitePort
+    components: c, slug, outputDir, storeKit,
+    adminUiPort, apiPort, sitePort, webPort
 }) {
-    const run = c.server || c.site
-        ? ['./dev.sh']
-        : [`cd mobile/${slug} && npm run ios`, '(or: npm run android)'];
-    const steps = [
-        [`cd ${outputDir}`],
-        ['./install.sh'],
-        ...(c.server ? [['./seed.sh', '(creates the PostgreSQL db)']] : []),
-        run
-    ];
+    const steps = [[`cd ${outputDir}`]];
+    if (c.localWeb) {
+        steps.push(
+            ['npm install'],
+            ['npm run dev', '(creates the PostgreSQL db on the first run)']
+        );
+    } else {
+        steps.push(['./install.sh']);
+        if (c.server) {
+            steps.push(['./seed.sh', '(creates the PostgreSQL db)']);
+        }
+        steps.push(c.server || c.site
+            ? ['./dev.sh']
+            : [`cd mobile/${slug} && npm run ios`, '(or: npm run android)']);
+    }
     console.log(chalk.bold('  Next steps:'));
     steps.forEach(([command, note = ''], i) => {
         console.log(`  ${green(`${i + 1}.`)} ${command} ${dim(note)}`);
@@ -598,10 +621,11 @@ function showNextSteps({
         [c.adminUi, 'Admin', url(adminUiPort)],
         [c.server, 'API', url(apiPort)],
         [c.site, 'Site', url(sitePort)],
+        [c.localWeb, 'App', url(webPort)],
         [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
         [c.mobile && storeKit, 'Store kit', `mobile/${slug}/docs/`],
         [true, 'Docs', 'README.md, and AGENTS.md for coding agents'],
-        [!c.server, 'Grow later', cyan('umpordez add server')]
+        [!c.server && !c.localWeb, 'Grow later', cyan('umpordez add server')]
     ]) {
         if (shows) {
             console.log(dim(`  ${`${label}:`.padEnd(12)} ${value}`));

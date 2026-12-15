@@ -31,6 +31,10 @@ if (
 | Migrations | timestamp first | `20260208000000_create-products.ts` |
 | Database columns | snake_case | `utc_created_on` |
 <!-- end -->
+<!-- if localWeb -->
+| Migrations | number first | `0002-companies.sql` |
+| Database columns | snake_case | `utc_created_on` |
+<!-- end -->
 | Variables and functions | camelCase | `accountRole` |
 
 ## TypeScript
@@ -39,6 +43,9 @@ if (
 - `interface` for objects; explicit return types on exported functions.
 - Import with the alias, never `../../`.
 <!-- if server -->
+- Data from outside goes through zod before use.
+<!-- end -->
+<!-- if localWeb -->
 - Data from outside goes through zod before use.
 <!-- end -->
 
@@ -82,4 +89,12 @@ through `t()` and exists in every file of `i18n/locales/`.
 - Filter by `account_id`, and check the role before a write.
 - S3 files are private: save the key, send a signed URL.
 - Uploads always have a list of allowed types and a maximum size.
+<!-- end -->
+<!-- if localWeb -->
+
+## Database
+
+- Never edit a migration that already ran: add another file.
+- Every table: `id` (UUID), `utc_created_on`, `utc_updated_on`.
+- Values always as parameters, never glued into the SQL.
 <!-- end -->

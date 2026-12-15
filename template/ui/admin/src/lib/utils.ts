@@ -20,6 +20,12 @@ export function formatDateTime(date: string | Date): string {
     }).format(new Date(date));
 }
 
+/** A date without a time, like "2026-12-31": same day everywhere. */
+export function formatCalendarDate(date: string): string {
+    return new Intl.DateTimeFormat(getCurrentLocale(), { timeZone: 'UTC' })
+        .format(new Date(date));
+}
+
 /** Day + month of a calendar day, which the API sends as UTC midnight. */
 export function formatDay(date: string | Date): string {
     return new Intl.DateTimeFormat(getCurrentLocale(), {

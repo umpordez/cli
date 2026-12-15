@@ -40,7 +40,8 @@ that keeps old manifests working (`detailsFromManifest`).
 vary are placeholders (`{{PROJECT_SLUG}}`), also in paths.
 
 **Make a file or dependency optional.** A layer in `layers.mjs`:
-`exclude`, `patch` (edits a JSON) and files in `template/_layers/`.
+`exclude`, `patch` (edits a JSON), `reuse` (files of another app in a
+different place) and files in `template/_layers/`.
 
 **Write a doc.** Markdown can have blocks by component; the flags are in
 `docFlags()`:
@@ -83,6 +84,7 @@ cd /tmp/test/server && npm i && npx tsc --noEmit && npm run lint
 | Preset | Has |
 |---|---|
 | `local` | mobile, data only on the device |
+| `local-web` | one package: command + API + UI over the local PostgreSQL |
 | `mobile-api` | mobile + server |
 | `web` | server + admin + site |
 | `saas` | everything |

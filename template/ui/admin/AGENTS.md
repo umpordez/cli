@@ -32,7 +32,8 @@ npm run lint && npm run build     # before finishing
 | Page title with buttons | `PageHeader` (`components/page`) |
 | Box with a title, number card | `Section`, `StatCard` (`components/page`) |
 | List with search and pages | `usePagedSearch` + `DataTable` |
-| Label + input, role select | `Field`, `RoleField` (`components/field`) |
+| Label + input or select | `Field`, `SelectField` (`components/field`) |
+| Role select | `RoleField` (`components/role-field`) |
 | Role and status labels | `RoleBadge`, `StatusBadge` (`components/badges`) |
 | Bars per day | `BarChart` |
 | Form in a modal | `Dialog`, see `pages/admin/users.tsx` |

@@ -10,7 +10,7 @@ import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { presetName, resolveDetails } from './details.mjs';
 import { LANGUAGES } from './languages.mjs';
-import { isLocalApp } from './layers.mjs';
+import { isLocalApp, isLocalWeb } from './layers.mjs';
 import {
     detailsFromManifest,
     readManifest,
@@ -101,6 +101,14 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         process.exitCode = 1;
         return;
     }
+    if (isLocalWeb(current) && !Object.hasOwn(LANGUAGES, piece)) {
+        console.log(red(
+            'A local web app is a single package: only languages can be '
+            + 'added.'
+        ));
+        process.exitCode = 1;
+        return;
+    }
     if (PIECES[piece].has(current)) {
         console.log(`Nothing to do — the project already has: ${piece}.`);
         return;
@@ -140,6 +148,11 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     }
 
     console.log(chalk.bold('  Next steps:'));
+    if (isLocalWeb(details)) {
+        console.log(`  ${green('>')} npm run dev`);
+        console.log('');
+        return;
+    }
     console.log(`  ${green('>')} ./install.sh`);
     if (details.components.server && !current.components.server) {
         console.log(`  ${green('>')} ./seed.sh   ${dim(

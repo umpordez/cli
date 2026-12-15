@@ -25,6 +25,9 @@ import { LANGUAGES } from './languages.mjs';
 // {{SITE_API_PORT}}        — Site API port (default 4001)
 // {{ADMIN_UI_PORT}}        — Admin panel Vite port (default 5173)
 // {{SITE_PORT}}            — Public site port (default 3000)
+// {{WEB_PORT}}             — Local web app port (default 5858)
+// {{ENV_PREFIX}}           — Slug for env vars ("minha-empresa" →
+//                            MINHA_EMPRESA)
 // {{LIGHT_THEME_CSS}}     — Generated CSS variables for light mode
 // {{DARK_THEME_CSS}}      — Generated CSS variables for dark mode
 // {{DEFAULT_THEME}}       — Default theme: "light", "dark", or "system"
@@ -93,6 +96,9 @@ import { LANGUAGES } from './languages.mjs';
 //   site     — Public site / landing page (EJS + i18n)
 //   mobile   — Expo + React Native app
 //
+// `localWeb` is a project of its own, not combined with the others: the
+// layer of the same name brings all its files.
+//
 // render.mjs derives "which template paths ship" from these flags via
 // the helpers below; finer-grained flavors live in layers.mjs. The
 // legacy preset names are kept as manifest labels (old projects only
@@ -155,6 +161,9 @@ export function includesForComponents(c) {
 
 /** Root-level template files a component combo ships. */
 export function rootFilesForComponents(c) {
+    if (c.localWeb) {
+        return ['CLAUDE.md', 'code.md'];
+    }
     const files = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'code.md',
                    'install.sh', 'dev.sh'];
     if (c.server) {
@@ -368,6 +377,9 @@ export function buildReplacements(details) {
         '{{SITE_API_PORT}}': details.siteApiPort,
         '{{ADMIN_UI_PORT}}': details.adminUiPort,
         '{{SITE_PORT}}': details.sitePort,
+        '{{WEB_PORT}}': details.webPort,
+        '{{ENV_PREFIX}}': details.slug.toUpperCase()
+            .replace(/-/g, '_').replace(/^(?=\d)/, '_'),
         '{{LIGHT_THEME_CSS}}': themeToCSS(theme.light),
         '{{DARK_THEME_CSS}}': themeToCSS(theme.dark),
         '{{DEFAULT_THEME}}': details.defaultTheme,

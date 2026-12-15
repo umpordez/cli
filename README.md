@@ -113,9 +113,28 @@ Flags skip questions, and `--yes` skips all of them:
 
 ```bash
 umpordez create --preset local --name "Meu App" --yes
+umpordez create --preset local-web --name "Job Manager" --yes
 umpordez create --preset mobile-api --name "Meu App" --db-user $USER --yes
 umpordez create --preset web --name "Meu App" --languages en,es --yes
 ```
+
+#### Local web app
+
+`local-web` is for managing something on your own computer: a web UI
+over your PostgreSQL, with no login, accounts or cloud. It is one npm
+package with a command, so it can also run with `npx`:
+
+```bash
+umpordez create --preset local-web --name "Job Manager"
+cd job-manager && npm install
+npm run dev                     # creates the database, hot reload
+
+npm run build && npm link
+job-manager                     # from any folder: opens the browser
+```
+
+It starts with an example (`items`: status, due date, notes, search) and
+an `AGENTS.md` with the steps to turn it into jobs, clients, books…
 
 #### Local app
 
@@ -256,6 +275,11 @@ umpordez --version                check version
 [AGENTS.md](./AGENTS.md) explains how the generator works, with recipes
 to change the template, add a language or a question. `npm test` before
 sending a change.
+
+## What's new in 1.8
+
+- **`local-web` preset** — a local web app over PostgreSQL that opens
+  with one command. See [Local web app](#local-web-app).
 
 ## What's new in 1.7
 

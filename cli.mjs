@@ -37,6 +37,7 @@ const CREATE_FLAGS = {
     'site-api-port': 'siteApiPort',
     'admin-port': 'adminUiPort',
     'site-port': 'sitePort',
+    port: 'webPort',
 };
 
 function fail(message) {

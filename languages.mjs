@@ -50,7 +50,7 @@ export function applyLocales(files, locales) {
             `${dir}/index.ts`,
             // Node's ESM resolution needs the extension; bundlers don't.
             Buffer.from(renderLocalesIndex(
-                locales, /^(mobile|ui\/admin)\//.test(dir) ? '' : '.js'
+                locales, /^(mobile|ui\/admin|web)\//.test(dir) ? '' : '.js'
             ))
         );
     }

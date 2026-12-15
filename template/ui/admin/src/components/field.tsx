@@ -1,8 +1,6 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Role } from '@/lib/types';
 
 /** Label + input. */
 export function Field({ label, ...props }: ComponentProps<'input'> & {
@@ -17,14 +15,13 @@ export function Field({ label, ...props }: ComponentProps<'input'> & {
     );
 }
 
-/** Label + select with the translated name of each role. */
-export function RoleField<R extends Role>({ label, roles, value, onChange }: {
+/** Label + select. */
+export function SelectField<T extends string>({ label, options, value, onChange }: {
     label: ReactNode;
-    roles: readonly R[];
-    value: R;
-    onChange: (role: R) => void;
+    options: { value: T; label: string }[];
+    value: T;
+    onChange: (value: T) => void;
 }) {
-    const { t } = useTranslation();
     const id = useId();
     return (
         <div className="space-y-2">
@@ -32,12 +29,12 @@ export function RoleField<R extends Role>({ label, roles, value, onChange }: {
             <select
                 id={id}
                 value={value}
-                onChange={e => onChange(e.target.value as R)}
+                onChange={e => onChange(e.target.value as T)}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
-                {roles.map(role => (
-                    <option key={role} value={role}>
-                        {t(`roles.${role as Role}`)}
+                {options.map(option => (
+                    <option key={option.value} value={option.value}>
+                        {option.label}
                     </option>
                 ))}
             </select>
