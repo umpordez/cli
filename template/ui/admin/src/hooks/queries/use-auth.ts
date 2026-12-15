@@ -1,75 +1,53 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
 import fetchApi from '@/lib/fetch-api';
 import { queryKeys } from '@/lib/query-keys';
+import type { Account, Role } from '@/lib/types';
 
 export interface UserAccount {
-    account: { id: string; name: string; status: string };
-    role: string;
+    account: Account;
+    role: Role;
 }
 
 export function useUserAccounts() {
     return useQuery({
         queryKey: queryKeys.auth.userAccounts(),
-        queryFn: async (): Promise<UserAccount[]> => {
-            const res = await fetchApi<{
-                ok: boolean;
-                message?: string;
+        queryFn: async () => {
+            const { accounts } = await fetchApi<{
                 accounts: UserAccount[];
             }>('user/accounts');
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao carregar contas');
-            }
-            return res.accounts;
+            return accounts;
         }
     });
 }
 
 export function useUpdateProfile() {
     return useMutation({
-        mutationFn: async (data: { name: string; email: string }) => {
-            const res = await fetchApi('user/update-profile', data, 'POST');
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao atualizar perfil');
-            }
-            return res;
-        }
+        mutationFn: (data: { name: string; email: string }) =>
+            fetchApi('user/update-profile', data, 'POST')
     });
 }
 
 export function useChangePassword() {
     return useMutation({
-        mutationFn: async (data: { current_password: string; new_password: string }) => {
-            const res = await fetchApi('user/change-password', data, 'POST');
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao alterar senha');
-            }
-            return res;
-        }
+        mutationFn: (data: {
+            current_password: string;
+            new_password: string;
+        }) => fetchApi('user/change-password', data, 'POST')
     });
 }
 
 export function useUploadAvatar() {
     return useMutation({
-        mutationFn: async (file: File) => {
+        mutationFn: (file: File) => {
             const formData = new FormData();
             formData.append('avatar', file);
-            const res = await fetchApi('user/avatar', formData, 'POST');
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao enviar foto');
-            }
-            return res;
+            return fetchApi('user/avatar', formData, 'POST');
         }
     });
 }
 
 export function useDeleteAvatar() {
     return useMutation({
-        mutationFn: async () => {
-            const res = await fetchApi('user/avatar', null, 'DELETE');
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao remover foto');
-            }
-            return res;
-        }
+        mutationFn: () => fetchApi('user/avatar', null, 'DELETE')
     });
 }

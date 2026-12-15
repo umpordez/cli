@@ -1,66 +1,4 @@
-// Source-of-truth shape — EN satisfies the same TranslationShape.
-
-export type TranslationShape = {
-    meta: {
-        siteTitle: string;
-        siteDescription: string;
-    };
-    nav: {
-        features: string;
-        howItWorks: string;
-        contact: string;
-        login: string;
-        ctaPrimary: string;
-        languageToggle: string;
-    };
-    hero: {
-        badge: string;
-        titleEyebrow: string;
-        subtitle: string;
-        ctaPrimary: string;
-        ctaSecondary: string;
-        trust: { secure: string; cloud: string; fast: string };
-    };
-    features: {
-        eyebrow: string;
-        title: string;
-        sub: string;
-        items: Array<{ title: string; body: string }>;
-    };
-    howItWorks: {
-        eyebrow: string;
-        title: string;
-        sub: string;
-        steps: Array<{ title: string; body: string }>;
-    };
-    trust: {
-        ssl: { title: string; sub: string };
-        lgpd: { title: string; sub: string };
-        cloud: { title: string; sub: string };
-        backup: { title: string; sub: string };
-    };
-    cta: {
-        title: string;
-        body: string;
-        primary: string;
-        secondary: string;
-    };
-    footer: {
-        product: string;
-        support: string;
-        contact: string;
-        rights: string;
-        terms: string;
-        privacy: string;
-    };
-    notFound: {
-        title: string;
-        body: string;
-        cta: string;
-    };
-};
-
-const ptBR: TranslationShape = {
+export default {
     meta: {
         siteTitle: '{{PROJECT_NAME}}',
         siteDescription: '{{PROJECT_DESCRIPTION}}'
@@ -70,8 +8,7 @@ const ptBR: TranslationShape = {
         howItWorks: 'Como Funciona',
         contact: 'Contato',
         login: 'Entrar',
-        ctaPrimary: 'Começar Agora',
-        languageToggle: 'EN'
+        ctaPrimary: 'Começar Agora'
     },
     hero: {
         badge: 'Plataforma completa para sua empresa',
@@ -178,5 +115,3 @@ const ptBR: TranslationShape = {
         cta: 'Voltar para o início'
     }
 };
-
-export default ptBR;

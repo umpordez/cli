@@ -1,44 +1,46 @@
+import type { ErrorKey } from '#root/i18n/index.js';
+
+/**
+ * Errors the client gets to see. `message` is a key of `errors` in
+ * i18n/locales: the error handler translates it to the language of the
+ * request, and logs keep the stable key.
+ */
 export class AppError extends Error {
     statusCode: number;
 
-    constructor(message: string, statusCode: number = 500) {
-        super(message);
-        this.name = 'AppError';
+    constructor(key: ErrorKey, statusCode: number = 500) {
+        super(key);
+        this.name = new.target.name;
         this.statusCode = statusCode;
     }
 }
 
 export class ValidationError extends AppError {
-    constructor(message: string) {
-        super(message, 400);
-        this.name = 'ValidationError';
+    constructor(key: ErrorKey) {
+        super(key, 400);
     }
 }
 
 export class UnauthorizedError extends AppError {
-    constructor(message: string = 'Não autorizado') {
-        super(message, 401);
-        this.name = 'UnauthorizedError';
+    constructor(key: ErrorKey = 'unauthorized') {
+        super(key, 401);
     }
 }
 
 export class ForbiddenError extends AppError {
-    constructor(message: string = 'Acesso negado') {
-        super(message, 403);
-        this.name = 'ForbiddenError';
+    constructor(key: ErrorKey = 'forbidden') {
+        super(key, 403);
     }
 }
 
 export class NotFoundError extends AppError {
-    constructor(message: string = 'Recurso não encontrado') {
-        super(message, 404);
-        this.name = 'NotFoundError';
+    constructor(key: ErrorKey = 'notFound') {
+        super(key, 404);
     }
 }
 
 export class ConflictError extends AppError {
-    constructor(message: string) {
-        super(message, 409);
-        this.name = 'ConflictError';
+    constructor(key: ErrorKey) {
+        super(key, 409);
     }
 }

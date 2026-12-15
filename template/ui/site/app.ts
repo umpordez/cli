@@ -4,11 +4,7 @@ dotenv.config({ quiet: true });
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-    localeMiddleware,
-    viewLocalsMiddleware,
-    SUPPORTED_LOCALES
-} from './i18n/index.js';
+import { localeMiddleware, localePath, LOCALES } from './i18n/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,9 +18,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
-// i18n: extract locale from URL prefix, then populate template
-// helpers. Order matters — localeMiddleware rewrites req.url so
-// subsequent routes match cleanly without a /en prefix.
+// Before the routes: it strips the language prefix from req.url.
 app.use(localeMiddleware);
 
 // App-wide locals available in every template.
@@ -35,11 +29,8 @@ app.use((_req, res, next) => {
     next();
 });
 
-app.use(viewLocalsMiddleware);
-
-// Pages — add new ones below. Each renders a single template; the
-// /en variant works automatically because localeMiddleware stripped
-// the prefix before this match runs.
+// Pages — add new ones below. Each renders a single template, in
+// every language.
 app.get('/', (_req, res) => {
     res.render('pages/home');
 });
@@ -58,24 +49,16 @@ const PUBLIC_PATHS = ['/'];
 app.get('/sitemap.xml', (_req, res) => {
     const baseUrl = process.env.SITE_URL ?? 'https://{{DOMAIN}}';
 
-    const urls: string[] = [];
-    for (const p of PUBLIC_PATHS) {
-        for (const locale of SUPPORTED_LOCALES) {
-            const prefix = locale === 'pt-BR' ? '' : `/${locale}`;
-            const alts = SUPPORTED_LOCALES.map(alt => {
-                const altPrefix = alt === 'pt-BR' ? '' : `/${alt}`;
-                return `<xhtml:link rel="alternate" `
-                    + `hreflang="${alt}" `
-                    + `href="${baseUrl}${altPrefix}${p}" />`;
-            }).join('');
-            urls.push(
-                '<url>'
-                + `<loc>${baseUrl}${prefix}${p}</loc>`
-                + alts
-                + '</url>'
-            );
-        }
-    }
+    const urls = PUBLIC_PATHS.flatMap(page => {
+        const alternates = LOCALES.map(l =>
+            `<xhtml:link rel="alternate" hreflang="${l}" `
+            + `href="${baseUrl}${localePath(page, l)}" />`
+        ).join('');
+        return LOCALES.map(l =>
+            `<url><loc>${baseUrl}${localePath(page, l)}</loc>`
+            + `${alternates}</url>`
+        );
+    });
 
     res.set('Content-Type', 'application/xml');
     res.send(

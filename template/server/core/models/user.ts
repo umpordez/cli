@@ -56,7 +56,7 @@ class UserModel extends BaseModel {
             .first();
 
         if (existing) {
-            throw new ConflictError('Este email já está em uso');
+            throw new ConflictError('emailInUse');
         }
 
         const passwordHash = data.password
@@ -118,7 +118,7 @@ class UserModel extends BaseModel {
             .first();
 
         if (!user) {
-            throw new NotFoundError('Usuário não encontrado');
+            throw new NotFoundError('userNotFound');
         }
 
         return user;
@@ -278,16 +278,14 @@ class UserModel extends BaseModel {
                 .first();
 
             if (existing) {
-                throw new ConflictError('Este email já está em uso');
+                throw new ConflictError('emailInUse');
             }
             updateData.email = email;
         }
 
         if (data.password) {
             if (data.password.length < 6) {
-                throw new ValidationError(
-                    'A senha deve ter pelo menos 6 caracteres'
-                );
+                throw new ValidationError('passwordTooShort');
             }
             updateData.password_hash = await bcrypt.hash(data.password, 10);
         }
@@ -303,9 +301,7 @@ class UserModel extends BaseModel {
 
     async delete(id: string, currentUserId: string): Promise<void> {
         if (id === currentUserId) {
-            throw new ValidationError(
-                'Você não pode excluir seu próprio usuário'
-            );
+            throw new ValidationError('userSelfDelete');
         }
 
         await this.findById(id);
@@ -322,9 +318,7 @@ class UserModel extends BaseModel {
         data: { name?: string; email?: string }
     ) {
         if (!data.name && !data.email) {
-            throw new ValidationError(
-                'Informe nome ou email para atualizar'
-            );
+            throw new ValidationError('nameOrEmailRequired');
         }
 
         const updateData: Record<string, string> = {};
@@ -340,7 +334,7 @@ class UserModel extends BaseModel {
                 .first();
 
             if (existing) {
-                throw new ConflictError('Este email já está em uso');
+                throw new ConflictError('emailInUse');
             }
             updateData.email = email;
         }

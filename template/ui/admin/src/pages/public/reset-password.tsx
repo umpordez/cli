@@ -1,108 +1,86 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import fetchApi from '@/lib/fetch-api';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { Field } from '@/components/field';
+import { Spinner } from '@/components/spinner';
+import fetchApi from '@/lib/fetch-api';
+import { AuthPage, TextLink } from './auth-page';
 
 export default function ResetPasswordPage() {
-    const { token } = useParams<{ token: string }>();
+    const { t } = useTranslation();
+    const { token } = useParams();
     const navigate = useNavigate();
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [validToken, setValidToken] = useState<boolean | null>(null);
 
-    useEffect(() => {
-        async function validate() {
-            try {
-                const res = await fetchApi(`reset-password/${token}`);
-                setValidToken(res.ok);
-            } catch {
-                setValidToken(false);
-            }
+    // Fails when the token is unknown, used or expired.
+    const check = useQuery({
+        queryKey: ['reset-password', token],
+        queryFn: () => fetchApi(`reset-password/${token}`),
+        retry: false
+    });
+    const reset = useMutation({
+        mutationFn: () =>
+            fetchApi(`reset-password/${token}`, { password }, 'POST'),
+        onSuccess: () => {
+            toast.success(t('reset.success'));
+            navigate('/login');
         }
-        if (token) {
-            validate();
-        }
-    }, [token]);
+    });
 
-    async function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-
+    function handleSubmit() {
         if (password !== confirm) {
-            toast.error('As senhas não coincidem');
+            toast.error(t('reset.mismatch'));
             return;
         }
-
-        setLoading(true);
-        try {
-            const res = await fetchApi(`reset-password/${token}`, { password }, 'POST');
-            if (res.ok) {
-                toast.success('Senha alterada com sucesso');
-                navigate('/login');
-            }
-        } catch (error) {
-            toast.error((error as Error).message || 'Erro ao redefinir senha');
-        } finally {
-            setLoading(false);
-        }
+        reset.mutate();
     }
 
-    if (validToken === null) {
-        return (
-            <div className="flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
-        );
+    if (check.isPending) {
+        return <Spinner />;
     }
 
-    if (!validToken) {
+    if (check.isError) {
         return (
-            <div className="w-full max-w-sm mx-auto space-y-6 text-center">
-                <h1 className="text-2xl font-bold">Link Inválido</h1>
-                <p className="text-muted-foreground">
-                    Este link expirou ou já foi utilizado.
-                </p>
-                <Link to="/forgot-password" className="text-primary hover:underline text-sm">
-                    Solicitar novo link
-                </Link>
-            </div>
+            <AuthPage
+                title={t('reset.invalidTitle')}
+                subtitle={t('reset.invalidBody')}
+                footer={(
+                    <TextLink to="/forgot-password">{t('reset.requestNew')}</TextLink>
+                )}
+            />
         );
     }
 
     return (
-        <div className="w-full max-w-sm mx-auto space-y-6">
-            <div className="text-center">
-                <h1 className="text-2xl font-bold">Nova Senha</h1>
-                <p className="text-muted-foreground mt-2">Defina sua nova senha</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    placeholder="Nova senha"
-                    required
-                    minLength={6}
-                />
-                <input
-                    type="password"
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    placeholder="Confirme a senha"
-                    required
-                    minLength={6}
-                />
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="inline-flex items-center justify-center w-full h-10 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
-                >
-                    {loading ? 'Salvando...' : 'Salvar Nova Senha'}
-                </button>
-            </form>
-        </div>
+        <AuthPage
+            title={t('reset.title')}
+            subtitle={t('reset.subtitle')}
+            submit={t(reset.isPending ? 'common.saving' : 'reset.submit')}
+            loading={reset.isPending}
+            onSubmit={handleSubmit}
+        >
+            <Field
+                label={t('reset.newPassword')}
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder={t('common.passwordHint')}
+                minLength={6}
+                required
+            />
+            <Field
+                label={t('reset.confirmPassword')}
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={e => setConfirm(e.target.value)}
+                minLength={6}
+                required
+            />
+        </AuthPage>
     );
 }

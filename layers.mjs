@@ -1,0 +1,102 @@
+/**
+ * Template layers — how one template produces different flavors.
+ *
+ * `template/` is the full product. A layer adapts it when `when()`
+ * matches the project details, in three optional ways:
+ *
+ *   exclude  paths (files or whole dirs) that don't ship
+ *   files    everything under `template/_layers/<name>/`, mirrored
+ *            from the template root, replaces / adds files
+ *   patch    { path: (parsedJson, details) => void } — edits a JSON
+ *            file in place, so version numbers stay in ONE file
+ *
+ * Layers apply in order; later ones win. render.mjs is the only
+ * consumer, and create / update / add all go through it, so a new
+ * flavor means one entry here + (maybe) one directory. Paths use the
+ * raw template names (`{{PROJECT_SLUG}}` included).
+ */
+
+const MOBILE = 'mobile/{{PROJECT_SLUG}}';
+
+/** Mobile app with the on-device-only starter (no login, no API). */
+export function isLocalApp(details) {
+    return !!details.components.mobile
+        && details.mobileStarter === 'local';
+}
+
+/** The whole repo is just that local app — nothing server-side. */
+function isLocalProject(details) {
+    const c = details.components;
+    return isLocalApp(details) && !c.server && !c.adminUi && !c.site;
+}
+
+export const LAYERS = [
+    {
+        // App-store landing (store buttons, pricing) over the SaaS one.
+        name: 'app-landing',
+        when: d => !!d.components.site && !!d.appLanding
+    },
+    {
+        // Lean app: SQLite on the device, two tabs, zero network.
+        name: 'local-app',
+        when: isLocalApp,
+        exclude: [
+            'src/components/AnimatedSplash.tsx',
+            'src/components/PremiumGate.tsx',
+            'src/contexts/AuthContext.tsx',
+            'src/pages/auth',
+            'src/pages/onboarding',
+            'src/pages/main',
+            'src/services',
+            'native',
+            'plugins'
+        ].map(p => `${MOBILE}/${p}`).concat([
+            'scripts/install-native.sh'
+        ]),
+        patch: {
+            [`${MOBILE}/package.json`]: json => {
+                for (const dep of [
+                    '@noble/hashes',
+                    'expo-apple-authentication',
+                    'expo-file-system',
+                    'expo-web-browser'
+                ]) {
+                    delete json.dependencies[dep];
+                }
+            },
+            [`${MOBILE}/app.json`]: json => {
+                json.expo.plugins = json.expo.plugins
+                    .filter(p => p !== 'expo-web-browser');
+            }
+        }
+    },
+    {
+        // Local app that gained a server: adds the typed fetch client.
+        name: 'local-app-api',
+        when: d => isLocalApp(d) && !!d.components.server,
+        include: [`${MOBILE}/src/services/fetch-api.ts`]
+    },
+    {
+        // Root docs that don't talk about servers that aren't there.
+        name: 'local-project',
+        when: isLocalProject,
+        exclude: ['doc']
+    },
+    {
+        // Store listing, screenshots and release automation opted out.
+        name: 'no-store-kit',
+        when: d => d.storeKit === false,
+        exclude: [
+            `${MOBILE}/docs`,
+            `${MOBILE}/CHANGELOG.md`,
+            `${MOBILE}/eas.json`,
+            'scripts/appstore-resize.sh',
+            'scripts/extract-play-key.js',
+            'scripts/frame-shots.mjs',
+            'scripts/gen-mockups.mjs',
+            'scripts/release-android.sh',
+            'scripts/screenshots-capture.sh',
+            'scripts/screenshots.flow.yaml'
+        ]
+    }
+];

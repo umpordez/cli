@@ -28,6 +28,7 @@ const task: ConsoleTask = {
             return;
         }
 
+        // Also creates their account, as the owner.
         const user = await context.user.create({
             email,
             password,
@@ -35,31 +36,16 @@ const task: ConsoleTask = {
             role: 'admin'
         });
 
-        const [account] = await knex('accounts')
-            .insert({
-                name: 'Admin Account',
-                status: 'active',
-                settings: JSON.stringify({})
-            })
-            .returning('*');
-
-        await knex('user_in_accounts').insert({
-            user_id: user.id,
-            account_id: account.id,
-            role: 'owner'
-        });
-
         logger.info('Admin user created', {
             email,
-            userId: user.id,
-            accountId: account.id
+            userId: user.id
         });
 
         if (isEmailConfigured()) {
             try {
-                await sendEmail(email, 'Bem-vindo!', 'accountWelcome', {
+                await sendEmail(email, 'accountWelcome', {
                     user: { name }
-                });
+                }, context.locale);
                 logger.info('Welcome email sent', { email });
             } catch (error) {
                 logger.error('Failed to send welcome email', {

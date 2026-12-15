@@ -1,6 +1,4 @@
-import { TranslationShape } from './pt-BR.js';
-
-const en: TranslationShape = {
+export default {
     meta: {
         siteTitle: '{{PROJECT_NAME}}',
         siteDescription: '{{PROJECT_DESCRIPTION}}'
@@ -10,8 +8,7 @@ const en: TranslationShape = {
         howItWorks: 'How It Works',
         contact: 'Contact',
         login: 'Sign In',
-        ctaPrimary: 'Get Started',
-        languageToggle: 'PT'
+        ctaPrimary: 'Get Started'
     },
     hero: {
         badge: 'Complete platform for your business',
@@ -115,5 +112,3 @@ const en: TranslationShape = {
         cta: 'Back to home'
     }
 };
-
-export default en;

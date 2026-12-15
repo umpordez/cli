@@ -6,20 +6,27 @@ import trySetUserByTokenMiddleware
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import demandAccountAccessMiddleware
     from '#shared/middlewares/demand-account-access.js';
+import demandAccountRole from '#shared/middlewares/demand-account-role.js';
+import {
+    emailField,
+    nameField,
+    passwordField
+} from '#shared/schemas.js';
 import { buildHandler } from '#shared/utils.js';
 
 const router = express.Router();
+const demandManager = demandAccountRole('owner', 'manager');
 
 const updateSettingsSchema = z.object({
-    name: z.string().min(1, 'Nome é obrigatório'),
+    name: nameField,
     settings: z.record(z.string(), z.unknown()).optional()
 });
 
 const addMemberSchema = z.object({
-    email: z.email('Email inválido'),
+    email: emailField,
     role: z.enum(['owner', 'manager', 'user']).default('user'),
-    name: z.string().min(1).optional(),
-    password: z.string().min(6).optional()
+    name: nameField.optional(),
+    password: passwordField.optional()
 });
 
 const updateMemberRoleSchema = z.object({
@@ -75,7 +82,11 @@ async function handleListMembers(req: Request, res: Response): Promise<void> {
 
 async function handleAddMember(req: Request, res: Response): Promise<void> {
     const data = addMemberSchema.parse(req.body);
-    const member = await req.context.account.addMember(req.accountId!, data);
+    const member = await req.context.account.addMember(
+        req.accountId!,
+        data,
+        req.accountRole!
+    );
     res.json({ ok: true, member });
 }
 
@@ -87,7 +98,8 @@ async function handleUpdateMemberRole(
     await req.context.account.updateMemberRole(
         req.accountId!,
         req.params.userId as string,
-        role
+        role,
+        req.accountRole!
     );
     res.json({ ok: true });
 }
@@ -102,12 +114,24 @@ async function handleRemoveMember(req: Request, res: Response): Promise<void> {
 
 router.get('/dashboard', buildHandler(handleGetDashboard));
 router.get('/settings', buildHandler(handleGetSettings));
-router.post('/settings', buildHandler(handleUpdateSettings));
+router.post(
+    '/settings',
+    demandManager,
+    buildHandler(handleUpdateSettings)
+);
 router.delete('/delete', buildHandler(handleDeleteAccount));
 router.get('/members', buildHandler(handleListMembers));
-router.post('/members', buildHandler(handleAddMember));
-router.post('/members/:userId', buildHandler(handleUpdateMemberRole));
-router.delete('/members/:userId', buildHandler(handleRemoveMember));
+router.post('/members', demandManager, buildHandler(handleAddMember));
+router.post(
+    '/members/:userId',
+    demandManager,
+    buildHandler(handleUpdateMemberRole)
+);
+router.delete(
+    '/members/:userId',
+    demandManager,
+    buildHandler(handleRemoveMember)
+);
 
 export default function makeEndpoint(app: Express): void {
     app.use(

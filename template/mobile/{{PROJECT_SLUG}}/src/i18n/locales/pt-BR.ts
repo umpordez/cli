@@ -1,190 +1,4 @@
-// Source-of-truth shape for translations. EN satisfies this same shape.
-// We avoid `as const` so EN string literals can satisfy the shape (keys
-// still type-check in t() via i18next CustomTypeOptions binding to
-// `typeof ptBR` in ../index.ts).
-
-export type TranslationShape = {
-    common: {
-        continue: string;
-        back: string;
-        skip: string;
-        ok: string;
-        cancel: string;
-        loading: string;
-        save: string;
-        done: string;
-        retry: string;
-        signIn: string;
-        signOut: string;
-        signOutConfirmTitle: string;
-        signOutConfirmBody: string;
-        upgrade: string;
-    };
-    onboarding: {
-        welcome: {
-            wordmark: string;
-            title: string;
-            subtitle: string;
-            cta: string;
-            hint: string;
-            pillars: { discover: string; decide: string; advance: string };
-        };
-        questionnaire: {
-            skip: string;
-            steps: Array<{
-                eyebrow: string;
-                question: string;
-                sub: string;
-                options: Array<{ id: string; label: string; sub: string }>;
-            }>;
-        };
-        firstAction: {
-            title: string;
-            body: string;
-            cta: string;
-        };
-    };
-    auth: {
-        landing: {
-            wordmark: string;
-            title: string;
-            subtitle: string;
-            apple: string;
-            google: string;
-            createWithEmail: string;
-            loginWithEmail: string;
-            terms: string;
-            divider: string;
-            errors: {
-                tokenMissing: string;
-                appleNoToken: string;
-                appleGeneric: string;
-                googleStart: string;
-            };
-            success: string;
-            signInFailed: string;
-        };
-        login: {
-            eyebrow: string;
-            title: string;
-            sub: string;
-            emailLabel: string;
-            emailPlaceholder: string;
-            passwordLabel: string;
-            passwordPlaceholder: string;
-            forgot: string;
-            cta: string;
-            success: string;
-            failedTitle: string;
-            allFieldsRequired: string;
-        };
-        signup: {
-            eyebrow: string;
-            title: string;
-            sub: string;
-            nameLabel: string;
-            namePlaceholder: string;
-            emailLabel: string;
-            emailPlaceholder: string;
-            passwordLabel: string;
-            passwordPlaceholder: string;
-            cta: string;
-            success: string;
-            failedTitle: string;
-            allFieldsRequired: string;
-            passwordTooShort: string;
-        };
-        forgot: {
-            eyebrow: string;
-            title: string;
-            sub: string;
-            emailLabel: string;
-            emailPlaceholder: string;
-            cta: string;
-            ctaSent: string;
-            successTitle: string;
-            successBody: string;
-            errorTitle: string;
-            emptyEmail: string;
-        };
-    };
-    home: {
-        eyebrow: string;
-        greetingSigned: string;
-        greetingAnonymous: string;
-        body: string;
-        bodyAnonymousSuffix: string;
-        cardLabel: string;
-        cardTitle: string;
-        cardBody: string;
-    };
-    explore: {
-        eyebrow: string;
-        title: string;
-        sub: string;
-        cards: Array<{ title: string; body: string }>;
-    };
-    action: {
-        title: string;
-        body: string;
-        cta: string;
-    };
-    library: {
-        eyebrow: string;
-        title: string;
-        sub: string;
-        sectionFree: string;
-        sectionPremium: string;
-        freeCard: { title: string; body: string };
-        premiumCard: { title: string; body: string };
-        gateHeadline: string;
-        gateDescriptionAnonymous: string;
-        gateDescriptionSigned: string;
-        anonymousNote: string;
-        freeAccountNote: string;
-    };
-    profile: {
-        eyebrow: string;
-        title: string;
-        signInCard: {
-            title: string;
-            body: string;
-            cta: string;
-        };
-        nameLabel: string;
-        emailLabel: string;
-        planLabel: string;
-        planFree: string;
-        planPremium: string;
-        themeLight: string;
-        themeDark: string;
-        languageLabel: string;
-        languagePt: string;
-        languageEn: string;
-        languagePicker: {
-            title: string;
-            subtitle: string;
-        };
-        signOut: string;
-    };
-    premiumGate: {
-        defaultHeadline: string;
-        defaultDescription: string;
-        cta: string;
-    };
-    tabs: {
-        home: string;
-        explore: string;
-        library: string;
-        profile: string;
-    };
-    errors: {
-        network: string;
-        generic: string;
-    };
-};
-
-const ptBR: TranslationShape = {
+export default {
     common: {
         continue: 'continuar',
         back: 'voltar',
@@ -430,8 +244,6 @@ const ptBR: TranslationShape = {
         themeLight: 'tema claro',
         themeDark: 'tema escuro',
         languageLabel: 'idioma',
-        languagePt: 'Português (Brasil)',
-        languageEn: 'English',
         languagePicker: {
             title: 'idioma',
             subtitle: 'escolha o idioma do app.'
@@ -451,8 +263,13 @@ const ptBR: TranslationShape = {
     },
     errors: {
         network: 'erro de conexão. verifique sua internet.',
-        generic: 'algo deu errado. tente novamente.'
+        generic: 'algo deu errado. tente novamente.',
+        signIn: 'não foi possível entrar. tente novamente.',
+        iapUnavailable: 'compras indisponíveis neste build.',
+        iapConnection:
+            'não foi possível conectar à loja. verifique sua conta.',
+        iapOwned:
+            'você já tem uma assinatura ativa. toque em "restaurar compra".',
+        iapFailed: 'a compra não foi concluída.'
     }
 };
-
-export default ptBR;

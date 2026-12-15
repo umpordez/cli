@@ -13,8 +13,11 @@ you find every command in one place.
 | `run-ios.sh` | Build + run on iOS without opening Xcode. Auto-detects connected device; falls back to simulator. `--simulator`, `--device "Name"`, `--clean`. |
 | `release-android.sh` | EAS local build → submit to Play Store internal track → delete the AAB. Reads service-account key from `server/.env` if available. |
 | `bump-version.sh` | Walks every file that holds the version (`package.json`, `app.json`, `android/.../build.gradle`, every `ios/**/Info.plist` including extensions, `project.pbxproj`) and updates them in lockstep. `patch` (default), `minor`, `major`, or explicit `<version> <build>`. |
+| `db.sh` | Open the app's SQLite database from the booted iOS simulator: shell, one-off query, or `--path` for a GUI client. |
 | `generate-icons.sh` | (Re)generate the icon/splash asset set. From-scratch (uses primary color + first letter) or from a source PNG. |
 | `extract-play-key.js` | Pull `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` out of `server/.env` and write it to `mobile/<slug>/google-play-key.json` for `eas submit`. Called automatically by `release-android.sh`. |
+
+Scripts for features this project didn't pick are simply absent.
 
 ## Store screenshots
 
@@ -31,8 +34,6 @@ capture → frame → upload workflow, and `docs/store-listing.md` /
 `store-copy.md` / `releases.md` for the listing + release copy.
 
 ## Server / web stack
-
-These live at the project root (one level up from this dir):
 
 These live at the project root (one level up from this dir):
 

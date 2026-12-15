@@ -15,6 +15,13 @@ interface PaginatedResult<T> {
     totalPages: number;
 }
 
+/** Making or changing an owner takes an owner (or platform admin). */
+function demandOwnerFor(actorRole: string, ...roles: string[]): void {
+    if (roles.includes('owner') && !['owner', 'admin'].includes(actorRole)) {
+        throw new ForbiddenError('memberOwnerOnly');
+    }
+}
+
 class AccountModel extends BaseModel {
     async list(options: {
         page?: number;
@@ -67,7 +74,7 @@ class AccountModel extends BaseModel {
             .first();
 
         if (!account) {
-            throw new NotFoundError('Conta não encontrada');
+            throw new NotFoundError('accountNotFound');
         }
 
         return {
@@ -105,9 +112,7 @@ class AccountModel extends BaseModel {
 
     async delete(id: string, userId: string, userRole: string) {
         if (userRole !== 'owner' && userRole !== 'admin') {
-            throw new ForbiddenError(
-                'Apenas proprietários podem excluir contas'
-            );
+            throw new ForbiddenError('accountDeleteOwnerOnly');
         }
 
         await this.findById(id);
@@ -175,24 +180,21 @@ class AccountModel extends BaseModel {
 
     async addMember(
         accountId: string,
-        data: { email: string; role: string; name?: string; password?: string }
+        data: { email: string; role: string; name?: string; password?: string },
+        actorRole: string
     ) {
+        demandOwnerFor(actorRole, data.role);
         await this.findById(accountId);
 
         const email = data.email.toLowerCase().trim();
         let user = await this.knex('users').where({ email }).first();
 
         if (!user) {
-            if (!data.password || data.password.length < 6) {
-                throw new ValidationError(
-                    'Senha é obrigatória (mínimo 6 caracteres) '
-                    + 'para novos usuários'
-                );
+            if (!data.name || !data.password) {
+                throw new ValidationError('memberNeedsPassword');
             }
-            if (!data.name) {
-                throw new ValidationError(
-                    'Nome é obrigatório para novos usuários'
-                );
+            if (data.password.length < 6) {
+                throw new ValidationError('passwordTooShort');
             }
 
             user = await this.context.user.create({
@@ -209,7 +211,7 @@ class AccountModel extends BaseModel {
             .first();
 
         if (existing) {
-            throw new ConflictError('Este usuário já faz parte desta conta');
+            throw new ConflictError('memberExists');
         }
 
         await this.knex('user_in_accounts').insert({
@@ -231,14 +233,20 @@ class AccountModel extends BaseModel {
         };
     }
 
-    async updateMemberRole(accountId: string, userId: string, role: string) {
+    async updateMemberRole(
+        accountId: string,
+        userId: string,
+        role: string,
+        actorRole: string
+    ) {
         const member = await this.knex('user_in_accounts')
             .where({ user_id: userId, account_id: accountId })
             .first();
 
         if (!member) {
-            throw new NotFoundError('Membro não encontrado nesta conta');
+            throw new NotFoundError('memberNotFound');
         }
+        demandOwnerFor(actorRole, role, member.role);
 
         await this.knex('user_in_accounts')
             .where({ user_id: userId, account_id: accountId })
@@ -256,13 +264,11 @@ class AccountModel extends BaseModel {
             .first();
 
         if (!member) {
-            throw new NotFoundError('Membro não encontrado nesta conta');
+            throw new NotFoundError('memberNotFound');
         }
 
         if (member.role === 'owner') {
-            throw new ForbiddenError(
-                'Não é possível remover o proprietário da conta'
-            );
+            throw new ForbiddenError('memberIsOwner');
         }
 
         await this.knex('user_in_accounts')

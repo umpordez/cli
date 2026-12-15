@@ -1,5 +1,4 @@
-import dotenv from 'dotenv';
-dotenv.config({ quiet: true });
+import '#core/env.js';
 
 import { parseArgs, runTask, listTasks, type ConsoleTask } from './runner.js';
 

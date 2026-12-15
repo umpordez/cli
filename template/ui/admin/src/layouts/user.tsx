@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
 import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { LanguageMenu } from '@/components/language-menu';
+import { Spinner } from '@/components/spinner';
 import { UserProvider, useUser } from '@/hooks/use-user';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
@@ -10,6 +13,7 @@ import {
 } from 'lucide-react';
 
 function UserLayoutInner() {
+    const { t } = useTranslation();
     const { user, loading, logout } = useUser();
     const navigate = useNavigate();
     const location = useLocation();
@@ -21,11 +25,7 @@ function UserLayoutInner() {
     }, [user, loading, navigate]);
 
     if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
-        );
+        return <Spinner />;
     }
 
     if (!user) {
@@ -33,8 +33,8 @@ function UserLayoutInner() {
     }
 
     const navItems = [
-        { label: 'Contas', href: '/user/select-account', icon: Building2 },
-        { label: 'Perfil', href: '/user/profile', icon: UserCircle }
+        { label: t('nav.accounts'), href: '/user/select-account', icon: Building2 },
+        { label: t('nav.profile'), href: '/user/profile', icon: UserCircle }
     ];
 
     return (
@@ -74,21 +74,22 @@ function UserLayoutInner() {
                                 className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
                             >
                                 <Shield className="h-4 w-4" />
-                                <span className="hidden sm:inline">Admin</span>
+                                <span className="hidden sm:inline">{t('nav.administration')}</span>
                             </Link>
                         )}
 
                         <div className="w-px h-6 bg-border mx-1" />
 
+                        <LanguageMenu />
                         <ThemeToggle />
 
                         <button
                             onClick={logout}
                             className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                            title="Sair"
+                            title={t('nav.logout')}
                         >
                             <LogOut className="h-4 w-4" />
-                            <span className="hidden sm:inline">Sair</span>
+                            <span className="hidden sm:inline">{t('nav.logout')}</span>
                         </button>
                     </nav>
                 </div>

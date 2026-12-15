@@ -1,0 +1,219 @@
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { scaffoldProject } from '../create.mjs';
+import { PRESETS, VALIDATORS, resolveDetails } from '../details.mjs';
+import { addToProject } from '../add.mjs';
+import { LANGUAGES } from '../languages.mjs';
+import { updateProject } from '../update.mjs';
+
+const APP = 'mobile/meu-app';
+const ROUTES = `${APP}/src/routes/index.tsx`;
+const log = console.log;
+let root;
+
+before(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-'));
+    console.log = () => {};
+});
+
+after(() => {
+    console.log = log;
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+async function scaffold(preset, id = preset, answers = {}) {
+    const dir = path.join(root, id);
+    await scaffoldProject(resolveDetails({
+        ...PRESETS[preset].details,
+        name: 'Meu App',
+        outputDir: dir,
+        ...answers
+    }));
+    const at = rel => path.join(dir, rel);
+    return {
+        dir,
+        has: rel => fs.existsSync(at(rel)),
+        read: rel => fs.readFileSync(at(rel), 'utf8'),
+        write: (rel, text) => fs.writeFileSync(at(rel), text)
+    };
+}
+
+function snapshot(dir) {
+    const out = {};
+    for (const rel of fs.readdirSync(dir, { recursive: true })) {
+        const abs = path.join(dir, rel);
+        if (/^\.(git|umpordez)(\/|$)/.test(rel)
+            || fs.statSync(abs).isDirectory()) {
+            continue;
+        }
+        out[rel] = fs.readFileSync(abs, 'base64');
+    }
+    return out;
+}
+
+describe('create', () => {
+    for (const preset of Object.keys(PRESETS)) {
+        it(`${preset}: complete, and update is a no-op`, async () => {
+            const p = await scaffold(preset);
+            const files = snapshot(p.dir);
+            for (const [rel, b64] of Object.entries(files)) {
+                assert.ok(!rel.includes('{{'), rel);
+                const text = Buffer.from(b64, 'base64').toString();
+                assert.doesNotMatch(text, /\{\{[A-Z_]{3,}\}\}/, rel);
+                if (/(package|app)\.json$/.test(rel)) {
+                    JSON.parse(text);
+                }
+            }
+            await updateProject(p.dir, { yes: true });
+            assert.deepEqual(snapshot(p.dir), files);
+        });
+    }
+
+    it('local has no trace of login, API or store kit', async () => {
+        const p = await scaffold('local', 'lean');
+        for (const rel of ['server', 'ui', 'doc', `${APP}/native`,
+            `${APP}/docs`, `${APP}/src/pages/auth`,
+            `${APP}/src/services/fetch-api.ts`]) {
+            assert.ok(!p.has(rel), rel);
+        }
+        assert.doesNotMatch(
+            p.read(`${APP}/package.json`), /iap|apple|web-browser/
+        );
+    });
+
+    it('never touches other files in an existing directory', async () => {
+        const mine = path.join(root, 'existing', 'mine', 'a.txt');
+        fs.mkdirSync(path.dirname(mine), { recursive: true });
+        fs.writeFileSync(mine, 'x');
+        const p = await scaffold('local', 'existing');
+        await updateProject(p.dir, { yes: true });
+        assert.equal(fs.readFileSync(mine, 'utf8'), 'x');
+    });
+
+    it('derives valid ids from awkward names', () => {
+        for (const name of ['99 Coisas', 'Pão-de-Ló!', '日本']) {
+            const d = resolveDetails({
+                ...PRESETS.local.details, name
+            });
+            for (const [key, validate] of Object.entries(VALIDATORS)) {
+                assert.equal(validate(d[key]), true, `${name}: ${key}`);
+            }
+        }
+    });
+});
+
+// { 'ui/admin/src/i18n/locales': ['en.ts', 'index.ts'], … }
+function localeFiles(dir) {
+    return Object.fromEntries(fs.readdirSync(dir, { recursive: true })
+        .filter(rel => rel.endsWith('i18n/locales'))
+        .map(rel => [rel, fs.readdirSync(path.join(dir, rel)).sort()]));
+}
+
+describe('languages', () => {
+    const ALL = Object.keys(LANGUAGES);
+
+    for (const preset of Object.keys(PRESETS)) {
+        it(`${preset}: every app ships every language`, async () => {
+            const p = await scaffold(preset, `${preset}-all`, {
+                locales: ALL
+            });
+            const apps = Object.entries(localeFiles(p.dir));
+            assert.ok(apps.length);
+            for (const [app, files] of apps) {
+                assert.deepEqual(
+                    files, [...ALL, 'index'].map(c => `${c}.ts`).sort(), app
+                );
+            }
+        });
+    }
+
+    it('ships only the picked ones, the first as default', async () => {
+        const p = await scaffold('saas', 'es-en', { locales: 'es,en' });
+        const apps = Object.entries(localeFiles(p.dir));
+        assert.equal(apps.length, 4);
+        for (const [app, files] of apps) {
+            assert.deepEqual(files, ['en.ts', 'es.ts', 'index.ts'], app);
+            assert.match(
+                p.read(`${app}/index.ts`), /DEFAULT_LOCALE = 'es'/
+            );
+        }
+        assert.match(p.read('ui/admin/index.html'), /lang="es"/);
+    });
+
+    it('add <language> matches creating with it', async () => {
+        const grown = await scaffold('local', 'pt', { locales: 'pt-BR' });
+        await addToProject('es', grown.dir, { yes: true });
+        const fresh = await scaffold('local', 'pt-es', {
+            locales: 'pt-BR,es'
+        });
+        assert.deepEqual(localeFiles(grown.dir), localeFiles(fresh.dir));
+    });
+
+    it('a project from before the choice keeps pt-BR + en', async () => {
+        const p = await scaffold('local', 'legacy');
+        const before = localeFiles(p.dir);
+        const file = '.umpordez/manifest.json';
+        const manifest = JSON.parse(p.read(file));
+        delete manifest.details.locales;
+        p.write(file, JSON.stringify(manifest));
+        await updateProject(p.dir, { yes: true });
+        assert.deepEqual(localeFiles(p.dir), before);
+    });
+});
+
+describe('add', () => {
+    it('grows a local app and keeps edited files', async () => {
+        const p = await scaffold('local', 'grow');
+        p.write(ROUTES, '// mine');
+
+        await addToProject('server', p.dir, { yes: true });
+        assert.ok(p.has('server/package.json'));
+        assert.ok(p.has(`${APP}/src/services/fetch-api.ts`));
+        assert.match(p.read(`${APP}/src/config.ts`), /baseApiUrl/);
+        assert.ok(p.has(`${APP}/src/services/items.ts`));
+        assert.ok(fs.statSync(path.join(p.dir, 'seed.sh')).mode & 0o100);
+
+        await addToProject('store', p.dir, { yes: true });
+        assert.ok(p.has(`${APP}/eas.json`));
+        assert.equal(p.read(ROUTES), '// mine');
+    });
+
+    it('matches a project created with the same pieces', async () => {
+        const grown = await scaffold('local', 'grown');
+        await addToProject('site', grown.dir, { yes: true });
+        const details = JSON.parse(
+            grown.read('.umpordez/manifest.json')
+        ).details;
+        const fresh = path.join(root, 'fresh');
+        await scaffoldProject({ ...details, outputDir: fresh });
+        assert.deepEqual(snapshot(grown.dir), snapshot(fresh));
+        assert.equal(details.appLanding, true);
+    });
+});
+
+describe('update', () => {
+    // Simulates "the template changed since": the manifest remembers
+    // an older version of the file.
+    function ageManifest(p, rel) {
+        const file = '.umpordez/manifest.json';
+        const manifest = JSON.parse(p.read(file));
+        manifest.files[rel] = 'older-template-hash';
+        p.write(file, JSON.stringify(manifest));
+    }
+
+    it('keeps a declined file on every later update', async () => {
+        const p = await scaffold('local', 'declined');
+        p.write(ROUTES, '// mine');
+        ageManifest(p, ROUTES);
+
+        const { kept } = await updateProject(p.dir, {
+            keepEdited: true
+        });
+        assert.deepEqual(kept, [ROUTES]);
+        await updateProject(p.dir, { yes: true });
+        assert.equal(p.read(ROUTES), '// mine');
+    });
+});

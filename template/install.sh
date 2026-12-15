@@ -64,8 +64,10 @@ if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
             fi
         fi
 
-        echo "Copying custom native modules + printing manual patches..."
-        (cd "mobile/{{PROJECT_SLUG}}" && ./scripts/install-native.sh)
+        if [ -f scripts/install-native.sh ]; then
+            echo "Copying custom native modules + printing manual patches..."
+            ./scripts/install-native.sh
+        fi
         echo ""
     fi
 fi
@@ -98,7 +100,9 @@ if [ -d server ]; then
     echo "  3. ./dev.sh        (start all services)"
 fi
 if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
-    echo "     ./dev.sh --mobile    (also start Expo Metro)"
+    echo "  Run the app (first time builds it, needs Xcode / Android Studio):"
+    echo "     cd mobile/{{PROJECT_SLUG}} && npm run ios    (or: npm run android)"
+    echo "  After that, ./dev.sh is enough (starts Metro)."
     if [ "$WITH_NATIVE" != "1" ]; then
         echo ""
         echo "  When you need to build native iOS/Android:"

@@ -1,0 +1,90 @@
+export default {
+    // Thrown by key: `throw new ConflictError('emailInUse')`. The error
+    // handler translates them to the language of the request.
+    errors: {
+        internal: 'Erro interno do servidor',
+        unauthorized: 'Faça login para continuar',
+        forbidden: 'Acesso negado',
+        notFound: 'Recurso não encontrado',
+        adminRequired: 'Acesso restrito a administradores',
+        accountIdRequired: 'Informe a conta',
+        accountForbidden: 'Acesso negado a esta conta',
+
+        fieldInvalid: 'Valor inválido: {{field}}',
+        nameRequired: 'Nome é obrigatório',
+        emailRequired: 'Email é obrigatório',
+        emailInvalid: 'Email inválido',
+        emailInUse: 'Este email já está em uso',
+        nameOrEmailRequired: 'Informe nome ou email para atualizar',
+        credentialsRequired: 'Email e senha são obrigatórios',
+        credentialsInvalid: 'Email ou senha incorretos',
+        passwordRequired: 'Senha é obrigatória',
+        passwordTooShort: 'A senha deve ter no mínimo 6 caracteres',
+        passwordIncorrect: 'Senha atual incorreta',
+        passwordsRequired: 'Senha atual e nova senha são obrigatórias',
+
+        resetTokenInvalid: 'Token inválido ou expirado',
+        refreshTokenInvalid: 'Sessão inválida. Entre novamente',
+        refreshTokenExpired: 'Sessão expirada. Entre novamente',
+        appleNotConfigured: 'APPLE_BUNDLE_ID não configurado no servidor',
+        appleTokenInvalid: 'Token Apple inválido',
+        appleEmailMissing:
+            'A Apple não informou seu email. Permita o email no '
+            + 'consentimento.',
+        googleNotConfigured: 'Login com Google não configurado no servidor',
+        googleFailed: 'Falha na autenticação com Google',
+
+        userNotFound: 'Usuário não encontrado',
+        userSelfDelete: 'Você não pode excluir seu próprio usuário',
+        accountNotFound: 'Conta não encontrada',
+        accountDeleteOwnerOnly: 'Apenas proprietários podem excluir contas',
+        memberNotFound: 'Membro não encontrado nesta conta',
+        memberExists: 'Este usuário já faz parte desta conta',
+        memberIsOwner: 'Não é possível remover o proprietário da conta',
+        memberOwnerOnly:
+            'Somente proprietários podem definir ou alterar proprietários',
+        memberNeedsPassword:
+            'Usuário não encontrado. Informe nome e senha para criar um '
+            + 'novo.',
+
+        fileMissing: 'Nenhum arquivo enviado',
+        fileNotFound: 'Arquivo não encontrado',
+        fileTypeNotAllowed: 'Tipo de arquivo não permitido',
+        fileKeyRequired: 'Chave do arquivo é obrigatória',
+        fileUrlInvalid: 'URL do arquivo inválida',
+        contentSignatureInvalid: 'Assinatura inválida',
+        contentNotFound: 'Conteúdo não encontrado',
+        backupFailed: 'Falha ao consolidar backup',
+        purchaseNotVerified: 'Não foi possível validar a compra',
+        purchaseInactive: 'Compra inativa ou expirada',
+        simulationDisabled: 'Simulação não disponível em produção'
+    },
+    messages: {
+        signupExistingUser:
+            'Uma nova conta foi criada. Como seu email já estava '
+            + 'cadastrado, faça login para acessá-la.',
+        resetLinkSent:
+            'Se o email existir, você receberá um link de recuperação',
+        passwordChanged: 'Senha alterada com sucesso'
+    },
+    // One block per file in emails/.
+    emails: {
+        hello: 'Olá, {{name}}!',
+        footer: 'Este email foi enviado automaticamente. Por favor, não '
+            + 'responda.',
+        accountWelcome: {
+            subject: 'Bem-vindo!',
+            body: 'Sua conta foi criada com sucesso. Estamos felizes em '
+                + 'ter você conosco.',
+            button: 'Acessar plataforma'
+        },
+        forgetPassword: {
+            subject: 'Recupere sua senha',
+            body: 'Você solicitou a recuperação de senha. Clique no botão '
+                + 'abaixo para definir uma nova senha:',
+            button: 'Redefinir senha',
+            expires: 'Este link expira em 1 hora. Se você não solicitou '
+                + 'esta recuperação, ignore este email.'
+        }
+    }
+};

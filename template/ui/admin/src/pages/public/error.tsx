@@ -1,26 +1,25 @@
-import { useRouteError, Link } from 'react-router-dom';
+import { Link, useRouteError } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
 
 export default function ErrorPage() {
-    const error = useRouteError() as {
-        status?: number;
-        statusText?: string;
-    } | null;
+    const { t } = useTranslation();
+    const error = useRouteError() as { status?: number } | null;
+    // No error, or a 404 from the router: the page doesn't exist.
+    const notFound = !error || error.status === 404;
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-background">
             <div className="text-center space-y-4">
                 <h1 className="text-4xl font-bold">
-                    {error?.status || 404}
+                    {notFound ? 404 : error.status ?? 500}
                 </h1>
                 <p className="text-muted-foreground">
-                    {error?.statusText || 'Página não encontrada'}
+                    {t(notFound ? 'errors.pageNotFound' : 'errors.generic')}
                 </p>
-                <Link
-                    to="/"
-                    className="inline-flex items-center justify-center h-10 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
-                >
-                    Voltar ao início
-                </Link>
+                <Button asChild>
+                    <Link to="/">{t('errors.backHome')}</Link>
+                </Button>
             </div>
         </div>
     );

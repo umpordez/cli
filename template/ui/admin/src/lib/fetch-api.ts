@@ -1,137 +1,69 @@
+import i18n, { getCurrentLocale } from '@/i18n';
 import { API_BASE_URL } from './config';
 
-export { API_BASE_URL };
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-// Default response envelope. API payloads carry arbitrary extra
-// fields; callers narrow them via the generic parameter.
-export interface ApiResponse {
-    ok: boolean;
-    message?: string;
-    [key: string]: unknown;
+function toQueryString(params: object): string {
+    const entries = Object.entries(params)
+        .filter(([, value]) => value !== undefined && value !== null)
+        .map(([key, value]) => [key, String(value)]);
+    return entries.length ? `?${new URLSearchParams(entries)}` : '';
 }
 
-class FetchApi {
-    private abortController?: AbortController;
-    public error: Error | null = null;
-    public isLoading = false;
-
-    constructor(abortController?: AbortController) {
-        this.abortController = abortController;
-    }
-
-    async doRequest<T>(
-        url: string,
-        body: unknown,
-        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-        headers: Record<string, string> = {}
-    ): Promise<T> {
-        const isFormData = body instanceof FormData;
-
-        if (!isFormData) {
-            headers['Accept'] = 'application/json';
-            headers['Content-Type'] = 'application/json';
-        }
-
-        let parsedBody = body;
-        if (parsedBody && typeof parsedBody === 'string') {
-            try {
-                parsedBody = JSON.parse(parsedBody);
-            } catch {
-                // Keep original string if parse fails
-            }
-        }
-
-        let requestUrl = `${API_BASE_URL}/api/${url}`;
-        let requestBody: string | FormData | null = null;
-
-        if (method === 'GET' && parsedBody && typeof parsedBody === 'object') {
-            const params = new URLSearchParams();
-            const entries = Object.entries(
-                parsedBody as Record<string, unknown>
-            );
-            for (const [key, val] of entries) {
-                if (val !== undefined && val !== null) {
-                    params.append(key, String(val));
-                }
-            }
-            const qs = params.toString();
-            if (qs) {
-                requestUrl = `${requestUrl}?${qs}`;
-            }
-        } else if (method !== 'GET' && parsedBody) {
-            requestBody = isFormData
-                ? (parsedBody as FormData)
-                : JSON.stringify(parsedBody);
-        }
-
-        const errorStack = new Error();
-
-        try {
-            this.isLoading = true;
-
-            const response = await fetch(requestUrl, {
-                method,
-                credentials: 'include',
-                headers,
-                body: requestBody,
-                signal: this.abortController?.signal
-            });
-
-            if (response.ok) {
-                return await response.json();
-            }
-
-            throw response;
-        } catch (ex) {
-            console.error(ex);
-            // Either a thrown Response (HTTP error) or a network
-            // error — narrow to the fields we read from both.
-            const failure = ex as Error & {
-                body?: unknown;
-                status?: number;
-                statusText?: string;
-                json?: () => Promise<{
-                    message?: string;
-                    msg?: string;
-                }>;
-            };
-            this.error = failure;
-
-            if (failure.body && failure.json) {
-                try {
-                    const json = await failure.json();
-                    failure.message =
-                        json.message || json.msg || failure.message;
-                } catch {
-                    // ignore parse error
-                }
-            }
-
-            if (failure.status === 401 || failure.status === 403) {
-                if (!window.location.pathname.includes('/login')) {
-                    sessionStorage.clear();
-                    localStorage.removeItem('lastAccountId');
-                    localStorage.removeItem('user');
-                    window.location.href = '/login';
-                }
-            }
-
-            errorStack.message =
-                failure.message || failure.statusText || 'Erro de rede';
-            throw errorStack;
-        } finally {
-            this.isLoading = false;
-        }
-    }
-}
-
-export default function fetchApi<T = ApiResponse>(
-    url: string,
-    body?: unknown,
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET',
-    headers?: Record<string, string>,
-    abortController?: AbortController
+/**
+ * Calls the API and returns its JSON. Anything else — no connection,
+ * an error status, `ok: false` — throws an Error whose message is
+ * already in the user's language, ready for a toast.
+ *
+ * @param path - after `/api/`, e.g. `admin/users`
+ * @param body - query string on GET; JSON or FormData otherwise
+ */
+export default async function fetchApi<T = { ok: boolean }>(
+    path: string,
+    body?: object | null,
+    method: Method = 'GET'
 ): Promise<T> {
-    const instance = new FetchApi(abortController);
-    return instance.doRequest<T>(url, body, method, headers || {});
+    const isForm = body instanceof FormData;
+    const hasBody = method !== 'GET' && !!body;
+    const query = method === 'GET' && body ? toQueryString(body) : '';
+
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE_URL}/api/${path}${query}`, {
+            method,
+            credentials: 'include',
+            headers: {
+                Accept: 'application/json',
+                'Accept-Language': getCurrentLocale(),
+                ...(hasBody && !isForm
+                    && { 'Content-Type': 'application/json' })
+            },
+            body: !hasBody ? null : isForm ? body : JSON.stringify(body)
+        });
+    } catch (err) {
+        console.error(err);
+        throw new Error(i18n.t('errors.network'), { cause: err });
+    }
+
+    const data = await response.json().catch(err => {
+        console.error(err);
+        return { ok: false };
+    });
+
+    // Session gone. On login, a 401 is just a wrong password.
+    if (response.status === 401 && path !== 'login') {
+        clearSession();
+        window.location.href = '/login';
+    }
+    if (!response.ok || data.ok === false) {
+        throw new Error(data.message || i18n.t('errors.generic'));
+    }
+    return data;
+}
+
+/** Forget what the browser cached about the signed-in user. */
+export function clearSession(): void {
+    sessionStorage.clear();
+    localStorage.removeItem('user');
+    localStorage.removeItem('lastAccountId');
 }

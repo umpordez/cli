@@ -1,10 +1,6 @@
-import dotenv from 'dotenv';
+import './env.js';
 import path from 'node:path';
 import dirname from '#root/dirname.js';
-
-// dirname.ts resolves to server/ root regardless of where node was
-// invoked from — see its file header for the why.
-dotenv.config({ path: path.resolve(dirname, '.env'), quiet: true });
 
 const config = {
     client: 'pg',

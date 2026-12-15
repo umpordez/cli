@@ -1,0 +1,91 @@
+export default {
+    errors: {
+        internal: 'Error interno del servidor',
+        unauthorized: 'Inicia sesión para continuar',
+        forbidden: 'Acceso denegado',
+        notFound: 'Recurso no encontrado',
+        adminRequired: 'Acceso restringido a administradores',
+        accountIdRequired: 'Indica la cuenta',
+        accountForbidden: 'No tienes acceso a esta cuenta',
+
+        fieldInvalid: 'Valor no válido: {{field}}',
+        nameRequired: 'El nombre es obligatorio',
+        emailRequired: 'El correo es obligatorio',
+        emailInvalid: 'Correo no válido',
+        emailInUse: 'Este correo ya está en uso',
+        nameOrEmailRequired: 'Indica un nombre o un correo para actualizar',
+        credentialsRequired: 'El correo y la contraseña son obligatorios',
+        credentialsInvalid: 'Correo o contraseña incorrectos',
+        passwordRequired: 'La contraseña es obligatoria',
+        passwordTooShort: 'La contraseña debe tener al menos 6 caracteres',
+        passwordIncorrect: 'La contraseña actual es incorrecta',
+        passwordsRequired:
+            'La contraseña actual y la nueva son obligatorias',
+
+        resetTokenInvalid: 'Token no válido o caducado',
+        refreshTokenInvalid: 'Sesión no válida. Inicia sesión de nuevo',
+        refreshTokenExpired: 'Sesión caducada. Inicia sesión de nuevo',
+        appleNotConfigured:
+            'APPLE_BUNDLE_ID no está configurado en el servidor',
+        appleTokenInvalid: 'Token de Apple no válido',
+        appleEmailMissing:
+            'Apple no compartió tu correo. Permítelo en la pantalla de '
+            + 'consentimiento.',
+        googleNotConfigured:
+            'El acceso con Google no está configurado en el servidor',
+        googleFailed: 'Falló el acceso con Google',
+
+        userNotFound: 'Usuario no encontrado',
+        userSelfDelete: 'No puedes eliminar tu propio usuario',
+        accountNotFound: 'Cuenta no encontrada',
+        accountDeleteOwnerOnly:
+            'Solo los propietarios pueden eliminar cuentas',
+        memberNotFound: 'Miembro no encontrado en esta cuenta',
+        memberExists: 'Este usuario ya forma parte de esta cuenta',
+        memberIsOwner: 'No se puede quitar al propietario de la cuenta',
+        memberOwnerOnly:
+            'Solo los propietarios pueden definir o cambiar propietarios',
+        memberNeedsPassword:
+            'Usuario no encontrado. Indica nombre y contraseña para crear '
+            + 'uno.',
+
+        fileMissing: 'No se envió ningún archivo',
+        fileNotFound: 'Archivo no encontrado',
+        fileTypeNotAllowed: 'Tipo de archivo no permitido',
+        fileKeyRequired: 'La clave del archivo es obligatoria',
+        fileUrlInvalid: 'URL del archivo no válida',
+        contentSignatureInvalid: 'Firma no válida',
+        contentNotFound: 'Contenido no encontrado',
+        backupFailed: 'No se pudo completar la copia de seguridad',
+        purchaseNotVerified: 'No se pudo validar la compra',
+        purchaseInactive: 'Compra inactiva o caducada',
+        simulationDisabled: 'Simulación no disponible en producción'
+    },
+    messages: {
+        signupExistingUser:
+            'Se creó una cuenta nueva. Tu correo ya estaba registrado, '
+            + 'así que inicia sesión para acceder.',
+        resetLinkSent:
+            'Si el correo existe, recibirás un enlace de recuperación',
+        passwordChanged: 'Contraseña cambiada'
+    },
+    emails: {
+        hello: '¡Hola, {{name}}!',
+        footer: 'Este correo se envió automáticamente. Por favor, no '
+            + 'respondas.',
+        accountWelcome: {
+            subject: '¡Te damos la bienvenida!',
+            body: 'Tu cuenta se creó correctamente. Nos alegra tenerte '
+                + 'con nosotros.',
+            button: 'Abrir la plataforma'
+        },
+        forgetPassword: {
+            subject: 'Recupera tu contraseña',
+            body: 'Pediste recuperar tu contraseña. Usa el botón de abajo '
+                + 'para elegir una nueva:',
+            button: 'Restablecer contraseña',
+            expires: 'Este enlace caduca en 1 hora. Si no lo pediste, '
+                + 'ignora este correo.'
+        }
+    }
+};

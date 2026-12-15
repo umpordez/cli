@@ -1,0 +1,162 @@
+/**
+ * `umpordez add <piece> [path]` — grow an existing project.
+ *
+ * A project is fully described by its manifest details, so growing it
+ * is: flip the flag, re-render, and let the update engine merge. Files
+ * the user edited are never overwritten here.
+ */
+
+import chalk from 'chalk';
+import inquirer from 'inquirer';
+import { presetName, resolveDetails } from './details.mjs';
+import { LANGUAGES } from './languages.mjs';
+import { isLocalApp } from './layers.mjs';
+import {
+    detailsFromManifest,
+    readManifest,
+    updateProject
+} from './update.mjs';
+
+const green = chalk.hex('#02e027');
+const cyan = chalk.hex('#00fff9');
+const red = chalk.hex('#ff3c00');
+const dim = chalk.hex('#a0a0a0');
+
+const withComponents = extra => d => ({
+    components: { ...d.components, ...extra }
+});
+
+// piece → details to change, given the current details.
+export const PIECES = {
+    server: {
+        label: 'server API (Express + PostgreSQL)',
+        has: d => d.components.server,
+        change: withComponents({ server: true })
+    },
+    admin: {
+        label: 'admin webapp (+ server API if missing)',
+        has: d => d.components.adminUi,
+        change: withComponents({ server: true, adminUi: true })
+    },
+    site: {
+        label: 'public site',
+        has: d => d.components.site,
+        change: d => ({
+            ...withComponents({ site: true })(d),
+            // Let the default for the new combo decide.
+            appLanding: undefined
+        })
+    },
+    mobile: {
+        label: 'mobile app',
+        has: d => d.components.mobile,
+        change: d => ({
+            ...withComponents({ mobile: true })(d),
+            mobileStarter: d.components.server ? 'full' : 'local'
+        })
+    },
+    store: {
+        label: 'store launch kit (listing, screenshots, releases)',
+        has: d => !d.components.mobile || d.storeKit !== false,
+        change: () => ({ storeKit: true })
+    },
+    // One piece per language: `umpordez add es`.
+    ...Object.fromEntries(Object.entries(LANGUAGES).map(
+        ([code, { name }]) => [code, {
+            label: `${name} in every app`,
+            has: d => d.locales.includes(code),
+            change: d => ({ locales: [...d.locales, code] })
+        }]
+    ))
+};
+
+/** Details after adding `piece`, with defaults for what's new. */
+export function grow(details, piece) {
+    return resolveDetails({
+        ...details,
+        ...PIECES[piece].change(details)
+    });
+}
+
+export async function addToProject(piece, projectDir, { yes = false } = {}) {
+    if (!Object.hasOwn(PIECES, piece ?? '')) {
+        console.log(red('Usage: umpordez add <piece> [path] [--yes]'));
+        console.log('');
+        for (const [name, p] of Object.entries(PIECES)) {
+            console.log(`  ${green(name.padEnd(8))} ${dim(p.label)}`);
+        }
+        process.exitCode = 1;
+        return;
+    }
+
+    const manifest = readManifest(projectDir);
+    if (!manifest?.details) {
+        console.log(red(
+            `${projectDir} is not an umpordez project `
+            + '(no .umpordez/manifest.json).'
+        ));
+        process.exitCode = 1;
+        return;
+    }
+
+    const current = detailsFromManifest(manifest);
+    if (piece === 'store' && !current.components.mobile) {
+        console.log(red('The store kit needs a mobile app first.'));
+        process.exitCode = 1;
+        return;
+    }
+    if (PIECES[piece].has(current)) {
+        console.log(`Nothing to do — the project already has: ${piece}.`);
+        return;
+    }
+
+    if (!yes) {
+        const { ok } = await inquirer.prompt([{
+            type: 'confirm',
+            name: 'ok',
+            message: `Add ${PIECES[piece].label} to `
+                + `"${current.name}"? Files you edited are kept.`,
+            default: true
+        }]);
+        if (!ok) {
+            console.log(chalk.yellow('Aborted.'));
+            return;
+        }
+    }
+
+    const details = grow(current, piece);
+    const { kept } = await updateProject(projectDir, {
+        details,
+        preset: presetName(details),
+        keepEdited: true
+    });
+
+    if (kept.length) {
+        console.log(chalk.yellow(
+            '  You edited these, so they stayed as they were. The '
+            + 'template\n  has a new version of each — merge by hand '
+            + 'if you need it:'
+        ));
+        for (const rel of kept) {
+            console.log(`    ${rel}`);
+        }
+        console.log('');
+    }
+
+    console.log(chalk.bold('  Next steps:'));
+    console.log(`  ${green('>')} ./install.sh`);
+    if (details.components.server && !current.components.server) {
+        console.log(`  ${green('>')} ./seed.sh   ${dim(
+            `(creates the "${details.dbName}" PostgreSQL db)`
+        )}`);
+        if (isLocalApp(details)) {
+            console.log(dim(
+                '  The app keeps working offline. Call the API with '
+                + 'fetchApi()\n  from src/services/fetch-api.ts — it '
+                + 'points at the public Site API\n  '
+            ) + cyan(`(http://<your machine>:${details.siteApiPort})`));
+        }
+    }
+    console.log(`  ${green('>')} ./dev.sh`);
+    console.log('');
+}

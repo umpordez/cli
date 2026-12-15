@@ -6,6 +6,8 @@
  * 2. Add the mapping in buildReplacements() below
  */
 
+import { LANGUAGES } from './languages.mjs';
+
 // ─── Placeholders ────────────────────────────────────────────────────────────
 // These are the strings replaced in template files during project creation.
 //
@@ -15,6 +17,8 @@
 // {{PROJECT_DESCRIPTION}} — Short description
 // {{DOMAIN}}              — Production domain (e.g. "minhaempresa.com.br")
 // {{DB_NAME}}             — PostgreSQL database name (e.g. "minha_empresa")
+// {{DB_USER}}             — PostgreSQL role (default "postgres")
+// {{DB_PASSWORD}}         — PostgreSQL password (default "postgres")
 // {{ADMIN_EMAIL}}         — Seed admin email for console task
 // {{ADMIN_PASSWORD}}      — Seed admin password for console task
 // {{API_PORT}}             — Admin API port (default 4000)
@@ -24,6 +28,9 @@
 // {{LIGHT_THEME_CSS}}     — Generated CSS variables for light mode
 // {{DARK_THEME_CSS}}      — Generated CSS variables for dark mode
 // {{DEFAULT_THEME}}       — Default theme: "light", "dark", or "system"
+// {{DEFAULT_LOCALE}}      — First of the picked languages (e.g. "pt-BR")
+// {{DATE_FNS_NAMES}}      — date-fns locales to import ("ptBR, enUS")
+// {{DATE_FNS_ENTRIES}}    — "'pt-BR': ptBR, en: enUS" object entries
 // {{PRIMARY_COLOR}}        — Hex primary color (#xxxxxx)
 // {{PRIMARY_COLOR_LIGHT}}  — Same color, ~10% alpha (rgba)
 // {{PRIMARY_COLOR_DARK}}   — Lifted variant for dark mode
@@ -76,18 +83,6 @@
 //                            require() statically, so the literal
 //                            must not appear when the dep is absent).
 
-// ─── Site landing variants ────────────────────────────────────────────────────
-// The public site ships two landing flavors. The SaaS landing (CTAs →
-// admin signup) is the canonical set under ui/site/. The app-marketing
-// landing (App Store / Play buttons, pricing, download) lives under
-// ui/site/_variants/app/ and is swapped over the canonical files for
-// presets flagged `appLanding` (see create.mjs / update.mjs). Both tools
-// import these so create-time scaffolding and `umpordez update` stay in
-// lockstep — otherwise update would clobber an app project's landing with
-// the SaaS one.
-
-export const SITE_VARIANT_DIR = 'ui/site/_variants';
-
 // ─── Components ──────────────────────────────────────────────────────────────
 // A project is any combination of four components, each picked with a
 // yes/no at create time:
@@ -97,10 +92,10 @@ export const SITE_VARIANT_DIR = 'ui/site/_variants';
 //   site     — Public site / landing page (EJS + i18n)
 //   mobile   — Expo + React Native app
 //
-// Both create.mjs and update.mjs derive "which template paths ship"
-// from these flags via the helpers below, so the two tools can never
-// drift. The legacy preset names are kept as manifest labels (old
-// projects only recorded a preset string).
+// render.mjs derives "which template paths ship" from these flags via
+// the helpers below; finer-grained flavors live in layers.mjs. The
+// legacy preset names are kept as manifest labels (old projects only
+// recorded a preset string).
 
 export const LEGACY_PRESET_COMPONENTS = {
     everything:          { server: true,  adminUi: true,
@@ -182,22 +177,6 @@ export function wantsAppLanding(details, preset) {
     }
     return preset === 'mobile-and-site';
 }
-
-// [variantPath, canonicalPath] — relative to the project root.
-export const APP_LANDING_SWAPS = [
-    ['ui/site/_variants/app/home.ejs',
-        'ui/site/views/pages/home.ejs'],
-    ['ui/site/_variants/app/header.ejs',
-        'ui/site/views/partials/header.ejs'],
-    ['ui/site/_variants/app/footer.ejs',
-        'ui/site/views/partials/footer.ejs'],
-    ['ui/site/_variants/app/not-found.ejs',
-        'ui/site/views/pages/not-found.ejs'],
-    ['ui/site/_variants/app/pt-BR.ts',
-        'ui/site/i18n/locales/pt-BR.ts'],
-    ['ui/site/_variants/app/en.ts',
-        'ui/site/i18n/locales/en.ts'],
-];
 
 // ─── Theme Generation ───────────────────────────────────────────────────────
 
@@ -382,6 +361,9 @@ export function buildReplacements(details) {
         '{{PROJECT_DESCRIPTION}}': details.description,
         '{{DOMAIN}}': details.domain,
         '{{DB_NAME}}': details.dbName,
+        // Older manifests never recorded the role / password.
+        '{{DB_USER}}': details.dbUser ?? 'postgres',
+        '{{DB_PASSWORD}}': details.dbPassword ?? 'postgres',
         '{{ADMIN_EMAIL}}': details.adminEmail,
         '{{ADMIN_PASSWORD}}': details.adminPassword,
         '{{API_PORT}}': details.apiPort,
@@ -391,6 +373,11 @@ export function buildReplacements(details) {
         '{{LIGHT_THEME_CSS}}': themeToCSS(theme.light),
         '{{DARK_THEME_CSS}}': themeToCSS(theme.dark),
         '{{DEFAULT_THEME}}': details.defaultTheme,
+        '{{DEFAULT_LOCALE}}': details.locales[0],
+        '{{DATE_FNS_NAMES}}': details.locales
+            .map(c => LANGUAGES[c].dateFns).join(', '),
+        '{{DATE_FNS_ENTRIES}}': details.locales
+            .map(c => `'${c}': ${LANGUAGES[c].dateFns}`).join(',\n    '),
         '{{PRIMARY_COLOR}}': details.primaryColor,
         '{{PRIMARY_COLOR_LIGHT}}': hexToRgba(details.primaryColor, 0.08),
         '{{PRIMARY_COLOR_DARK}}': primaryDark,
@@ -435,7 +422,7 @@ export function buildReplacements(details) {
         '{{IAP_ENABLED}}': details.iap === false ? 'false' : 'true',
         '{{IAP_DEP_JSON}}': details.iap === false
             ? ''
-            : '\n        "expo-iap": "^6.6.0",',
+            : '\n        "expo-iap": "^6.7.3",',
         '{{IAP_PLUGIN_JSON}}': details.iap === false
             ? ''
             : ',\n            "expo-iap"',

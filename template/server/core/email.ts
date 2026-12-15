@@ -3,6 +3,11 @@ import fs from 'fs';
 import path from 'node:path';
 import _ from 'lodash';
 import logger from './logger.js';
+import {
+    translator,
+    type Locale,
+    type Messages
+} from '#root/i18n/index.js';
 import dirname from '#root/dirname.js';
 
 let _transporter: Mail | null = null;
@@ -23,35 +28,28 @@ function getTransporter(): Mail {
     return _transporter;
 }
 
-function loadTemplate(
-    templateName: string,
-    variables: Record<string, unknown>
+type EmailTemplate = Exclude<
+    keyof Messages['emails'], 'hello' | 'footer'
+>;
+
+/**
+ * Render emails/<name>.html inside emails/_template.html. Templates are
+ * lodash: `<%- x %>` escapes, `<%= x %>` doesn't.
+ */
+export function renderEmail(
+    name: EmailTemplate,
+    variables: Record<string, unknown>,
+    locale: Locale
 ): string {
-    const emailsDir = path.resolve(dirname, 'emails');
+    const read = (file: string) =>
+        fs.readFileSync(path.resolve(dirname, 'emails', file), 'utf-8');
+    const shared = { ...variables, locale, t: translator(locale) };
 
-    const stylesPath = path.join(emailsDir, '_styles.css');
-    const styles = fs.existsSync(stylesPath)
-        ? fs.readFileSync(stylesPath, 'utf-8')
-        : '';
-
-    const basePath = path.join(emailsDir, '_template.html');
-    const baseTemplate = fs.existsSync(basePath)
-        ? fs.readFileSync(basePath, 'utf-8')
-        : '{{content}}';
-
-    const templatePath = path.join(emailsDir, `${templateName}.html`);
-    if (!fs.existsSync(templatePath)) {
-        throw new Error(`Email template not found: ${templateName}`);
-    }
-
-    const templateContent = fs.readFileSync(templatePath, 'utf-8');
-
-    const compiledContent = _.template(templateContent)(variables);
-    const fullHtml = baseTemplate
-        .replace('{{styles}}', styles)
-        .replace('{{content}}', compiledContent);
-
-    return fullHtml;
+    return _.template(read('_template.html'))({
+        ...shared,
+        styles: read('_styles.css'),
+        content: _.template(read(`${name}.html`))(shared)
+    });
 }
 
 export function isEmailConfigured(): boolean {
@@ -64,12 +62,13 @@ export function isEmailConfigured(): boolean {
 
 export async function sendEmail(
     to: string,
-    subject: string,
-    templateName: string,
-    variables: Record<string, unknown>
+    templateName: EmailTemplate,
+    variables: Record<string, unknown>,
+    locale: Locale
 ): Promise<void> {
+    const subject = translator(locale)(`emails.${templateName}.subject`);
     try {
-        const html = loadTemplate(templateName, variables);
+        const html = renderEmail(templateName, variables, locale);
 
         await getTransporter().sendMail({
             from: `"${process.env.EMAIL_NAME}" <${process.env.EMAIL_FROM}>`,

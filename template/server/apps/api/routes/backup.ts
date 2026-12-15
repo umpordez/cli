@@ -11,6 +11,7 @@ import {
     deleteFromS3,
     headS3Object
 } from '#core/s3.js';
+import { AppError } from '#core/errors.js';
 import logger from '#core/logger.js';
 
 const router = express.Router();
@@ -67,11 +68,7 @@ async function handlePromote(
         await copyS3Object(src, dst);
     } catch (err) {
         logger.error('{backup} promote copy failed', err);
-        res.status(500).json({
-            ok: false,
-            message: 'Falha ao consolidar backup.'
-        });
-        return;
+        throw new AppError('backupFailed');
     }
 
     // Best-effort cleanup — if delete fails, the next upload will

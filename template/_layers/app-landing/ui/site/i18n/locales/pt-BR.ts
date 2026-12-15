@@ -1,78 +1,4 @@
-// Source-of-truth shape for the app-marketing landing — EN satisfies
-// the same TranslationShape. This is the app-store flavor (download +
-// pricing), swapped in for mobile presets. Edit the copy freely; the
-// shape is what TypeScript enforces across locales.
-
-export type TranslationShape = {
-    meta: {
-        siteTitle: string;
-        siteDescription: string;
-    };
-    nav: {
-        features: string;
-        howItWorks: string;
-        pricing: string;
-        download: string;
-        languageToggle: string;
-    };
-    hero: {
-        eyebrow: string;
-        title1: string;
-        title2: string;
-        subtitle: string;
-        ctaIos: string;
-        ctaAndroid: string;
-        noSub: string;
-    };
-    notIs: {
-        title: string;
-        items: string[];
-        isTitle: string;
-        isBody: string;
-    };
-    flow: {
-        eyebrow: string;
-        title: string;
-        sub: string;
-        steps: Array<{ title: string; body: string }>;
-    };
-    features: {
-        eyebrow: string;
-        title: string;
-        sub: string;
-        items: Array<{ title: string; body: string }>;
-    };
-    pricing: {
-        eyebrow: string;
-        title: string;
-        sub: string;
-        price: string;
-        priceNote: string;
-        included: string[];
-        cta: string;
-        fine: string;
-    };
-    cta: {
-        title: string;
-        body: string;
-    };
-    footer: {
-        tagline: string;
-        product: string;
-        support: string;
-        contact: string;
-        rights: string;
-        terms: string;
-        privacy: string;
-    };
-    notFound: {
-        title: string;
-        body: string;
-        cta: string;
-    };
-};
-
-const ptBR: TranslationShape = {
+export default {
     meta: {
         siteTitle: '{{PROJECT_NAME}} — para iOS e Android',
         siteDescription: '{{PROJECT_DESCRIPTION}}'
@@ -81,8 +7,7 @@ const ptBR: TranslationShape = {
         features: 'Recursos',
         howItWorks: 'Como funciona',
         pricing: 'Preço',
-        download: 'Baixar',
-        languageToggle: 'EN'
+        download: 'Baixar'
     },
     hero: {
         eyebrow: 'Agora no iOS e Android',
@@ -199,5 +124,3 @@ const ptBR: TranslationShape = {
         cta: 'Voltar para o início'
     }
 };
-
-export default ptBR;

@@ -80,6 +80,8 @@ change it, own it.
 
 ## Install
 
+Needs Node 22.22+, 24.15+ or 26+ (`nvm install 26`).
+
 ```bash
 npm install -g umpordez
 ```
@@ -92,25 +94,43 @@ npm install -g umpordez
 umpordez
 ```
 
-It asks **what to generate** first:
+Three steps: **what are you building → name → create**. Everything
+else has a default, shown in a summary; pick "Customize" there to
+change only the groups you care about (ids, look, database, ports...).
 
-| Preset | Includes |
+| `--preset`   | You get |
 |---|---|
-| everything          | server + admin UI + site + mobile |
-| web-only            | server + admin UI + site (no mobile) |
-| mobile-and-site     | mobile app + app-store landing page (no server, no admin) |
-| mobile-and-server   | server + mobile (no UI) |
-| just-mobile         | mobile only (assumes external API) |
+| `local`      | **Just a mobile app.** Data in SQLite on the device, no server, no login |
+| `mobile-api` | Mobile app + Express API on your local PostgreSQL |
+| `web`        | API + admin webapp + public site |
+| `saas`       | Everything, store launch kit included |
+| _custom_     | Pick the pieces one by one (interactive only) |
 
-The **public site** ships two landing flavors and the CLI picks by
-preset: a **SaaS landing** (CTAs → admin signup) for server/admin
-presets, and an **app-store landing** (App Store / Play buttons,
-pricing, download) for `mobile-and-site`, branded from your primary
-color.
+Flags skip questions, and `--yes` skips all of them:
 
-Then a few questions (name, domain, ports, primary color, mobile
-bundle ID + **splash style** — instant show-up or animated — if
-applicable). After scaffold:
+```bash
+umpordez create --preset local --name "Meu App" --yes
+umpordez create --preset mobile-api --name "Meu App" --db-user $USER --yes
+```
+
+#### Local app
+
+```bash
+cd meu-app
+./install.sh
+cd mobile/meu-app && npm run ios     # or: npm run android
+./scripts/db.sh "SELECT * FROM items"   # from the root: query the
+                                        # simulator's database
+```
+
+The starter is small on purpose: one CRUD screen, settings (theme and
+language), migrations and one service per table.
+
+#### Full projects
+
+The **public site** ships two landing flavors: a **SaaS landing** (CTAs
+→ admin signup) and an **app-store landing** (App Store / Play buttons,
+pricing, download), used when there's a mobile app but no admin webapp.
 
 ```bash
 cd my-project
@@ -120,6 +140,24 @@ cd my-project
 ./dev.sh               # start every service (mobile included by default)
 ./dev.sh --no-mobile   # skip Metro this run
 ```
+
+### Grow a project
+
+Start small and add pieces when you need them:
+
+```bash
+umpordez add server     # Express API + PostgreSQL
+umpordez add admin      # React admin webapp (brings the server)
+umpordez add site       # public site / landing page
+umpordez add mobile     # mobile app
+umpordez add store      # store listing, screenshots, release scripts
+```
+
+Files you edited are never overwritten; the command lists the ones
+where the template has a newer version. A `local` app keeps its screens
+and SQLite data layer when it gains a server, plus a typed `fetchApi()`
+pointed at the public Site API. It does not gain the login screens of
+the full mobile starter.
 
 ### Update an existing project
 
@@ -137,7 +175,8 @@ generated. On update:
 
 - File untouched since scaffold → auto-updates if template changed
 - File user-edited → shows a diff and asks (y / N / d=full diff /
-  a=accept all)
+  a=accept all). A file you keep is only asked about again when the
+  template changes it
 - Generated assets (icons, splash, favicon) regenerate from the
   manifest's stored primary color when missing
 
@@ -185,7 +224,8 @@ umpordez build-deps ../builds
 
 ```
 umpordez                          create a new project
-umpordez create                   same
+umpordez create [flags]           same; flags skip questions
+umpordez add <piece> [path]       grow a project (server, admin, site, mobile, store)
 umpordez build <app> <builds>     compile for production
 umpordez build-deps <builds>      install prod deps on target machine
 umpordez icons [--from logo.png]  generate the mobile icon set
@@ -205,6 +245,28 @@ umpordez --version                check version
 | Auth       | httpOnly JWT cookies (web) + Bearer + refresh rotation (mobile), Apple + Google OAuth |
 | Uploads    | AWS S3 with signed URLs |
 | Email      | Nodemailer + HTML templates |
+
+## How the generator works
+
+`template/` is the full product. `layers.mjs` lists the adaptations
+(files to exclude, overlays in `template/_layers/<name>/`, JSON
+patches) and `render.mjs` turns project details into files. `create`,
+`update` and `add` all use that one renderer, so a new flavor is one
+entry in `layers.mjs`. Defaults and presets live in `details.mjs`.
+`npm test` scaffolds every preset and checks that updating is a no-op.
+
+## What's new in 1.7
+
+- **`local` preset** — a lean, device-only mobile app.
+- **Gradual create** — three steps, a "Customize" menu, and flags for
+  non-interactive use.
+- **`umpordez add`** — grow a project piece by piece.
+- `create` into an existing directory no longer deletes folders that
+  aren't part of the template.
+- `update` no longer overwrites, on the next run, an edited file you
+  chose to keep; it also covers `native/ios` and `native/android` now.
+- Node 26 (`.nvmrc`), inquirer 16, Expo SDK 58.1 and minor bumps
+  everywhere.
 
 ## What changed in 1.2
 

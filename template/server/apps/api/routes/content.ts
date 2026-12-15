@@ -2,6 +2,10 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import trySetUserByTokenMiddleware
+    from '#shared/middlewares/try-set-user-by-token.js';
+import demandAdminUserMiddleware
+    from '#shared/middlewares/demand-admin-user.js';
 import { buildHandler } from '#shared/utils.js';
 import { ForbiddenError, ValidationError } from '#core/errors.js';
 import { generateSignedUrl, headS3Object } from '#core/s3.js';
@@ -105,14 +109,14 @@ async function handleSign(
     const { path: contentPath } = signSchema.parse(req.body);
     const sig = readSignature(req);
     if (!verifyContentSignature(sig, contentPath)) {
-        throw new ForbiddenError('Assinatura inválida');
+        throw new ForbiddenError('contentSignatureInvalid');
     }
 
     // Probe the bucket — handing out a presigned URL for a missing
     // object would just produce a confusing 404 on the client.
     const head = await headS3Object(contentPath);
     if (!head) {
-        throw new ValidationError('Conteúdo não encontrado');
+        throw new ValidationError('contentNotFound');
     }
 
     const url = await generateSignedUrl(contentPath, 3600);
@@ -134,8 +138,12 @@ async function handleReload(
 router.get('/content/version', buildHandler(handleVersion));
 router.get('/content/catalog', buildHandler(handleCatalog));
 router.post('/content/sign', buildHandler(handleSign));
-// Bound to the admin route in production — see middleware below.
-router.post('/content/reload', buildHandler(handleReload));
+router.post(
+    '/content/reload',
+    trySetUserByTokenMiddleware,
+    demandAdminUserMiddleware,
+    buildHandler(handleReload)
+);
 
 export default function makeEndpoint(app: Express): void {
     app.use('/api', router);

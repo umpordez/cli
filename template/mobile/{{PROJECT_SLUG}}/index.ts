@@ -57,7 +57,7 @@ try {
                         marginBottom: 12
                     }
                 },
-                'Erro ao iniciar o aplicativo'
+                'Error'
             ),
             createElement(
                 Text,

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@/hooks/use-user';
 import {
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/sidebar';
 
 export function NavUser() {
+    const { t } = useTranslation();
     const { user, logout } = useUser();
     const { state } = useSidebar();
     const navigate = useNavigate();
@@ -75,11 +77,11 @@ export function NavUser() {
                     >
                         <DropdownMenuItem onClick={() => navigate('/user/profile')}>
                             <UserCircle className="mr-2 h-4 w-4" />
-                            Meu Perfil
+                            {t('nav.myProfile')}
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => navigate('/user/select-account')}>
                             <Building2 className="mr-2 h-4 w-4" />
-                            Minhas Contas
+                            {t('nav.myAccounts')}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
@@ -87,7 +89,7 @@ export function NavUser() {
                             className="text-destructive focus:text-destructive"
                         >
                             <LogOut className="mr-2 h-4 w-4" />
-                            Sair
+                            {t('nav.logout')}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

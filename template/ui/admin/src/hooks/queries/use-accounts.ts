@@ -1,88 +1,44 @@
 import {
     useQuery,
     useMutation,
-    useQueryClient,
     keepPreviousData
 } from '@tanstack/react-query';
-import fetchApi, { type ApiResponse } from '@/lib/fetch-api';
+import fetchApi from '@/lib/fetch-api';
+import { invalidate } from '@/lib/query-client';
 import { queryKeys, type PaginationFilters } from '@/lib/query-keys';
+import type { Account, Page } from '@/lib/types';
 
-export interface Account {
-    id: string;
-    name: string;
-    status: string;
+export interface AccountRow extends Account {
     utc_created_on: string;
-}
-
-export interface AccountsResponse {
-    ok: boolean;
-    rows: Account[];
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
 }
 
 export function useAccounts(filters: PaginationFilters) {
     return useQuery({
         queryKey: queryKeys.accounts.list(filters),
         placeholderData: keepPreviousData,
-        queryFn: async (): Promise<AccountsResponse> => {
-            const params: Record<string, string> = {};
-            if (filters.page) {
-                params.page = String(filters.page);
-            }
-            if (filters.limit) {
-                params.limit = String(filters.limit);
-            }
-            if (filters.search) {
-                params.search = filters.search;
-            }
-
-            const res = await fetchApi<ApiResponse & AccountsResponse>(
-                'admin/accounts',
-                params
-            );
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao carregar contas');
-            }
-            return res;
-        }
+        queryFn: () => fetchApi<Page<AccountRow>>('admin/accounts', filters)
     });
 }
 
-export function useUpdateAccountSettings() {
-    const queryClient = useQueryClient();
-
+export function useUpdateAccountSettings(accountId: string) {
     return useMutation({
-        mutationFn: async ({ accountId, data }: { accountId: string; data: { name: string } }) => {
-            const res = await fetchApi(`account/${accountId}/settings`, data, 'POST');
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao salvar configurações');
-            }
-            return res;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
-        }
+        mutationFn: (data: { name: string }) =>
+            fetchApi(`account/${accountId}/settings`, data, 'POST'),
+        onSuccess: () => invalidate(
+            queryKeys.accounts.all,
+            queryKeys.auth.userAccounts()
+        )
     });
 }
 
-export function useDeleteAccount() {
-    const queryClient = useQueryClient();
-
+export function useDeleteAccount(accountId: string) {
     return useMutation({
-        mutationFn: async (accountId: string) => {
-            const res = await fetchApi(`account/${accountId}/delete`, null, 'DELETE');
-            if (!res.ok) {
-                throw new Error(res.message || 'Erro ao excluir conta');
-            }
-            return res;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
-            queryClient.invalidateQueries({ queryKey: queryKeys.auth.userAccounts() });
-            queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.admin() });
-        }
+        mutationFn: () =>
+            fetchApi(`account/${accountId}/delete`, null, 'DELETE'),
+        onSuccess: () => invalidate(
+            queryKeys.accounts.all,
+            queryKeys.auth.userAccounts(),
+            queryKeys.dashboard.admin()
+        )
     });
 }

@@ -3,20 +3,22 @@ import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { buildReplacements } from './template-variables.mjs';
 import {
-    buildReplacements,
-    APP_LANDING_SWAPS,
-    SITE_VARIANT_DIR,
-    includesForComponents,
-    rootFilesForComponents,
-    presetNameForComponents
-} from './template-variables.mjs';
+    PRESETS,
+    VALIDATORS,
+    presetName,
+    resolveDetails
+} from './details.mjs';
+import {
+    DEFAULT_LOCALES,
+    LANGUAGES,
+    parseLocales
+} from './languages.mjs';
+import { isLocalApp } from './layers.mjs';
+import { renderTemplate, writeProjectFile } from './render.mjs';
 import { generateIcons } from './icons.mjs';
 import { writeInitialManifest } from './update.mjs';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE_DIR = path.join(__dirname, 'template');
 
 // umpordez.com design tokens
 const green = chalk.hex('#02e027');
@@ -24,38 +26,9 @@ const cyan = chalk.hex('#00fff9');
 const red = chalk.hex('#ff3c00');
 const dim = chalk.hex('#a0a0a0');
 
-const BINARY_EXTENSIONS = new Set([
-    '.png', '.jpg', '.jpeg', '.gif', '.ico', '.svg',
-    '.woff', '.woff2', '.ttf', '.eot', '.otf',
-    '.zip', '.tar', '.gz', '.br',
-    '.pdf', '.mp3', '.mp4', '.webm', '.ogg',
-]);
-
-// A project is any combination of four components picked one-by-one
-// at create time (see template-variables.mjs for the component →
-// template-paths mapping shared with `umpordez update`). The CLI
-// copies the whole template then scrubs what wasn't picked — keeps
-// the template structure unconditional and the create-time logic
-// dead simple.
-
-function slugify(text) {
-    return text
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
-}
-
-function toDbName(slug) {
-    return slug.replace(/-/g, '_');
-}
-
-function toReverseDomain(domain) {
-    // "minhaempresa.com.br" → "br.com.minhaempresa"
-    const parts = domain.toLowerCase().split('.').filter(Boolean);
-    return parts.reverse().join('.');
-}
+// ─── Questions ───────────────────────────────────────────────────────────────
+// The flow is gradual: what to build → name → summary. Everything else
+// has a default and is only asked when the user picks "Customize".
 
 // Ask for each component one-by-one instead of a fixed preset list.
 // The questions adapt to earlier answers:
@@ -147,7 +120,26 @@ async function promptComponents() {
     let authApple = true;
     let authGoogle = true;
     let iap = true;
-    if (mobile) {
+    let mobileStarter = 'full';
+    if (mobile && !server) {
+        ({ mobileStarter } = await inquirer.prompt([{
+            type: 'select',
+            name: 'mobileStarter',
+            message: 'Where does the app data live?',
+            choices: [
+                { name: 'Only on the device (SQLite, no login)',
+                    value: 'local' },
+                { name: 'Device + an API of mine (login, sync, IAP)',
+                    value: 'full' },
+            ],
+            default: 'local',
+        }]));
+    }
+    if (mobileStarter === 'local') {
+        authApple = false;
+        authGoogle = false;
+        iap = false;
+    } else if (mobile) {
         ({ authApple } = await inquirer.prompt([{
             type: 'confirm',
             name: 'authApple',
@@ -174,224 +166,243 @@ async function promptComponents() {
         }]));
     }
 
-    return { components, appLanding, authApple, authGoogle, iap };
-}
-
-async function promptProjectDetails() {
-    console.log(green.bold('  Project Setup'));
-    console.log(chalk.hex('#2c2c2c')('  ' + '─'.repeat(40)));
-    console.log('');
-
-    const {
-        components, appLanding, authApple, authGoogle, iap
-    } = await promptComponents();
-    const preset = presetNameForComponents(components);
-
-    const { name } = await inquirer.prompt([{
-        type: 'input',
-        name: 'name',
-        message: 'Project name (e.g. "Minha Empresa"):',
-        validate: (v) => v.trim() ? true : 'Project name is required',
-    }]);
-
-    const suggestedSlug = slugify(name);
-    const suggestedDb = toDbName(suggestedSlug);
-
-    const baseQuestions = [
-        {
-            type: 'input',
-            name: 'slug',
-            message: 'Project slug:',
-            default: suggestedSlug,
-            validate: (v) => /^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(v) || v.length === 1 && /^[a-z0-9]$/.test(v)
-                ? true
-                : 'Slug must be lowercase alphanumeric with hyphens (no leading/trailing hyphens)',
-        },
-        {
-            type: 'input',
-            name: 'description',
-            message: 'Short description:',
-            default: '',
-        },
-        {
-            type: 'input',
-            name: 'domain',
-            message: 'Domain (e.g. "minhaempresa.com.br"):',
-            validate: (v) => v.trim() ? true : 'Domain is required',
-        },
-    ];
-
-    const serverQuestions = !components.server ? [] : [
-        {
-            type: 'input',
-            name: 'dbName',
-            message: 'Database name:',
-            default: suggestedDb,
-            validate: (v) => /^[a-z_][a-z0-9_]*$/.test(v)
-                ? true
-                : 'Database name must be lowercase with underscores',
-        },
-        {
-            type: 'input',
-            name: 'adminEmail',
-            message: 'Admin email:',
-            default: 'admin@localhost.com',
-            validate: (v) => v.includes('@') ? true : 'Must be a valid email',
-        },
-        {
-            type: 'password',
-            name: 'adminPassword',
-            message: 'Admin password:',
-            validate: (v) => v.length >= 6 ? true : 'Password must be at least 6 characters',
-        },
-        {
-            type: 'input',
-            name: 'apiPort',
-            message: 'Admin API port:',
-            default: '4000',
-            validate: validatePort,
-        },
-        {
-            type: 'input',
-            name: 'siteApiPort',
-            message: 'Site API port:',
-            default: '4001',
-            validate: validatePort,
-        },
-    ];
-
-    const webUiQuestions = !components.adminUi ? [] : [
-        {
-            type: 'input',
-            name: 'adminUiPort',
-            message: 'Admin panel port:',
-            default: '5173',
-            validate: validatePort,
-        },
-    ];
-
-    const siteQuestions = !components.site ? [] : [
-        {
-            type: 'input',
-            name: 'sitePort',
-            message: 'Public site port:',
-            default: '3000',
-            validate: validatePort,
-        },
-    ];
-
-    const styleQuestions = [
-        {
-            type: 'input',
-            name: 'outputDir',
-            message: 'Output directory:',
-            default: `./${suggestedSlug}`,
-        },
-        {
-            type: 'input',
-            name: 'primaryColor',
-            message: 'Primary color (hex):',
-            default: '#2563eb',
-            validate: (v) => /^#?([0-9a-fA-F]{6})$/.test(v.trim())
-                ? true
-                : 'Must be a valid hex color (e.g. #2563eb)',
-            filter: (v) => v.trim().startsWith('#') ? v.trim() : `#${v.trim()}`,
-        },
-        {
-            type: 'select',
-            name: 'defaultTheme',
-            message: 'Default theme:',
-            choices: [
-                { name: 'Light', value: 'light' },
-                { name: 'Dark', value: 'dark' },
-                { name: 'System (follows OS preference)', value: 'system' },
-            ],
-            default: 'light',
-        },
-    ];
-
-    const mobileQuestions = !components.mobile ? [] : [
-        {
-            type: 'input',
-            name: 'iosBundleId',
-            message: 'iOS bundle identifier:',
-            default: ({ domain }) => `${toReverseDomain(domain || '')}.app`,
-            validate: (v) => /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/i.test(v)
-                ? true
-                : 'Must be reverse-DNS (e.g. com.brand.app)',
-        },
-        {
-            type: 'input',
-            name: 'androidPackage',
-            message: 'Android package:',
-            default: ({ iosBundleId }) =>
-                iosBundleId ? iosBundleId.replace(/\.app$/, '') : '',
-            validate: (v) => /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(v)
-                ? true
-                : 'Must be reverse-DNS using underscores (e.g. br.com.brand)',
-        },
-        {
-            type: 'input',
-            name: 'mobileScheme',
-            message: 'Mobile URL scheme (deep links):',
-            default: ({ slug }) => slug,
-            validate: (v) => /^[a-z][a-z0-9-]*$/.test(v)
-                ? true
-                : 'Lowercase alphanumeric, dashes allowed',
-        },
-        {
-            type: 'select',
-            name: 'splashStyle',
-            message: 'Splash screen:',
-            choices: [
-                { name: 'Instant show-up (recommended)', value: 'instant' },
-                { name: 'Animated (glow + logo + pulse)', value: 'animated' },
-            ],
-            default: 'instant',
-        },
-    ];
-
-    const answers = await inquirer.prompt([
-        ...baseQuestions,
-        ...serverQuestions,
-        ...webUiQuestions,
-        ...siteQuestions,
-        ...styleQuestions,
-        ...mobileQuestions,
-    ]);
-
     return {
-        preset,
-        components,
-        appLanding,
-        authApple,
-        authGoogle,
-        iap,
-        name: name.trim(),
-        // Defaults for the parts the user didn't see — they're still
-        // referenced by replacements (some unconditionally), so we fill
-        // safe placeholders.
-        dbName:        answers.dbName        ?? suggestedDb,
-        adminEmail:    answers.adminEmail    ?? 'admin@localhost.com',
-        adminPassword: answers.adminPassword ?? 'admin123',
-        apiPort:       answers.apiPort       ?? '4000',
-        siteApiPort:   answers.siteApiPort   ?? '4001',
-        adminUiPort:   answers.adminUiPort   ?? '5173',
-        sitePort:      answers.sitePort      ?? '3000',
-        iosBundleId:    answers.iosBundleId
-            ?? `${toReverseDomain(answers.domain)}.app`,
-        androidPackage: answers.androidPackage
-            ?? toReverseDomain(answers.domain),
-        mobileScheme:   answers.mobileScheme ?? answers.slug,
-        splashStyle:    answers.splashStyle  ?? 'instant',
-        ...answers,
+        components, appLanding, mobileStarter,
+        authApple, authGoogle, iap
     };
 }
 
-function validatePort(v) {
-    return /^\d+$/.test(v) && +v > 0 && +v < 65536
-        ? true
-        : 'Must be a valid port number';
+// Input question for one detail, defaulting to its current value.
+function ask(details, name, message, extra = {}) {
+    return {
+        type: 'input',
+        name,
+        message,
+        default: details[name],
+        validate: VALIDATORS[name],
+        ...extra,
+    };
+}
+
+function confirm(details, name, message) {
+    return { type: 'confirm', name, message, default: details[name] };
+}
+
+// "Customize" menu. Each group asks only about what the project ships.
+const GROUPS = {
+    identity: {
+        label: 'Names & output (slug, description, domain, directory)',
+        when: () => true,
+        questions: d => [
+            ask(d, 'slug', 'Project slug:'),
+            ask(d, 'description', 'Short description:'),
+            ask(d, 'domain', 'Domain (e.g. "minhaempresa.com.br"):'),
+            ask(d, 'outputDir', 'Output directory:', {
+                default: undefined,
+                message: `Output directory (empty = ${d.outputDir}):`,
+                validate: () => true,
+                filter: v => v.trim() || undefined,
+            }),
+        ],
+    },
+    look: {
+        label: 'Look (primary color, theme, splash)',
+        when: () => true,
+        questions: d => [
+            ask(d, 'primaryColor', 'Primary color (hex):'),
+            {
+                type: 'select',
+                name: 'defaultTheme',
+                message: 'Default theme:',
+                choices: [
+                    { name: 'Light', value: 'light' },
+                    { name: 'Dark', value: 'dark' },
+                    { name: 'System (follows OS preference)',
+                        value: 'system' },
+                ],
+                default: d.defaultTheme,
+            },
+            ...(!d.components.mobile || isLocalApp(d) ? [] : [{
+                type: 'select',
+                name: 'splashStyle',
+                message: 'Splash screen:',
+                choices: [
+                    { name: 'Instant show-up (recommended)',
+                        value: 'instant' },
+                    { name: 'Animated (glow + logo + pulse)',
+                        value: 'animated' },
+                ],
+                default: d.splashStyle,
+            }]),
+        ],
+    },
+    mobile: {
+        label: 'Mobile ids (bundle id, Android package, URL scheme)',
+        when: d => d.components.mobile,
+        questions: d => [
+            ask(d, 'iosBundleId', 'iOS bundle identifier:'),
+            ask(d, 'androidPackage', 'Android package:'),
+            ask(d, 'mobileScheme', 'Mobile URL scheme (deep links):'),
+        ],
+    },
+    features: {
+        label: 'Mobile extras (store kit, sign-in, purchases)',
+        when: d => d.components.mobile,
+        questions: d => [
+            confirm(d, 'storeKit',
+                'Store launch kit? (listing, screenshots, release '
+                + 'scripts)'),
+            ...(isLocalApp(d) ? [] : [
+                confirm(d, 'authApple', 'Sign-in with Apple?'),
+                confirm(d, 'authGoogle', 'Sign-in with Google?'),
+                confirm(d, 'iap', 'In-app purchases?'),
+            ]),
+        ],
+    },
+    database: {
+        label: 'Database & admin user',
+        when: d => d.components.server,
+        questions: d => [
+            ask(d, 'dbName', 'Database name:'),
+            ask(d, 'dbUser', 'PostgreSQL user:'),
+            ask(d, 'dbPassword', 'PostgreSQL password:'),
+            ask(d, 'adminEmail', 'Admin email:'),
+            ask(d, 'adminPassword', 'Admin password:'),
+        ],
+    },
+    ports: {
+        label: 'Ports',
+        when: d => d.components.server || d.components.site,
+        questions: d => [
+            ...(!d.components.server ? [] : [
+                ask(d, 'apiPort', 'Admin API port:'),
+                ask(d, 'siteApiPort', 'Site API port:'),
+            ]),
+            ...(!d.components.adminUi ? [] : [
+                ask(d, 'adminUiPort', 'Admin panel port:'),
+            ]),
+            ...(!d.components.site ? [] : [
+                ask(d, 'sitePort', 'Public site port:'),
+            ]),
+        ],
+    },
+};
+
+// What to build. Returns the part of the details a preset decides.
+async function promptKind() {
+    const { kind } = await inquirer.prompt([{
+        type: 'select',
+        name: 'kind',
+        message: 'What are you building?',
+        choices: [
+            ...Object.entries(PRESETS).map(([value, p]) => ({
+                name: p.label, value
+            })),
+            { name: 'Custom — pick the pieces one by one',
+                value: 'custom' },
+        ],
+    }]);
+    return kind === 'custom'
+        ? promptComponents()
+        : PRESETS[kind].details;
+}
+
+// Asks one menu round of customizations. Keeps only what actually
+// changed, so untouched values keep following the slug / domain.
+async function customize(answers) {
+    const current = resolveDetails(answers);
+    const { groups } = await inquirer.prompt([{
+        type: 'checkbox',
+        name: 'groups',
+        message: 'What do you want to change?',
+        choices: Object.entries(GROUPS)
+            .filter(([, g]) => g.when(current))
+            .map(([value, g]) => ({ name: g.label, value })),
+    }]);
+
+    let next = answers;
+    for (const key of groups) {
+        const details = resolveDetails(next);
+        const replies = await inquirer.prompt(
+            GROUPS[key].questions(details)
+        );
+        const changed = Object.entries(replies).filter(
+            ([k, v]) => v !== undefined && v !== details[k]
+        );
+        next = { ...next, ...Object.fromEntries(changed) };
+    }
+    return next;
+}
+
+// Every app ships translated; the first language is the default.
+async function promptLocales(current = DEFAULT_LOCALES) {
+    const choice = code => ({ name: LANGUAGES[code].name, value: code });
+    const { locales } = await inquirer.prompt([{
+        type: 'checkbox',
+        name: 'locales',
+        message: 'Languages:',
+        choices: Object.keys(LANGUAGES).map(code => ({
+            ...choice(code), checked: current.includes(code)
+        })),
+        validate: picked => picked.length > 0 || 'Pick at least one',
+    }]);
+    if (locales.length === 1) {
+        return locales;
+    }
+    const { first } = await inquirer.prompt([{
+        type: 'select',
+        name: 'first',
+        message: 'Default language:',
+        choices: locales.map(choice),
+        default: current.find(code => locales.includes(code)),
+    }]);
+    return parseLocales([first, ...locales]);
+}
+
+/**
+ * Interactive flow. `given` are the answers that came as flags; those
+ * questions are skipped. Returns null when the user cancels.
+ */
+async function promptProjectDetails(given) {
+    let answers = given.components
+        ? given
+        : { ...await promptKind(), ...given };
+
+    if (!answers.name) {
+        const { name } = await inquirer.prompt([{
+            type: 'input',
+            name: 'name',
+            message: 'Project name (e.g. "Minha Empresa"):',
+            validate: VALIDATORS.name,
+        }]);
+        answers = { ...answers, name: name.trim() };
+    }
+    if (!answers.locales) {
+        answers = { ...answers, locales: await promptLocales() };
+    }
+
+    for (;;) {
+        const details = resolveDetails(answers);
+        showSummary(details);
+        const { next } = await inquirer.prompt([{
+            type: 'select',
+            name: 'next',
+            message: 'Look good?',
+            choices: [
+                { name: 'Create it', value: 'create' },
+                { name: 'Customize something first',
+                    value: 'customize' },
+                { name: 'Cancel', value: 'cancel' },
+            ],
+        }]);
+        if (next === 'create') {
+            return details;
+        }
+        if (next === 'cancel') {
+            return null;
+        }
+        answers = await customize(answers);
+    }
 }
 
 // Filesystems that can't store extended attributes or symlinks. On
@@ -450,7 +461,7 @@ function volumeInfo(targetPath) {
 // filesystem macOS can't build native code on. Returns true to
 // proceed, false to abort. Only meaningful when a mobile app is part
 // of the project — the acute failure is CocoaPods + `expo prebuild`.
-async function confirmFilesystem(outputDir, components) {
+async function confirmFilesystem(outputDir, components, yes) {
     if (!components.mobile) {
         return true;
     }
@@ -483,6 +494,9 @@ async function confirmFilesystem(outputDir, components) {
     console.log(dim('     an APFS / Mac OS Extended volume.'));
     console.log('');
 
+    if (yes) {
+        return true;
+    }
     const { proceed } = await inquirer.prompt([{
         type: 'confirm',
         name: 'proceed',
@@ -513,7 +527,7 @@ function showSummary(details) {
     console.log(`  ${chalk.bold('Description:')}  ${details.description || dim('(none)')}`);
     console.log(`  ${chalk.bold('Domain:')}       ${cyan(details.domain)}`);
     if (c.server) {
-        console.log(`  ${chalk.bold('Database:')}     ${details.dbName}`);
+        console.log(`  ${chalk.bold('Database:')}     ${details.dbName} ${dim(`(role ${details.dbUser})`)}`);
         console.log(`  ${chalk.bold('Admin:')}        ${details.adminEmail}`);
     }
     console.log(`  ${chalk.bold('Output:')}       ${details.outputDir}`);
@@ -524,6 +538,7 @@ function showSummary(details) {
     if (ports.length) {
         console.log(`  ${chalk.bold('Ports:')}        ${ports.join(' | ')}`);
     }
+    console.log(`  ${chalk.bold('Languages:')}    ${details.locales.join(', ')} ${dim(`(default: ${details.locales[0]})`)}`);
     console.log(`  ${chalk.bold('Color:')}        ${chalk.hex(details.primaryColor)('██')} ${details.primaryColor}`);
     console.log(`  ${chalk.bold('Theme:')}        ${details.defaultTheme}`);
     if (c.site) {
@@ -535,6 +550,12 @@ function showSummary(details) {
         console.log(`  ${chalk.bold('iOS:')}          ${details.iosBundleId}`);
         console.log(`  ${chalk.bold('Android:')}      ${details.androidPackage}`);
         console.log(`  ${chalk.bold('Scheme:')}       ${details.mobileScheme}://`);
+    }
+    if (isLocalApp(details)) {
+        console.log(`  ${chalk.bold('Data:')}         ${cyan(
+            'on the device (SQLite, no login)'
+        )}`);
+    } else if (c.mobile) {
         console.log(`  ${chalk.bold('Splash:')}       ${details.splashStyle === 'animated'
             ? 'animated (glow + logo)'
             : 'instant show-up'}`);
@@ -553,352 +574,132 @@ function showSummary(details) {
     if (c.site)    console.log(dim(`  ${green('>')} ${details.appLanding
         ? 'App landing page (store buttons + pricing)'
         : 'Public site (EJS + Tailwind)'}`));
-    if (c.mobile)  console.log(dim(`  ${green('>')} Mobile app (Expo + TS + auth + theme)`));
-    if (c.mobile)  console.log(dim(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`));
+    if (c.mobile)  console.log(dim(`  ${green('>')} ${isLocalApp(details)
+        ? 'Mobile app (Expo + TS + SQLite)'
+        : 'Mobile app (Expo + TS + auth + theme)'}`));
+    if (c.mobile && details.storeKit) console.log(dim(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`));
     if (c.server)  console.log(dim(`  ${green('>')} PostgreSQL migrations + seed`));
     console.log('');
 }
 
-async function getAllFiles(dir) {
-    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-    const files = [];
+/**
+ * Generate a project on disk. No prompts — this is what the
+ * interactive flow, `--yes` and the tests all end up calling.
+ */
+export async function scaffoldProject(resolved) {
+    const details = { ...resolved };
+    const projectDir = path.resolve(details.outputDir);
 
-    for (const entry of entries) {
-        const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            files.push(...await getAllFiles(fullPath));
-        } else {
-            files.push(fullPath);
-        }
+    // Lift the random secrets into details so the manifest persists
+    // them — otherwise `umpordez update` would mint fresh ones and
+    // overwrite working .env values on every run.
+    const replacements = buildReplacements(details);
+    details.contentSecret = replacements['{{CONTENT_SECRET}}'];
+    details.jwtTokenSecret = replacements['{{JWT_TOKEN_SECRET}}'];
+
+    console.log('');
+    const files = await renderTemplate(details);
+    for (const [rel, content] of files) {
+        await writeProjectFile(projectDir, rel, content);
     }
-
-    return files;
-}
-
-function isBinaryFile(filePath) {
-    return BINARY_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-}
-
-function replacePlaceholders(content, replacements) {
-    let result = content;
-    for (const [placeholder, value] of Object.entries(replacements)) {
-        result = result.replaceAll(placeholder, value);
-    }
-    return result;
-}
-
-// Copies the parts of the template the preset asks for. We always
-// recursively copy the whole template tree first then prune what the
-// preset doesn't want — simpler than walking with a filter function and
-// keeps the template layout flat in source.
-// Top-level directories that ship with every preset regardless of
-// what the user picked. Project-level config (Claude rules, editor
-// config, git ignore) doesn't belong to any single sub-app.
-const ALWAYS_KEEP = new Set(['.claude']);
-
-// Top-level files kept for every preset (not tied to any sub-app).
-// The gitignore ships under a dot-less name because npm strips any
-// file literally named `.gitignore` from published tarballs — it is
-// renamed back to `.gitignore` during the file-rename pass below.
-const ALWAYS_KEEP_FILES = new Set(['gitignore', '.editorconfig']);
-
-export async function copyTemplate(outputDir, components, appLanding) {
-    const includes = includesForComponents(components);
-    await fs.promises.cp(TEMPLATE_DIR, outputDir, { recursive: true });
-
-    // Top-level dirs to keep
-    const keep = new Set([...includes, ...ALWAYS_KEEP]);
-    const entries = await fs.promises.readdir(outputDir, { withFileTypes: true });
-
-    for (const entry of entries) {
-        if (!entry.isDirectory()) {
-            continue;
-        }
-        // Special-case ui/: keep only the requested children
-        if (entry.name === 'ui') {
-            const wantedChildren = includes
-                .filter(p => p.startsWith('ui/'))
-                .map(p => p.slice('ui/'.length));
-            if (wantedChildren.length === 0) {
-                await fs.promises.rm(
-                    path.join(outputDir, 'ui'),
-                    { recursive: true, force: true }
-                );
-                continue;
-            }
-            const uiEntries = await fs.promises.readdir(
-                path.join(outputDir, 'ui'),
-                { withFileTypes: true }
-            );
-            for (const uiEntry of uiEntries) {
-                if (!wantedChildren.includes(uiEntry.name)) {
-                    await fs.promises.rm(
-                        path.join(outputDir, 'ui', uiEntry.name),
-                        { recursive: true, force: true }
-                    );
-                }
-            }
-            continue;
-        }
-        if (!keep.has(entry.name)) {
-            await fs.promises.rm(
-                path.join(outputDir, entry.name),
-                { recursive: true, force: true }
-            );
-        }
-    }
-
-    // Top-level files: drop dev.sh / seed.sh etc. when not relevant
-    const allowedFiles = new Set(rootFilesForComponents(components));
-    const rootEntries = await fs.promises.readdir(outputDir, {
-        withFileTypes: true
-    });
-    for (const entry of rootEntries) {
-        if (entry.isDirectory()) {
-            continue;
-        }
-        if (!allowedFiles.has(entry.name)
-            && !ALWAYS_KEEP_FILES.has(entry.name)) {
-            await fs.promises.rm(path.join(outputDir, entry.name));
-        }
-    }
-
-    // Landing-page variant swap. App-focused projects replace the SaaS
-    // landing with the app-marketing one before placeholder replacement
-    // runs (so the swapped files get their placeholders filled too). The
-    // _variants staging dir is always removed — it never ships.
-    if (appLanding) {
-        for (const [variant, canonical] of APP_LANDING_SWAPS) {
-            const from = path.join(outputDir, variant);
-            const to = path.join(outputDir, canonical);
-            if (fs.existsSync(from)) {
-                await fs.promises.rm(to, { force: true });
-                await fs.promises.rename(from, to);
-            }
-        }
-    }
-    await fs.promises.rm(
-        path.join(outputDir, SITE_VARIANT_DIR),
-        { recursive: true, force: true }
+    console.log(
+        green('[1/3]') + ` Template files... ${dim(`(${files.size})`)}`
     );
+
+    // The template ships NO icon PNGs — they're produced per project
+    // from the primary color + first letter of the name. Without them
+    // expo prebuild and the splash break, so a failure here is fatal.
+    const written = [...files.keys()];
+    if (details.components.mobile) {
+        const icons = await generateIcons({
+            outDir: path.join(
+                projectDir, 'mobile', details.slug, 'assets'
+            ),
+            primaryColor: details.primaryColor,
+            letter: details.name.charAt(0).toUpperCase()
+        });
+        written.push(...icons.map(p => path.relative(projectDir, p)));
+        console.log(green('[2/3]') + ' Branded icons...');
+    } else {
+        console.log(green('[2/3]') + dim(' Skipping icons (no mobile)'));
+    }
+
+    // `umpordez update` / `add` read the manifest to know which files
+    // are user-edited vs untouched.
+    await writeInitialManifest({
+        projectDir,
+        preset: presetName(details),
+        details,
+        files: written
+    });
+    execSync('git init', { cwd: projectDir, stdio: 'ignore' });
+    console.log(green('[3/3]') + ' Manifest + git init...');
 }
 
-export async function createProject() {
-    const details = await promptProjectDetails();
+/**
+ * `umpordez create`.
+ *
+ * @param {object} [given] - answers that came as flags
+ * @param {object} [opts]
+ * @param {boolean} [opts.yes] - no prompts: defaults for the rest
+ */
+export async function createProject(given = {}, { yes = false } = {}) {
+    const details = yes
+        ? resolveDetails(given.components
+            ? given
+            : { ...PRESETS.local.details, ...given })
+        : await promptProjectDetails(given);
 
-    showSummary(details);
-
-    const { confirm } = await inquirer.prompt([{
-        type: 'confirm',
-        name: 'confirm',
-        message: 'Look good? Let\'s go!',
-        default: true,
-    }]);
-
-    if (!confirm) {
+    if (!details) {
         console.log(chalk.yellow('Aborted. No files were created.'));
         return;
     }
 
-    const outputDir = path.resolve(details.outputDir);
-
-    if (!await confirmFilesystem(outputDir, details.components)) {
-        console.log(chalk.yellow('Aborted. No files were created.'));
-        return;
-    }
-
-    if (fs.existsSync(outputDir)) {
+    const projectDir = path.resolve(details.outputDir);
+    if (fs.existsSync(projectDir)
+        && fs.readdirSync(projectDir).length > 0) {
+        if (yes) {
+            console.log(red(`${projectDir} is not empty. Aborted.`));
+            process.exitCode = 1;
+            return;
+        }
         const { overwrite } = await inquirer.prompt([{
             type: 'confirm',
             name: 'overwrite',
-            message: `Directory ${outputDir} already exists. Continue anyway?`,
+            message: `${projectDir} is not empty. Files with the same `
+                + 'name will be overwritten. Continue?',
             default: false,
         }]);
-
         if (!overwrite) {
             console.log(chalk.yellow('Aborted.'));
             return;
         }
     }
 
-    const replacements = buildReplacements(details);
-    // Lift the random secrets into details so the manifest persists
-    // them — otherwise `umpordez update` would mint fresh ones and
-    // overwrite working .env values on every run.
-    details.contentSecret = replacements['{{CONTENT_SECRET}}'];
-    details.jwtTokenSecret = replacements['{{JWT_TOKEN_SECRET}}'];
-
-    console.log('');
-
-    // [1/5] Copy template (component-aware pruning)
-    console.log(green('[1/5]') + ' Copying template files...');
-    await copyTemplate(
-        outputDir, details.components, details.appLanding
-    );
-
-    // [2/5] Replace placeholders
-    const files = await getAllFiles(outputDir);
-    let replacedCount = 0;
-
-    for (const filePath of files) {
-        if (isBinaryFile(filePath)) {
-            continue;
-        }
-
-        const content = await fs.promises.readFile(filePath, 'utf-8');
-        const replaced = replacePlaceholders(content, replacements);
-
-        if (replaced !== content) {
-            await fs.promises.writeFile(filePath, replaced, 'utf-8');
-            replacedCount++;
-        }
+    if (!await confirmFilesystem(projectDir, details.components, yes)) {
+        console.log(chalk.yellow('Aborted. No files were created.'));
+        return;
     }
 
-    console.log(green('[2/5]') + ` Replacing placeholders... ${dim(`(${replacedCount} files updated)`)}`);
+    await scaffoldProject(details);
 
-    // [3/5] Rename files (path-name placeholders)
-    const allEntries = await getAllFiles(outputDir);
-    for (const filePath of allEntries) {
-        const dir = path.dirname(filePath);
-        const basename = path.basename(filePath);
-
-        if (basename.includes('{{PROJECT_SLUG}}')) {
-            const newName = basename.replaceAll('{{PROJECT_SLUG}}', details.slug);
-            const newPath = path.join(dir, newName);
-            await fs.promises.rename(filePath, newPath);
-        }
-
-        // Restore the dot on gitignore files. They ship dot-less because
-        // npm strips any file named `.gitignore` from published packages.
-        if (basename === 'gitignore') {
-            await fs.promises.rename(filePath, path.join(dir, '.gitignore'));
-        }
-    }
-
-    // Path-segment renames (e.g. mobile/{{PROJECT_SLUG}}/)
-    await renameDirs(outputDir, details.slug);
-
-    console.log(green('[3/5]') + ' Renaming template files...');
-
-    // [4/6] Generate branded icons (mobile only). The template ships
-    // NO icon PNGs — they're produced fresh per project from the
-    // primary color + first letter of the project name. A failure
-    // here is fatal (without these files, expo prebuild + the app
-    // splash both break), so we surface the error instead of swallowing.
-    if (details.components.mobile) {
-        const mobileAssets = path.join(
-            outputDir, 'mobile', details.slug, 'assets'
-        );
-        await generateIcons({
-            outDir: mobileAssets,
-            primaryColor: details.primaryColor,
-            letter: details.name.charAt(0).toUpperCase()
-        });
-        console.log(
-            green('[4/6]')
-            + ' Generating branded icons...'
-            + dim(' (icon, splash, favicon, store)')
-        );
-    } else {
-        console.log(green('[4/6]') + dim(' Skipping icons (no mobile)'));
-    }
-
-    // [5/6] Make scripts executable
-    const scripts = [
-        'dev.sh',
-        'install.sh',
-        'seed.sh',
-        'server/knex.sh',
-    ];
-    if (details.components.mobile) {
-        scripts.push(
-            'scripts/bump-version.sh',
-            'scripts/clean-appledouble.sh',
-            'scripts/prebuild.sh',
-            'scripts/run-ios.sh',
-            'scripts/release-android.sh',
-            'scripts/generate-icons.sh',
-            'scripts/install-native.sh',
-            'scripts/appstore-resize.sh',
-            'scripts/screenshots-capture.sh'
-        );
-    }
-    if (details.components.server) {
-        scripts.push('misc/build-local.sh');
-    }
-
-    for (const script of scripts) {
-        const scriptPath = path.join(outputDir, script);
-        if (fs.existsSync(scriptPath)) {
-            await fs.promises.chmod(scriptPath, 0o755);
-        }
-    }
-
-    console.log(green('[5/6]') + ' Making scripts executable...');
-
-    // [6/6] Manifest + git init
-    // Manifest captures sha256 of every file as it was generated +
-    // the user's prompt answers. `umpordez update <path>` reads it
-    // to know which files are user-edited vs untouched.
-    await writeInitialManifest({
-        projectDir: outputDir,
-        preset: details.preset,
-        details
-    });
-
-    execSync('git init', { cwd: outputDir, stdio: 'ignore' });
-    console.log(green('[6/6]') + ' Manifest + git init...');
-
-    // Done!
     console.log('');
     console.log(green.bold(`  ✓ "${details.name}" created successfully!`));
     console.log('');
     showNextSteps(details);
 }
 
-// Recursively rename any directory whose basename contains
-// {{PROJECT_SLUG}}. Walks bottom-up so renames don't invalidate the
-// queue.
-async function renameDirs(root, slug) {
-    const stack = [];
-    async function walk(dir) {
-        const entries = await fs.promises.readdir(dir, {
-            withFileTypes: true,
-        });
-        for (const entry of entries) {
-            if (!entry.isDirectory()) {
-                continue;
-            }
-            const fullPath = path.join(dir, entry.name);
-            await walk(fullPath);
-            stack.push(fullPath);
-        }
-    }
-    await walk(root);
-    for (const dirPath of stack) {
-        const basename = path.basename(dirPath);
-        if (basename.includes('{{PROJECT_SLUG}}')) {
-            const newPath = path.join(
-                path.dirname(dirPath),
-                basename.replaceAll('{{PROJECT_SLUG}}', slug)
-            );
-            await fs.promises.rename(dirPath, newPath);
-        }
-    }
-}
-
 function showNextSteps(details) {
     const c = details.components;
     console.log(chalk.bold('  Next steps:'));
     console.log(`  ${green('1.')} cd ${details.outputDir}`);
+    console.log(`  ${green('2.')} ./install.sh`);
     if (c.server) {
-        console.log(`  ${green('2.')} ./install.sh`);
-        console.log(`  ${green('3.')} ./seed.sh`);
+        console.log(`  ${green('3.')} ./seed.sh   ${dim('(creates + migrates the local PostgreSQL db)')}`);
         console.log(`  ${green('4.')} ./dev.sh`);
+    } else if (!c.site) {
+        console.log(`  ${green('3.')} cd mobile/${details.slug} && npm run ios ${dim('(or: npm run android)')}`);
     } else {
-        // No DB to seed, but install.sh + dev.sh still orchestrate the
-        // site + mobile (they guard on directory existence).
-        console.log(`  ${green('2.')} ./install.sh`);
         console.log(`  ${green('3.')} ./dev.sh`);
     }
     console.log('');
@@ -912,8 +713,13 @@ function showNextSteps(details) {
         console.log(dim(`  Site:         ${cyan(`http://localhost:${details.sitePort}`)}`));
     }
     if (c.mobile) {
-        console.log(dim(`  Mobile:       cd mobile/${details.slug} && npm run ios | android | web`));
+        console.log(dim(`  Mobile:       cd mobile/${details.slug} && npm run ios | android`));
+    }
+    if (c.mobile && details.storeKit) {
         console.log(dim(`  Store kit:    mobile/${details.slug}/docs/ (listing, copy, screenshots) + CHANGELOG.md`));
+    }
+    if (!c.server) {
+        console.log(dim(`  Grow later:   ${cyan('umpordez add server')} (also: admin, site, store)`));
     }
     console.log('');
     console.log(dim('  Happy hacking! - ') + cyan('youtube.com/ligeiro'));

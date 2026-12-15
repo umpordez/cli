@@ -55,11 +55,11 @@ async function handleValidate(
         }
     } catch (err) {
         logger.error('{iap} verification error', err);
-        throw new ForbiddenError('Não foi possível validar a compra');
+        throw new ForbiddenError('purchaseNotVerified');
     }
 
     if (!verified.active) {
-        throw new ValidationError('Compra inativa ou expirada');
+        throw new ValidationError('purchaseInactive');
     }
 
     const updated = await req.context.user.setPremium(req.user!.id, {
@@ -121,7 +121,7 @@ async function handleSimulate(
     res: Response
 ): Promise<void> {
     if (process.env.NODE_ENV === 'production') {
-        throw new ForbiddenError('Simulação não disponível em produção');
+        throw new ForbiddenError('simulationDisabled');
     }
     const { active } = simulateSchema.parse(req.body);
     const user = await req.context.user.setPremium(req.user!.id, {

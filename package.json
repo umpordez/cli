@@ -1,11 +1,11 @@
 {
     "name": "umpordez",
     "type": "module",
-    "version": "1.6.2",
+    "version": "1.7.0",
     "description": "SaaS starter kit generator — server, admin SPA, public site (i18n), mobile app (offline-first, IAP, native push)",
     "main": "cli.mjs",
     "scripts": {
-        "test": "test"
+        "test": "node --test tests/*.test.mjs"
     },
     "repository": {
         "type": "git",
@@ -26,7 +26,10 @@
     "dependencies": {
         "chalk": "^6.0.1",
         "figlet": "^1.13.0",
-        "inquirer": "^14.3.1",
-        "sharp": "^0.35.5"
+        "inquirer": "^16.0.0",
+        "sharp": "^0.35.6"
+    },
+    "engines": {
+        "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
     }
 }

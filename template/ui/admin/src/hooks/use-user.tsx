@@ -5,13 +5,14 @@ import {
     useEffect,
     type ReactNode
 } from 'react';
-import fetchApi from '@/lib/fetch-api';
+import fetchApi, { clearSession } from '@/lib/fetch-api';
+import type { Role } from '@/lib/types';
 
 interface User {
     id: string;
     email: string;
     name: string;
-    role: string;
+    role: Role;
     avatar_url: string | null;
 }
 
@@ -32,15 +33,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
     async function loadUser() {
         try {
             setLoading(true);
-            const res = await fetchApi<{
-                ok: boolean;
-                user?: User;
-            }>('auth');
-            if (res.ok && res.user) {
-                setUser(res.user);
-                localStorage.setItem('user', JSON.stringify(res.user));
-            }
-        } catch {
+            const res = await fetchApi<{ user: User }>('auth');
+            setUser(res.user);
+            localStorage.setItem('user', JSON.stringify(res.user));
+        } catch (err) {
+            console.error(err);
             setUser(null);
             localStorage.removeItem('user');
         } finally {
@@ -51,13 +48,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
     async function logout() {
         try {
             await fetchApi('logout', null, 'POST');
-        } catch {
-            // ignore
+        } catch (err) {
+            // Leave anyway: the cookie expires on its own.
+            console.error(err);
         }
         setUser(null);
-        sessionStorage.clear();
-        localStorage.removeItem('user');
-        localStorage.removeItem('lastAccountId');
+        clearSession();
         window.location.href = '/login';
     }
 
@@ -66,8 +62,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
         if (cached) {
             try {
                 setUser(JSON.parse(cached));
-            } catch {
-                // ignore
+            } catch (err) {
+                console.error(err);
             }
         }
         loadUser();

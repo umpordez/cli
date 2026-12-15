@@ -8,6 +8,9 @@ import { createProject } from './create.mjs';
 import { buildProject, buildDeps } from './build.mjs';
 import { generateIcons } from './icons.mjs';
 import { updateProject } from './update.mjs';
+import { addToProject } from './add.mjs';
+import { LANGUAGES } from './languages.mjs';
+import { PRESETS, VALIDATORS } from './details.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
@@ -17,6 +20,66 @@ const green = chalk.hex('#02e027');
 const cyan = chalk.hex('#00fff9');
 const red = chalk.hex('#ff3c00');
 const dim = chalk.hex('#a0a0a0');
+
+// `umpordez create` flag → project detail.
+const CREATE_FLAGS = {
+    name: 'name',
+    slug: 'slug',
+    description: 'description',
+    domain: 'domain',
+    languages: 'locales',
+    out: 'outputDir',
+    color: 'primaryColor',
+    theme: 'defaultTheme',
+    'bundle-id': 'iosBundleId',
+    'android-package': 'androidPackage',
+    scheme: 'mobileScheme',
+    'db-name': 'dbName',
+    'db-user': 'dbUser',
+    'db-password': 'dbPassword',
+    'admin-email': 'adminEmail',
+    'admin-password': 'adminPassword',
+    'api-port': 'apiPort',
+    'site-api-port': 'siteApiPort',
+    'admin-port': 'adminUiPort',
+    'site-port': 'sitePort',
+};
+
+function fail(message) {
+    console.log(red(message));
+    console.log(`Run ${green('umpordez --help')} to see the options.`);
+    process.exit(1);
+}
+
+async function runCreate(args) {
+    const { yes, preset, ...rest } = parseFlags(args);
+    const given = {};
+
+    if (preset !== undefined) {
+        if (!Object.hasOwn(PRESETS, preset)) {
+            fail(`Unknown preset: ${preset}`);
+        }
+        Object.assign(given, PRESETS[preset].details);
+    }
+    for (const [flag, value] of Object.entries(rest)) {
+        const detail = CREATE_FLAGS[flag];
+        if (!detail) {
+            fail(`Unknown flag: --${flag}`);
+        }
+        const valid = value === true
+            ? 'needs a value'
+            : VALIDATORS[detail](value);
+        if (valid !== true) {
+            fail(`--${flag}: ${valid}`);
+        }
+        given[detail] = value;
+    }
+    if (yes && !given.name) {
+        fail('--yes needs --name');
+    }
+
+    await createProject(given, { yes: !!yes });
+}
 
 function showBanner() {
     console.log('');
@@ -32,13 +95,21 @@ function showHelp() {
 
     console.log(green.bold('Usage:'));
     console.log(`  umpordez              ${dim('Create a new project')}`);
-    console.log(`  umpordez create       ${dim('Create a new project')}`);
+    console.log(`  umpordez create ${dim('[flags]')}              ${dim('Same; flags skip questions')}`);
+    console.log(`  umpordez add ${dim('<piece> [path] [--yes]')}  ${dim('Grow a project: server, admin, site, mobile, store, es...')}`);
     console.log(`  umpordez build ${dim('<app> <builds>')}       ${dim('Build for production')}`);
     console.log(`  umpordez build-deps ${dim('<builds>')}        ${dim('Install deps in build')}`);
     console.log(`  umpordez icons ${dim('[--from logo.png]')}    ${dim('Generate mobile icons')}`);
     console.log(`  umpordez update ${dim('<path> [--yes]')}      ${dim('Pull template updates into a project')}`);
     console.log(`  umpordez --help                  ${dim('Show this help')}`);
     console.log(`  umpordez --version               ${dim('Show version')}`);
+    console.log('');
+    console.log(green.bold('Create flags:'));
+    console.log(`  --preset ${dim('<' + Object.keys(PRESETS).join('|') + '>')}`);
+    console.log(`  --yes    ${dim('No questions: defaults for the rest (preset defaults to local)')}`);
+    console.log(`  ${dim(Object.keys(CREATE_FLAGS).map(f => `--${f}`).join(' '))}`);
+    console.log(`  ${dim(`--languages takes ${Object.keys(LANGUAGES).join(',')} — the first is the default`)}`);
+    console.log(`  ${dim('e.g.')} umpordez create --preset local --name "Meu App" --yes`);
     console.log('');
     console.log(green.bold('What you get:'));
     console.log(`  ${green('>')} Pick components one-by-one: server API / admin webapp / site / mobile`);
@@ -77,6 +148,9 @@ async function runBuild(args) {
     await buildProject(appDir, buildDir);
 }
 
+// Flags that never take a value, so `--yes ./path` parses right.
+const SWITCHES = new Set(['yes']);
+
 function parseFlags(args) {
     const flags = {};
     for (let i = 0; i < args.length; i++) {
@@ -86,7 +160,8 @@ function parseFlags(args) {
         }
         const key = a.slice(2);
         const next = args[i + 1];
-        if (next === undefined || next.startsWith('--')) {
+        if (SWITCHES.has(key) || next === undefined
+            || next.startsWith('--')) {
             flags[key] = true;
         } else {
             flags[key] = next;
@@ -154,7 +229,12 @@ const command = args[0];
 
 if (!command || command === 'create') {
     showBanner();
-    await createProject();
+    await runCreate(args.slice(1));
+} else if (command === 'add') {
+    const [piece, dir] = args.slice(1).filter(a => !a.startsWith('--'));
+    await addToProject(piece, dir ?? '.', {
+        yes: args.includes('--yes')
+    });
 } else if (command === 'build') {
     await runBuild(args);
 } else if (command === 'build-deps') {

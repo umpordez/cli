@@ -1,4 +1,5 @@
 import config from '../config';
+import { getCurrentLocale } from '../i18n';
 
 export interface ApiError extends Error {
     status?: number;
@@ -18,6 +19,7 @@ const DEFAULT_TIMEOUT = 15_000;
  *
  * - Prepends `config.baseApiUrl` to relative paths
  * - JSON-serializes object bodies and sets Content-Type
+ * - Sends the app language, so the API answers translated
  * - Adds Bearer auth when `token` is passed
  * - Throws `ApiError` on non-2xx with the parsed payload attached
  * - AbortController-backed timeout (default 15s)
@@ -38,6 +40,7 @@ export async function fetchApi<T = unknown>(
 
     const finalHeaders: Record<string, string> = {
         Accept: 'application/json',
+        'Accept-Language': getCurrentLocale(),
         ...(headers as Record<string, string> | undefined)
     };
 

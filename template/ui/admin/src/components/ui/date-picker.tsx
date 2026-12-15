@@ -1,8 +1,10 @@
 import * as React from "react";
 import { format, parse, isValid } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { Calendar as CalendarIcon } from "lucide-react";
 
+import { useTranslation } from "react-i18next";
+
+import { useDateLocale } from "@/i18n/date-locale";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -23,10 +25,12 @@ interface DatePickerProps {
 export function DatePicker({
     value,
     onChange,
-    placeholder = "Selecione uma data",
+    placeholder,
     disabled = false,
     className
 }: DatePickerProps) {
+    const { t } = useTranslation();
+    const locale = useDateLocale();
     const [open, setOpen] = React.useState(false);
 
     const selectedDate = React.useMemo(() => {
@@ -37,8 +41,8 @@ export function DatePicker({
 
     const displayValue = React.useMemo(() => {
         if (!selectedDate) {return "";}
-        return format(selectedDate, "dd/MM/yyyy", { locale: ptBR });
-    }, [selectedDate]);
+        return format(selectedDate, "P", { locale });
+    }, [selectedDate, locale]);
 
     const handleSelect = (date: Date | undefined) => {
         if (date && onChange) {
@@ -62,7 +66,7 @@ export function DatePicker({
                     disabled={disabled}
                 >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {displayValue || placeholder}
+                    {displayValue || placeholder || t("datePicker.pickDate")}
                 </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">

@@ -1,74 +1,46 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Field } from '@/components/field';
 import fetchApi from '@/lib/fetch-api';
-import { toast } from 'sonner';
+import { AuthPage, TextLink } from './auth-page';
 
 export default function ForgotPasswordPage() {
+    const { t } = useTranslation();
     const [email, setEmail] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [sent, setSent] = useState(false);
+    const forgot = useMutation({
+        mutationFn: () => fetchApi('forgot-password', { email }, 'POST')
+    });
+    const footer = <TextLink to="/login">{t('forgot.backToLogin')}</TextLink>;
 
-    async function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        setLoading(true);
-
-        try {
-            await fetchApi('forgot-password', { email }, 'POST');
-            setSent(true);
-            toast.success('Verifique seu email');
-        } catch (error) {
-            toast.error((error as Error).message || 'Erro ao enviar email');
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    if (sent) {
+    if (forgot.isSuccess) {
         return (
-            <div className="w-full max-w-sm mx-auto space-y-6 text-center">
-                <h1 className="text-2xl font-bold">Email Enviado</h1>
-                <p className="text-muted-foreground">
-                    Se o email existir, você receberá um link de recuperação.
-                </p>
-                <Link to="/login" className="text-primary hover:underline text-sm">
-                    Voltar para login
-                </Link>
-            </div>
+            <AuthPage
+                title={t('forgot.sentTitle')}
+                subtitle={t('forgot.sentBody')}
+                footer={footer}
+            />
         );
     }
 
     return (
-        <div className="w-full max-w-sm mx-auto space-y-6">
-            <div className="text-center">
-                <h1 className="text-2xl font-bold">Esqueceu sua senha?</h1>
-                <p className="text-muted-foreground mt-2">
-                    Informe seu email para receber um link de recuperação
-                </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    placeholder="seu@email.com"
-                    required
-                />
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="inline-flex items-center justify-center w-full h-10 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
-                >
-                    {loading ? 'Enviando...' : 'Enviar Link'}
-                </button>
-            </form>
-
-            <p className="text-center text-sm">
-                <Link to="/login" className="text-primary hover:underline">
-                    Voltar para login
-                </Link>
-            </p>
-        </div>
+        <AuthPage
+            title={t('forgot.title')}
+            subtitle={t('forgot.subtitle')}
+            submit={t(forgot.isPending ? 'forgot.submitting' : 'forgot.submit')}
+            loading={forgot.isPending}
+            onSubmit={() => forgot.mutate()}
+            footer={footer}
+        >
+            <Field
+                label={t('common.email')}
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder={t('common.emailPlaceholder')}
+                required
+            />
+        </AuthPage>
     );
 }

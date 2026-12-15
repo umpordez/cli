@@ -4,10 +4,16 @@ import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
+import {
+    emailField,
+    nameField,
+    passwordField
+} from '#shared/schemas.js';
 import { buildHandler } from '#shared/utils.js';
 import { ForbiddenError, ValidationError } from '#core/errors.js';
 import { createS3Upload, generateSignedUrl, deleteFromS3 } from '#core/s3.js';
 import logger from '#core/logger.js';
+import type { ErrorKey } from '#root/i18n/index.js';
 import {
     verifyAppleIdToken,
     verifyGoogleIdToken,
@@ -35,34 +41,35 @@ function clearAuthCookie(res: Response): void {
 }
 
 const loginSchema = z.object({
-    email: z.email('Email inválido'),
-    password: z.string().min(1, 'Senha é obrigatória')
+    email: emailField,
+    password: z.string()
+        .min(1, 'passwordRequired' satisfies ErrorKey)
 });
 
 const signupSchema = z.object({
-    email: z.email('Email inválido'),
-    password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres'),
-    name: z.string().min(1, 'Nome é obrigatório'),
+    email: emailField,
+    password: passwordField,
+    name: nameField,
     account_name: z.string().optional()
 });
 
 const forgotPasswordSchema = z.object({
-    email: z.email('Email inválido')
+    email: emailField
 });
 
 const resetPasswordSchema = z.object({
-    password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres')
+    password: passwordField
 });
 
 const updateProfileSchema = z.object({
-    name: z.string().min(1, 'Nome é obrigatório'),
-    email: z.email('Email inválido')
+    name: nameField,
+    email: emailField
 });
 
 const changePasswordSchema = z.object({
-    current_password: z.string().min(1, 'Senha atual é obrigatória'),
-    new_password: z.string()
-        .min(6, 'Nova senha deve ter no mínimo 6 caracteres')
+    current_password: z.string()
+        .min(1, 'passwordRequired' satisfies ErrorKey),
+    new_password: passwordField
 });
 
 const avatarUpload = createS3Upload({
@@ -141,8 +148,7 @@ async function handleSignup(req: Request, res: Response): Promise<void> {
         res.json({
             ok: true,
             existingUser: true,
-            message: 'Uma nova conta foi criada. Como seu email '
-                + 'já estava cadastrado, faça login para acessá-la.'
+            message: req.context.t('messages.signupExistingUser')
         });
         return;
     }
@@ -172,7 +178,8 @@ async function handleLogout(req: Request, res: Response): Promise<void> {
 }
 
 const refreshSchema = z.object({
-    refreshToken: z.string().min(10, 'Refresh token inválido')
+    refreshToken: z.string()
+        .min(10, 'refreshTokenInvalid' satisfies ErrorKey)
 });
 
 async function handleRefresh(
@@ -211,9 +218,7 @@ async function handleAppleMobile(
 
     const audience = process.env.APPLE_BUNDLE_ID;
     if (!audience) {
-        throw new ValidationError(
-            'APPLE_BUNDLE_ID não configurado no servidor'
-        );
+        throw new ValidationError('appleNotConfigured');
     }
 
     let verified;
@@ -221,13 +226,11 @@ async function handleAppleMobile(
         verified = await verifyAppleIdToken(id_token, audience);
     } catch (err) {
         logger.error('{auth} apple id_token verification failed', err);
-        throw new ForbiddenError('Token Apple inválido');
+        throw new ForbiddenError('appleTokenInvalid');
     }
 
     if (!verified.email) {
-        throw new ValidationError(
-            'Apple não retornou e-mail. Permita o e-mail no consentimento.'
-        );
+        throw new ValidationError('appleEmailMissing');
     }
 
     const fullName = [firstName, lastName]
@@ -281,9 +284,7 @@ async function handleGoogleAppRedirect(
     res: Response
 ): Promise<void> {
     if (!process.env.GOOGLE_WEB_CLIENT_ID) {
-        throw new ValidationError(
-            'GOOGLE_WEB_CLIENT_ID não configurado no servidor'
-        );
+        throw new ValidationError('googleNotConfigured');
     }
     const state = Buffer
         .from(JSON.stringify({ kind: 'app' }))
@@ -321,9 +322,7 @@ async function handleGoogleCallback(
     const mobileScheme = process.env.MOBILE_SCHEME ?? '{{MOBILE_SCHEME}}';
 
     if (!clientId || !clientSecret) {
-        throw new ValidationError(
-            'Google OAuth credentials não configuradas'
-        );
+        throw new ValidationError('googleNotConfigured');
     }
 
     let idToken: string;
@@ -337,7 +336,9 @@ async function handleGoogleCallback(
         idToken = exchanged.id_token;
     } catch (err) {
         logger.error('{auth} google code exchange failed', err);
-        const errMsg = encodeURIComponent('Falha na autenticação Google');
+        const errMsg = encodeURIComponent(
+            req.context.t('errors.googleFailed')
+        );
         if (parsedState.kind === 'app') {
             res.redirect(`${mobileScheme}://auth?error=${errMsg}`);
             return;
@@ -351,7 +352,9 @@ async function handleGoogleCallback(
         verified = await verifyGoogleIdToken(idToken, clientId);
     } catch (err) {
         logger.error('{auth} google id_token verify failed', err);
-        const errMsg = encodeURIComponent('Token Google inválido');
+        const errMsg = encodeURIComponent(
+            req.context.t('errors.googleFailed')
+        );
         if (parsedState.kind === 'app') {
             res.redirect(`${mobileScheme}://auth?error=${errMsg}`);
             return;
@@ -392,8 +395,7 @@ async function handleForgotPassword(
     await req.context.auth.forgotPassword(email);
     res.json({
         ok: true,
-        message: 'Se o email existir, você receberá um link de '
-            + 'recuperação'
+        message: req.context.t('messages.resetLinkSent')
     });
 }
 
@@ -413,7 +415,10 @@ async function handleResetPassword(req: Request, res: Response): Promise<void> {
         req.params.token as string,
         password
     );
-    res.json({ ok: true, message: 'Senha alterada com sucesso' });
+    res.json({
+        ok: true,
+        message: req.context.t('messages.passwordChanged')
+    });
 }
 
 async function handleAuth(req: Request, res: Response): Promise<void> {
@@ -432,7 +437,7 @@ async function handleAuth(req: Request, res: Response): Promise<void> {
     );
 
     if (!userAccount) {
-        throw new ForbiddenError('Acesso negado a esta conta');
+        throw new ForbiddenError('accountForbidden');
     }
 
     res.json({
@@ -468,15 +473,17 @@ async function handleChangePassword(
         current_password,
         new_password
     );
-    res.json({ ok: true, message: 'Senha alterada com sucesso' });
+    res.json({
+        ok: true,
+        message: req.context.t('messages.passwordChanged')
+    });
 }
 
 async function handleUploadAvatar(req: Request, res: Response): Promise<void> {
     const file = req.file as Express.MulterS3.File | undefined;
 
     if (!file) {
-        res.status(400).json({ ok: false, message: 'Nenhuma imagem enviada' });
-        return;
+        throw new ValidationError('fileMissing');
     }
 
     // Delete old avatar from S3 if exists

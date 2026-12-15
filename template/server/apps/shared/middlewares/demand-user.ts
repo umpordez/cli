@@ -1,17 +1,13 @@
 import type { Request, Response, NextFunction } from 'express';
+import { UnauthorizedError } from '#core/errors.js';
 
 export default function demandUser(
     req: Request,
-    res: Response,
+    _res: Response,
     next: NextFunction
 ): void {
     if (!req.user) {
-        res.status(401).json({
-            ok: false,
-            message: 'Authentication required'
-        });
-        return;
+        throw new UnauthorizedError();
     }
-
     next();
 }

@@ -8,12 +8,8 @@
  *     inside the same modal pattern the rest of the app uses
  *     (consistent UX with the AuthStack modal).
  *
- * Locale labels are stored in i18n itself — `profile.languagePt` is
- * "Português (Brasil)" in BOTH locales (the language is presented in
- * its own name, not translated to the user's current language).
- * That's the standard convention and what users expect: an English
- * speaker discovering the picker should see "Português (Brasil)" so
- * they recognize the option without already knowing Portuguese.
+ * Each language shows up in its own name, whatever the current one is,
+ * so users recognize theirs. The list comes from i18n/locales.
  */
 
 import {
@@ -27,30 +23,11 @@ import {
 import { Check } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
-import {
-    setLocale,
-    SupportedLocale
-} from '../i18n';
-
-interface Option {
-    locale: SupportedLocale;
-    flag: string;
-    labelKey: 'profile.languagePt' | 'profile.languageEn';
-}
-
-// Flag emoji + locale code. Order is the order users see — pt-BR
-// first because that's the default. Flag emojis render via the OS
-// font on iOS; on Android we get a letter pair fallback (BR/US),
-// which is why some apps ship SVG flags. Acceptable for a barebones
-// template — swap to react-native-svg flags if it bothers you.
-const OPTIONS: Option[] = [
-    { locale: 'pt-BR', flag: '🇧🇷', labelKey: 'profile.languagePt' },
-    { locale: 'en',    flag: '🇺🇸', labelKey: 'profile.languageEn' }
-];
+import { LANGUAGES, LOCALES, setLocale, type Locale } from '../i18n';
 
 interface Props {
     visible: boolean;
-    currentLocale: SupportedLocale;
+    currentLocale: Locale;
     onClose: () => void;
 }
 
@@ -62,7 +39,7 @@ export default function LanguagePicker({
     const { colors } = useTheme();
     const { t } = useTranslation();
 
-    function pick(locale: SupportedLocale) {
+    function pick(locale: Locale) {
         if (locale !== currentLocale) {
             setLocale(locale).catch(err => {
                 console.warn(
@@ -81,8 +58,14 @@ export default function LanguagePicker({
             transparent
             onRequestClose={onClose}
         >
-            {/* Backdrop — taps outside the sheet close the picker. */}
-            <Pressable style={s.backdrop} onPress={onClose}>
+            {/* Backdrop — taps outside the sheet close the picker.
+                accessible={false} on both wrappers: otherwise screen
+                readers see one big button instead of the options. */}
+            <Pressable
+                style={s.backdrop}
+                onPress={onClose}
+                accessible={false}
+            >
                 {/* Stop the press from bubbling so taps inside the
                     sheet don't dismiss it. */}
                 <Pressable
@@ -94,6 +77,7 @@ export default function LanguagePicker({
                         }
                     ]}
                     onPress={() => { /* swallow */ }}
+                    accessible={false}
                 >
                     <View style={s.handle}>
                         <View
@@ -119,11 +103,11 @@ export default function LanguagePicker({
                     </Text>
 
                     <View style={s.optionList}>
-                        {OPTIONS.map(opt => {
-                            const active = opt.locale === currentLocale;
+                        {LOCALES.map(locale => {
+                            const active = locale === currentLocale;
                             return (
                                 <TouchableOpacity
-                                    key={opt.locale}
+                                    key={locale}
                                     style={[
                                         s.option,
                                         {
@@ -135,11 +119,11 @@ export default function LanguagePicker({
                                                 : colors.border
                                         }
                                     ]}
-                                    onPress={() => pick(opt.locale)}
+                                    onPress={() => pick(locale)}
                                     activeOpacity={0.85}
                                 >
                                     <Text style={s.flag}>
-                                        {opt.flag}
+                                        {LANGUAGES[locale].flag}
                                     </Text>
                                     <Text
                                         style={[
@@ -147,7 +131,7 @@ export default function LanguagePicker({
                                             { color: colors.text }
                                         ]}
                                     >
-                                        {t(opt.labelKey)}
+                                        {LANGUAGES[locale].name}
                                     </Text>
                                     {active && (
                                         <Check

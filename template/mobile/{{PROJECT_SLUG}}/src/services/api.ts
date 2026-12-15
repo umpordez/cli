@@ -10,7 +10,7 @@ export interface ApiUser {
     [extra: string]: unknown;
 }
 
-interface AuthResponse {
+export interface AuthResponse {
     ok: boolean;
     user?: ApiUser;
     token?: string;

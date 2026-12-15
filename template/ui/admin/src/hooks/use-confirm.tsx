@@ -6,6 +6,7 @@ import {
     useRef,
     type ReactNode
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
     Dialog,
     DialogContent,
@@ -29,6 +30,7 @@ type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
 const ConfirmContext = createContext<ConfirmFn | null>(null);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+    const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [options, setOptions] = useState<ConfirmOptions>({});
     const resolveRef = useRef<((value: boolean) => void) | null>(null);
@@ -51,11 +53,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     return (
         <ConfirmContext.Provider value={confirm}>
             {children}
-            <Dialog open={open} onOpenChange={(v) => { if (!v) {handleClose(false);} }}>
+            <Dialog open={open} onOpenChange={v => v || handleClose(false)}>
                 <DialogContent className="max-w-sm">
                     <DialogHeader>
                         <DialogTitle>
-                            {options.title || 'Confirmação'}
+                            {options.title || t('common.confirmTitle')}
                         </DialogTitle>
                         {options.description && (
                             <DialogDescription>
@@ -68,13 +70,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                             variant="outline"
                             onClick={() => handleClose(false)}
                         >
-                            {options.cancelLabel || 'Cancelar'}
+                            {options.cancelLabel || t('common.cancel')}
                         </Button>
                         <Button
                             variant={options.variant || 'default'}
                             onClick={() => handleClose(true)}
                         >
-                            {options.confirmLabel || 'Confirmar'}
+                            {options.confirmLabel || t('common.confirm')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

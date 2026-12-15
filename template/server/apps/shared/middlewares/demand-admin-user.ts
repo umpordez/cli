@@ -1,25 +1,16 @@
 import type { Request, Response, NextFunction } from 'express';
+import { ForbiddenError, UnauthorizedError } from '#core/errors.js';
 
 export default function demandAdminUser(
     req: Request,
-    res: Response,
+    _res: Response,
     next: NextFunction
 ): void {
     if (!req.user) {
-        res.status(401).json({
-            ok: false,
-            message: 'Authentication required'
-        });
-        return;
+        throw new UnauthorizedError();
     }
-
     if (req.user.role !== 'admin') {
-        res.status(403).json({
-            ok: false,
-            message: 'Admin access required'
-        });
-        return;
+        throw new ForbiddenError('adminRequired');
     }
-
     next();
 }

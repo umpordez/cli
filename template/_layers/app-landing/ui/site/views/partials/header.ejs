@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<%= htmlLang %>">
+<html lang="<%= locale %>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,10 +11,10 @@
     <%# SEO: hreflang alternates — tells Google about every translated %>
     <%# version of this page. x-default points at the primary locale %>
     <%# so users in unmapped regions see the right language. %>
-    <% hreflangAlternates.forEach(function(alt) { %>
-        <link rel="alternate" hreflang="<%= alt.hreflang %>" href="<%= alt.url %>">
+    <% alternates.forEach(function(alt) { %>
+        <link rel="alternate" hreflang="<%= alt.locale %>" href="<%= alt.url %>">
     <% }); %>
-    <link rel="alternate" hreflang="x-default" href="<%= urlForLocale('pt-BR') %>">
+    <link rel="alternate" hreflang="x-default" href="<%= urlForLocale(defaultLocale) %>">
 
     <%# Canonical URL — avoids duplicate-content issues if the same %>
     <%# content is reachable via multiple URLs. %>
@@ -56,11 +56,13 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <a href="<%= urlForLocale(locale === 'pt-BR' ? 'en' : 'pt-BR') %>"
-                       class="hidden sm:inline-flex items-center px-3 py-2 text-xs font-bold tracking-wide text-zinc-400 hover:text-zinc-100 transition-colors"
-                       hreflang="<%= locale === 'pt-BR' ? 'en' : 'pt-BR' %>">
-                        <%= t('nav.languageToggle') %>
-                    </a>
+                    <% alternates.filter(alt => alt.locale !== locale).forEach(function(alt) { %>
+                        <a href="<%= alt.url %>"
+                           class="hidden sm:inline-flex items-center px-3 py-2 text-xs font-bold tracking-wide text-zinc-400 hover:text-zinc-100 transition-colors"
+                           hreflang="<%= alt.locale %>">
+                            <%= alt.locale.slice(0, 2).toUpperCase() %>
+                        </a>
+                    <% }); %>
                     <a href="<%= urlForLocale(locale) %>#download"
                        class="inline-flex items-center gap-2 bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl hover:bg-white transition-colors text-sm font-semibold">
                         <%= t('nav.download') %>
@@ -85,11 +87,13 @@
                     <a href="<%= urlForLocale(locale) %>#pricing" class="px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
                         <%= t('nav.pricing') %>
                     </a>
-                    <a href="<%= urlForLocale(locale === 'pt-BR' ? 'en' : 'pt-BR') %>"
-                       class="px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors"
-                       hreflang="<%= locale === 'pt-BR' ? 'en' : 'pt-BR' %>">
-                        <%= t('nav.languageToggle') %>
-                    </a>
+                    <% alternates.filter(alt => alt.locale !== locale).forEach(function(alt) { %>
+                        <a href="<%= alt.url %>"
+                           class="px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors"
+                           hreflang="<%= alt.locale %>">
+                            <%= alt.locale.slice(0, 2).toUpperCase() %>
+                        </a>
+                    <% }); %>
                 </div>
             </div>
         </nav>

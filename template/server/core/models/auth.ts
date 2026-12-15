@@ -94,13 +94,13 @@ class AuthModel extends BaseModel {
             .first();
 
         if (!row) {
-            throw new UnauthorizedError('Refresh token inválido');
+            throw new UnauthorizedError('refreshTokenInvalid');
         }
         if (new Date(row.expires_at) < new Date()) {
             await this.knex('refresh_tokens')
                 .where({ id: row.id })
                 .del();
-            throw new UnauthorizedError('Refresh token expirado');
+            throw new UnauthorizedError('refreshTokenExpired');
         }
 
         const user = await this.knex('users')
@@ -108,7 +108,7 @@ class AuthModel extends BaseModel {
             .where({ id: row.user_id })
             .first();
         if (!user) {
-            throw new UnauthorizedError('Usuário não encontrado');
+            throw new UnauthorizedError('userNotFound');
         }
 
         await this.knex('refresh_tokens')
@@ -203,20 +203,21 @@ class AuthModel extends BaseModel {
 
     async login(email: string, password: string): Promise<LoginResult> {
         if (!email || !password) {
-            throw new ValidationError('Email e senha são obrigatórios');
+            throw new ValidationError('credentialsRequired');
         }
 
         const user = await this.knex('users')
             .where({ email: email.toLowerCase().trim() })
             .first();
 
-        if (!user) {
-            throw new UnauthorizedError('Email ou senha incorretos');
+        // Apple / Google users have no password to compare with.
+        if (!user?.password_hash) {
+            throw new UnauthorizedError('credentialsInvalid');
         }
 
         const isValid = await bcrypt.compare(password, user.password_hash);
         if (!isValid) {
-            throw new UnauthorizedError('Email ou senha incorretos');
+            throw new UnauthorizedError('credentialsInvalid');
         }
 
         const token = this.generateToken(user.id);
@@ -242,15 +243,13 @@ class AuthModel extends BaseModel {
         accountName?: string;
     }): Promise<SignupResult | SignupExistingUserResult> {
         if (!data.email || !data.password) {
-            throw new ValidationError('Email e senha são obrigatórios');
+            throw new ValidationError('credentialsRequired');
         }
         if (!data.name) {
-            throw new ValidationError('Nome é obrigatório');
+            throw new ValidationError('nameRequired');
         }
         if (data.password.length < 6) {
-            throw new ValidationError(
-                'A senha deve ter pelo menos 6 caracteres'
-            );
+            throw new ValidationError('passwordTooShort');
         }
 
         const email = data.email.toLowerCase().trim();
@@ -306,9 +305,9 @@ class AuthModel extends BaseModel {
 
         if (isEmailConfigured()) {
             try {
-                await sendEmail(user.email, 'Bem-vindo!', 'accountWelcome', {
+                await sendEmail(user.email, 'accountWelcome', {
                     user: { name: user.name || user.email }
-                });
+                }, this.context.locale);
             } catch (emailError) {
                 logger.error('Failed to send welcome email', {
                     error: emailError instanceof Error
@@ -331,7 +330,7 @@ class AuthModel extends BaseModel {
 
     async forgotPassword(email: string): Promise<void> {
         if (!email) {
-            throw new ValidationError('Email é obrigatório');
+            throw new ValidationError('emailRequired');
         }
 
         const user = await this.knex('users')
@@ -371,10 +370,10 @@ class AuthModel extends BaseModel {
 
         logger.info(`{auth} sending forgot-password email to ${user.email}`);
 
-        await sendEmail(user.email, 'Recupere sua senha', 'forgetPassword', {
+        await sendEmail(user.email, 'forgetPassword', {
             user: { name: user.name || user.email },
             recoverPasswordUrl
-        });
+        }, this.context.locale);
     }
 
     async validateResetToken(token: string): Promise<boolean> {
@@ -388,9 +387,7 @@ class AuthModel extends BaseModel {
 
     async resetPassword(token: string, password: string): Promise<void> {
         if (!token || !password || password.length < 6) {
-            throw new ValidationError(
-                'Token e senha válida são obrigatórios'
-            );
+            throw new ValidationError('passwordTooShort');
         }
 
         const resetToken = await this.knex('password_reset_tokens')
@@ -399,7 +396,7 @@ class AuthModel extends BaseModel {
             .first();
 
         if (!resetToken) {
-            throw new NotFoundError('Token inválido ou expirado');
+            throw new NotFoundError('resetTokenInvalid');
         }
 
         const passwordHash = await bcrypt.hash(password, 10);
@@ -421,14 +418,10 @@ class AuthModel extends BaseModel {
         newPassword: string
     ): Promise<void> {
         if (!currentPassword || !newPassword) {
-            throw new ValidationError(
-                'Senha atual e nova senha são obrigatórias'
-            );
+            throw new ValidationError('passwordsRequired');
         }
         if (newPassword.length < 6) {
-            throw new ValidationError(
-                'A nova senha deve ter pelo menos 6 caracteres'
-            );
+            throw new ValidationError('passwordTooShort');
         }
 
         const user = await this.knex('users')
@@ -437,7 +430,7 @@ class AuthModel extends BaseModel {
             .first();
 
         if (!user?.password_hash) {
-            throw new NotFoundError('Usuário não encontrado');
+            throw new NotFoundError('userNotFound');
         }
 
         const isValid = await bcrypt.compare(
@@ -445,7 +438,7 @@ class AuthModel extends BaseModel {
             user.password_hash
         );
         if (!isValid) {
-            throw new ValidationError('Senha atual incorreta');
+            throw new ValidationError('passwordIncorrect');
         }
 
         const newHash = await bcrypt.hash(newPassword, 10);

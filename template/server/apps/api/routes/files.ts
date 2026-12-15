@@ -10,12 +10,19 @@ import {
     extractS3Key,
     downloadFromS3
 } from '#core/s3.js';
-import { ValidationError, NotFoundError } from '#core/errors.js';
+import {
+    ForbiddenError,
+    NotFoundError,
+    ValidationError
+} from '#core/errors.js';
+import logger from '#core/logger.js';
 
 const router = express.Router();
 
+const FOLDER = 'uploads';
+
 const upload = createS3Upload({
-    folder: 'uploads',
+    folder: FOLDER,
     allowedMimeTypes: [
         'application/pdf',
         'image/jpeg',
@@ -30,11 +37,20 @@ const upload = createS3Upload({
     maxFileSize: 10 * 1024 * 1024, // 10MB
 });
 
+// The bucket also holds backups and avatars: these routes only serve
+// what /upload stored. Anyone signed in who knows a key can read that
+// file, so check ownership in your own route for sensitive documents.
+function demandUploadKey(key: string): void {
+    if (!key.startsWith(`${FOLDER}/`)) {
+        throw new ForbiddenError();
+    }
+}
+
 async function handleUpload(req: Request, res: Response): Promise<void> {
     const file = req.file as Express.MulterS3.File | undefined;
 
     if (!file) {
-        throw new ValidationError('Nenhum arquivo enviado');
+        throw new ValidationError('fileMissing');
     }
 
     res.json({
@@ -53,15 +69,16 @@ async function handleGetSignedUrl(req: Request, res: Response): Promise<void> {
     const { url } = req.query;
 
     if (!url || typeof url !== 'string') {
-        throw new ValidationError('URL é obrigatória');
+        throw new ValidationError('fileUrlInvalid');
     }
 
     const key = extractS3Key(url);
 
     if (!key) {
-        throw new ValidationError('URL S3 inválida');
+        throw new ValidationError('fileUrlInvalid');
     }
 
+    demandUploadKey(key);
     const signedUrl = await generateSignedUrl(key, 3600);
     res.json({ ok: true, signedUrl });
 }
@@ -73,8 +90,10 @@ async function handleDownload(req: Request, res: Response): Promise<void> {
     const key = Array.isArray(rawKey) ? rawKey.join('/') : rawKey;
 
     if (!key) {
-        throw new ValidationError('Chave do arquivo é obrigatória');
+        throw new ValidationError('fileKeyRequired');
     }
+
+    demandUploadKey(key);
 
     try {
         const buffer = await downloadFromS3(key);
@@ -83,8 +102,9 @@ async function handleDownload(req: Request, res: Response): Promise<void> {
             `attachment; filename="${key.split('/').pop()}"`
         );
         res.send(buffer);
-    } catch {
-        throw new NotFoundError('Arquivo não encontrado');
+    } catch (err) {
+        logger.error('{files} download failed', err);
+        throw new NotFoundError('fileNotFound');
     }
 }
 

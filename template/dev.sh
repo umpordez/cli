@@ -21,6 +21,13 @@ for arg in "$@"; do
     esac
 done
 
+# Mobile-only project: run Metro in the foreground so its keyboard
+# shortcuts (i, a, r, j) work.
+if [ ! -d server ] && [ ! -d ui ] && [ "$START_MOBILE" = "1" ]; then
+    cd "mobile/{{PROJECT_SLUG}}"
+    exec npm run start
+fi
+
 echo "Starting services"
 echo "================="
 echo ""

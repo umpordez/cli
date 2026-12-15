@@ -3,8 +3,17 @@ import UserModel from './models/user.js';
 import AccountModel from './models/account.js';
 import BaseModel from './models/base.js';
 import Db from './db.js';
+import {
+    DEFAULT_LOCALE,
+    translator,
+    type Locale,
+    type Translate
+} from '#root/i18n/index.js';
 
 class Context {
+    locale: Locale;
+    t: Translate;
+
     auth: AuthModel;
     user: UserModel;
     account: AccountModel;
@@ -14,7 +23,9 @@ class Context {
     // employee: EmployeeModel;
     // document: DocumentModel;
 
-    constructor() {
+    constructor(locale: Locale = DEFAULT_LOCALE) {
+        this.locale = locale;
+        this.t = translator(locale);
         this.auth = new AuthModel(this);
         this.user = new UserModel(this);
         this.account = new AccountModel(this);

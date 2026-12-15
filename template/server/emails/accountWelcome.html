@@ -1,4 +1,4 @@
-<h1>Bem-vindo!</h1>
-<p>Ola, <%= user.name %>!</p>
-<p>Sua conta foi criada com sucesso. Estamos felizes em te-lo conosco.</p>
-<p><a href="<%= process.env.BASE_UI_URL %>" class="btn">Acessar Plataforma</a></p>
+<h1><%- t('emails.accountWelcome.subject') %></h1>
+<p><%- t('emails.hello', { name: user.name }) %></p>
+<p><%- t('emails.accountWelcome.body') %></p>
+<p><a href="<%- process.env.BASE_UI_URL %>" class="btn"><%- t('emails.accountWelcome.button') %></a></p>

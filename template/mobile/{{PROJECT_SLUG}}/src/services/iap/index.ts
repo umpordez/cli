@@ -14,6 +14,7 @@
 
 import { Platform } from 'react-native';
 import config from '../../config';
+import i18n from '../../i18n';
 import { fetchApi } from '../fetch-api';
 import type { ApiUser } from '../api';
 
@@ -150,14 +151,12 @@ export async function purchaseSubscription(
     offerToken: string | null = null
 ): Promise<NativePurchase> {
     if (!isAvailable) {
-        throw new Error('IAP não disponível neste build.');
+        throw new Error(i18n.t('errors.iapUnavailable'));
     }
 
     const ok = await connectIAP();
     if (!ok) {
-        throw new Error(
-            'Não foi possível conectar à loja. Verifique sua conta.'
-        );
+        throw new Error(i18n.t('errors.iapConnection'));
     }
 
     const request = Platform.OS === 'ios'
@@ -234,20 +233,14 @@ export async function purchaseSubscription(
                             resolve(match);
                             return;
                         }
-                        reject(new Error(
-                            'Você já tem uma assinatura ativa. '
-                            + 'Toque em "Restaurar compra".'
-                        ));
+                        reject(new Error(i18n.t('errors.iapOwned')));
                     })
-                    .catch(() => reject(new Error(
-                        'Você já tem uma assinatura ativa. '
-                        + 'Toque em "Restaurar compra".'
-                    )));
+                    .catch(() => reject(
+                        new Error(i18n.t('errors.iapOwned'))
+                    ));
                 return;
             }
-            reject(new Error(
-                err?.message ?? `Erro na compra (${code ?? 'desconhecido'}).`
-            ));
+            reject(new Error(err?.message ?? i18n.t('errors.iapFailed')));
         });
 
         _iap!.requestPurchase({ request, type: 'subs' }).catch(err => {

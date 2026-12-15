@@ -1,424 +1,292 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { formatDate } from '@/lib/utils';
-import { useConfirm } from '@/hooks/use-confirm';
-import {
-    useMembers,
-    useAddMember,
-    useUpdateMemberRole,
-    useRemoveMember,
-    type Member
-} from '@/hooks/queries/use-members';
+import { RoleBadge } from '@/components/badges';
+import { DataTable } from '@/components/data-table';
+import { Field, RoleField } from '@/components/field';
+import { PageHeader } from '@/components/page';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
-    DialogHeader,
+    DialogDescription,
     DialogFooter,
-    DialogTitle,
-    DialogDescription
+    DialogHeader,
+    DialogTitle
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import {
-    Plus,
-    Pencil,
-    Trash2,
-    Search,
-    ChevronLeft,
-    ChevronRight,
-    UserPlus
-} from 'lucide-react';
+    useAddMember,
+    useMembers,
+    useRemoveMember,
+    useUpdateMemberRole,
+    type Member
+} from '@/hooks/queries/use-members';
+import { useConfirm } from '@/hooks/use-confirm';
+import { usePagedSearch } from '@/hooks/use-paged-search';
+import { useAccountContext } from '@/layouts/account';
+import type { Role } from '@/lib/types';
+import { formatDate } from '@/lib/utils';
 
-const ROLE_LABELS: Record<string, string> = {
-    owner: 'Proprietário',
-    manager: 'Gerente',
-    user: 'Usuário'
-};
-
-const ROLE_COLORS: Record<string, string> = {
-    owner: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-    manager: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-    user: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300'
-};
-
-interface AddForm {
-    email: string;
-    role: string;
-    name: string;
-    password: string;
+/** Roles the signed-in user can give: only owners make owners. */
+function useAssignableRoles(): Role[] {
+    const { role } = useAccountContext();
+    return role === 'manager'
+        ? ['user', 'manager']
+        : ['user', 'manager', 'owner'];
 }
 
-const EMPTY_FORM: AddForm = { email: '', role: 'user', name: '', password: '' };
-const PAGE_SIZE = 20;
-
 export default function AccountMembersPage() {
-    const { accountId } = useParams<{ accountId: string }>();
+    const { t } = useTranslation();
+    const { account, role } = useAccountContext();
+    const canManage = role !== 'user';
     const confirm = useConfirm();
+    const paging = usePagedSearch();
+    const { data } = useMembers(account.id, paging.filters);
+    const remove = useRemoveMember(account.id);
+    const [adding, setAdding] = useState(false);
+    const [editing, setEditing] = useState<Member | null>(null);
 
-    const [search, setSearch] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [page, setPage] = useState(1);
-    const [showAddDialog, setShowAddDialog] = useState(false);
-    const [showRoleDialog, setShowRoleDialog] = useState(false);
-    const [editingMember, setEditingMember] = useState<Member | null>(null);
-    const [editRole, setEditRole] = useState('user');
-    const [form, setForm] = useState<AddForm>(EMPTY_FORM);
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setDebouncedSearch(search);
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(timer);
-    }, [search]);
-
-    const { data, isLoading } = useMembers(accountId!, {
-        page,
-        limit: PAGE_SIZE,
-        search: debouncedSearch || undefined
-    });
-
-    const addMutation = useAddMember(accountId!);
-    const updateRoleMutation = useUpdateMemberRole(accountId!);
-    const removeMutation = useRemoveMember(accountId!);
-
-    const members = data?.rows || [];
-    const total = data?.total || 0;
-    const totalPages = data?.totalPages || 0;
-
-    function openAdd() {
-        setForm(EMPTY_FORM);
-        setShowAddDialog(true);
+    function canEdit(member: Member) {
+        return canManage
+            && (member.role !== 'owner' || role !== 'manager');
     }
 
-    function openEditRole(member: Member) {
-        setEditingMember(member);
-        setEditRole(member.role);
-        setShowRoleDialog(true);
-    }
+    const count = t('users.count', { count: data?.total ?? 0 });
 
-    async function handleAdd(e: React.FormEvent) {
-        e.preventDefault();
-
-        try {
-            await addMutation.mutateAsync({
-                email: form.email,
-                role: form.role,
-                name: form.name || undefined,
-                password: form.password || undefined
-            });
-            toast.success('Usuário adicionado');
-            setShowAddDialog(false);
-            setForm(EMPTY_FORM);
-        } catch (error) {
-            toast.error((error as Error).message || 'Erro ao adicionar usuário');
-        }
-    }
-
-    async function handleUpdateRole(e: React.FormEvent) {
-        e.preventDefault();
-        if (!editingMember) {
-            return;
-        }
-
-        try {
-            await updateRoleMutation.mutateAsync({
-                userId: editingMember.id,
-                role: editRole
-            });
-            toast.success('Função atualizada');
-            setShowRoleDialog(false);
-            setEditingMember(null);
-        } catch (error) {
-            toast.error((error as Error).message || 'Erro ao atualizar função');
-        }
-    }
-
-    async function handleRemove(member: Member) {
+    async function handleRemove({ id, name }: Member) {
         const ok = await confirm({
-            title: 'Remover Usuário',
-            description: `Tem certeza que deseja remover "${member.name}" desta conta?`,
-            confirmLabel: 'Remover',
+            title: t('members.removeTitle'),
+            description: t('members.removeBody', { name }),
+            confirmLabel: t('common.remove'),
             variant: 'destructive'
         });
-        if (!ok) {
-            return;
+        if (ok) {
+            remove.mutate(id, {
+                onSuccess: () => toast.success(t('members.removed'))
+            });
         }
-
-        try {
-            await removeMutation.mutateAsync(member.id);
-            toast.success('Usuário removido');
-        } catch (error) {
-            toast.error((error as Error).message || 'Erro ao remover usuário');
-        }
-    }
-
-    if (isLoading && members.length === 0) {
-        return (
-            <div className="space-y-4">
-                <div className="h-8 w-48 bg-muted rounded animate-pulse" />
-                {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-14 bg-muted rounded animate-pulse" />
-                ))}
-            </div>
-        );
     }
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold">Usuários</h1>
-                    <p className="text-muted-foreground text-sm mt-1">
-                        {total} {total === 1 ? 'usuário' : 'usuários'}
-                    </p>
-                </div>
-                <Button onClick={openAdd} size="sm">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Adicionar Usuário
-                </Button>
-            </div>
+            <PageHeader title={t('users.title')} subtitle={count}>
+                {canManage && (
+                    <Button size="sm" onClick={() => setAdding(true)}>
+                        <Plus />
+                        {t('members.add')}
+                    </Button>
+                )}
+            </PageHeader>
 
-            <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <input
-                    type="text"
-                    placeholder="Buscar por nome ou email..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="flex h-10 w-full max-w-sm rounded-md border border-input bg-background pl-9 pr-3 py-2 text-sm placeholder:text-muted-foreground"
-                />
-            </div>
-
-            <div className="border rounded-lg overflow-hidden">
-                <table className="w-full">
-                    <thead>
-                        <tr className="border-b bg-muted/50">
-                            <th className="text-left p-3 text-sm font-medium">Nome</th>
-                            <th className="text-left p-3 text-sm font-medium hidden sm:table-cell">Email</th>
-                            <th className="text-left p-3 text-sm font-medium">Função</th>
-                            <th className="text-left p-3 text-sm font-medium hidden md:table-cell">Desde</th>
-                            <th className="text-right p-3 text-sm font-medium w-24">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {members.map((member) => (
-                            <tr
-                                key={member.id}
-                                className="border-b last:border-0 hover:bg-muted/30 transition-colors"
-                            >
-                                <td className="p-3 text-sm">
-                                    <div>
-                                        <p className="font-medium">{member.name}</p>
-                                        <p className="text-muted-foreground sm:hidden text-xs">
-                                            {member.email}
-                                        </p>
-                                    </div>
-                                </td>
-                                <td className="p-3 text-sm hidden sm:table-cell text-muted-foreground">
+            <DataTable
+                paging={paging}
+                data={data}
+                count={count}
+                searchPlaceholder={t('users.search')}
+                empty={t('members.empty')}
+                columns={[
+                    {
+                        header: t('common.name'),
+                        cell: member => (
+                            <>
+                                <p className="font-medium">{member.name}</p>
+                                <p className="text-muted-foreground text-xs sm:hidden">
                                     {member.email}
-                                </td>
-                                <td className="p-3 text-sm">
-                                    <span
-                                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                                            ROLE_COLORS[member.role] || ROLE_COLORS.user
-                                        }`}
+                                </p>
+                            </>
+                        )
+                    },
+                    {
+                        header: t('common.email'),
+                        className: 'hidden sm:table-cell',
+                        cell: member => member.email
+                    },
+                    {
+                        header: t('members.role'),
+                        cell: member => <RoleBadge role={member.role} />
+                    },
+                    {
+                        header: t('members.since'),
+                        className: 'hidden md:table-cell',
+                        cell: member => formatDate(member.utc_created_on)
+                    },
+                    {
+                        header: t('common.actions'),
+                        className: 'text-right w-24',
+                        cell: member => canEdit(member) && (
+                            <div className="flex justify-end gap-1">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title={t('members.changeRole')}
+                                    onClick={() => setEditing(member)}
+                                >
+                                    <Pencil />
+                                </Button>
+                                {member.role !== 'owner' && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-destructive"
+                                        title={t('common.remove')}
+                                        disabled={remove.isPending}
+                                        onClick={() => handleRemove(member)}
                                     >
-                                        {ROLE_LABELS[member.role] || member.role}
-                                    </span>
-                                </td>
-                                <td className="p-3 text-sm text-muted-foreground hidden md:table-cell">
-                                    {formatDate(member.utc_created_on)}
-                                </td>
-                                <td className="p-3 text-sm text-right">
-                                    <div className="flex items-center justify-end gap-1">
-                                        <button
-                                            onClick={() => openEditRole(member)}
-                                            className="p-1.5 rounded-md hover:bg-accent transition-colors"
-                                            title="Alterar função"
-                                        >
-                                            <Pencil className="h-4 w-4" />
-                                        </button>
-                                        {member.role !== 'owner' && (
-                                            <button
-                                                onClick={() =>
-                                                    handleRemove(member)}
-                                                disabled={removeMutation.isPending}
-                                                className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive transition-colors disabled:opacity-50"
-                                                title="Remover"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        )}
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                        {members.length === 0 && (
-                            <tr>
-                                <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                                    {debouncedSearch ? (
-                                        'Nenhum usuário encontrado para essa busca.'
-                                    ) : (
-                                        <>
-                                            <UserPlus className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                                            Nenhum usuário ainda. Adicione o primeiro usuário.
-                                        </>
-                                    )}
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
-            </div>
-
-            {totalPages > 1 && (
-                <div className="flex items-center justify-between">
-                    <p className="text-sm text-muted-foreground">
-                        {total} {total === 1 ? 'usuário' : 'usuários'}
-                    </p>
-                    <div className="flex items-center gap-2">
-                        <button
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
-                            disabled={page <= 1}
-                            className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent disabled:opacity-50 disabled:pointer-events-none transition-colors"
-                        >
-                            <ChevronLeft className="h-4 w-4" />
-                        </button>
-                        <span className="text-sm tabular-nums">
-                            {page} / {totalPages}
-                        </span>
-                        <button
-                            onClick={() =>
-                                setPage((p) => Math.min(totalPages, p + 1))}
-                            disabled={page >= totalPages}
-                            className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent disabled:opacity-50 disabled:pointer-events-none transition-colors"
-                        >
-                            <ChevronRight className="h-4 w-4" />
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Add user dialog */}
-            <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Adicionar Usuário</DialogTitle>
-                        <DialogDescription>
-                            Se o email já estiver cadastrado, o usuário será associado.
-                            Caso contrário, um novo usuário será criado.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleAdd} className="space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Email</label>
-                            <input
-                                type="email"
-                                value={form.email}
-                                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                required
-                                autoFocus
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Função na Conta</label>
-                            <select
-                                value={form.role}
-                                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                            >
-                                <option value="user">Usuário</option>
-                                <option value="manager">Gerente</option>
-                                <option value="owner">Proprietário</option>
-                            </select>
-                        </div>
-
-                        <div className="rounded-lg border border-dashed p-3 space-y-3">
-                            <p className="text-xs text-muted-foreground">
-                                Os campos abaixo serão utilizados caso o usuário ainda não exista:
-                            </p>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Nome</label>
-                                <input
-                                    type="text"
-                                    value={form.name}
-                                    onChange={(e) =>
-                                        setForm((f) =>
-                                            ({ ...f, name: e.target.value }))}
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                    placeholder="Obrigatório se novo usuário"
-                                />
+                                        <Trash2 />
+                                    </Button>
+                                )}
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Senha</label>
-                                <input
-                                    type="password"
-                                    value={form.password}
-                                    onChange={(e) =>
-                                        setForm((f) =>
-                                            ({ ...f, password: e.target.value }))}
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                    placeholder="Mínimo 6 caracteres"
-                                    minLength={6}
-                                />
-                            </div>
-                        </div>
+                        )
+                    }
+                ]}
+            />
 
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setShowAddDialog(false)}
-                            >
-                                Cancelar
-                            </Button>
-                            <Button type="submit" disabled={addMutation.isPending}>
-                                {addMutation.isPending ? 'Adicionando...' : 'Adicionar'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
+            <Dialog open={adding} onOpenChange={setAdding}>
+                <AddMemberForm
+                    accountId={account.id}
+                    onClose={() => setAdding(false)}
+                />
             </Dialog>
-
-            {/* Edit role dialog */}
-            <Dialog open={showRoleDialog} onOpenChange={setShowRoleDialog}>
-                <DialogContent className="max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Alterar Função</DialogTitle>
-                        <DialogDescription>
-                            Alterar função de {editingMember?.name}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleUpdateRole} className="space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Função</label>
-                            <select
-                                value={editRole}
-                                onChange={(e) => setEditRole(e.target.value)}
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                            >
-                                <option value="user">Usuário</option>
-                                <option value="manager">Gerente</option>
-                                <option value="owner">Proprietário</option>
-                            </select>
-                        </div>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setShowRoleDialog(false)}
-                            >
-                                Cancelar
-                            </Button>
-                            <Button type="submit" disabled={updateRoleMutation.isPending}>
-                                {updateRoleMutation.isPending ? 'Salvando...' : 'Salvar'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
+            <Dialog open={!!editing} onOpenChange={() => setEditing(null)}>
+                {editing && (
+                    <EditRoleForm
+                        accountId={account.id}
+                        member={editing}
+                        onClose={() => setEditing(null)}
+                    />
+                )}
             </Dialog>
         </div>
+    );
+}
+
+// The forms mount with their dialog, so they always start clean.
+
+function AddMemberForm({ accountId, onClose }: {
+    accountId: string;
+    onClose: () => void;
+}) {
+    const { t } = useTranslation();
+    const roles = useAssignableRoles();
+    const add = useAddMember(accountId);
+    const [email, setEmail] = useState('');
+    const [role, setRole] = useState<Role>('user');
+    const [name, setName] = useState('');
+    const [password, setPassword] = useState('');
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        add.mutate({
+            email,
+            role,
+            name: name || undefined,
+            password: password || undefined
+        }, {
+            onSuccess: () => {
+                toast.success(t('members.added'));
+                onClose();
+            }
+        });
+    }
+
+    return (
+        <DialogContent className="max-w-md">
+            <DialogHeader>
+                <DialogTitle>{t('members.add')}</DialogTitle>
+                <DialogDescription>{t('members.addHint')}</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <Field
+                    label={t('common.email')}
+                    type="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    required
+                    autoFocus
+                />
+                <RoleField
+                    label={t('members.role')}
+                    roles={roles}
+                    value={role}
+                    onChange={setRole}
+                />
+                <div className="rounded-lg border border-dashed p-3 space-y-3">
+                    <p className="text-xs text-muted-foreground">
+                        {t('members.newUserHint')}
+                    </p>
+                    <Field
+                        label={t('common.name')}
+                        value={name}
+                        onChange={e => setName(e.target.value)}
+                    />
+                    <Field
+                        label={t('common.password')}
+                        type="password"
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        placeholder={t('common.passwordHint')}
+                        minLength={6}
+                    />
+                </div>
+                <DialogFooter>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
+                    <Button type="submit" disabled={add.isPending}>
+                        {t(add.isPending ? 'members.adding' : 'members.add')}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    );
+}
+
+function EditRoleForm({ accountId, member, onClose }: {
+    accountId: string;
+    member: Member;
+    onClose: () => void;
+}) {
+    const { t } = useTranslation();
+    const roles = useAssignableRoles();
+    const update = useUpdateMemberRole(accountId);
+    const [role, setRole] = useState(member.role);
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        update.mutate({ userId: member.id, role }, {
+            onSuccess: () => {
+                toast.success(t('members.roleUpdated'));
+                onClose();
+            }
+        });
+    }
+
+    return (
+        <DialogContent className="max-w-sm">
+            <DialogHeader>
+                <DialogTitle>{t('members.changeRole')}</DialogTitle>
+                <DialogDescription>
+                    {t('members.changeRoleOf', { name: member.name })}
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <RoleField
+                    label={t('members.role')}
+                    roles={roles}
+                    value={role}
+                    onChange={setRole}
+                />
+                <DialogFooter>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
+                    <Button type="submit" disabled={update.isPending}>
+                        {t(update.isPending ? 'common.saving' : 'common.save')}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
     );
 }

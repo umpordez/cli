@@ -1,19 +1,13 @@
-import dotenv from 'dotenv';
-dotenv.config({ quiet: true });
+import '#core/env.js';
 
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import Context from '#core/context.js';
 import logger from '#core/logger.js';
 import makeRoutes from './routes/index.js';
+import contextMiddleware from '#shared/middlewares/context.js';
 import requestLoggerMiddleware from '#shared/middlewares/request-logger.js';
 import errorHandler from '#shared/middlewares/error-handler.js';
-
-// All server-side dates use UTC. Don't let the host's TZ leak into
-// timestamps written to the DB or formatted in logs — frontends do
-// their own conversion.
-process.env.TZ = 'UTC';
 
 // Crash on uncaught errors instead of silently corrupting state.
 // systemd / pm2 / docker will restart the process; better to die
@@ -38,21 +32,11 @@ app.use(cors({
     credentials: true
 }));
 
+app.use(contextMiddleware);
 app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLoggerMiddleware);
-
-// Context injection — fresh Context per request. Models reach across
-// other models via `req.context.<other>` rather than singletons.
-app.use((
-    req: express.Request,
-    _res: express.Response,
-    next: express.NextFunction
-) => {
-    req.context = new Context();
-    next();
-});
 
 makeRoutes(app);
 

@@ -12,6 +12,7 @@ import multer from 'multer';
 import multerS3 from 'multer-s3';
 import path from 'path';
 import crypto from 'crypto';
+import { ValidationError } from './errors.js';
 
 let _s3Client: S3Client | null = null;
 
@@ -101,9 +102,7 @@ export function createS3Upload(options: CreateS3UploadOptions = {}) {
             if (allowedMimeTypes.includes(file.mimetype)) {
                 cb(null, true);
             } else {
-                cb(new Error(
-                    `Tipo de arquivo não permitido: ${file.mimetype}`
-                ));
+                cb(new ValidationError('fileTypeNotAllowed'));
             }
         }
     });

@@ -1,6 +1,4 @@
-import { TranslationShape } from './pt-BR.js';
-
-const en: TranslationShape = {
+export default {
     meta: {
         siteTitle: '{{PROJECT_NAME}} — for iOS and Android',
         siteDescription: '{{PROJECT_DESCRIPTION}}'
@@ -9,8 +7,7 @@ const en: TranslationShape = {
         features: 'Features',
         howItWorks: 'How it works',
         pricing: 'Pricing',
-        download: 'Download',
-        languageToggle: 'PT'
+        download: 'Download'
     },
     hero: {
         eyebrow: 'Now on iOS and Android',
@@ -127,5 +124,3 @@ const en: TranslationShape = {
         cta: 'Back to home'
     }
 };
-
-export default en;

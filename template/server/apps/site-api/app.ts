@@ -1,16 +1,13 @@
-import dotenv from 'dotenv';
-dotenv.config({ quiet: true });
+import '#core/env.js';
 
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import Context from '#core/context.js';
 import logger from '#core/logger.js';
 import makeRoutes from './routes/index.js';
+import contextMiddleware from '#shared/middlewares/context.js';
 import requestLoggerMiddleware from '#shared/middlewares/request-logger.js';
 import errorHandler from '#shared/middlewares/error-handler.js';
-
-process.env.TZ = 'UTC';
 
 function fatalHandler(err: Error) {
     logger.error(err, { FATAL: true });
@@ -31,19 +28,11 @@ app.use(cors({
     credentials: true
 }));
 
+app.use(contextMiddleware);
 app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLoggerMiddleware);
-
-app.use((
-    req: express.Request,
-    _res: express.Response,
-    next: express.NextFunction
-) => {
-    req.context = new Context();
-    next();
-});
 
 makeRoutes(app);
 

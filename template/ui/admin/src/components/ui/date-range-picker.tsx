@@ -11,10 +11,14 @@ import {
     subWeeks,
     subMonths
 } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import type { Locale } from "date-fns/locale";
+import type { TFunction } from "i18next";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { DateRange } from "react-day-picker";
 
+import { useTranslation } from "react-i18next";
+
+import { useDateLocale } from "@/i18n/date-locale";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -37,45 +41,48 @@ interface DateRangePickerProps {
     shortcuts?: DateRangeShortcut[];
 }
 
-const getDefaultShortcuts = (): DateRangeShortcut[] => {
+const getDefaultShortcuts = (
+    t: TFunction,
+    locale: Locale
+): DateRangeShortcut[] => {
     const today = new Date();
     const yesterday = subDays(today, 1);
     return [
         {
-            label: "Hoje",
+            label: t("datePicker.today"),
             range: { from: startOfDay(today), to: endOfDay(today) }
         },
         {
-            label: "Ontem",
+            label: t("datePicker.yesterday"),
             range: { from: startOfDay(yesterday), to: endOfDay(yesterday) }
         },
         {
-            label: "Esta Semana",
+            label: t("datePicker.thisWeek"),
             range: {
-                from: startOfWeek(today, { locale: ptBR }),
-                to: endOfWeek(today, { locale: ptBR })
+                from: startOfWeek(today, { locale }),
+                to: endOfWeek(today, { locale })
             }
         },
         {
-            label: "Semana Passada",
+            label: t("datePicker.lastWeek"),
             range: {
-                from: startOfWeek(subWeeks(today, 1), { locale: ptBR }),
-                to: endOfWeek(subWeeks(today, 1), { locale: ptBR })
+                from: startOfWeek(subWeeks(today, 1), { locale }),
+                to: endOfWeek(subWeeks(today, 1), { locale })
             }
         },
         {
-            label: "Este Mes",
+            label: t("datePicker.thisMonth"),
             range: { from: startOfMonth(today), to: endOfMonth(today) }
         },
         {
-            label: "Mes Passado",
+            label: t("datePicker.lastMonth"),
             range: {
                 from: startOfMonth(subMonths(today, 1)),
                 to: endOfMonth(subMonths(today, 1))
             }
         },
         {
-            label: "Ultimos 3 Meses",
+            label: t("datePicker.last3Months"),
             range: {
                 from: startOfMonth(subMonths(today, 2)),
                 to: endOfDay(today)
@@ -88,9 +95,11 @@ export function DateRangePicker({
     value,
     onChange,
     className,
-    placeholder = "Selecione um periodo",
+    placeholder,
     shortcuts: shortcutsProp
 }: DateRangePickerProps) {
+    const { t } = useTranslation();
+    const locale = useDateLocale();
     const [open, setOpen] = useState(false);
     const [tempRange, setTempRange] = useState<DateRange | undefined>(value);
 
@@ -120,7 +129,7 @@ export function DateRangePicker({
         setOpen(false);
     };
 
-    const shortcuts = shortcutsProp || getDefaultShortcuts();
+    const shortcuts = shortcutsProp || getDefaultShortcuts(t, locale);
 
     return (
         <div className={cn("grid gap-2", className)}>
@@ -138,18 +147,16 @@ export function DateRangePicker({
                         {value?.from ? (
                             value.to ? (
                                 <span className="truncate">
-                                    {format(value.from, "dd/MM", { locale: ptBR })} -{" "}
-                                    {format(value.to, "dd/MM/yy", { locale: ptBR })}
+                                    {format(value.from, "P", { locale })} -{" "}
+                                    {format(value.to, "P", { locale })}
                                 </span>
                             ) : (
                                 <span className="truncate">
-                                    {format(value.from, "dd 'de' MMMM, yyyy", {
-                                        locale: ptBR
-                                    })}
+                                    {format(value.from, "PPP", { locale })}
                                 </span>
                             )
                         ) : (
-                            <span>{placeholder}</span>
+                            <span>{placeholder || t("datePicker.pickRange")}</span>
                         )}
                     </Button>
                 </PopoverTrigger>
@@ -189,14 +196,14 @@ export function DateRangePicker({
                                     size="sm"
                                     onClick={handleClear}
                                 >
-                                    Limpar
+                                    {t("datePicker.clear")}
                                 </Button>
                                 <Button
                                     size="sm"
                                     onClick={handleApply}
                                     disabled={!tempRange?.from || !tempRange?.to}
                                 >
-                                    Aplicar
+                                    {t("datePicker.apply")}
                                 </Button>
                             </div>
                         </div>

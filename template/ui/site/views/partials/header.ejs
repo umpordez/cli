@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<%= htmlLang %>">
+<html lang="<%= locale %>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,10 +10,10 @@
     <%# SEO: hreflang alternates — tells Google about every translated %>
     <%# version of this page. x-default points at the primary locale %>
     <%# so users in unmapped regions see the right language. %>
-    <% hreflangAlternates.forEach(function(alt) { %>
-        <link rel="alternate" hreflang="<%= alt.hreflang %>" href="<%= alt.url %>">
+    <% alternates.forEach(function(alt) { %>
+        <link rel="alternate" hreflang="<%= alt.locale %>" href="<%= alt.url %>">
     <% }); %>
-    <link rel="alternate" hreflang="x-default" href="<%= urlForLocale('pt-BR') %>">
+    <link rel="alternate" hreflang="x-default" href="<%= urlForLocale(defaultLocale) %>">
 
     <%# Canonical URL — avoids duplicate-content issues if the same %>
     <%# content is reachable via multiple URLs (with/without trailing %>
@@ -53,13 +53,14 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                    <%# Language toggle — links to the same page in the other %>
-                    <%# locale via canonicalPath so e.g. /about → /en/about. %>
-                    <a href="<%= urlForLocale(locale === 'pt-BR' ? 'en' : 'pt-BR') %>"
-                       class="hidden sm:inline-flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-xs font-bold tracking-wide"
-                       hreflang="<%= locale === 'pt-BR' ? 'en' : 'pt-BR' %>">
-                        <%= t('nav.languageToggle') %>
-                    </a>
+                    <%# Same page in the other languages: /about → /en/about. %>
+                    <% alternates.filter(alt => alt.locale !== locale).forEach(function(alt) { %>
+                        <a href="<%= alt.url %>"
+                           class="hidden sm:inline-flex items-center px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-xs font-bold tracking-wide"
+                           hreflang="<%= alt.locale %>">
+                            <%= alt.locale.slice(0, 2).toUpperCase() %>
+                        </a>
+                    <% }); %>
                     <a href="<%= baseAdminUrl %>/login"
                        class="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium">
                         <%= t('nav.login') %>
@@ -91,11 +92,13 @@
                     <a href="<%= urlForLocale(locale) %>#contact" class="px-4 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium">
                         <%= t('nav.contact') %>
                     </a>
-                    <a href="<%= urlForLocale(locale === 'pt-BR' ? 'en' : 'pt-BR') %>"
-                       class="px-4 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium"
-                       hreflang="<%= locale === 'pt-BR' ? 'en' : 'pt-BR' %>">
-                        <%= t('nav.languageToggle') %>
-                    </a>
+                    <% alternates.filter(alt => alt.locale !== locale).forEach(function(alt) { %>
+                        <a href="<%= alt.url %>"
+                           class="px-4 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium"
+                           hreflang="<%= alt.locale %>">
+                            <%= alt.locale.slice(0, 2).toUpperCase() %>
+                        </a>
+                    <% }); %>
                     <div class="border-t border-gray-100 mt-2 pt-2">
                         <a href="<%= baseAdminUrl %>/login" class="px-4 py-3 text-gray-700 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium block">
                             <%= t('nav.login') %>

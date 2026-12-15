@@ -6,24 +6,27 @@ import trySetUserByTokenMiddleware
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import demandAdminUserMiddleware
     from '#shared/middlewares/demand-admin-user.js';
+import {
+    emailField,
+    nameField,
+    passwordField
+} from '#shared/schemas.js';
 import { buildHandler } from '#shared/utils.js';
 
 const router = express.Router();
 
 const createUserSchema = z.object({
-    name: z.string().min(1, 'Nome é obrigatório'),
-    email: z.email('Email inválido'),
-    password: z.string().min(6, 'Senha deve ter no mínimo 6 caracteres'),
+    name: nameField,
+    email: emailField,
+    password: passwordField,
     role: z.enum(['admin', 'user']).default('user')
 });
 
 const updateUserSchema = z.object({
-    name: z.string().min(1, 'Nome é obrigatório'),
-    email: z.email('Email inválido'),
+    name: nameField,
+    email: emailField,
     role: z.enum(['admin', 'user']).optional(),
-    password: z.string()
-        .min(6, 'Senha deve ter no mínimo 6 caracteres')
-        .optional()
+    password: passwordField.optional()
 });
 
 async function handleGetDashboard(req: Request, res: Response): Promise<void> {

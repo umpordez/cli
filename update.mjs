@@ -18,12 +18,17 @@
  *     and template hash !== manifest hash      → AUTO-UPDATE
  *   project file === template hash             → SKIP (already current)
  *   project file !== manifest hash (user-edited)
+ *     and template hash === manifest hash      → KEEP (nothing new)
  *     and template hash !== manifest hash      → ASK (show diff)
  *   manifest has file template no longer ships → ASK (template removed)
  *   project has file not in manifest/template  → KEEP (user added)
  *
- * No --force flag: dangerous defaults are off. Pass --yes to accept
- * all "auto" updates without prompting.
+ * The manifest always records the TEMPLATE hash, also for files the
+ * user chose to keep: recording the user's own hash would make the
+ * next update mistake their edit for an untouched file.
+ *
+ * --yes answers every ASK with "override", except for files the
+ * manifest never tracked — those may be the user's own.
  */
 
 import fs from 'node:fs';
@@ -33,27 +38,32 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import chalk from 'chalk';
 import {
-    buildReplacements,
-    APP_LANDING_SWAPS,
     componentsForPreset,
-    includesForComponents,
-    rootFilesForComponents,
     wantsAppLanding
 } from './template-variables.mjs';
+import {
+    renderTemplate,
+    writeProjectFile,
+    isBinary
+} from './render.mjs';
+import { DEFAULT_LOCALES } from './languages.mjs';
 import { generateIcons, ICON_TARGETS } from './icons.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE_DIR = path.join(__dirname, 'template');
 const MANIFEST_PATH = '.umpordez/manifest.json';
 
-// Which components a project shipped. New manifests record the
-// components object in details; legacy ones only stored a preset
-// name — map it through the shared table in template-variables.mjs.
-function componentsFromManifest(manifest) {
-    if (manifest.details?.components) {
-        return manifest.details.components;
-    }
-    return componentsForPreset(manifest.preset);
+/**
+ * Details of a generated project, normalized: manifests from older
+ * CLI versions only recorded a preset name.
+ */
+export function detailsFromManifest(manifest) {
+    const { details, preset } = manifest;
+    return {
+        ...details,
+        locales: details.locales ?? DEFAULT_LOCALES,
+        components: details.components ?? componentsForPreset(preset),
+        appLanding: wantsAppLanding(details, preset)
+    };
 }
 
 const green = chalk.hex('#02e027');
@@ -61,13 +71,6 @@ const cyan = chalk.hex('#00fff9');
 const red = chalk.hex('#ff3c00');
 const yellow = chalk.hex('#ffb800');
 const dim = chalk.hex('#a0a0a0');
-
-const BINARY_EXTENSIONS = new Set([
-    '.png', '.jpg', '.jpeg', '.gif', '.ico', '.svg',
-    '.woff', '.woff2', '.ttf', '.eot', '.otf',
-    '.zip', '.tar', '.gz', '.br',
-    '.pdf', '.mp3', '.mp4', '.webm', '.ogg'
-]);
 
 // Files that should NEVER be auto-overwritten regardless of hash —
 // these are runtime-state (env, lock, generated builds) where the
@@ -98,148 +101,7 @@ function sha256(buf) {
     return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
-function isBinary(filePath) {
-    return BINARY_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-}
-
-// Skip noise: macOS metadata, dependency dirs, generated build
-// outputs, the manifest itself, git internals.
-const SKIP_DIRS = new Set([
-    '.git', '.umpordez', 'node_modules', 'dist', 'build',
-    '.expo', '.next', 'ios', 'android', '.DS_Store'
-]);
-const SKIP_FILES = new Set(['.DS_Store', 'Thumbs.db']);
-
-async function getAllFiles(dir) {
-    const out = [];
-    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-    for (const entry of entries) {
-        if (entry.isDirectory()) {
-            if (SKIP_DIRS.has(entry.name)) {
-                continue;
-            }
-            out.push(...await getAllFiles(path.join(dir, entry.name)));
-        } else {
-            if (SKIP_FILES.has(entry.name)) {
-                continue;
-            }
-            out.push(path.join(dir, entry.name));
-        }
-    }
-    return out;
-}
-
-function applyPlaceholders(content, replacements) {
-    let out = content;
-    for (const [k, v] of Object.entries(replacements)) {
-        out = out.replaceAll(k, v);
-    }
-    return out;
-}
-
-function applyPathPlaceholders(p, slug) {
-    // Mirrors create.mjs renameDirs + per-file substitution.
-    let out = p.replaceAll('{{PROJECT_SLUG}}', slug);
-    // Gitignore files ship dot-less (npm strips `.gitignore` from
-    // published packages) and are restored to `.gitignore` on write.
-    if (path.basename(out) === 'gitignore') {
-        out = path.join(path.dirname(out), '.gitignore');
-    }
-    return out;
-}
-
-/**
- * Whether a relative path belongs to the project's component combo.
- * Same prune rules as create.mjs's copyTemplate, expressed as a
- * predicate so we can evaluate per-file instead of pruning a
- * directory.
- */
-// Top-level dirs/files that ship with every combo (project config
-// like .claude/ that doesn't belong to any single sub-app). Mirrors
-// the ALWAYS_KEEP sets in create.mjs. Note: rel arrives post
-// path-placeholder pass, so the dot-less `gitignore` the template
-// ships is already `.gitignore` here.
-const ALWAYS_IN_PROJECT = new Set(['.claude']);
-const ALWAYS_ROOT_FILES = new Set(['.gitignore', '.editorconfig']);
-
-function isPathInComponents(rel, components) {
-    const includes = includesForComponents(components);
-    const top = rel.split('/')[0];
-    if (ALWAYS_IN_PROJECT.has(top)) {
-        return true;
-    }
-    // ui is special: only the chosen sub-apps ship.
-    if (top === 'ui') {
-        const sub = rel.split('/')[1];
-        return includes.includes(`ui/${sub}`);
-    }
-    if (includes.includes(top)) {
-        return true;
-    }
-    // Top-level files: same filter create.mjs applies at scaffold
-    // time, so update never re-adds a root file the combo doesn't
-    // ship (e.g. seed.sh on a project without the server).
-    if (rel.indexOf('/') === -1) {
-        return ALWAYS_ROOT_FILES.has(rel)
-            || rootFilesForComponents(components).includes(rel);
-    }
-    return false;
-}
-
-/**
- * Walk the template, resolve each file's contents (post-replacement)
- * + final relative path. Returns a map of relative-path → buffer.
- * Skips files outside the project's component combo — we only want
- * to update what the project actually shipped.
- */
-
-async function loadTemplate(details, manifest) {
-    const replacements = buildReplacements(details);
-    const files = await getAllFiles(TEMPLATE_DIR);
-    const out = new Map();
-    const components = componentsFromManifest(manifest);
-
-    for (const abs of files) {
-        const relRaw = path.relative(TEMPLATE_DIR, abs);
-        const rel = applyPathPlaceholders(relRaw, details.slug);
-
-        if (!isPathInComponents(rel, components)) {
-            continue;
-        }
-
-        let content = await fs.promises.readFile(abs);
-        if (!isBinary(abs)) {
-            content = Buffer.from(
-                applyPlaceholders(content.toString('utf8'), replacements)
-            );
-        }
-        out.set(rel, content);
-    }
-
-    // Landing-page variant resolution — mirror create.mjs's copyTemplate
-    // swap. For app-landing projects the canonical landing files are
-    // sourced from ui/site/_variants/app/ so `umpordez update` compares
-    // against the SAME flavor the project was scaffolded with (otherwise
-    // it would try to push the SaaS landing over an app project). The
-    // _variants/ staging files never ship, so drop them from the map
-    // in every case.
-    if (wantsAppLanding(details, manifest.preset)) {
-        for (const [variant, canonical] of APP_LANDING_SWAPS) {
-            if (out.has(variant)) {
-                out.set(canonical, out.get(variant));
-            }
-        }
-    }
-    for (const key of [...out.keys()]) {
-        if (key.startsWith('ui/site/_variants/')) {
-            out.delete(key);
-        }
-    }
-
-    return out;
-}
-
-function readManifest(projectDir) {
+export function readManifest(projectDir) {
     const p = path.join(projectDir, MANIFEST_PATH);
     if (!fs.existsSync(p)) {
         return null;
@@ -334,6 +196,17 @@ async function askPerFile(rel, projectBuf, templateBuf, mode) {
     return 'skip';
 }
 
+/**
+ * @param {string} projectDirArg
+ * @param {object} [opts]
+ * @param {boolean} [opts.yes]        accept template versions unasked
+ * @param {boolean} [opts.keepEdited] never touch user-edited files;
+ *                                    list them instead of asking
+ * @param {object} [opts.details]     replaces the manifest's details
+ *                                    (how `umpordez add` grows a
+ *                                    project)
+ * @param {string} [opts.preset]      manifest label for opts.details
+ */
 export async function updateProject(projectDirArg, opts = {}) {
     const projectDir = path.resolve(projectDirArg);
     if (!fs.existsSync(projectDir)) {
@@ -356,11 +229,12 @@ export async function updateProject(projectDirArg, opts = {}) {
         process.exit(1);
     }
 
-    const { details, files: oldHashes } = manifest;
-    if (!details || !oldHashes) {
+    if (!manifest.details || !manifest.files) {
         console.log(red('Manifest is missing required fields.'));
         process.exit(1);
     }
+    const oldHashes = manifest.files;
+    const details = opts.details ?? detailsFromManifest(manifest);
 
     console.log('');
     console.log(green('  Updating ') + cyan(projectDir));
@@ -370,7 +244,7 @@ export async function updateProject(projectDirArg, opts = {}) {
     ));
     console.log('');
 
-    const template = await loadTemplate(details, manifest);
+    const template = await renderTemplate(details);
     const newHashes = {};
 
     let acceptAll = !!opts.yes;
@@ -378,6 +252,7 @@ export async function updateProject(projectDirArg, opts = {}) {
     let updated = 0;
     let asked = 0;
     let skipped = 0;
+    const kept = [];
 
     // ── Files the template ships ──────────────────────────────────
     for (const [rel, templateBuf] of template) {
@@ -389,7 +264,7 @@ export async function updateProject(projectDirArg, opts = {}) {
             // Treated as a user-owned starting sample. Skip unless
             // missing — then add the sample.
             if (!fs.existsSync(projAbs)) {
-                await writeFile(projAbs, templateBuf);
+                await writeProjectFile(projectDir, rel, templateBuf);
                 console.log(green('  +') + ` ${rel} ` + dim('(seed)'));
                 added++;
             }
@@ -399,7 +274,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         const oldHash = oldHashes[rel];
 
         if (!fs.existsSync(projAbs)) {
-            await writeFile(projAbs, templateBuf);
+            await writeProjectFile(projectDir, rel, templateBuf);
             console.log(green('  +') + ` ${rel} ` + dim('(new)'));
             added++;
             continue;
@@ -416,36 +291,48 @@ export async function updateProject(projectDirArg, opts = {}) {
 
         if (oldHash && projHash === oldHash) {
             // User hasn't touched it; safe to auto-update.
-            await writeFile(projAbs, templateBuf);
+            await writeProjectFile(projectDir, rel, templateBuf);
             console.log(green('  ↑') + ` ${rel} ` + dim('(auto)'));
             updated++;
             continue;
         }
 
+        if (oldHash === templateHash) {
+            // User-edited, and the template has nothing new for it.
+            skipped++;
+            continue;
+        }
+
         // User-edited (or never tracked). Ask.
-        const decision = acceptAll
-            ? 'override'
-            : await askPerFile(
-                rel, projBuf, templateBuf, 'user-edited'
+        let decision;
+        if (opts.keepEdited || (acceptAll && !oldHash)) {
+            decision = 'skip';
+        } else if (acceptAll) {
+            decision = 'override';
+        } else {
+            decision = await askPerFile(
+                rel, projBuf, templateBuf,
+                oldHash ? 'user-edited' : 'not created by umpordez'
             );
+        }
 
         if (decision === 'accept-all') {
             acceptAll = true;
-            await writeFile(projAbs, templateBuf);
+            await writeProjectFile(projectDir, rel, templateBuf);
             console.log(green('  ↑') + ` ${rel} ` + dim('(override)'));
             updated++;
             continue;
         }
         if (decision === 'override') {
-            await writeFile(projAbs, templateBuf);
+            await writeProjectFile(projectDir, rel, templateBuf);
             console.log(green('  ↑') + ` ${rel} ` + dim('(override)'));
             updated++;
             continue;
         }
-        // Skip — keep user's version. Track the user's hash in the
-        // new manifest so subsequent updates don't keep re-asking
-        // about an "unchanged" diff.
-        newHashes[rel] = projHash;
+        // Skip — keep user's version. The manifest records the
+        // template version they declined, so we only ask again once
+        // the template changes.
+        kept.push(rel);
         console.log(dim('  =') + ` ${rel} ` + dim('(kept user)'));
         asked++;
         skipped++;
@@ -481,13 +368,11 @@ export async function updateProject(projectDirArg, opts = {}) {
             console.log(red('  −') + ` ${rel} ` + dim('(removed)'));
             removed.push(rel);
         } else {
-            // User edited it — leave alone.
+            // User edited it — leave alone and stop tracking it:
+            // from here on the file is theirs.
             console.log(
                 dim('  =') + ` ${rel} ` + dim('(kept; template dropped)')
             );
-            // Preserve the project's current hash so a future
-            // update doesn't see the file as "untracked".
-            newHashes[rel] = projHash;
         }
     }
 
@@ -533,7 +418,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         templateVersion: getCurrentTemplateVersion(),
         generatedAt: manifest.generatedAt,
         updatedAt: new Date().toISOString(),
-        preset: manifest.preset,
+        preset: opts.preset ?? manifest.preset,
         details,
         files: newHashes
     });
@@ -545,14 +430,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         + `asked=${asked} removed=${removed.length}`
     ));
     console.log('');
-}
-
-async function writeFile(absPath, buf) {
-    const dir = path.dirname(absPath);
-    if (!fs.existsSync(dir)) {
-        await fs.promises.mkdir(dir, { recursive: true });
-    }
-    await fs.promises.writeFile(absPath, buf);
+    return { kept };
 }
 
 function getCurrentTemplateVersion() {
@@ -565,24 +443,23 @@ function getCurrentTemplateVersion() {
 }
 
 /**
- * Called by create.mjs after a fresh scaffold. Captures the initial
- * file hashes so subsequent `update` invocations have a baseline.
+ * Called by create.mjs after a fresh scaffold. Records the hash of
+ * every file the CLI itself wrote — never what else is in the
+ * directory, or update would treat the user's files as its own.
+ *
+ * @param {string[]} files - project-relative paths
  */
 export async function writeInitialManifest({
     projectDir,
     preset,
-    details
+    details,
+    files
 }) {
-    const files = await getAllFiles(projectDir);
     const hashes = {};
-    for (const abs of files) {
-        const rel = path.relative(projectDir, abs);
-        // Skip the manifest dir itself + git stuff.
-        if (rel.startsWith('.umpordez/') || rel.startsWith('.git/')) {
-            continue;
-        }
-        const buf = await fs.promises.readFile(abs);
-        hashes[rel] = sha256(buf);
+    for (const rel of files) {
+        hashes[rel] = sha256(
+            await fs.promises.readFile(path.join(projectDir, rel))
+        );
     }
     await writeManifest(projectDir, {
         templateVersion: getCurrentTemplateVersion(),

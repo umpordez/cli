@@ -1,6 +1,4 @@
-import { TranslationShape } from './pt-BR';
-
-const en: TranslationShape = {
+export default {
     common: {
         continue: 'continue',
         back: 'back',
@@ -246,8 +244,6 @@ const en: TranslationShape = {
         themeLight: 'light theme',
         themeDark: 'dark theme',
         languageLabel: 'language',
-        languagePt: 'Português (Brasil)',
-        languageEn: 'English',
         languagePicker: {
             title: 'language',
             subtitle: 'pick the app language.'
@@ -267,8 +263,12 @@ const en: TranslationShape = {
     },
     errors: {
         network: 'connection error. check your internet.',
-        generic: 'something went wrong. try again.'
+        generic: 'something went wrong. try again.',
+        signIn: 'couldn\'t sign you in. try again.',
+        iapUnavailable: 'purchases aren\'t available in this build.',
+        iapConnection: 'couldn\'t reach the store. check your account.',
+        iapOwned:
+            'you already have an active subscription. tap "restore purchase".',
+        iapFailed: 'the purchase wasn\'t completed.'
     }
 };
-
-export default en;

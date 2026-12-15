@@ -6,7 +6,9 @@ import {
     ReactNode
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { api, ApiUser } from '../services/api';
+import i18n from '../i18n';
+import { api, ApiUser, AuthResponse } from '../services/api';
+import { ApiError } from '../services/fetch-api';
 import {
     initDb,
     setDbSigned,
@@ -304,74 +306,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ── Sign in / out ─────────────────────────────────────────────────────
 
-    async function signIn(
-        email: string,
-        password: string
+    // An error with a status came from the API, already translated.
+    // Without one, the request never got there.
+    function failure(err: unknown): AuthResult {
+        const { status, message } = err as ApiError;
+        return {
+            success: false,
+            error: status ? message : i18n.t('errors.network')
+        };
+    }
+
+    async function authenticate(
+        request: Promise<AuthResponse>
     ): Promise<AuthResult> {
         try {
-            const data = await api.login(email, password);
+            const data = await request;
             if (!data.ok || !data.user || !data.token) {
                 return {
                     success: false,
-                    error: data.message ?? 'Credenciais inválidas.'
+                    error: data.message ?? i18n.t('errors.signIn')
                 };
             }
             await persistAuth(data.user, data.token, data.refreshToken);
             return { success: true };
         } catch (err) {
-            const status = (err as { status?: number }).status;
-            if (status === 401 || status === 403) {
-                return { success: false, error: 'Credenciais inválidas.' };
-            }
-            return {
-                success: false,
-                error: 'Erro de conexão. Verifique sua internet.'
-            };
+            return failure(err);
         }
     }
 
-    async function signUp(
-        email: string,
-        password: string,
-        name: string
-    ): Promise<AuthResult> {
-        try {
-            const data = await api.signup(email, password, name);
-            if (!data.ok || !data.user || !data.token) {
-                return {
-                    success: false,
-                    error: data.message ?? 'Erro ao criar conta.'
-                };
-            }
-            await persistAuth(data.user, data.token, data.refreshToken);
-            return { success: true };
-        } catch (err) {
-            return {
-                success: false,
-                error:
-                    (err as Error).message
-                    ?? 'Erro de conexão. Verifique sua internet.'
-            };
-        }
+    function signIn(email: string, password: string) {
+        return authenticate(api.login(email, password));
+    }
+
+    function signUp(email: string, password: string, name: string) {
+        return authenticate(api.signup(email, password, name));
+    }
+
+    function signInWithApple(
+        payload: Parameters<typeof api.appleMobile>[0]
+    ) {
+        return authenticate(api.appleMobile(payload));
     }
 
     async function forgotPassword(email: string): Promise<AuthResult> {
         try {
-            const data = await api.forgotPassword(email);
-            if (!data.ok) {
-                return {
-                    success: false,
-                    error: data.message ?? 'Erro ao enviar email.'
-                };
-            }
+            await api.forgotPassword(email);
             return { success: true };
         } catch (err) {
-            return {
-                success: false,
-                error:
-                    (err as Error).message
-                    ?? 'Erro de conexão. Verifique sua internet.'
-            };
+            return failure(err);
         }
     }
 
@@ -380,50 +362,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
      * (Google web-OAuth, deep link, etc.) and hydrate the session.
      * The token is verified by hitting /api/auth — same path as cold-start.
      */
-    async function continueWithToken(
-        jwt: string,
-        refreshToken?: string | null
-    ): Promise<AuthResult> {
-        try {
-            const data = await api.me(jwt);
-            if (!data.ok || !data.user) {
-                return { success: false, error: 'Token inválido.' };
-            }
-            await persistAuth(data.user, jwt, refreshToken ?? null);
-            return { success: true };
-        } catch (err) {
-            return {
-                success: false,
-                error:
-                    (err as Error).message
-                    ?? 'Erro de conexão. Verifique sua internet.'
-            };
-        }
-    }
-
-    async function signInWithApple(payload: {
-        id_token: string;
-        firstName?: string | null;
-        lastName?: string | null;
-    }): Promise<AuthResult> {
-        try {
-            const data = await api.appleMobile(payload);
-            if (!data.ok || !data.user || !data.token) {
-                return {
-                    success: false,
-                    error: data.message ?? 'Falha ao entrar com Apple.'
-                };
-            }
-            await persistAuth(data.user, data.token, data.refreshToken);
-            return { success: true };
-        } catch (err) {
-            return {
-                success: false,
-                error:
-                    (err as Error).message
-                    ?? 'Erro de conexão. Verifique sua internet.'
-            };
-        }
+    function continueWithToken(jwt: string, refreshToken?: string | null) {
+        return authenticate(api.me(jwt).then(data => ({
+            ...data,
+            token: jwt,
+            refreshToken: refreshToken ?? undefined
+        })));
     }
 
     async function signOut(): Promise<void> {

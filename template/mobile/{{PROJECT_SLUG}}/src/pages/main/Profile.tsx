@@ -22,19 +22,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { getCurrentLocale } from '../../i18n';
+import { getCurrentLocale, LANGUAGES } from '../../i18n';
 import LanguagePicker from '../../components/LanguagePicker';
 import { AppStackParamList } from '../../routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
-
-// Flag per locale — Profile renders the active one inline next to
-// the language label so the user can see what's selected without
-// opening the picker.
-const LOCALE_FLAGS: Record<string, string> = {
-    'pt-BR': '🇧🇷',
-    en: '🇺🇸'
-};
 
 export default function ProfileScreen() {
     const { colors, isDark, toggle } = useTheme();
@@ -268,7 +260,7 @@ export default function ProfileScreen() {
                     activeOpacity={0.85}
                 >
                     <Text style={s.flag}>
-                        {LOCALE_FLAGS[currentLocale] ?? '🌐'}
+                        {LANGUAGES[currentLocale].flag}
                     </Text>
                     <Text
                         style={[
@@ -284,9 +276,7 @@ export default function ProfileScreen() {
                             { color: colors.textSec }
                         ]}
                     >
-                        {currentLocale === 'pt-BR'
-                            ? t('profile.languagePt')
-                            : t('profile.languageEn')}
+                        {LANGUAGES[currentLocale].name}
                     </Text>
                     <ChevronRight
                         size={16}
