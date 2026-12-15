@@ -36,7 +36,6 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import chalk from 'chalk';
 import {
     componentsForPreset,
     wantsAppLanding
@@ -48,6 +47,7 @@ import {
 } from './render.mjs';
 import { DEFAULT_LOCALES } from './languages.mjs';
 import { generateIcons, ICON_TARGETS } from './icons.mjs';
+import { cyan, dim, green, red, yellow } from './colors.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MANIFEST_PATH = '.umpordez/manifest.json';
@@ -65,12 +65,6 @@ export function detailsFromManifest(manifest) {
         appLanding: wantsAppLanding(details, preset)
     };
 }
-
-const green = chalk.hex('#02e027');
-const cyan = chalk.hex('#00fff9');
-const red = chalk.hex('#ff3c00');
-const yellow = chalk.hex('#ffb800');
-const dim = chalk.hex('#a0a0a0');
 
 // Files that should NEVER be auto-overwritten regardless of hash —
 // these are runtime-state (env, lock, generated builds) where the
@@ -316,14 +310,8 @@ export async function updateProject(projectDirArg, opts = {}) {
             );
         }
 
-        if (decision === 'accept-all') {
-            acceptAll = true;
-            await writeProjectFile(projectDir, rel, templateBuf);
-            console.log(green('  ↑') + ` ${rel} ` + dim('(override)'));
-            updated++;
-            continue;
-        }
-        if (decision === 'override') {
+        if (decision !== 'skip') {
+            acceptAll ||= decision === 'accept-all';
             await writeProjectFile(projectDir, rel, templateBuf);
             console.log(green('  ↑') + ` ${rel} ` + dim('(override)'));
             updated++;

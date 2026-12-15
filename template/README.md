@@ -79,7 +79,7 @@ npm run ios        # or: npm run android
 | `scripts/` | Run on a device, icons, version bump, open the database | [README.md](./scripts/README.md) |
 <!-- end -->
 <!-- if server -->
-| `misc/` | nginx, systemd and production build | below |
+| `misc/` | nginx and systemd, for production | below |
 <!-- end -->
 
 Languages: {{LOCALE_LIST}}, in every app.
@@ -134,8 +134,12 @@ umpordez update .     # get fixes from newer template versions
 
 ## Production
 
-`./misc/build-local.sh` compiles everything into `../builds/`. On the
-server it lives under `/apps/{{PROJECT_SLUG}}/`:
+```bash
+umpordez build . ../builds      # compile, on your machine
+umpordez build-deps ../builds   # dependencies, on the server
+```
+
+`builds/` goes to `/apps/{{PROJECT_SLUG}}/` on the server:
 
 | Host | Serves |
 |---|---|
@@ -150,6 +154,6 @@ server it lives under `/apps/{{PROJECT_SLUG}}/`:
 <!-- end -->
 <!-- if server -->
 
-`misc/nginx.conf` and `misc/systemd/` are ready to copy. Set
-`NODE_ENV=production` and real values in the production `.env`.
+`misc/nginx.conf` and `misc/systemd/` are ready to copy.
+Set real values in `builds/server/.env`.
 <!-- end -->

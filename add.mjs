@@ -16,11 +16,7 @@ import {
     readManifest,
     updateProject
 } from './update.mjs';
-
-const green = chalk.hex('#02e027');
-const cyan = chalk.hex('#00fff9');
-const red = chalk.hex('#ff3c00');
-const dim = chalk.hex('#a0a0a0');
+import { cyan, dim, green, red, yellow } from './colors.mjs';
 
 const withComponents = extra => d => ({
     components: { ...d.components, ...extra }
@@ -119,7 +115,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
             default: true
         }]);
         if (!ok) {
-            console.log(chalk.yellow('Aborted.'));
+            console.log(yellow('Aborted.'));
             return;
         }
     }
@@ -132,7 +128,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     });
 
     if (kept.length) {
-        console.log(chalk.yellow(
+        console.log(yellow(
             '  You edited these, so they stayed as they were. The '
             + 'template\n  has a new version of each — merge by hand '
             + 'if you need it:'

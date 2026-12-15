@@ -19,158 +19,74 @@ import { isLocalApp } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import { generateIcons } from './icons.mjs';
 import { writeInitialManifest } from './update.mjs';
-
-// umpordez.com design tokens
-const green = chalk.hex('#02e027');
-const cyan = chalk.hex('#00fff9');
-const red = chalk.hex('#ff3c00');
-const dim = chalk.hex('#a0a0a0');
+import { cyan, dim, green, red, yellow } from './colors.mjs';
 
 // ─── Questions ───────────────────────────────────────────────────────────────
 // The flow is gradual: what to build → name → summary. Everything else
 // has a default and is only asked when the user picks "Customize".
 
-// Ask for each component one-by-one instead of a fixed preset list.
-// The questions adapt to earlier answers:
-//   - the server API pitch changes when a mobile app was picked (a
-//     mobile-only backend for auth / IAP validation / file serving
-//     is a first-class use case, not "everything minus stuff")
-//   - the admin webapp is only offered when there's an API for it
-//   - the landing-page flavor is only asked when it's genuinely
-//     ambiguous (site + mobile + admin webapp)
+// "Custom": one question per piece, skipping what earlier answers
+// already decided. Returns details, like a preset.
 async function promptComponents() {
-    const { mobile } = await inquirer.prompt([{
-        type: 'confirm',
-        name: 'mobile',
-        message: 'Mobile app? (Expo + React Native + offline SQLite '
-            + '+ IAP)',
-        default: true,
-    }]);
+    const { mobile, server, adminUi = false, site, ...rest } =
+        await inquirer.prompt([
+            confirm('mobile', 'Mobile app? (Expo + SQLite)'),
+            confirm('server', 'Server API? (Express + PostgreSQL: login, '
+                + 'accounts, files)'),
+            {
+                ...confirm('adminUi', 'Admin webapp? (React + shadcn/ui)'),
+                when: a => a.server
+            },
+            confirm('site', 'Public site? (landing page with SEO)'),
+            {
+                type: 'select',
+                name: 'appLanding',
+                message: 'Landing page:',
+                choices: [
+                    { name: 'SaaS (buttons go to the signup)', value: false },
+                    { name: 'App store (download buttons + pricing)',
+                        value: true }
+                ],
+                // Without one of them there is only one that fits.
+                when: a => a.site && a.mobile && a.adminUi
+            },
+            {
+                type: 'select',
+                name: 'mobileStarter',
+                message: 'Where does the app data live?',
+                choices: [
+                    { name: 'Only on the device (SQLite, no login)',
+                        value: 'local' },
+                    { name: 'Device + an API of mine (login, sync)',
+                        value: 'full' }
+                ],
+                when: a => a.mobile && !a.server
+            }
+        ]);
 
-    const { server } = await inquirer.prompt([{
-        type: 'confirm',
-        name: 'server',
-        message: mobile
-            ? 'Server API? (Express + PostgreSQL — powers auth, '
-                + 'IAP validation, file serving and backups for the '
-                + 'app)'
-            : 'Server API? (Express + PostgreSQL, multi-tenant auth)',
-        default: true,
-    }]);
-
-    let adminUi = false;
-    if (server) {
-        ({ adminUi } = await inquirer.prompt([{
-            type: 'confirm',
-            name: 'adminUi',
-            message: 'Admin webapp? (React SPA + shadcn/ui, '
-                + 'role-based)',
-            default: true,
-        }]));
-    } else {
-        console.log(dim(
-            '    (admin webapp skipped — it needs the server API)'
-        ));
-    }
-
-    const { site } = await inquirer.prompt([{
-        type: 'confirm',
-        name: 'site',
-        message: 'Public site? (EJS + i18n + SEO landing page)',
-        default: true,
-    }]);
-
-    const components = { server, adminUi, site, mobile };
-
-    if (!server && !adminUi && !site && !mobile) {
-        console.log(red('  Pick at least one component.'));
-        console.log('');
+    if (!mobile && !server && !site) {
+        console.log(red('  Pick at least one piece.'));
         return promptComponents();
     }
 
-    // Landing flavor. Only ambiguous when the site coexists with
-    // both an app to advertise and an admin webapp to sign up into.
-    let appLanding = false;
-    if (site && mobile && !adminUi) {
-        appLanding = true;
-        console.log(dim(
-            '    (landing page: app-store flavor — download CTAs, '
-            + 'no signup to point at)'
-        ));
-    } else if (site && mobile && adminUi) {
-        const { landing } = await inquirer.prompt([{
-            type: 'select',
-            name: 'landing',
-            message: 'Landing page flavor:',
-            choices: [
-                { name: 'SaaS (CTAs → admin signup)', value: 'saas' },
-                { name: 'App store (download buttons + pricing)',
-                    value: 'app' },
-            ],
-            default: 'saas',
-        }]);
-        appLanding = landing === 'app';
-    }
-
-    // Sign-in providers for the mobile app. Email+password always
-    // ships; Apple and Google are opt-out. Disabling Apple also
-    // strips the entitlement + config plugin from app.json so local
-    // iOS builds don't require the capability on the provisioning
-    // profile.
-    let authApple = true;
-    let authGoogle = true;
-    let iap = true;
-    let mobileStarter = 'full';
-    if (mobile && !server) {
-        ({ mobileStarter } = await inquirer.prompt([{
-            type: 'select',
-            name: 'mobileStarter',
-            message: 'Where does the app data live?',
-            choices: [
-                { name: 'Only on the device (SQLite, no login)',
-                    value: 'local' },
-                { name: 'Device + an API of mine (login, sync, IAP)',
-                    value: 'full' },
-            ],
-            default: 'local',
-        }]));
-    }
-    if (mobileStarter === 'local') {
-        authApple = false;
-        authGoogle = false;
-        iap = false;
-    } else if (mobile) {
-        ({ authApple } = await inquirer.prompt([{
-            type: 'confirm',
-            name: 'authApple',
-            message: 'Mobile sign-in with Apple? (email+password '
-                + 'always included)',
-            default: true,
-        }]));
-        ({ authGoogle } = await inquirer.prompt([{
-            type: 'confirm',
-            name: 'authGoogle',
-            message: 'Mobile sign-in with Google? (server-side '
-                + 'OAuth flow)',
-            default: true,
-        }]));
-        // Disabling IAP strips the expo-iap dependency, its config
-        // plugin and the Android BILLING permission — PremiumGate
-        // then renders everything unlocked (a fully free app).
-        ({ iap } = await inquirer.prompt([{
-            type: 'confirm',
-            name: 'iap',
-            message: 'In-app purchases? (premium subscriptions via '
-                + 'expo-iap + server receipt validation)',
-            default: true,
-        }]));
-    }
-
+    const extras = mobile && rest.mobileStarter !== 'local'
+        ? await inquirer.prompt(MOBILE_EXTRAS)
+        : {};
     return {
-        components, appLanding, mobileStarter,
-        authApple, authGoogle, iap
+        components: { server, adminUi, site, mobile }, ...rest, ...extras
     };
 }
+
+function confirm(name, message, value = true) {
+    return { type: 'confirm', name, message, default: value };
+}
+
+// Email + password always ships.
+const MOBILE_EXTRAS = [
+    confirm('authApple', 'Sign-in with Apple?'),
+    confirm('authGoogle', 'Sign-in with Google?'),
+    confirm('iap', 'In-app purchases?')
+];
 
 // Input question for one detail, defaulting to its current value.
 function ask(details, name, message, extra = {}) {
@@ -182,10 +98,6 @@ function ask(details, name, message, extra = {}) {
         validate: VALIDATORS[name],
         ...extra,
     };
-}
-
-function confirm(details, name, message) {
-    return { type: 'confirm', name, message, default: details[name] };
 }
 
 // "Customize" menu. Each group asks only about what the project ships.
@@ -249,15 +161,11 @@ const GROUPS = {
         label: 'Mobile extras (store kit, sign-in, purchases)',
         when: d => d.components.mobile,
         questions: d => [
-            confirm(d, 'storeKit',
+            confirm('storeKit',
                 'Store launch kit? (listing, screenshots, release '
                 + 'scripts)'),
-            ...(isLocalApp(d) ? [] : [
-                confirm(d, 'authApple', 'Sign-in with Apple?'),
-                confirm(d, 'authGoogle', 'Sign-in with Google?'),
-                confirm(d, 'iap', 'In-app purchases?'),
-            ]),
-        ],
+            ...(isLocalApp(d) ? [] : MOBILE_EXTRAS),
+        ].map(question => ({ ...question, default: d[question.name] })),
     },
     database: {
         label: 'Database & admin user',
@@ -506,79 +414,57 @@ async function confirmFilesystem(outputDir, components, yes) {
     return proceed;
 }
 
-function componentsLabel(c) {
-    const parts = [];
-    if (c.server)  parts.push('server API');
-    if (c.adminUi) parts.push('admin webapp');
-    if (c.site)    parts.push('site');
-    if (c.mobile)  parts.push('mobile');
-    return parts.join(' + ');
-}
-
 function showSummary(details) {
     const c = details.components;
+    const row = (label, value) => console.log(
+        `  ${chalk.bold(`${label}:`.padEnd(13))} ${value}`
+    );
+    const list = pairs => pairs
+        .filter(([ships]) => ships).map(([, text]) => text).join(' + ');
+
     console.log('');
     console.log(green.bold('  Project Summary'));
     console.log(chalk.hex('#2c2c2c')('  ' + '─'.repeat(40)));
     console.log('');
-    console.log(`  ${chalk.bold('Components:')}   ${cyan(componentsLabel(c))}`);
-    console.log(`  ${chalk.bold('Name:')}         ${cyan(details.name)}`);
-    console.log(`  ${chalk.bold('Slug:')}         ${details.slug}`);
-    console.log(`  ${chalk.bold('Description:')}  ${details.description || dim('(none)')}`);
-    console.log(`  ${chalk.bold('Domain:')}       ${cyan(details.domain)}`);
+    row('Components', cyan(list([
+        [c.server, 'server API'],
+        [c.adminUi, 'admin webapp'],
+        [c.site, details.appLanding ? 'app landing page' : 'site'],
+        [c.mobile, 'mobile']
+    ])));
+    row('Name', cyan(details.name));
+    row('Description', details.description || dim('(none)'));
+    row('Output', details.outputDir);
+    row('Domain', details.domain);
+    row('Languages', details.locales
+        .map((code, i) => i ? code : `${code} ${dim('(default)')}`)
+        .join(', '));
+    row('Look', `${chalk.hex(details.primaryColor)('██')} `
+        + `${details.primaryColor}, ${details.defaultTheme} theme`);
     if (c.server) {
-        console.log(`  ${chalk.bold('Database:')}     ${details.dbName} ${dim(`(role ${details.dbUser})`)}`);
-        console.log(`  ${chalk.bold('Admin:')}        ${details.adminEmail}`);
+        row('Database', `${details.dbName} ${dim(`(role ${details.dbUser})`)}`);
+        row('Admin', details.adminEmail);
     }
-    console.log(`  ${chalk.bold('Output:')}       ${details.outputDir}`);
-    const ports = [];
-    if (c.server)  ports.push(`API ${cyan(details.apiPort)} | Site API ${cyan(details.siteApiPort)}`);
-    if (c.adminUi) ports.push(`Admin ${cyan(details.adminUiPort)}`);
-    if (c.site)    ports.push(`Site ${cyan(details.sitePort)}`);
-    if (ports.length) {
-        console.log(`  ${chalk.bold('Ports:')}        ${ports.join(' | ')}`);
-    }
-    console.log(`  ${chalk.bold('Languages:')}    ${details.locales.join(', ')} ${dim(`(default: ${details.locales[0]})`)}`);
-    console.log(`  ${chalk.bold('Color:')}        ${chalk.hex(details.primaryColor)('██')} ${details.primaryColor}`);
-    console.log(`  ${chalk.bold('Theme:')}        ${details.defaultTheme}`);
-    if (c.site) {
-        console.log(`  ${chalk.bold('Landing:')}      ${cyan(
-            details.appLanding ? 'app store (download)' : 'SaaS (signup)'
-        )}`);
+    if (c.server || c.site) {
+        row('Ports', list([
+            [c.server, `API ${details.apiPort} + ${details.siteApiPort}`],
+            [c.adminUi, `admin ${details.adminUiPort}`],
+            [c.site, `site ${details.sitePort}`]
+        ]));
     }
     if (c.mobile) {
-        console.log(`  ${chalk.bold('iOS:')}          ${details.iosBundleId}`);
-        console.log(`  ${chalk.bold('Android:')}      ${details.androidPackage}`);
-        console.log(`  ${chalk.bold('Scheme:')}       ${details.mobileScheme}://`);
+        row('App ids', `${details.iosBundleId} ${dim('(iOS)')}, `
+            + `${details.androidPackage} ${dim('(Android)')}`);
+        row('App data', isLocalApp(details)
+            ? 'on the device (SQLite, no login)'
+            : list([
+                [true, 'login by email'],
+                [details.authApple, 'Apple'],
+                [details.authGoogle, 'Google'],
+                [details.iap, 'in-app purchases']
+            ]));
+        row('Store kit', details.storeKit ? 'yes' : 'no');
     }
-    if (isLocalApp(details)) {
-        console.log(`  ${chalk.bold('Data:')}         ${cyan(
-            'on the device (SQLite, no login)'
-        )}`);
-    } else if (c.mobile) {
-        console.log(`  ${chalk.bold('Splash:')}       ${details.splashStyle === 'animated'
-            ? 'animated (glow + logo)'
-            : 'instant show-up'}`);
-        const providers = ['email+password'];
-        if (details.authApple)  providers.push('Apple');
-        if (details.authGoogle) providers.push('Google');
-        console.log(`  ${chalk.bold('Sign-in:')}      ${providers.join(' | ')}`);
-        console.log(`  ${chalk.bold('IAP:')}          ${details.iap
-            ? 'premium subscriptions (expo-iap)'
-            : 'none (all features unlocked)'}`);
-    }
-    console.log('');
-    console.log(dim('  Generates:'));
-    if (c.server)  console.log(dim(`  ${green('>')} Admin API + Site API (Express + TS)`));
-    if (c.adminUi) console.log(dim(`  ${green('>')} React admin panel (Vite + shadcn/ui)`));
-    if (c.site)    console.log(dim(`  ${green('>')} ${details.appLanding
-        ? 'App landing page (store buttons + pricing)'
-        : 'Public site (EJS + Tailwind)'}`));
-    if (c.mobile)  console.log(dim(`  ${green('>')} ${isLocalApp(details)
-        ? 'Mobile app (Expo + TS + SQLite)'
-        : 'Mobile app (Expo + TS + auth + theme)'}`));
-    if (c.mobile && details.storeKit) console.log(dim(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`));
-    if (c.server)  console.log(dim(`  ${green('>')} PostgreSQL migrations + seed`));
     console.log('');
 }
 
@@ -651,7 +537,7 @@ export async function createProject(given = {}, { yes = false } = {}) {
         : await promptProjectDetails(given);
 
     if (!details) {
-        console.log(chalk.yellow('Aborted. No files were created.'));
+        console.log(yellow('Aborted. No files were created.'));
         return;
     }
 
@@ -671,13 +557,13 @@ export async function createProject(given = {}, { yes = false } = {}) {
             default: false,
         }]);
         if (!overwrite) {
-            console.log(chalk.yellow('Aborted.'));
+            console.log(yellow('Aborted.'));
             return;
         }
     }
 
     if (!await confirmFilesystem(projectDir, details.components, yes)) {
-        console.log(chalk.yellow('Aborted. No files were created.'));
+        console.log(yellow('Aborted. No files were created.'));
         return;
     }
 
@@ -689,37 +575,37 @@ export async function createProject(given = {}, { yes = false } = {}) {
     showNextSteps(details);
 }
 
-function showNextSteps(details) {
-    const c = details.components;
+function showNextSteps({
+    components: c, slug, outputDir, storeKit, adminUiPort, apiPort, sitePort
+}) {
+    const run = c.server || c.site
+        ? ['./dev.sh']
+        : [`cd mobile/${slug} && npm run ios`, '(or: npm run android)'];
+    const steps = [
+        [`cd ${outputDir}`],
+        ['./install.sh'],
+        ...(c.server ? [['./seed.sh', '(creates the PostgreSQL db)']] : []),
+        run
+    ];
     console.log(chalk.bold('  Next steps:'));
-    console.log(`  ${green('1.')} cd ${details.outputDir}`);
-    console.log(`  ${green('2.')} ./install.sh`);
-    if (c.server) {
-        console.log(`  ${green('3.')} ./seed.sh   ${dim('(creates + migrates the local PostgreSQL db)')}`);
-        console.log(`  ${green('4.')} ./dev.sh`);
-    } else if (!c.site) {
-        console.log(`  ${green('3.')} cd mobile/${details.slug} && npm run ios ${dim('(or: npm run android)')}`);
-    } else {
-        console.log(`  ${green('3.')} ./dev.sh`);
-    }
+    steps.forEach(([command, note = ''], i) => {
+        console.log(`  ${green(`${i + 1}.`)} ${command} ${dim(note)}`);
+    });
     console.log('');
-    if (c.adminUi) {
-        console.log(dim(`  Admin panel:  ${cyan(`http://localhost:${details.adminUiPort}`)}`));
-    }
-    if (c.server) {
-        console.log(dim(`  Admin API:    ${cyan(`http://localhost:${details.apiPort}`)}`));
-    }
-    if (c.site) {
-        console.log(dim(`  Site:         ${cyan(`http://localhost:${details.sitePort}`)}`));
-    }
-    if (c.mobile) {
-        console.log(dim(`  Mobile:       cd mobile/${details.slug} && npm run ios | android`));
-    }
-    if (c.mobile && details.storeKit) {
-        console.log(dim(`  Store kit:    mobile/${details.slug}/docs/ (listing, copy, screenshots) + CHANGELOG.md`));
-    }
-    if (!c.server) {
-        console.log(dim(`  Grow later:   ${cyan('umpordez add server')} (also: admin, site, store)`));
+
+    const url = port => cyan(`http://localhost:${port}`);
+    for (const [shows, label, value] of [
+        [c.adminUi, 'Admin', url(adminUiPort)],
+        [c.server, 'API', url(apiPort)],
+        [c.site, 'Site', url(sitePort)],
+        [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
+        [c.mobile && storeKit, 'Store kit', `mobile/${slug}/docs/`],
+        [true, 'Docs', 'README.md, and AGENTS.md for coding agents'],
+        [!c.server, 'Grow later', cyan('umpordez add server')]
+    ]) {
+        if (shows) {
+            console.log(dim(`  ${`${label}:`.padEnd(12)} ${value}`));
+        }
     }
     console.log('');
     console.log(dim('  Happy hacking! - ') + cyan('youtube.com/ligeiro'));

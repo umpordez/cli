@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-import chalk from 'chalk';
 import figlet from 'figlet';
 import { createRequire } from 'node:module';
 
@@ -11,15 +10,10 @@ import { updateProject } from './update.mjs';
 import { addToProject } from './add.mjs';
 import { LANGUAGES } from './languages.mjs';
 import { PRESETS, VALIDATORS } from './details.mjs';
+import { cyan, dim, green, red } from './colors.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
-
-// umpordez.com design tokens
-const green = chalk.hex('#02e027');
-const cyan = chalk.hex('#00fff9');
-const red = chalk.hex('#ff3c00');
-const dim = chalk.hex('#a0a0a0');
 
 // `umpordez create` flag → project detail.
 const CREATE_FLAGS = {
@@ -246,13 +240,6 @@ if (!command || command === 'create') {
     const projectPath = args[1] && !args[1].startsWith('--')
         ? args[1]
         : '.';
-    if (!projectPath) {
-        console.log(red('Usage: umpordez update <path> [--yes]'));
-        console.log(dim(
-            '  --yes  Accept all auto-updates without prompting.'
-        ));
-        process.exit(1);
-    }
     await updateProject(projectPath, { yes: !!flags.yes });
 } else if (command === '--help' || command === '-h' || command === 'help') {
     showHelp();

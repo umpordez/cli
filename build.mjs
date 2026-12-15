@@ -2,12 +2,7 @@ import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
-
-// umpordez.com design tokens
-const green = chalk.hex('#02e027');
-const cyan = chalk.hex('#00fff9');
-const red = chalk.hex('#ff3c00');
-const dim = chalk.hex('#a0a0a0');
+import { cyan, dim, green, red } from './colors.mjs';
 
 function run(cmd, cwd) {
     execSync(cmd, { cwd, stdio: 'inherit' });
@@ -181,16 +176,13 @@ export async function buildProject(appDir, buildDir) {
             );
         }
 
-        // Copy email templates
-        const emailsDir = path.join(serverDir, 'emails');
-        if (fs.existsSync(emailsDir)) {
-            const buildEmails = path.join(serverBuildDir, 'emails');
-            fs.mkdirSync(buildEmails, { recursive: true });
-            for (const f of fs.readdirSync(emailsDir)) {
-                fs.copyFileSync(
-                    path.join(emailsDir, f),
-                    path.join(buildEmails, f),
-                );
+        // Files the server reads at runtime; tsc only emits code.
+        for (const dir of ['emails', 'content']) {
+            const source = path.join(serverDir, dir);
+            if (fs.existsSync(source)) {
+                fs.cpSync(source, path.join(serverBuildDir, dir), {
+                    recursive: true
+                });
             }
         }
 

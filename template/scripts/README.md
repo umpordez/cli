@@ -50,7 +50,6 @@ These live at the project root (one level up from this dir):
 | `install.sh` | Install npm deps for every sub-project. Pass `--native` to also run `expo prebuild`, `pod install`, and `install-native.sh` for mobile. |
 | `seed.sh` | Create the database, run migrations, seed admin user. |
 | `dev.sh` | Start every service that exists (server, admin UI, site UI). Mobile Metro starts by default; pass `--no-mobile` to skip it. |
-| `misc/build-local.sh` | Production build of server + admin SPA + site into `../builds/` with a build number. `--push` to commit + push the builds repo. |
 
 <!-- end -->
 ## Conventions
