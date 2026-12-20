@@ -222,7 +222,11 @@ async function runBuildDeps(args) {
 const args = process.argv.slice(2);
 const command = args[0];
 
-if (!command || command === 'create') {
+// `umpordez icons --help` must explain, not write icons: no command
+// acts when help is asked.
+if (args.includes('--help') || args.includes('-h')) {
+    showHelp();
+} else if (!command || command === 'create') {
     showBanner();
     await runCreate(args.slice(1));
 } else if (command === 'add') {
@@ -242,7 +246,7 @@ if (!command || command === 'create') {
         ? args[1]
         : '.';
     await updateProject(projectPath, { yes: !!flags.yes });
-} else if (command === '--help' || command === '-h' || command === 'help') {
+} else if (command === 'help') {
     showHelp();
 } else if (command === '--version' || command === '-v') {
     showVersion();
