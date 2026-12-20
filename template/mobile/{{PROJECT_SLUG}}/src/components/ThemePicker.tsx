@@ -79,6 +79,7 @@ export default function ThemePicker() {
             <Segmented<ThemeMode>
                 value={mode}
                 onChange={setMode}
+                testID="theme"
                 options={MODES.map(m => ({
                     value: m,
                     label: t(`theme.${m}`)

@@ -1,0 +1,20 @@
+# Sub-flow: switch the app to LOCALE with the in-app picker, from the
+# tab that holds it (TAB). iOS already starts in the right language
+# (screenshots-capture.sh sets the simulator's), but Android emulators
+# can't switch theirs without root, so the picker does it for both.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: go-to-tab.flow.yaml
+- scrollUntilVisible:
+    element:
+      id: "language-row"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "language-row"
+- tapOn:
+    id: "language-${LOCALE}"
+- waitForAnimationToEnd:
+    timeout: 1500

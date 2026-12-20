@@ -1,0 +1,16 @@
+# Sub-flow: turn the dark theme on, from the tab with the theme picker
+# (TAB). The light / dark / system buttons are "theme-<mode>".
+appId: ${APP_ID}
+---
+- runFlow:
+    file: go-to-tab.flow.yaml
+- scrollUntilVisible:
+    element:
+      id: "theme-dark"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "theme-dark"
+- waitForAnimationToEnd:
+    timeout: 1000

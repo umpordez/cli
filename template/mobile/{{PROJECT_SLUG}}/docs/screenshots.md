@@ -1,89 +1,111 @@
 # Store screenshots
 
-> The samples and scripts of the store kit come in pt-BR and en. For
-> other languages, copy a block here and an entry in `CAPTIONS`
-> (`scripts/frame-shots.mjs`), `gen-mockups.mjs` and
-> `screenshots-capture.sh`.
-
-Produce the full set — **N screens × 2 locales (pt-BR, en) × store sizes**
-(iPhone, Android phone, iPad, Android tablet) — with a brand caption and no
-design tool. Both routes below feed the same framer,
-`scripts/frame-shots.mjs`.
-
-> Apple accepts up to 10 screenshots; Google Play caps at 8. Produce 8 and
-> they upload as-is to both.
-
-Everything lands under `mobile/{{PROJECT_SLUG}}/screenshots/` (git-ignored):
-
-```
-screenshots/raw/<locale>/NN-*.png          phone source screens
-screenshots/raw-tablet/<locale>/NN-*.png   tablet source screens
-screenshots/store/<preset>/<locale>/*.png  framed, upload-ready
-```
-
-Presets → sizes: `iphone` 1290×2796 · `android` 1080×2340 · `ipad`
-2048×2732 · `androidtablet` 1600×2560.
-
----
-
-## Option A — Headless mockups (no simulator)
-
-`scripts/gen-mockups.mjs` renders recreations of your screens straight to
-PNGs — no simulator, runs anywhere in ~1s. Ships as a **starting point**:
-edit the `DATA` block (copy shown) and the `SCREENS` list (which screens,
-what layout) to match your app, then:
+## Quick start
 
 ```bash
-node scripts/gen-mockups.mjs     # → screenshots/raw + raw-tablet
-node scripts/frame-shots.mjs     # → screenshots/store/**
+brew install maestro            # once (or: curl -fsSL https://get.maestro.mobile.dev | bash)
+./scripts/shots.sh              # iPhone + iPad, every language, framed
+open mobile/{{PROJECT_SLUG}}/screenshots/store
 ```
 
-Both stores allow marketing recreations of the UI. Dev deps:
-`@resvg/resvg-js`, `lucide-static` (add them to the mobile app if missing).
+The first run builds a Release app and creates two simulators of its
+own (`{{PROJECT_SLUG}} shots iPhone` / `… iPad`), so your usual one is
+never wiped. Later runs reuse the installed app: pass `--build` after
+changing code. `npm run shots` (in the mobile app) does the same.
 
-## Option B — Real device captures (Maestro)
+No Mac or no time? `./scripts/shots.sh --mock` draws generic screens
+in your colors in a second (`screenshots/mock/store`).
 
-Pixel-true captures of the live app on a booted simulator/emulator, driven
-by [Maestro](https://maestro.mobile.dev/). Tune the screen labels in
-`scripts/screenshots.flow.yaml` to your nav first (it matches tab labels in
-both languages).
-
-```bash
-./scripts/run-ios.sh                       # or: cd mobile/{{PROJECT_SLUG}} && npm run android
-./scripts/screenshots-capture.sh phone     # → screenshots/raw
-# boot an iPad / Android tablet, then:
-./scripts/screenshots-capture.sh tablet    # → screenshots/raw-tablet
-node scripts/frame-shots.mjs               # frame both sets
-```
-
-The flow resets the app, gets past onboarding, switches the in-app language
-per locale and captures each screen. Bundle IDs:
+## What you get
 
 ```
-iOS      {{IOS_BUNDLE_ID}}
-Android  {{ANDROID_PACKAGE}}   (pass --app-id {{ANDROID_PACKAGE}} on Android)
+screenshots/raw/<locale>/NN-name.png          iPhone captures
+screenshots/raw-tablet/<locale>/              iPad captures
+screenshots/raw-android[-tablet]/<locale>/    Android captures
+screenshots/store/<preset>/<locale>/          framed, upload these
+screenshots/store/feature-graphic/            Play feature graphic
 ```
 
----
+| Preset | Size | Where it goes |
+|---|---|---|
+| `iphone69` | 1320×2868 | App Store, iPhone 6.9" (**required**) |
+| `iphone` | 1290×2796 | App Store, 6.9" slot (older size) |
+| `iphone65` | 1242×2688 | App Store, 6.5" (only without a 6.9" set) |
+| `ipad` | 2048×2732 | App Store, iPad 13" (when `supportsTablet`) |
+| `android` | 1080×2340 | Play, phone (first 8) |
+| `androidtablet` | 1600×2560 | Play, tablet (first 8) |
+| `feature-graphic` | 1024×500 | Play, required |
 
-## Captions & order
+Apple shows up to 10 per device, Play up to 8: put the best ones
+first. Every image is an opaque PNG (App Store Connect rejects alpha,
+and calls it "wrong dimensions"). The languages are the app's own
+(`src/i18n/locales/`): add one and it gets screenshots too.
 
-Numeric filename prefixes (`00-…`, `01-…`) drive both the order **and** the
-caption lookup in `frame-shots.mjs` (the `CAPTIONS` map). Keep them
-numbered. Captions should mirror [`store-copy.md`](./store-copy.md); the
-first and last carry the strongest download pitch (most visitors only see
-the first 2–3 frames).
+## How it works
 
-Preview the framing without any raw captures:
+1. **`scripts/shots.sh`** boots the simulator, installs the app and
+   calls the capture for each device.
+2. **`scripts/screenshots-capture.sh <device> [locale]`**, for each
+   language: switches the simulator's language, sets a clean status
+   bar (9:41, full battery and signal; SystemUI demo mode on Android),
+   deletes the old captures of that language and runs the Maestro flow.
+   iPad captures lose the window grabber of the bottom-right corner.
+3. **`scripts/screenshots.flow.yaml`** clears the app, gets past
+   onboarding, picks the language in the app, walks the tabs and saves
+   `NN-name.png`. Sub-flows in `scripts/shots/` (go to a tab, skip
+   onboarding, set language, dark theme, close a sheet).
+4. **`scripts/frame-shots.mjs`** puts each one on the brand gradient
+   under its caption, at every store size.
 
-```bash
-node scripts/frame-shots.mjs --selftest
-node scripts/frame-shots.mjs --preset=iphone --locale=en
+Android: start an emulator (or set `SHOTS_AVD`), then
+`./scripts/shots.sh android`; a tablet needs `SHOTS_AVD_TABLET`.
+Another iOS model: `SHOTS_IPHONE="iPhone 16 Pro Max"`.
+
+## Make them yours
+
+- **Screens**: the flow matches `testID`s, never texts, so it works in
+  every language. To shoot a new screen, give its button a `testID`,
+  add a block to the flow and name the file `NN-name` (`NN` = order).
+  `maestro studio` shows the ids on screen.
+- **Captions**: `scripts/shots/texts.json`, by `NN` and language. A
+  headline that sells the benefit, a line that answers "so what?", the
+  search words people use. Mirror [`store-copy.md`](./store-copy.md).
+- **Look**: brand font and colors at the top of `frame-shots.mjs`.
+- **Redo a few**: `node scripts/frame-shots.mjs --only=01,03`,
+  `--preset=iphone69`, `--locale=en`; `--selftest` frames a demo.
+
+## Demo data
+
+Empty lists sell nothing. `./scripts/shots.sh --build --seed` builds
+with `EXPO_PUBLIC_SHOTS=1` and the flow opens
+`{{MOBILE_SCHEME}}://shots-seed` after onboarding. Answer it in the app,
+only in such builds, with a few believable records:
+
+```ts
+// App.tsx (or the root component)
+useEffect(() => {
+    if (process.env.EXPO_PUBLIC_SHOTS !== '1') {
+        return;
+    }
+    const sub = Linking.addEventListener('url', ({ url }) => {
+        if (url.endsWith('://shots-seed')) {
+            seedDemoData().catch(err => {
+                console.error('[shots] seed failed', err);
+            });
+        }
+    });
+    return () => sub.remove();
+}, []);
 ```
 
-## Store requirements
+## Before uploading
 
-- **Apple** requires a 6.9"/6.5" iPhone set; add the iPad set when
-  `supportsTablet: true` in `app.json`.
-- **Google Play** takes up to 8 phone + tablet screenshots, long edge
-  320–3840px.
+Open **every** framed image. A toast, a spinner, a keyboard, a
+half-loaded list or a debug banner is easy to miss and is what people
+see first. Also:
+
+- Real content in the user's language; no lorem ipsum, no test names.
+- Only what the app does; no prices or "free" claims on Play's feature
+  graphic, no other platforms' devices.
+- Same order and story in every language.
+- After a redesign, shoot again: old screens get apps rejected.

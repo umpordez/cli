@@ -1,0 +1,9 @@
+# Sub-flow: close the sheet or modal on top, if any. Matches the close
+# label in every language the template ships; add yours if it differs.
+appId: ${APP_ID}
+---
+- tapOn:
+    text: "Fechar|Close|Cerrar|Cancelar|Cancel|Pronto|Done|Listo"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 1000

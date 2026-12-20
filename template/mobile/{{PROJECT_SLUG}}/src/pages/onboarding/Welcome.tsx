@@ -127,6 +127,7 @@ export default function WelcomeScreen({ navigation }: Props) {
                         }
                     ]}
                     onPress={() => navigation.navigate('Onboarding')}
+                    testID="onboarding-start"
                     activeOpacity={0.87}
                 >
                     <Text style={s.btnText}>

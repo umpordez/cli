@@ -120,6 +120,7 @@ export default function LanguagePicker({
                                         }
                                     ]}
                                     onPress={() => pick(locale)}
+                                    testID={`language-${locale}`}
                                     activeOpacity={0.85}
                                 >
                                     <Text style={s.flag}>

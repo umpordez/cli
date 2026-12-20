@@ -134,6 +134,7 @@ export default function OnboardingScreen({ navigation }: Props) {
                 </View>
                 <TouchableOpacity
                     onPress={skip}
+                    testID="onboarding-skip"
                     style={s.skipBtn}
                     activeOpacity={0.7}
                 >

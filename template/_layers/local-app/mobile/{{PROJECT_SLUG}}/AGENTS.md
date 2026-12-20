@@ -56,6 +56,11 @@ npm run typecheck && npm run lint       # before finishing
   after adding a native package.
 - **Never `expo prebuild --clean`**: it deletes manual edits in `ios/`
   and `android/`.
+<!-- if storeKit -->
+- **Keep the `testID`s** of tabs (`tab-<route>`), the language and
+  theme pickers and onboarding: the store screenshot flow
+  (`scripts/screenshots.flow.yaml`) finds the screens by them.
+<!-- end -->
 <!-- if server -->
 - **The API is optional.** `src/services/fetch-api.ts` calls the public
   one (`server/apps/site-api`); the app keeps working without it.

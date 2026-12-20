@@ -166,6 +166,19 @@ describe('languages', () => {
         assert.match(p.read('ui/admin/index.html'), /lang="es"/);
     });
 
+    it('store screenshot texts follow the languages', async () => {
+        const p = await scaffold('saas', 'shots-es-en', { locales: 'es,en' });
+        const texts = JSON.parse(p.read('scripts/shots/texts.json'));
+        for (const byLocale of Object.values(texts.captions)) {
+            assert.deepEqual(Object.keys(byLocale), ['es', 'en']);
+        }
+        assert.deepEqual(Object.keys(texts.mockups.copy), ['es', 'en']);
+
+        const bare = await scaffold('local', 'shots-none');
+        assert.ok(!bare.has('scripts/shots.sh'));
+        assert.doesNotMatch(bare.read(`${APP}/package.json`), /resvg/);
+    });
+
     it('add <language> matches creating with it', async () => {
         const grown = await scaffold('local', 'pt', { locales: 'pt-BR' });
         await addToProject('es', grown.dir, { yes: true });

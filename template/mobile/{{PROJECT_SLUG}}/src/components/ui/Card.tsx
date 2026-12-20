@@ -9,6 +9,7 @@ interface Props {
     // 'soft' = no border, a tone off the background.
     variant?: 'default' | 'soft';
     accessibilityLabel?: string;
+    testID?: string;
 }
 
 export default function Card({
@@ -16,7 +17,8 @@ export default function Card({
     onPress,
     style,
     variant = 'default',
-    accessibilityLabel
+    accessibilityLabel,
+    testID
 }: Props) {
     const { colors } = useTheme();
     const look: ViewStyle = variant === 'soft'
@@ -40,6 +42,7 @@ export default function Card({
             onPress={onPress}
             accessibilityRole="button"
             accessibilityLabel={accessibilityLabel}
+            testID={testID}
             style={({ pressed }) => ({
                 transform: [{ scale: pressed ? 0.98 : 1 }],
                 opacity: pressed ? 0.92 : 1

@@ -1,99 +1,83 @@
 #!/usr/bin/env node
 /**
- * frame-shots — turn raw app screenshots into branded, captioned,
- * store-ready images at the exact sizes Apple / Google require.
+ * frame-shots — raw app screenshots → branded, captioned images at the
+ * exact sizes App Store Connect and Google Play ask for, plus the Play
+ * feature graphic. No design tool: each frame is an SVG (brand
+ * gradient, caption, the screen with rounded corners and a shadow)
+ * rendered by @resvg/resvg-js into an opaque PNG (stores reject alpha).
  *
- * No design tools: each raw capture is composited into an SVG (brand
- * gradient background + caption + the screenshot with rounded corners
- * and a soft shadow) and rendered to PNG with @resvg/resvg-js.
- * Deterministic and re-runnable.
+ *   node scripts/frame-shots.mjs                    everything
+ *   node scripts/frame-shots.mjs --preset=iphone69  one preset (or a,b)
+ *   node scripts/frame-shots.mjs --locale=en        one language
+ *   node scripts/frame-shots.mjs --only=01,03       some screens
+ *   node scripts/frame-shots.mjs --feature          feature graphic only
+ *   node scripts/frame-shots.mjs --source=mock      gen-mockups.mjs set
+ *   node scripts/frame-shots.mjs --selftest         demo frames, no raw
  *
- * Raw screens come from either:
- *   • scripts/gen-mockups.mjs   (headless, no simulator), or
- *   • Maestro capture           (scripts/screenshots-capture.sh)
- * both write to mobile/{{PROJECT_SLUG}}/screenshots/raw[/-tablet]/<locale>/.
+ * In:  mobile/{{PROJECT_SLUG}}/screenshots/raw*\/<locale>/NN-name.png
+ * Out: mobile/{{PROJECT_SLUG}}/screenshots/store/<preset>/<locale>/
+ * (--source=mock reads and writes under screenshots/mock/ instead.)
  *
- * Usage:
- *   node scripts/frame-shots.mjs                 # all presets, all locales
- *   node scripts/frame-shots.mjs --preset=iphone
- *   node scripts/frame-shots.mjs --locale=en
- *   node scripts/frame-shots.mjs --selftest      # render a demo frame
- *
- * Numeric file prefixes (00-*, 01-*, …) drive order + caption lookup.
- * Edit CAPTIONS below to mirror docs/store-copy.md.
+ * NN is the store order and the caption key in scripts/shots/texts.json.
  */
 
 import {
-    readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync
+    existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 } from 'node:fs';
-import { dirname, join, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import {
+    APP, SHOTS, TEXTS, appLocales, dataUri, esc, parseArgs, pngSize,
+    renderPng
+} from './shots/lib.mjs';
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
-const APP = join(REPO, 'mobile', '{{PROJECT_SLUG}}');
-const require = createRequire(join(APP, 'package.json'));
-const { Resvg } = require('@resvg/resvg-js');
+const NAME = '{{PROJECT_NAME}}';
+const BRAND_TOP = '{{PRIMARY_COLOR_DARK}}';
+const BRAND_BOT = '{{PRIMARY_COLOR}}';
+// Put your brand font first (its files in assets/fonts). Static fonts
+// only: resvg draws variable ones (like Inter) at a single weight.
+const FONT = "'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif";
 
-const SHOTS = join(APP, 'screenshots');
-// Optional bundled brand fonts — drop .ttf files in assets/fonts to use
-// them. Without any, resvg falls back to a system sans-serif.
-const FONTS = ['Display.ttf', 'Body.ttf']
-    .map(f => join(APP, 'assets', 'fonts', f))
-    .filter(existsSync);
-const FONT_DISPLAY = 'sans-serif';
-const FONT_BODY = 'sans-serif';
+// Raw sets, by the device that made them (screenshots-capture.sh).
+const RAW = {
+    phone: 'raw',
+    tablet: 'raw-tablet',
+    androidphone: 'raw-android',
+    androidtablet: 'raw-androidtablet'
+};
 
-// ── Brand gradient (from the project's primary color) ───────────────
-const BRAND_TOP = '{{PRIMARY_COLOR_DARK}}';   // lifted primary (lighter)
-const BRAND_BOT = '{{PRIMARY_COLOR}}';        // primary
-const CAPTION_COLOR = '#FFFFFF';
-
-// ── Store size presets ──────────────────────────────────────────────
+// Exact canvases the stores accept. `max`: Play shows at most 8, Apple
+// 10. `fallback`: Play frames the iOS set until Android captures exist.
 const PRESETS = {
-    // Apple App Store — iPhone 6.9" (1290×2796) / 6.5" accepted.
-    iphone: { source: 'phone', w: 1290, h: 2796, radius: 62, capSize: 80, capTop: 150, sideMargin: 130, gap: 66 },
-    // Google Play phone (9:19.5).
-    android: { source: 'phone', w: 1080, h: 2340, radius: 52, capSize: 66, capTop: 120, sideMargin: 120, gap: 56 },
-    // Apple 13" iPad — required when supportsTablet=true.
-    ipad: { source: 'tablet', w: 2048, h: 2732, radius: 44, capSize: 92, capTop: 170, sideMargin: 260, gap: 90 },
-    // Google Play tablet (portrait 16:10).
-    androidtablet: { source: 'tablet', w: 1600, h: 2560, radius: 40, capSize: 74, capTop: 150, sideMargin: 200, gap: 74 },
+    // App Store 6.9" (iPhone 17 Pro Max): the one Apple requires.
+    iphone69: { source: 'phone', w: 1320, h: 2868, max: 10 },
+    // App Store 6.9" slot also takes this one (iPhone 16 Plus class).
+    iphone: { source: 'phone', w: 1290, h: 2796, max: 10 },
+    // App Store 6.5": only asked for when there is no 6.9" set.
+    iphone65: { source: 'phone', w: 1242, h: 2688, max: 10 },
+    // App Store 13" iPad: required when app.json supportsTablet.
+    ipad: { source: 'tablet', w: 2048, h: 2732, max: 10 },
+    android: {
+        source: 'androidphone', fallback: 'phone', w: 1080, h: 2340, max: 8
+    },
+    androidtablet: {
+        source: 'androidtablet', fallback: 'tablet', w: 1600, h: 2560, max: 8
+    }
 };
 
-// ── Captions: headline + subtitle per shot ──────────────────────────
-// Keyed by the numeric filename prefix. Mirror docs/store-copy.md; the
-// first + last carry the strongest download pitch (most visitors only
-// see the first 2–3 frames). Add keys as you add screens.
-const CAPTIONS = {
-    '00': {
-        'pt-BR': { h: 'A tela inicial', s: 'Tudo o que importa, à mão' },
-        en: { h: 'Your home screen', s: 'Everything that matters, at hand' },
-    },
-    '01': {
-        'pt-BR': { h: 'Explore e encontre', s: 'Busque em um instante' },
-        en: { h: 'Explore and find', s: 'Search in an instant' },
-    },
-    '02': {
-        'pt-BR': { h: 'Sua biblioteca', s: 'Organizado do seu jeito' },
-        en: { h: 'Your library', s: 'Organized your way' },
-    },
-    '03': {
-        'pt-BR': { h: 'Feito para você', s: 'Local, privado, sem anúncios' },
-        en: { h: 'Made for you', s: 'Local, private, no ads' },
-    },
-};
-
-// ── Helpers ─────────────────────────────────────────────────────────
-function pngSize(buf) {
-    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+// Dark captions on a light brand color, white ones otherwise.
+function luminance(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+const INK = luminance(BRAND_BOT) > 0.45 ? '#0B0F12' : '#FFFFFF';
 
-function wrap(text, maxChars, maxLines = 2) {
-    const words = text.split(' ');
+function wrap(text, maxChars) {
     const lines = [];
     let cur = '';
-    for (const word of words) {
+    for (const word of text.split(' ').filter(Boolean)) {
         const next = cur ? `${cur} ${word}` : word;
         if (next.length > maxChars && cur) {
             lines.push(cur);
@@ -105,142 +89,238 @@ function wrap(text, maxChars, maxLines = 2) {
     if (cur) {
         lines.push(cur);
     }
-    return lines.slice(0, maxLines);
+    return lines;
 }
 
-function esc(s) {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function buildSvg(preset, caption, imgDataUri, imgW, imgH) {
-    const { w, h, radius, capSize, capTop, sideMargin, gap } = preset;
-    const head = caption?.h ?? '';
-    const sub = caption?.s ?? '';
-
-    const maxImgW = w - sideMargin * 2;
-    const maxTextW = w - Math.round(sideMargin * 0.7) * 2;
-    const headLines = wrap(head, Math.floor(maxTextW / (capSize * 0.54)));
-    const subSize = Math.round(capSize * 0.5);
-    const subLines = sub ? wrap(sub, Math.floor(maxTextW / (subSize * 0.52))) : [];
-    const headLineH = capSize * 1.16;
-    const subLineH = subSize * 1.4;
-    const headBottom = capTop + capSize + (headLines.length - 1) * headLineH;
-    const subTop = headBottom + (subLines.length ? subSize * 1.7 : 0);
-    const capBlock = subLines.length
-        ? subTop + (subLines.length - 1) * subLineH + subSize * 0.4
-        : headBottom + capSize * 0.2;
-    const availH = h - capBlock - gap - Math.round(h * 0.03);
-
-    let drawW = maxImgW;
-    let drawH = (drawW * imgH) / imgW;
-    if (drawH > availH) {
-        drawH = availH;
-        drawW = (drawH * imgW) / imgH;
+/** Shrinks the font until the text fits in two lines. */
+function fit(text, width, size, charW) {
+    let lines = wrap(text, Math.floor(width / (size * charW)));
+    while (lines.length > 2) {
+        size = Math.round(size * 0.92);
+        lines = wrap(text, Math.floor(width / (size * charW)));
     }
-    const drawX = (w - drawW) / 2;
-    const drawY = capBlock + gap;
+    return { lines, size };
+}
 
-    const caps = headLines.map((line, i) =>
-        `<text x="${w / 2}" y="${capTop + capSize + i * headLineH}" text-anchor="middle" ` +
-        `font-family="${FONT_DISPLAY}" font-weight="700" font-size="${capSize}" fill="${CAPTION_COLOR}">${esc(line)}</text>`
-    ).concat(subLines.map((line, i) =>
-        `<text x="${w / 2}" y="${subTop + i * subLineH}" text-anchor="middle" ` +
-        `font-family="${FONT_BODY}" font-weight="600" font-size="${subSize}" fill="${CAPTION_COLOR}" fill-opacity="0.82">${esc(line)}</text>`
-    )).join('\n');
-
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+const background = (w, h, x2 = 0, y2 = 1) => `
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="bg" x1="0" y1="0" x2="${x2}" y2="${y2}">
       <stop offset="0" stop-color="${BRAND_TOP}"/>
       <stop offset="1" stop-color="${BRAND_BOT}"/>
     </linearGradient>
-    <clipPath id="round"><rect x="${drawX}" y="${drawY}" width="${drawW}" height="${drawH}" rx="${radius}" ry="${radius}"/></clipPath>
+  </defs>
+  <rect width="${w}" height="${h}" fill="url(#bg)"/>`;
+
+/** Sizes scale with the canvas width, so every preset looks alike. */
+function frameSvg(preset, caption, raw) {
+    const { w, h } = preset;
+    const u = w / 1320;
+    const wide = w > h * 0.7;
+    const side = Math.round(w * (wide ? 0.13 : 0.1));
+    const top = Math.round(h * 0.055);
+    const textW = w - side;
+    const base = Math.round(84 * u * (wide ? 0.8 : 1));
+    const { lines: head, size: capSize } = fit(
+        caption?.h ?? '', textW, base, 0.56
+    );
+    const { lines: sub, size: subSize } = fit(
+        caption?.s ?? '', textW, Math.round(base * 0.52), 0.52
+    );
+    const headLine = capSize * 1.15;
+    const subLine = subSize * 1.35;
+    let y = top;
+    const texts = [];
+    for (const line of head) {
+        y += headLine;
+        texts.push(`<text x="${w / 2}" y="${y}" text-anchor="middle" `
+            + `font-family="${FONT}" font-weight="700" font-size="${capSize}" `
+            + `letter-spacing="${-capSize * 0.01}" fill="${INK}">`
+            + `${esc(line)}</text>`);
+    }
+    y += sub.length ? subSize * 0.5 : 0;
+    for (const line of sub) {
+        y += subLine;
+        texts.push(`<text x="${w / 2}" y="${y}" text-anchor="middle" `
+            + `font-family="${FONT}" font-weight="500" font-size="${subSize}" `
+            + `fill="${INK}" fill-opacity="0.85">${esc(line)}</text>`);
+    }
+
+    const { w: rw, h: rh } = pngSize(raw);
+    const gap = Math.round(h * 0.035);
+    const shotTop = y + gap;
+    let shotW = w - side * 2;
+    let shotH = shotW * rh / rw;
+    // Bottom of the screen may bleed off the canvas a little: it reads
+    // as a device held up, and keeps the screen large.
+    const room = (h - shotTop) * 1.04;
+    if (shotH > room) {
+        shotH = room;
+        shotW = shotH * rw / rh;
+    }
+    const x = (w - shotW) / 2;
+    const r = Math.round(shotW * 0.07);
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  ${background(w, h)}
+  <defs>
+    <clipPath id="round"><rect x="${x}" y="${shotTop}" width="${shotW}" height="${shotH}" rx="${r}"/></clipPath>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="24" stdDeviation="40" flood-color="#000000" flood-opacity="0.30"/>
+      <feDropShadow dx="0" dy="${24 * u}" stdDeviation="${40 * u}" flood-color="#000" flood-opacity="0.3"/>
     </filter>
   </defs>
-  <rect width="${w}" height="${h}" fill="url(#bg)"/>
-  <ellipse cx="${w / 2}" cy="${drawY + drawH * 0.28}" rx="${w * 0.64}" ry="${h * 0.26}" fill="#FFFFFF" opacity="0.08"/>
-  ${caps}
-  <rect x="${drawX}" y="${drawY}" width="${drawW}" height="${drawH}" rx="${radius}" ry="${radius}" fill="#000" filter="url(#shadow)"/>
-  <image href="${imgDataUri}" x="${drawX}" y="${drawY}" width="${drawW}" height="${drawH}" preserveAspectRatio="xMidYMid slice" clip-path="url(#round)"/>
-  <rect x="${drawX}" y="${drawY}" width="${drawW}" height="${drawH}" rx="${radius}" ry="${radius}" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"/>
+  <ellipse cx="${w / 2}" cy="${shotTop + shotH * 0.3}" rx="${w * 0.64}" ry="${h * 0.26}" fill="#FFFFFF" opacity="0.08"/>
+  ${texts.join('\n  ')}
+  <rect x="${x}" y="${shotTop}" width="${shotW}" height="${shotH}" rx="${r}" fill="#000" filter="url(#shadow)"/>
+  <image href="${dataUri(raw)}" x="${x}" y="${shotTop}" width="${shotW}" height="${shotH}" preserveAspectRatio="xMidYMid slice" clip-path="url(#round)"/>
+  <rect x="${x}" y="${shotTop}" width="${shotW}" height="${shotH}" rx="${r}" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="${3 * u}"/>
 </svg>`;
 }
 
-function render(svg, w) {
-    return new Resvg(svg, {
-        fitTo: { mode: 'width', value: w },
-        font: {
-            fontFiles: FONTS,
-            loadSystemFonts: FONTS.length === 0,
-            defaultFontFamily: 'sans-serif'
-        },
-    }).render().asPng();
+// ── Google Play feature graphic (1024×500) ──────────────────────────
+// Brand gradient, the app icon and the name. No claims or prices: Play
+// rejects them on this image. One image serves every language.
+function featureGraphic(root) {
+    const W = 1024;
+    const H = 500;
+    const iconFile = join(APP, 'assets', 'icon.png');
+    const s = 176;
+    const ix = 112;
+    const iy = (H - s) / 2;
+    const icon = existsSync(iconFile)
+        ? `<image href="${dataUri(readFileSync(iconFile))}" x="${ix}" y="${iy}" width="${s}" height="${s}" clip-path="url(#ic)"/>`
+        : `<text x="${ix + s / 2}" y="${iy + s * 0.68}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${s * 0.55}" fill="${BRAND_BOT}">${esc(NAME[0] ?? '')}</text>`;
+    const size = Math.min(104, Math.floor(560 / (NAME.length * 0.6)));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  ${background(W, H, 1, 1)}
+  <defs>
+    <clipPath id="ic"><rect x="${ix}" y="${iy}" width="${s}" height="${s}" rx="${s * 0.22}"/></clipPath>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000" flood-opacity="0.28"/></filter>
+  </defs>
+  <circle cx="${W * 0.88}" cy="${H * 0.08}" r="260" fill="#FFFFFF" opacity="0.08"/>
+  <circle cx="${W * 0.05}" cy="${H * 1.05}" r="200" fill="#FFFFFF" opacity="0.06"/>
+  <rect x="${ix}" y="${iy}" width="${s}" height="${s}" rx="${s * 0.22}" fill="#FFFFFF" filter="url(#sh)"/>
+  ${icon}
+  <text x="${ix + s + 56}" y="${H / 2 + size * 0.36}" font-family="${FONT}" font-weight="700" font-size="${size}" letter-spacing="${-size * 0.02}" fill="${INK}">${esc(NAME)}</text>
+</svg>`;
+    const dir = join(root, 'feature-graphic');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'feature-graphic.png'), renderPng(svg));
+    console.log(`  ✓ feature-graphic/feature-graphic.png (${W}×${H})`);
 }
 
-const RAW_DIR = { phone: 'raw', tablet: 'raw-tablet' };
-
-function selftest() {
-    const demo = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2340">
-      <rect width="1080" height="2340" fill="#0F1416"/>
-      <rect x="80" y="300" width="920" height="240" rx="34" fill="${BRAND_BOT}"/>
-      <text x="130" y="440" font-family="${FONT_DISPLAY}" font-weight="700" font-size="120" fill="#FFFFFF">1</text>
-    </svg>`;
-    const raw = render(demo, 1080);
-    const { w, h } = pngSize(raw);
-    const uri = `data:image/png;base64,${raw.toString('base64')}`;
-    const outDir = join(SHOTS, 'store', '_selftest');
-    mkdirSync(outDir, { recursive: true });
-    for (const [name, preset] of Object.entries(PRESETS)) {
-        writeFileSync(join(outDir, `${name}.png`),
-            render(buildSvg(preset, CAPTIONS['00']['pt-BR'], uri, w, h), preset.w));
-        console.log(`  ✓ ${name}.png (${preset.w}×${preset.h})`);
-    }
-    console.log(`Self-test frames → ${outDir}`);
+function caption(key, locale) {
+    const byLocale = TEXTS.captions[key] ?? {};
+    return byLocale[locale] ?? byLocale[appLocales()[0]] ?? null;
 }
 
-function frameAll(opts) {
-    const presets = Object.entries(PRESETS).filter(([n]) => !opts.preset || n === opts.preset);
-    const anyRaw = Object.values(RAW_DIR).some(d => existsSync(join(SHOTS, d)));
-    if (!anyRaw) {
-        console.error('No raw screenshots under mobile/{{PROJECT_SLUG}}/screenshots/raw[/-tablet].');
-        console.error('Generate them:  node scripts/gen-mockups.mjs');
-        console.error('Or preview framing:  node scripts/frame-shots.mjs --selftest');
+// A set counts once it holds screens of its own, beyond a 00 recreation.
+function hasShots(dir) {
+    return existsSync(dir) && readdirSync(dir).some(l =>
+        existsSync(join(dir, l))
+        && readdirSync(join(dir, l))
+            .some(f => /^\d\d-.*\.png$/.test(f) && !f.startsWith('00')));
+}
+
+function frameAll(base, opts) {
+    const wanted = opts.preset ? String(opts.preset).split(',') : null;
+    const only = opts.only ? String(opts.only).split(',') : null;
+    const unknown = (wanted ?? []).filter(p => !PRESETS[p]);
+    if (unknown.length) {
+        console.error(`Unknown preset: ${unknown.join(', ')}`);
+        console.error(`Presets: ${Object.keys(PRESETS).join(', ')}`);
         process.exit(1);
     }
+    if (!Object.values(RAW).some(d => existsSync(join(base, d)))) {
+        console.error(`No raw screenshots in ${base}.`);
+        console.error('  ./scripts/shots.sh          capture on simulators');
+        console.error('  ./scripts/shots.sh --mock   or draw mockups');
+        process.exit(1);
+    }
+
     let count = 0;
-    for (const [presetName, preset] of presets) {
-        const rawRoot = join(SHOTS, RAW_DIR[preset.source]);
-        if (!existsSync(rawRoot)) {
-            console.log(`  – ${presetName}: skipped (no ${RAW_DIR[preset.source]}/ yet)`);
+    for (const [name, preset] of Object.entries(PRESETS)) {
+        if (wanted && !wanted.includes(name)) {
             continue;
         }
-        const locales = readdirSync(rawRoot).filter(d => !opts.locale || d === opts.locale);
-        for (const locale of locales) {
-            const files = readdirSync(join(rawRoot, locale)).filter(f => f.endsWith('.png')).sort();
-            const outDir = join(SHOTS, 'store', presetName, locale);
-            mkdirSync(outDir, { recursive: true });
+        let source = preset.source;
+        if (
+            !hasShots(join(base, RAW[source]))
+            && preset.fallback
+            && hasShots(join(base, RAW[preset.fallback]))
+        ) {
+            source = preset.fallback;
+            console.log(`  ! ${name}: no ${RAW[preset.source]}/ yet, `
+                + `framing ${RAW[source]}/`);
+        }
+        const rawRoot = join(base, RAW[source]);
+        if (!existsSync(rawRoot)) {
+            console.log(`  – ${name}: skipped (no ${RAW[source]}/)`);
+            continue;
+        }
+        for (const locale of readdirSync(rawRoot)) {
+            if (opts.locale && locale !== opts.locale) {
+                continue;
+            }
+            const files = readdirSync(join(rawRoot, locale))
+                .filter(f => /^\d\d-.*\.png$/.test(f))
+                .sort()
+                .slice(0, preset.max)
+                .filter(f => !only || only.includes(f.slice(0, 2)));
+            const out = join(base, 'store', name, locale);
+            mkdirSync(out, { recursive: true });
+            if (!only) {
+                for (const old of readdirSync(out)) {
+                    rmSync(join(out, old));
+                }
+            }
             for (const file of files) {
-                const key = basename(file).slice(0, 2);
-                const caption = CAPTIONS[key]?.[locale] ?? CAPTIONS[key]?.en ?? { h: '', s: '' };
                 const raw = readFileSync(join(rawRoot, locale, file));
-                const { w, h } = pngSize(raw);
-                const uri = `data:image/png;base64,${raw.toString('base64')}`;
-                writeFileSync(join(outDir, file), render(buildSvg(preset, caption, uri, w, h), preset.w));
+                const svg = frameSvg(
+                    preset, caption(file.slice(0, 2), locale), raw
+                );
+                writeFileSync(join(out, file), renderPng(svg));
                 count++;
             }
-            console.log(`  ✓ ${presetName}/${locale}: ${files.length} frames`);
+            console.log(`  ✓ ${name}/${locale}: ${files.length} frames`);
         }
     }
-    console.log(`Done — ${count} store images under mobile/{{PROJECT_SLUG}}/screenshots/store/`);
+    if (!wanted && !only && !opts.locale) {
+        featureGraphic(join(base, 'store'));
+    }
+    console.log(`Done: ${count} images in ${join(base, 'store')}`);
 }
 
-const opts = Object.fromEntries(
-    process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true])
-);
+function selftest() {
+    const demo = `<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="2868">
+      <rect width="1320" height="2868" fill="#0F1416"/>
+      <rect x="90" y="360" width="1140" height="300" rx="40" fill="${BRAND_BOT}"/>
+      ${[0, 1, 2, 3].map(i => `<rect x="90" y="${760 + i * 240}" width="1140" height="200" rx="32" fill="#1C2328"/>`).join('')}
+    </svg>`;
+    const raw = renderPng(demo);
+    const out = join(SHOTS, 'store', '_selftest');
+    mkdirSync(out, { recursive: true });
+    const locale = appLocales()[0];
+    const first = Object.keys(TEXTS.captions).sort()[0];
+    for (const [name, preset] of Object.entries(PRESETS)) {
+        const png = renderPng(frameSvg(preset, caption(first, locale), raw));
+        const { w, h } = pngSize(png);
+        if (w !== preset.w || h !== preset.h || png[25] !== 2) {
+            console.error(`  ✗ ${name}: ${w}×${h}, color type ${png[25]}`);
+            process.exit(1);
+        }
+        writeFileSync(join(out, `${name}.png`), png);
+        console.log(`  ✓ ${name}.png (${w}×${h}, no alpha)`);
+    }
+    featureGraphic(out);
+    console.log(`Self-test frames: ${out}`);
+}
+
+const opts = parseArgs(process.argv.slice(2));
+const base = opts.source === 'mock' ? join(SHOTS, 'mock') : SHOTS;
 if (opts.selftest) {
     selftest();
+} else if (opts.feature) {
+    featureGraphic(join(base, 'store'));
 } else {
-    frameAll(opts);
+    frameAll(base, opts);
 }

@@ -1,0 +1,64 @@
+{
+    "captions": {
+        "00": {
+            "pt-BR": { "h": "Boas-vindas ao {{PROJECT_NAME}}", "s": "Comece em segundos, sem complicação" },
+            "en": { "h": "Welcome to {{PROJECT_NAME}}", "s": "Start in seconds, no hassle" },
+            "es": { "h": "Te damos la bienvenida a {{PROJECT_NAME}}", "s": "Empieza en segundos, sin complicaciones" }
+        },
+        "01": {
+            "pt-BR": { "h": "Tudo à mão", "s": "O que importa, logo na tela inicial" },
+            "en": { "h": "Everything at hand", "s": "What matters, right on your home screen" },
+            "es": { "h": "Todo a mano", "s": "Lo que importa, en la pantalla de inicio" }
+        },
+        "02": {
+            "pt-BR": { "h": "Explore e encontre", "s": "Busque em um instante" },
+            "en": { "h": "Explore and find", "s": "Search in an instant" },
+            "es": { "h": "Explora y encuentra", "s": "Busca en un instante" }
+        },
+        "03": {
+            "pt-BR": { "h": "Um toque e pronto", "s": "A ação principal sempre no centro" },
+            "en": { "h": "One tap and done", "s": "The main action, always in the middle" },
+            "es": { "h": "Un toque y listo", "s": "La acción principal, siempre en el centro" }
+        },
+        "04": {
+            "pt-BR": { "h": "Sua biblioteca", "s": "Organizada do seu jeito" },
+            "en": { "h": "Your library", "s": "Organized your way" },
+            "es": { "h": "Tu biblioteca", "s": "Organizada a tu manera" }
+        },
+        "05": {
+            "pt-BR": { "h": "Do seu jeito", "s": "Cores, tema e idioma que você escolhe" },
+            "en": { "h": "Make it yours", "s": "Colors, theme and language you pick" },
+            "es": { "h": "A tu manera", "s": "Colores, tema e idioma a tu elección" }
+        },
+        "06": {
+            "pt-BR": { "h": "Lindo também no escuro", "s": "Tema escuro que descansa os olhos" },
+            "en": { "h": "Beautiful in the dark too", "s": "A dark theme that rests your eyes" },
+            "es": { "h": "Precioso también de noche", "s": "Un tema oscuro que descansa la vista" }
+        }
+    },
+    "mockups": {
+        "screens": [
+            { "file": "01-home", "tab": 0 },
+            { "file": "02-explore", "tab": 1 },
+            { "file": "04-library", "tab": 2 },
+            { "file": "05-profile", "tab": 3 }
+        ],
+        "copy": {
+            "pt-BR": {
+                "greeting": "Olá",
+                "tabs": ["Início", "Explorar", "Biblioteca", "Perfil"],
+                "titles": ["Sua tela inicial", "Explorar", "Biblioteca", "Perfil"]
+            },
+            "en": {
+                "greeting": "Hi",
+                "tabs": ["Home", "Explore", "Library", "Profile"],
+                "titles": ["Your home", "Explore", "Library", "Profile"]
+            },
+            "es": {
+                "greeting": "Hola",
+                "tabs": ["Inicio", "Explorar", "Biblioteca", "Perfil"],
+                "titles": ["Tu inicio", "Explorar", "Biblioteca", "Perfil"]
+            }
+        }
+    }
+}

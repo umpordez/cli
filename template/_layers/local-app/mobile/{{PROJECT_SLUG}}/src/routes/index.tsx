@@ -22,15 +22,17 @@ function Tabs() {
 
     return (
         <TabsNav.Navigator
-            screenOptions={{
+            screenOptions={({ route }) => ({
                 headerShown: false,
+                // Stable ids for e2e and screenshot flows (any language).
+                tabBarButtonTestID: `tab-${route.name}`,
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.textSec,
                 tabBarStyle: {
                     backgroundColor: colors.tabBg,
                     borderTopColor: colors.tabBorder
                 }
-            }}
+            })}
         >
             <TabsNav.Screen
                 name="Home"

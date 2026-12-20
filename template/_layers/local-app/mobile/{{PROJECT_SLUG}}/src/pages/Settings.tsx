@@ -26,6 +26,7 @@ export default function SettingsScreen() {
                 <Card
                     onPress={() => setLanguageOpen(true)}
                     accessibilityLabel={t('settings.language')}
+                    testID="language-row"
                 >
                     <View
                         style={{

@@ -1,0 +1,42 @@
+{
+    "captions": {
+        "01": {
+            "pt-BR": { "h": "Tudo à mão", "s": "Simples, rápido e no seu aparelho" },
+            "en": { "h": "Everything at hand", "s": "Simple, fast and on your device" },
+            "es": { "h": "Todo a mano", "s": "Simple, rápido y en tu dispositivo" }
+        },
+        "02": {
+            "pt-BR": { "h": "Do seu jeito", "s": "Cores, tema e idioma que você escolhe" },
+            "en": { "h": "Make it yours", "s": "Colors, theme and language you pick" },
+            "es": { "h": "A tu manera", "s": "Colores, tema e idioma a tu elección" }
+        },
+        "03": {
+            "pt-BR": { "h": "Lindo também no escuro", "s": "Sem conta, sem anúncios, sem internet" },
+            "en": { "h": "Beautiful in the dark too", "s": "No account, no ads, no internet needed" },
+            "es": { "h": "Precioso también de noche", "s": "Sin cuenta, sin anuncios, sin internet" }
+        }
+    },
+    "mockups": {
+        "screens": [
+            { "file": "01-home", "tab": 0 },
+            { "file": "02-settings", "tab": 1 }
+        ],
+        "copy": {
+            "pt-BR": {
+                "greeting": "Olá",
+                "tabs": ["Início", "Ajustes"],
+                "titles": ["Sua tela inicial", "Ajustes"]
+            },
+            "en": {
+                "greeting": "Hi",
+                "tabs": ["Home", "Settings"],
+                "titles": ["Your home", "Settings"]
+            },
+            "es": {
+                "greeting": "Hola",
+                "tabs": ["Inicio", "Ajustes"],
+                "titles": ["Tu inicio", "Ajustes"]
+            }
+        }
+    }
+}

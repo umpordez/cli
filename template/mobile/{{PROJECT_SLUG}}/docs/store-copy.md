@@ -1,9 +1,8 @@
 # {{PROJECT_NAME}} — Store Copy (pt-BR · en)
 
-> The samples and scripts of the store kit come in pt-BR and en. For
-> other languages, copy a block here and an entry in `CAPTIONS`
-> (`scripts/frame-shots.mjs`), `gen-mockups.mjs` and
-> `screenshots-capture.sh`.
+> The samples here come in pt-BR and en. For other languages, copy a
+> block. Screenshot captions live in `scripts/shots/texts.json`, in
+> every language of the app.
 
 > **This is the single canonical source for ship copy** — app name,
 > subtitle, promotional text, keywords, short description and full

@@ -125,6 +125,24 @@ export const LAYERS = [
         include: [`${MOBILE}/src/services/fetch-api.ts`]
     },
     {
+        // Screenshot captions and mockup copy in the project's languages.
+        name: 'store-kit',
+        when: d => !!d.components.mobile && d.storeKit !== false,
+        patch: {
+            'scripts/shots/texts.json': (json, details) => {
+                const keep = byLocale => Object.fromEntries(
+                    details.locales
+                        .filter(code => byLocale[code])
+                        .map(code => [code, byLocale[code]])
+                );
+                for (const key of Object.keys(json.captions)) {
+                    json.captions[key] = keep(json.captions[key]);
+                }
+                json.mockups.copy = keep(json.mockups.copy);
+            }
+        }
+    },
+    {
         // Store listing, screenshots and release automation opted out.
         name: 'no-store-kit',
         when: d => d.storeKit === false,
@@ -138,7 +156,15 @@ export const LAYERS = [
             'scripts/gen-mockups.mjs',
             'scripts/release-android.sh',
             'scripts/screenshots-capture.sh',
-            'scripts/screenshots.flow.yaml'
-        ]
+            'scripts/screenshots.flow.yaml',
+            'scripts/shots',
+            'scripts/shots.sh'
+        ],
+        patch: {
+            [`${MOBILE}/package.json`]: json => {
+                delete json.scripts.shots;
+                delete json.devDependencies['@resvg/resvg-js'];
+            }
+        }
     }
 ];

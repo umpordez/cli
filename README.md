@@ -295,6 +295,19 @@ umpordez --version                check version
 to change the template, add a language or a question. `npm test` before
 sending a change.
 
+## What's new in 1.10
+
+- **Store screenshots in one command** — `./scripts/shots.sh` (or
+  `npm run shots`) builds the app, creates its own iPhone 17 Pro Max
+  and iPad Pro 13" simulators, captures every language of the app
+  with a clean 9:41 status bar, and frames them for App Store (6.9"
+  included) and Play, feature graphic too. `--mock` without a
+  simulator, `android` / `androidtablet` on emulators.
+- The Maestro flow matches `testID`s (tabs, language, theme,
+  onboarding), so one flow serves every language; captions in
+  `scripts/shots/texts.json`, in the project's languages.
+- Framed images are opaque PNGs (App Store Connect rejects alpha).
+
 ## What's new in 1.9
 
 - **`umpordez set`** — change the domain, name, color, bundle ids,

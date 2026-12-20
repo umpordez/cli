@@ -6,13 +6,16 @@ interface Props<V extends string> {
     options: Array<{ value: V; label: string }>;
     value: V;
     onChange: (value: V) => void;
+    // Each option gets `<testID>-<value>`, for e2e and screenshot flows.
+    testID?: string;
 }
 
 /** One choice out of a few, side by side. */
 export default function Segmented<V extends string>({
     options,
     value,
-    onChange
+    onChange,
+    testID
 }: Props<V>) {
     const { colors } = useTheme();
     return (
@@ -30,6 +33,7 @@ export default function Segmented<V extends string>({
                     <Pressable
                         key={o.value}
                         onPress={() => onChange(o.value)}
+                        testID={testID && `${testID}-${o.value}`}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
                         style={{

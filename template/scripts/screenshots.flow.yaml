@@ -1,54 +1,114 @@
-# Maestro flow — capture store screenshots deterministically.
+# Maestro flow: the store screenshots, one locale per run.
 #
-# Runs on any booted iOS simulator OR Android emulator. It resets the
-# app, gets past onboarding (labels matched in BOTH languages so it works
-# whatever the device language is), switches the in-app language to the
-# target, then walks the main tabs and saves raw PNGs.
+# Don't run it by hand: scripts/screenshots-capture.sh (or shots.sh)
+# sets the device language and status bar, then passes
+#   APP_ID   bundle id / package
+#   OUT      where the PNGs go, under screenshots/ (raw/<locale>…)
+#   LOCALE   the app language to switch to (pt-BR, en…)
+#   SEED     "1" to open {{MOBILE_SCHEME}}://shots-seed (demo data)
 #
-# This is a STARTING POINT — tune the tab labels + steps to your actual
-# navigation. If you seed demo content via a dev-only action, add a tapOn
-# for it after onboarding.
+# Everything is matched by testID ("tab-Home", "language-en",
+# "theme-dark", "onboarding-skip"), never by text, so one flow serves
+# every language. To add a screen: give its button a testID, add a
+# block below, name the file NN-name (NN = store order) and add its
+# caption in scripts/shots/texts.json.
 #
-# Do not run this directly for both locales — use
-# scripts/screenshots-capture.sh, which sets OUT + labels per locale.
-#
-# Raw output lands in screenshots/<OUT>/NN-name.png. iOS bundle is
-# {{IOS_BUNDLE_ID}}; for Android pass --app-id {{ANDROID_PACKAGE}} on the CLI.
-appId: {{IOS_BUNDLE_ID}}
+# It CLEARS the app's data (clearState): never point it at a simulator
+# you use for testing. Stuck on a step? `maestro studio` shows the ids.
+appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
     stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-start|tab-.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
 
-# ── Get past onboarding (tolerant to device language) ───────────────
-- tapOn:
-    text: "Começar|Get started|Vamos|Continue"
-    retryTapIfNoChange: true
-    optional: true
-- tapOn:
-    text: "Pular|Skip|Começar a usar|Start using"
-    optional: true
+# ── 00 Welcome ──────────────────────────────────────────────────────
+# iOS only: the simulator is already in LOCALE. An Android emulator
+# stays in its own language until the in-app picker runs, below.
+- runFlow:
+    when:
+      platform: iOS
+      visible:
+        id: "onboarding-start"
+    commands:
+      - takeScreenshot: "screenshots/${OUT}/00-welcome"
+- runFlow: shots/skip-onboarding.flow.yaml
 
-# ── Force the target language via Profile → language picker ─────────
-- tapOn: "${PROFILE}|Perfil|Profile"
-- tapOn:
-    text: "${IDIOMA}|Idioma|Language"
-    optional: true
-- tapOn:
-    text: "${LANG_LABEL}"
-    optional: true
+# ── Demo data ───────────────────────────────────────────────────────
+# Empty screens sell nothing. With SEED=1 the app opens a link that a
+# build made with EXPO_PUBLIC_SHOTS=1 answers by filling sample data
+# (docs/screenshots.md, "Demo data").
+- runFlow:
+    when:
+      true: ${SEED == '1'}
+    commands:
+      - openLink: "{{MOBILE_SCHEME}}://shots-seed"
+      - waitForAnimationToEnd:
+          timeout: 3000
 
-# ── 03 Profile ──────────────────────────────────────────────────────
-- takeScreenshot: "screenshots/${OUT}/03-profile"
+# ── Language ────────────────────────────────────────────────────────
+- runFlow:
+    file: shots/set-language.flow.yaml
+    env:
+      TAB: Profile
 
-# ── 00 Home ─────────────────────────────────────────────────────────
-- tapOn: "${HOME}"
-- takeScreenshot: "screenshots/${OUT}/00-home"
+# ── 01 Home ─────────────────────────────────────────────────────────
+- runFlow:
+    file: shots/go-to-tab.flow.yaml
+    env:
+      TAB: Home
+- takeScreenshot: "screenshots/${OUT}/01-home"
 
-# ── 01 Explore ──────────────────────────────────────────────────────
-- tapOn: "${EXPLORE}"
-- takeScreenshot: "screenshots/${OUT}/01-explore"
+# ── 02 Explore ──────────────────────────────────────────────────────
+- runFlow:
+    file: shots/go-to-tab.flow.yaml
+    env:
+      TAB: Explore
+- takeScreenshot: "screenshots/${OUT}/02-explore"
 
-# ── 02 Library ──────────────────────────────────────────────────────
-- tapOn: "${LIBRARY}"
-- takeScreenshot: "screenshots/${OUT}/02-library"
+# ── 03 Main action (center tab) ─────────────────────────────────────
+- runFlow:
+    file: shots/go-to-tab.flow.yaml
+    env:
+      TAB: Action
+- takeScreenshot: "screenshots/${OUT}/03-action"
+- runFlow: shots/close-sheet.flow.yaml
+
+# ── 04 Library ──────────────────────────────────────────────────────
+- runFlow:
+    file: shots/go-to-tab.flow.yaml
+    env:
+      TAB: Library
+- takeScreenshot: "screenshots/${OUT}/04-library"
+
+# ── 05 Profile (back at the top: set-language scrolled it) ──────────
+- runFlow:
+    file: shots/go-to-tab.flow.yaml
+    env:
+      TAB: Profile
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "50%,30%"
+          end: "50%,90%"
+          duration: 200
+- waitForAnimationToEnd:
+    timeout: 1000
+- takeScreenshot: "screenshots/${OUT}/05-profile"
+
+# ── 06 Home in the dark theme ───────────────────────────────────────
+- runFlow:
+    file: shots/dark-theme.flow.yaml
+    env:
+      TAB: Profile
+- runFlow:
+    file: shots/go-to-tab.flow.yaml
+    env:
+      TAB: Home
+- takeScreenshot: "screenshots/${OUT}/06-dark"

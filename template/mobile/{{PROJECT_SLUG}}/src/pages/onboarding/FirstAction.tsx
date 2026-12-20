@@ -106,6 +106,7 @@ export default function FirstActionScreen(_props: Props) {
                         }
                     ]}
                     onPress={handleStart}
+                    testID="onboarding-finish"
                     activeOpacity={0.87}
                 >
                     <Text style={s.btnText}>

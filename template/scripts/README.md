@@ -29,15 +29,17 @@ you find every command in one place.
 
 | Script | What it does |
 |---|---|
-| `gen-mockups.mjs` | Render headless store-screen mockups (branded, no simulator) → `mobile/<slug>/screenshots/raw[/-tablet]`. Starting point — edit `SCREENS` + `LABELS` to match your app. |
-| `screenshots-capture.sh` | Drive the Maestro flow on a booted sim/emulator for both locales → raw PNGs. `phone` or `tablet`. Tune labels to your nav. |
-| `screenshots.flow.yaml` | The Maestro flow (reset → onboarding → language → walk tabs → capture). |
-| `frame-shots.mjs` | Frame raw PNGs into branded, captioned, store-ready sizes (iPhone/Android/iPad/tablet). `--selftest`, `--preset=`, `--locale=`. |
-| `appstore-resize.sh` | Re-encode iPhone PNG screenshots to the exact App Store Connect JPEG sizes (6.5/6.7/6.9in), stripping alpha. |
+| `shots.sh` | One command: build, boot simulators, capture every language, frame. `phone`, `tablet`, `android`, `androidtablet`, `--mock`, `--build`, `--seed`. |
+| `screenshots-capture.sh` | Capture on the booted device for every language (device language, clean status bar), then frame. |
+| `screenshots.flow.yaml` | The Maestro flow, matched by `testID`; sub-flows in `shots/`. |
+| `frame-shots.mjs` | Raw PNGs → captioned store sizes + Play feature graphic. `--preset=`, `--locale=`, `--only=`, `--selftest`. |
+| `gen-mockups.mjs` | Draw generic screens, no simulator → `screenshots/mock/`. |
+| `shots/texts.json` | Captions and mockup copy, per language. |
+| `appstore-resize.sh` | Re-encode any iPhone PNG to the App Store JPEG sizes, no alpha. |
 
-See [`../mobile/<slug>/docs/screenshots.md`](../mobile) for the full
-capture → frame → upload workflow, and `docs/store-listing.md` /
-`store-copy.md` / `releases.md` for the listing + release copy.
+See [`../mobile/<slug>/docs/screenshots.md`](../mobile) for the
+workflow, and `docs/store-listing.md` / `store-copy.md` /
+`releases.md` for the listing and release copy.
 
 <!-- end -->
 <!-- if server -->

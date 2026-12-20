@@ -1,0 +1,9 @@
+# Sub-flow: open a bottom tab by its route name (TAB=Home, Settings…).
+# The tab buttons carry testID "tab-<route>" (src/routes/index.tsx),
+# so this works in any language.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: "tab-${TAB}"
+- waitForAnimationToEnd:
+    timeout: 1500

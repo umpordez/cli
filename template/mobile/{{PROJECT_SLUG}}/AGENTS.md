@@ -83,6 +83,11 @@ afterwards  →  tabs: Home, Explore, Action, Library, Profile
   are loaded with `try/require`, like `services/iap`.
 - **Never `expo prebuild --clean`**: it deletes the native code. Use
   `npm run prebuild`, then `scripts/install-native.sh`.
+<!-- if storeKit -->
+- **Keep the `testID`s** of tabs (`tab-<route>`), the language and
+  theme pickers and onboarding: the store screenshot flow
+  (`scripts/screenshots.flow.yaml`) finds the screens by them.
+<!-- end -->
 <!-- if !iap -->
 
 Purchases are off (`IAP_ENABLED` in `src/config.ts`), so `PremiumGate`

@@ -229,6 +229,7 @@ export default function ProfileScreen() {
                         }
                     ]}
                     onPress={() => setLanguageOpen(true)}
+                    testID="language-row"
                     activeOpacity={0.85}
                 >
                     <Text style={s.flag}>
