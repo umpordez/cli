@@ -11,8 +11,14 @@ export default {
     },
     settings: {
         title: 'Ajustes',
-        darkTheme: 'Tema escuro',
+        appearance: 'Aparência',
         language: 'Idioma'
+    },
+    // Used by components/ThemePicker.
+    theme: {
+        light: 'Claro',
+        dark: 'Escuro',
+        system: 'Sistema'
     },
     // Used by components/LanguagePicker.
     profile: {

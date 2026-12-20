@@ -8,6 +8,7 @@ imports this file.
 cli.mjs                  commands and flags
 create.mjs               the questions, writes a new project
 add.mjs                  umpordez add: turns a piece on in a project
+set.mjs                  umpordez set: changes a detail of a project
 update.mjs               brings template changes into a project
 render.mjs               project details → files. The only renderer
 details.mjs              presets, defaults and validation of the answers
@@ -27,8 +28,8 @@ answers → resolveDetails() → renderTemplate() → files + manifest
 ```
 
 `.umpordez/manifest.json` saves the details and a hash of each file.
-`update` and `add` render again from it and compare: a file nobody
-touched is updated, an edited one is kept or asked about.
+`update`, `add` and `set` render again from it and compare: a file
+nobody touched is updated, an edited one is kept or asked about.
 
 So **the same details must always give the same files**. Never write to
 a project outside `renderTemplate()`, and give new details a default
@@ -67,7 +68,16 @@ missing.
 
 **Add a question to create.** Default and validator in `details.mjs`,
 the question in a group of `GROUPS` (`create.mjs`), the flag in
-`CREATE_FLAGS` (`cli.mjs`).
+`FLAGS` (`details.mjs`), which also makes it a key of `umpordez set`.
+A detail derived from another (bundle ids from the domain) is a
+default in `resolveDetails()`: `set` moves it along only while it
+still equals that default.
+
+**Change the mobile theme.** Skins are in the app's
+`src/theme/colors.ts`; the first one takes its tones from
+`mobileTones()` (`template-variables.mjs`). Screens are built from
+`src/components/ui`; add a component there only once two screens
+need it.
 
 ## Check
 

@@ -227,6 +227,12 @@ export default {
             'conta gratuita ativa. toque em "fazer upgrade" para '
             + 'desbloquear recursos premium.'
     },
+    // Used by components/ThemePicker.
+    theme: {
+        light: 'claro',
+        dark: 'escuro',
+        system: 'sistema'
+    },
     profile: {
         eyebrow: 'CONTA',
         title: 'perfil',
@@ -241,8 +247,7 @@ export default {
         planLabel: 'plano',
         planFree: 'gratuito',
         planPremium: 'premium',
-        themeLight: 'tema claro',
-        themeDark: 'tema escuro',
+        appearance: 'aparência',
         languageLabel: 'idioma',
         languagePicker: {
             title: 'idioma',

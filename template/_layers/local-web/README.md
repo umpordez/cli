@@ -69,6 +69,7 @@ into what you need.
 | Change the texts | `web/src/i18n/locales/` |
 | Change the colors | `web/src/index.css` |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
+| Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
 | Get template fixes | `umpordez update .`, files you edited are kept |
 
 ## Backup

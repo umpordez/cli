@@ -10,8 +10,10 @@ src/
 ├── routes/                  navigation (index.tsx) and its types
 ├── pages/onboarding|auth|main/
 ├── contexts/AuthContext     login, tokens, anonymous use, premium
-├── contexts/ThemeContext    light / dark
-├── components/              PremiumGate, LanguagePicker, AnimatedSplash…
+├── contexts/ThemeContext    skin + light / dark / system
+├── theme/colors.ts          the skins; the first is the project color
+├── components/ui/           T, Card, Button, Screen…: the UI kit
+├── components/              ThemePicker, PremiumGate, LanguagePicker…
 ├── i18n/locales/            texts, one file per language
 └── services/
     ├── api.ts, fetch-api.ts every call to the server
@@ -73,6 +75,8 @@ afterwards  →  tabs: Home, Explore, Action, Library, Profile
 - **One refresh at a time.** Refresh tokens work once; keep the shared
   promise in `AuthContext`, or people get signed out at random.
 - **Every text goes through `t()`**, colors come from `useTheme()`.
+  New screens are built from `components/ui` (`<T>`, `<Card>`,
+  `<Button>`, `<Screen>`).
 - **Expo decides the native versions.** `npx expo install <pkg>` to add,
   `npx expo install --check` to verify.
 - **Not an Expo Go app.** Packages with native code that Expo Go lacks

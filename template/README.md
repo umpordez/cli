@@ -122,6 +122,7 @@ Languages: {{LOCALE_LIST}}, in every app.
 | Change the app icon | `./scripts/generate-icons.sh logo.png` |
 <!-- end -->
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
+| Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
 
 Grow the project with the same CLI that created it. Files you edited
 are kept:

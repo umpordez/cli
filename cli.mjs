@@ -7,38 +7,14 @@ import { createProject } from './create.mjs';
 import { buildProject, buildDeps } from './build.mjs';
 import { generateIcons } from './icons.mjs';
 import { updateProject } from './update.mjs';
-import { addToProject } from './add.mjs';
+import { addToProject, PIECES } from './add.mjs';
+import { setInProject, SETTABLE } from './set.mjs';
 import { LANGUAGES } from './languages.mjs';
-import { PRESETS, VALIDATORS } from './details.mjs';
+import { FLAGS, PRESETS, VALIDATORS } from './details.mjs';
 import { cyan, dim, green, red } from './colors.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
-
-// `umpordez create` flag → project detail.
-const CREATE_FLAGS = {
-    name: 'name',
-    slug: 'slug',
-    description: 'description',
-    domain: 'domain',
-    languages: 'locales',
-    out: 'outputDir',
-    color: 'primaryColor',
-    theme: 'defaultTheme',
-    'bundle-id': 'iosBundleId',
-    'android-package': 'androidPackage',
-    scheme: 'mobileScheme',
-    'db-name': 'dbName',
-    'db-user': 'dbUser',
-    'db-password': 'dbPassword',
-    'admin-email': 'adminEmail',
-    'admin-password': 'adminPassword',
-    'api-port': 'apiPort',
-    'site-api-port': 'siteApiPort',
-    'admin-port': 'adminUiPort',
-    'site-port': 'sitePort',
-    port: 'webPort',
-};
 
 function fail(message) {
     console.log(red(message));
@@ -57,7 +33,7 @@ async function runCreate(args) {
         Object.assign(given, PRESETS[preset].details);
     }
     for (const [flag, value] of Object.entries(rest)) {
-        const detail = CREATE_FLAGS[flag];
+        const detail = FLAGS[flag];
         if (!detail) {
             fail(`Unknown flag: --${flag}`);
         }
@@ -85,26 +61,102 @@ function showBanner() {
     console.log('');
 }
 
+// Every command, for the help: `umpordez <command> --help` shows the
+// lines of that one.
+const COMMANDS = {
+    create: {
+        args: '[flags]',
+        about: 'Create a new project (also plain `umpordez`)',
+        more: () => [
+            `--preset <${Object.keys(PRESETS).join('|')}>`,
+            '--yes  no questions: defaults for the rest (preset: local)',
+            Object.keys(FLAGS).map(f => `--${f}`).join(' '),
+            `--languages takes ${Object.keys(LANGUAGES).join(',')}`
+                + ' — the first is the default',
+            'e.g. umpordez create --preset local --name "Meu App" --yes'
+        ]
+    },
+    add: {
+        args: '<piece> [path] [--yes]',
+        about: 'Grow a project: server, admin, site, mobile, store, es...',
+        more: () => [
+            `pieces: ${Object.keys(PIECES).join(', ')}`,
+            'Files you edited are kept and listed.'
+        ]
+    },
+    set: {
+        args: '<key> <value> [path] [--yes]',
+        about: 'Change a detail: domain, name, color, bundle-id...',
+        more: () => [
+            `keys: ${Object.keys(SETTABLE).join(', ')}`,
+            'Derived values follow: a new domain moves the bundle ids,',
+            'unless you changed them. Edited files are asked about;',
+            '--yes keeps them. `umpordez set` lists the current values.',
+            'e.g. umpordez set domain app.minhaempresa.com.br'
+        ]
+    },
+    update: {
+        args: '[path] [--yes]',
+        about: 'Pull template updates into a project',
+        more: () => [
+            'Untouched files are updated, edited ones are asked about.',
+            '--yes takes the template version of every edited file.'
+        ]
+    },
+    build: {
+        args: '<app> <builds>',
+        about: 'Build for production',
+        more: () => ['e.g. umpordez build ../app ../builds']
+    },
+    'build-deps': {
+        args: '<builds>',
+        about: 'Install deps in a build',
+        more: () => ['e.g. umpordez build-deps ../builds']
+    },
+    icons: {
+        args: '[--from logo.png]',
+        about: 'Generate mobile icons',
+        more: () => [
+            '--out <dir> (./assets)  --primary <hex>  --letter <A>',
+            '--from <png>  a 1024×1024 image instead of the letter'
+        ]
+    }
+};
+
+// Pads before coloring: escape codes would count as width.
+function row(command, args, about) {
+    const gap = ' '.repeat(Math.max(2, 36 - command.length - args.length));
+    return `  umpordez ${command} ${dim(args)}${gap}${dim(about)}`;
+}
+
+function usage(name) {
+    return row(name, COMMANDS[name].args, COMMANDS[name].about);
+}
+
+function showCommandHelp(name) {
+    console.log(green.bold('Usage:'));
+    console.log(usage(name));
+    console.log('');
+    for (const line of COMMANDS[name].more()) {
+        console.log(`  ${dim(line)}`);
+    }
+    console.log('');
+}
+
 function showHelp() {
     showBanner();
 
     console.log(green.bold('Usage:'));
-    console.log(`  umpordez              ${dim('Create a new project')}`);
-    console.log(`  umpordez create ${dim('[flags]')}              ${dim('Same; flags skip questions')}`);
-    console.log(`  umpordez add ${dim('<piece> [path] [--yes]')}  ${dim('Grow a project: server, admin, site, mobile, store, es...')}`);
-    console.log(`  umpordez build ${dim('<app> <builds>')}       ${dim('Build for production')}`);
-    console.log(`  umpordez build-deps ${dim('<builds>')}        ${dim('Install deps in build')}`);
-    console.log(`  umpordez icons ${dim('[--from logo.png]')}    ${dim('Generate mobile icons')}`);
-    console.log(`  umpordez update ${dim('<path> [--yes]')}      ${dim('Pull template updates into a project')}`);
-    console.log(`  umpordez --help                  ${dim('Show this help')}`);
-    console.log(`  umpordez --version               ${dim('Show version')}`);
+    for (const name of Object.keys(COMMANDS)) {
+        console.log(usage(name));
+    }
+    console.log(row('<command>', '--help', 'More about one command'));
+    console.log(row('--version', '', 'Show version'));
     console.log('');
     console.log(green.bold('Create flags:'));
-    console.log(`  --preset ${dim('<' + Object.keys(PRESETS).join('|') + '>')}`);
-    console.log(`  --yes    ${dim('No questions: defaults for the rest (preset defaults to local)')}`);
-    console.log(`  ${dim(Object.keys(CREATE_FLAGS).map(f => `--${f}`).join(' '))}`);
-    console.log(`  ${dim(`--languages takes ${Object.keys(LANGUAGES).join(',')} — the first is the default`)}`);
-    console.log(`  ${dim('e.g.')} umpordez create --preset local --name "Meu App" --yes`);
+    for (const line of COMMANDS.create.more()) {
+        console.log(`  ${dim(line)}`);
+    }
     console.log('');
     console.log(green.bold('What you get:'));
     console.log(`  ${green('>')} Pick components one-by-one: server API / admin webapp / site / mobile`);
@@ -225,13 +277,22 @@ const command = args[0];
 // `umpordez icons --help` must explain, not write icons: no command
 // acts when help is asked.
 if (args.includes('--help') || args.includes('-h')) {
-    showHelp();
+    if (Object.hasOwn(COMMANDS, command)) {
+        showCommandHelp(command);
+    } else {
+        showHelp();
+    }
 } else if (!command || command === 'create') {
     showBanner();
     await runCreate(args.slice(1));
 } else if (command === 'add') {
     const [piece, dir] = args.slice(1).filter(a => !a.startsWith('--'));
     await addToProject(piece, dir ?? '.', {
+        yes: args.includes('--yes')
+    });
+} else if (command === 'set') {
+    const [key, value, dir] = args.slice(1).filter(a => !a.startsWith('--'));
+    await setInProject(key, value, dir ?? '.', {
         yes: args.includes('--yes')
     });
 } else if (command === 'build') {

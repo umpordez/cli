@@ -13,8 +13,6 @@ import {
     ChevronRight,
     LogIn,
     LogOut,
-    Moon,
-    Sun,
     Sparkles
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -24,12 +22,14 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { getCurrentLocale, LANGUAGES } from '../../i18n';
 import LanguagePicker from '../../components/LanguagePicker';
+import ThemePicker from '../../components/ThemePicker';
+import { Button, Section } from '../../components/ui';
 import { AppStackParamList } from '../../routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
 export default function ProfileScreen() {
-    const { colors, isDark, toggle } = useTheme();
+    const { colors } = useTheme();
     const { signed, user, signOut, isPremium } = useAuth();
     const { t } = useTranslation();
     // useTranslation re-renders on locale change so reading directly
@@ -120,19 +120,12 @@ export default function ProfileScreen() {
                         >
                             {t('profile.signInCard.body')}
                         </Text>
-                        <TouchableOpacity
-                            style={[
-                                s.signInBtn,
-                                { backgroundColor: colors.primary }
-                            ]}
+                        <Button
+                            title={t('profile.signInCard.cta')}
+                            icon={<LogIn size={16} color={colors.onPrimary} />}
                             onPress={openAuth}
-                            activeOpacity={0.85}
-                        >
-                            <LogIn size={16} color="#0B0D0F" />
-                            <Text style={s.signInBtnText}>
-                                {t('profile.signInCard.cta')}
-                            </Text>
-                        </TouchableOpacity>
+                            style={s.signInBtn}
+                        />
                     </View>
                 )}
 
@@ -221,32 +214,11 @@ export default function ProfileScreen() {
                     </View>
                 )}
 
-                <TouchableOpacity
-                    style={[
-                        s.button,
-                        {
-                            backgroundColor: colors.card,
-                            borderColor: colors.border
-                        }
-                    ]}
-                    onPress={toggle}
-                    activeOpacity={0.85}
-                >
-                    {isDark
-                        ? <Sun size={18} color={colors.text} />
-                        : <Moon size={18} color={colors.text} />
-                    }
-                    <Text
-                        style={[
-                            s.buttonText,
-                            { color: colors.text }
-                        ]}
-                    >
-                        {isDark
-                            ? t('profile.themeLight')
-                            : t('profile.themeDark')}
-                    </Text>
-                </TouchableOpacity>
+                <View style={s.block}>
+                    <Section title={t('profile.appearance')}>
+                        <ThemePicker />
+                    </Section>
+                </View>
 
                 <TouchableOpacity
                     style={[
@@ -285,27 +257,12 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
 
                 {signed && (
-                    <TouchableOpacity
-                        style={[
-                            s.button,
-                            {
-                                backgroundColor: colors.card,
-                                borderColor: colors.border
-                            }
-                        ]}
+                    <Button
+                        variant="danger"
+                        title={t('profile.signOut')}
+                        icon={<LogOut size={18} color={colors.danger} />}
                         onPress={confirmSignOut}
-                        activeOpacity={0.85}
-                    >
-                        <LogOut size={18} color="#F87171" />
-                        <Text
-                            style={[
-                                s.buttonText,
-                                { color: '#F87171' }
-                            ]}
-                        >
-                            {t('profile.signOut')}
-                        </Text>
-                    </TouchableOpacity>
+                    />
                 )}
             </ScrollView>
 
@@ -364,18 +321,10 @@ const s = StyleSheet.create({
         marginBottom: 6
     },
     signInBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingVertical: 12,
-        paddingHorizontal: 18,
-        borderRadius: 12,
         marginTop: 4
     },
-    signInBtnText: {
-        color: '#0B0D0F',
-        fontSize: 14,
-        fontWeight: '700'
+    block: {
+        marginBottom: 16
     },
     card: {
         borderWidth: 1,

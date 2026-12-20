@@ -7,6 +7,7 @@ import path from 'node:path';
 import { scaffoldProject } from '../create.mjs';
 import { PRESETS, VALIDATORS, resolveDetails } from '../details.mjs';
 import { addToProject } from '../add.mjs';
+import { setInProject } from '../set.mjs';
 import { LANGUAGES } from '../languages.mjs';
 import { updateProject } from '../update.mjs';
 
@@ -298,5 +299,91 @@ describe('update', () => {
         assert.deepEqual(kept, [ROUTES]);
         await updateProject(p.dir, { yes: true });
         assert.equal(p.read(ROUTES), '// mine');
+    });
+});
+
+describe('mobile theme', () => {
+    for (const preset of ['local', 'mobile-api']) {
+        it(`${preset}: first skin from the color, modes translated`,
+            async () => {
+                const p = await scaffold(preset, `${preset}-theme`, {
+                    primaryColor: '#16a34a',
+                    defaultTheme: 'system',
+                    locales: Object.keys(LANGUAGES)
+                });
+                const src = `${APP}/src`;
+                const colors = p.read(`${src}/theme/colors.ts`);
+                assert.match(colors, /name: 'Meu App'/);
+                assert.match(colors, /primary: '#16a34a'/);
+                assert.match(
+                    p.read(`${src}/contexts/ThemeContext.tsx`),
+                    /DEFAULT_MODE: ThemeMode = 'system'/
+                );
+                assert.ok(p.has(`${src}/components/ThemePicker.tsx`));
+                for (const code of Object.keys(LANGUAGES)) {
+                    assert.match(
+                        p.read(`${src}/i18n/locales/${code}.ts`),
+                        /\n {4}theme: \{[^}]+system: '.+'\n/,
+                        code
+                    );
+                }
+            });
+    }
+});
+
+describe('set', () => {
+    const APP_JSON = `${APP}/app.json`;
+
+    it('moves the derived ids along and matches a fresh create',
+        async () => {
+            const p = await scaffold('local', 'set-domain');
+            await setInProject('domain', 'spik.umpordez.com', p.dir, {
+                yes: true
+            });
+            const { details } = JSON.parse(
+                p.read('.umpordez/manifest.json')
+            );
+            assert.equal(details.androidPackage, 'com.umpordez.spik');
+            assert.equal(details.iosBundleId, 'com.umpordez.spik.app');
+            assert.match(p.read(APP_JSON), /"com\.umpordez\.spik"/);
+
+            const fresh = path.join(root, 'set-fresh');
+            await scaffoldProject({ ...details, outputDir: fresh });
+            assert.deepEqual(snapshot(p.dir), snapshot(fresh));
+
+            const files = snapshot(p.dir);
+            await updateProject(p.dir, { yes: true });
+            assert.deepEqual(snapshot(p.dir), files);
+        });
+
+    it('keeps ids the user chose and files the user edited', async () => {
+        const p = await scaffold('local', 'set-kept');
+        await setInProject('bundle-id', 'com.mine.app', p.dir, {
+            yes: true
+        });
+        p.write(ROUTES, '// mine');
+        await setInProject('domain', 'outro.com.br', p.dir, { yes: true });
+        const { details } = JSON.parse(p.read('.umpordez/manifest.json'));
+        assert.equal(details.iosBundleId, 'com.mine.app');
+        assert.equal(details.androidPackage, 'br.com.outro');
+        assert.equal(p.read(ROUTES), '// mine');
+
+        await setInProject('color', '6d4aff', p.dir, { yes: true });
+        assert.match(
+            p.read(`${APP}/src/theme/colors.ts`), /primary: '#6d4aff'/
+        );
+        assert.match(p.read(APP_JSON), /"#6d4aff"/);
+    });
+
+    it('refuses bad values and fixed keys', async () => {
+        const p = await scaffold('local', 'set-bad');
+        const before = snapshot(p.dir);
+        for (const [key, value] of [['domain', 'nope'], ['slug', 'x'],
+            ['color', 'blue'], ['languages', 'xx']]) {
+            await setInProject(key, value, p.dir, { yes: true });
+            assert.equal(process.exitCode, 1, key);
+            process.exitCode = 0;
+        }
+        assert.deepEqual(snapshot(p.dir), before);
     });
 });

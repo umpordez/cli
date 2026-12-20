@@ -183,6 +183,23 @@ and SQLite data layer when it gains a server, plus a typed `fetchApi()`
 pointed at the public Site API. It does not gain the login screens of
 the full mobile starter.
 
+### Change a detail after create
+
+```bash
+umpordez set domain spik.umpordez.com      # also moves the bundle ids
+umpordez set bundle-id com.umpordez.spik
+umpordez set color '#6D4AFF'               # theme, splash and icons
+umpordez set languages pt-BR,en,es
+umpordez set                               # every key, current value
+```
+
+It changes `.umpordez/manifest.json` and renders again like `update`:
+files you never touched follow, edited ones are asked about (`--yes`
+keeps them and lists them). Values derived from the one you change
+follow only if you never changed them: a new domain moves the bundle
+ids while they still are what the old domain gave. The slug, output
+folder and database name are fixed after create.
+
 ### Update an existing project
 
 When the umpordez template ships fixes / new files / refactors, pull
@@ -250,11 +267,13 @@ umpordez build-deps ../builds
 umpordez                          create a new project
 umpordez create [flags]           same; flags skip questions
 umpordez add <piece> [path]       grow a project (server, admin, site, mobile, store, es...)
+umpordez set <key> <value> [path] change a detail (domain, name, color, bundle-id...)
 umpordez build <app> <builds>     compile for production
 umpordez build-deps <builds>      install prod deps on target machine
 umpordez icons [--from logo.png]  generate the mobile icon set
 umpordez update <path> [--yes]    pull template changes into a project
 umpordez --help                   show this help
+umpordez <command> --help         more about one command
 umpordez --version                check version
 ```
 
@@ -275,6 +294,19 @@ umpordez --version                check version
 [AGENTS.md](./AGENTS.md) explains how the generator works, with recipes
 to change the template, add a language or a question. `npm test` before
 sending a change.
+
+## What's new in 1.9
+
+- **`umpordez set`** — change the domain, name, color, bundle ids,
+  languages... after create, without touching the manifest by hand.
+  See [Change a detail after create](#change-a-detail-after-create).
+- **Mobile skins** — five palettes (the first from your color), each
+  light and dark, plus light / dark / system, saved on the device and
+  picked in Settings / Profile.
+- **Mobile UI kit** — `components/ui` (`T`, `Card`, `Button`,
+  `IconButton`, `Screen`, `Section`, `Segmented`); the starter screens
+  use it.
+- `umpordez <command> --help` explains that command.
 
 ## What's new in 1.8
 

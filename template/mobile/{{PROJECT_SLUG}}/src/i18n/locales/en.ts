@@ -227,6 +227,12 @@ export default {
             'free account active. tap "upgrade" to unlock premium '
             + 'features.'
     },
+    // Used by components/ThemePicker.
+    theme: {
+        light: 'light',
+        dark: 'dark',
+        system: 'system'
+    },
     profile: {
         eyebrow: 'ACCOUNT',
         title: 'profile',
@@ -241,8 +247,7 @@ export default {
         planLabel: 'plan',
         planFree: 'free',
         planPremium: 'premium',
-        themeLight: 'light theme',
-        themeDark: 'dark theme',
+        appearance: 'appearance',
         languageLabel: 'language',
         languagePicker: {
             title: 'language',

@@ -225,6 +225,12 @@ export default {
             'cuenta gratuita activa. toca "mejorar plan" para desbloquear '
             + 'funciones premium.'
     },
+    // Used by components/ThemePicker.
+    theme: {
+        light: 'claro',
+        dark: 'oscuro',
+        system: 'sistema'
+    },
     profile: {
         eyebrow: 'CUENTA',
         title: 'perfil',
@@ -239,8 +245,7 @@ export default {
         planLabel: 'plan',
         planFree: 'gratuito',
         planPremium: 'premium',
-        themeLight: 'tema claro',
-        themeDark: 'tema oscuro',
+        appearance: 'apariencia',
         languageLabel: 'idioma',
         languagePicker: {
             title: 'idioma',

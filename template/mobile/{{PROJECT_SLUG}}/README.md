@@ -54,8 +54,10 @@ To test without a store: `POST /api/iap/simulate`.
 
 ## Look
 
-The main color is in `src/theme/colors.ts` and `app.json` (splash and
-Android icon). For the icons, from the project root:
+People pick a skin and light / dark / system in the app's settings.
+The skins are in `src/theme/colors.ts`; the first one comes from the
+project color, which `umpordez set color <hex>` changes everywhere
+(also `app.json`: splash and Android icon). For the icons, from the project root:
 
 ```bash
 ./scripts/generate-icons.sh              # from the project color

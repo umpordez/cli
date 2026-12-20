@@ -11,8 +11,10 @@ src/
 ├── services/db/         SQLite connection + migrations
 ├── services/items.ts    SQL of the `items` table
 ├── hooks/useQuery.ts    read from a service, re-read after a write
-├── components/          LanguagePicker, ToastConfig
-├── contexts/            ThemeContext (light / dark)
+├── components/ui/       T, Card, Button, Screen…: build screens from these
+├── components/          ThemePicker, LanguagePicker, ToastConfig
+├── contexts/            ThemeContext (skin + light / dark / system)
+├── theme/colors.ts      the skins; the first one is the project color
 └── i18n/locales/        texts, one file per language
 ```
 
@@ -46,6 +48,8 @@ npm run typecheck && npm run lint       # before finishing
   that already ran.
 - **Bind values** with `?`, never glue them into the SQL.
 - **Every text goes through `t()`**, colors come from `useTheme()`.
+  Prefer `components/ui` over new styles: `<T variant="h3">`,
+  `<Card>`, `<Button>`.
 - **Expo decides the native versions.** `npx expo install <pkg>` to add,
   `npx expo install --check` to verify.
 - **Not an Expo Go app.** Run `npm run ios` / `npm run android` again

@@ -127,6 +127,31 @@ export function resolveDetails(answers) {
     };
 }
 
+/** Flag of `umpordez create` / key of `umpordez set` → detail. */
+export const FLAGS = {
+    name: 'name',
+    slug: 'slug',
+    description: 'description',
+    domain: 'domain',
+    languages: 'locales',
+    out: 'outputDir',
+    color: 'primaryColor',
+    theme: 'defaultTheme',
+    'bundle-id': 'iosBundleId',
+    'android-package': 'androidPackage',
+    scheme: 'mobileScheme',
+    'db-name': 'dbName',
+    'db-user': 'dbUser',
+    'db-password': 'dbPassword',
+    'admin-email': 'adminEmail',
+    'admin-password': 'adminPassword',
+    'api-port': 'apiPort',
+    'site-api-port': 'siteApiPort',
+    'admin-port': 'adminUiPort',
+    'site-port': 'sitePort',
+    port: 'webPort',
+};
+
 /** Label stored in the manifest (informational for new projects). */
 export function presetName(details) {
     if (details.components.localWeb) {

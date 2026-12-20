@@ -2,15 +2,14 @@ import { useState } from 'react';
 import {
     FlatList,
     Keyboard,
+    Pressable,
     StyleSheet,
-    Text,
     TextInput,
-    TouchableOpacity,
     View
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Plus, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { Card, IconButton, Screen, T } from '../components/ui';
 import { useTheme } from '../contexts/ThemeContext';
 import { useQuery } from '../hooks/useQuery';
 import {
@@ -41,16 +40,8 @@ export default function HomeScreen() {
 
     function renderItem({ item }: { item: Item }) {
         return (
-            <View
-                style={[
-                    s.row,
-                    {
-                        backgroundColor: colors.card,
-                        borderColor: colors.border
-                    }
-                ]}
-            >
-                <TouchableOpacity
+            <Card style={s.row}>
+                <Pressable
                     style={s.rowMain}
                     onPress={() => {
                         void mutate(() => setItemDone(item.id, !item.done));
@@ -66,41 +57,29 @@ export default function HomeScreen() {
                             item.done && { backgroundColor: colors.primary }
                         ]}
                     >
-                        {item.done && <Check size={14} color="#FFFFFF" />}
+                        {item.done && (
+                            <Check size={14} color={colors.onPrimary} />
+                        )}
                     </View>
-                    <Text
-                        style={[
-                            s.rowText,
-                            { color: colors.text },
-                            item.done && s.rowTextDone
-                        ]}
-                    >
+                    <T style={[s.rowText, item.done && s.rowTextDone]}>
                         {item.title}
-                    </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                    </T>
+                </Pressable>
+                <IconButton
+                    icon={<Trash2 size={18} color={colors.textSec} />}
                     onPress={() => {
                         void mutate(() => deleteItem(item.id));
                     }}
-                    hitSlop={12}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('home.delete')}
-                >
-                    <Trash2 size={18} color={colors.textSec} />
-                </TouchableOpacity>
-            </View>
+                    label={t('home.delete')}
+                    background="transparent"
+                    size={32}
+                />
+            </Card>
         );
     }
 
     return (
-        <SafeAreaView
-            style={[s.screen, { backgroundColor: colors.bg }]}
-            edges={['top', 'left', 'right']}
-        >
-            <Text style={[s.title, { color: colors.text }]}>
-                {'{{PROJECT_NAME}}'}
-            </Text>
-
+        <Screen title={'{{PROJECT_NAME}}'} scroll={false}>
             <View style={s.form}>
                 <TextInput
                     style={[
@@ -119,14 +98,13 @@ export default function HomeScreen() {
                     placeholder={t('home.placeholder')}
                     placeholderTextColor={colors.textSec}
                 />
-                <TouchableOpacity
-                    style={[s.add, { backgroundColor: colors.primary }]}
+                <IconButton
+                    icon={<Plus size={22} color={colors.onPrimary} />}
                     onPress={handleAdd}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('home.add')}
-                >
-                    <Plus size={22} color="#FFFFFF" />
-                </TouchableOpacity>
+                    label={t('home.add')}
+                    background={colors.primary}
+                    size={48}
+                />
             </View>
 
             <FlatList
@@ -137,47 +115,31 @@ export default function HomeScreen() {
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 ListEmptyComponent={items ? (
-                    <Text style={[s.empty, { color: colors.textSec }]}>
+                    <T tone="textSec" center style={s.empty}>
                         {t('home.empty')}
-                    </Text>
+                    </T>
                 ) : undefined}
             />
-        </SafeAreaView>
+        </Screen>
     );
 }
 
 const s = StyleSheet.create({
-    screen: { flex: 1, paddingHorizontal: 20 },
-    title: {
-        fontSize: 28,
-        fontWeight: '700',
-        marginTop: 16,
-        marginBottom: 20
-    },
-    form: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+    form: { flexDirection: 'row', gap: 10 },
     input: {
         flex: 1,
         height: 48,
         borderWidth: 1,
-        borderRadius: 12,
+        borderRadius: 14,
         paddingHorizontal: 14,
         fontSize: 16
-    },
-    add: {
-        width: 48,
-        height: 48,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center'
     },
     list: { gap: 10, paddingBottom: 24 },
     row: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        padding: 14,
-        borderWidth: 1,
-        borderRadius: 12
+        paddingVertical: 10
     },
     rowMain: {
         flex: 1,
@@ -185,7 +147,7 @@ const s = StyleSheet.create({
         alignItems: 'center',
         gap: 12
     },
-    rowText: { flex: 1, fontSize: 16 },
+    rowText: { flex: 1 },
     rowTextDone: { textDecorationLine: 'line-through', opacity: 0.5 },
     check: {
         width: 22,
@@ -195,5 +157,5 @@ const s = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     },
-    empty: { textAlign: 'center', marginTop: 48, fontSize: 15 }
+    empty: { marginTop: 48 }
 });

@@ -36,9 +36,12 @@ import { LANGUAGES } from './languages.mjs';
 // {{DATE_FNS_NAMES}}      — date-fns locales to import ("ptBR, enUS")
 // {{DATE_FNS_ENTRIES}}    — "'pt-BR': ptBR, en: enUS" object entries
 // {{PRIMARY_COLOR}}        — Hex primary color (#xxxxxx)
-// {{PRIMARY_COLOR_LIGHT}}  — Same color, ~10% alpha (rgba)
 // {{PRIMARY_COLOR_DARK}}   — Lifted variant for dark mode
-// {{PRIMARY_COLOR_DARK_LIGHT}} — Dark-variant color at ~10% alpha
+// {{ON_PRIMARY}}           — Text on the primary color (light mode)
+// {{ON_PRIMARY_DARK}}      — Text on the lifted primary (dark mode)
+// {{ACCENT_COLOR}}         — Second brand color, the mobile brand skin
+// {{ACCENT_COLOR_DARK}}    — Accent for dark mode
+// {{GRADIENT_END}}         — Where the mobile brand gradient ends
 // {{IOS_BUNDLE_ID}}        — iOS bundle identifier (com.brand.app)
 // {{ANDROID_PACKAGE}}      — Android package (br.com.brand)
 // {{MOBILE_SCHEME}}        — App URL scheme for deep links
@@ -233,12 +236,45 @@ function liftHex(hex, pct) {
     return `#${toHex(lift(r))}${toHex(lift(g))}${toHex(lift(b))}`;
 }
 
-function hexToRgba(hex, alpha) {
-    const clean = hex.replace(/^#/, '');
-    const r = parseInt(clean.substring(0, 2), 16);
-    const g = parseInt(clean.substring(2, 4), 16);
-    const b = parseInt(clean.substring(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+function hslToHex(h, s, l) {
+    const a = s / 100 * Math.min(l / 100, 1 - l / 100);
+    const channel = n => {
+        const k = (n + h / 30) % 12;
+        const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(c * 255).toString(16).padStart(2, '0');
+    };
+    return `#${channel(0)}${channel(8)}${channel(4)}`.toUpperCase();
+}
+
+// Whichever of dark text or white has more contrast (WCAG).
+function textOn(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return luminance > 0.18 ? '#0B0D0F' : '#FFFFFF';
+}
+
+/**
+ * The tones of the mobile app's first skin. The rest of each palette
+ * (surfaces, success / warning / danger) is the same in every skin and
+ * lives in the app's src/theme/colors.ts.
+ */
+export function mobileTones(hex) {
+    const { h, s } = hexToHsl(hex);
+    const dark = liftHex(hex, 0.35);
+    // A neighbour on the wheel: contrast without clashing.
+    const accentHue = (h + 310) % 360;
+    return {
+        primary: hex,
+        primaryDark: dark,
+        onPrimary: textOn(hex),
+        onPrimaryDark: textOn(dark),
+        accent: hslToHex(accentHue, Math.max(s, 60), 38),
+        accentDark: hslToHex(accentHue, Math.max(s, 60), 62),
+        gradientEnd: hslToHex((h + 25) % 360, Math.max(s, 60), 55)
+    };
 }
 
 function randomSecret(bytes = 32) {
@@ -354,7 +390,7 @@ function themeToCSS(vars, indent = '        ') {
  */
 export function buildReplacements(details) {
     const theme = generateThemeFromColor(details.primaryColor);
-    const primaryDark = liftHex(details.primaryColor, 0.35);
+    const tones = mobileTones(details.primaryColor);
 
     return {
         '{{PROJECT_NAME}}': details.name,
@@ -391,9 +427,12 @@ export function buildReplacements(details) {
         '{{DATE_FNS_ENTRIES}}': details.locales
             .map(c => `'${c}': ${LANGUAGES[c].dateFns}`).join(',\n    '),
         '{{PRIMARY_COLOR}}': details.primaryColor,
-        '{{PRIMARY_COLOR_LIGHT}}': hexToRgba(details.primaryColor, 0.08),
-        '{{PRIMARY_COLOR_DARK}}': primaryDark,
-        '{{PRIMARY_COLOR_DARK_LIGHT}}': hexToRgba(primaryDark, 0.1),
+        '{{PRIMARY_COLOR_DARK}}': tones.primaryDark,
+        '{{ON_PRIMARY}}': tones.onPrimary,
+        '{{ON_PRIMARY_DARK}}': tones.onPrimaryDark,
+        '{{ACCENT_COLOR}}': tones.accent,
+        '{{ACCENT_COLOR_DARK}}': tones.accentDark,
+        '{{GRADIENT_END}}': tones.gradientEnd,
         '{{IOS_BUNDLE_ID}}': details.iosBundleId,
         '{{ANDROID_PACKAGE}}': details.androidPackage,
         '{{MOBILE_SCHEME}}': details.mobileScheme,

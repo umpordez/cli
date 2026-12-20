@@ -19,11 +19,12 @@ import {
     StyleSheet,
     Dimensions
 } from 'react-native';
-import { DARK } from '../theme/colors';
+import { SKINS } from '../theme/colors';
 
 const { width, height } = Dimensions.get('window');
-const BG = DARK.bg;
-const GLOW_COLOR = DARK.primary;
+// Brand skin, dark: the splash plays before the theme loads.
+const BG = SKINS[0].dark.bg;
+const GLOW_COLOR = SKINS[0].dark.primary;
 
 // Static asset — require() is the RN idiom for bundled images.
 // eslint-disable-next-line @typescript-eslint/no-require-imports

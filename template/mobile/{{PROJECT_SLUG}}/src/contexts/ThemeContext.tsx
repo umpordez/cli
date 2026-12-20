@@ -5,52 +5,78 @@ import {
     useEffect,
     ReactNode
 } from 'react';
+import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LIGHT, DARK, ThemePalette } from '../theme/colors';
+import {
+    getSkin,
+    Skin,
+    SkinId,
+    ThemeMode,
+    ThemePalette
+} from '../theme/colors';
 
-const THEME_KEY = '@{{PROJECT_SLUG}}:theme';
-const DEFAULT_THEME: 'light' | 'dark' | 'system' = '{{DEFAULT_THEME}}';
+const MODE_KEY = '@{{PROJECT_SLUG}}:theme';
+const SKIN_KEY = '@{{PROJECT_SLUG}}:skin';
+const DEFAULT_MODE: ThemeMode = '{{DEFAULT_THEME}}';
 
 interface ThemeContextValue {
     isDark: boolean;
-    toggle: () => void;
+    mode: ThemeMode;
+    skin: Skin;
     colors: ThemePalette;
+    setMode: (mode: ThemeMode) => void;
+    setSkin: (id: SkinId) => void;
     ready: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function isMode(value: string | null): value is ThemeMode {
+    return value === 'light' || value === 'dark' || value === 'system';
+}
+
+function save(key: string, value: string): void {
+    AsyncStorage.setItem(key, value).catch(err => {
+        console.error('[theme] save failed', err);
+    });
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-    const [isDark, setIsDark] = useState<boolean>(DEFAULT_THEME !== 'light');
+    const system = useColorScheme();
+    const [mode, setModeState] = useState<ThemeMode>(DEFAULT_MODE);
+    const [skin, setSkinState] = useState<Skin>(getSkin(null));
     const [ready, setReady] = useState<boolean>(false);
 
     useEffect(() => {
-        AsyncStorage.getItem(THEME_KEY)
-            .then(val => {
-                if (val === 'light') {
-                    setIsDark(false);
-                } else if (val === 'dark') {
-                    setIsDark(true);
-                } else {
-                    setIsDark(DEFAULT_THEME !== 'light');
+        AsyncStorage.multiGet([MODE_KEY, SKIN_KEY])
+            .then(([[, savedMode], [, savedSkin]]) => {
+                if (isMode(savedMode)) {
+                    setModeState(savedMode);
                 }
-                setReady(true);
+                setSkinState(getSkin(savedSkin));
             })
-            .catch(() => setReady(true));
+            .catch(err => console.error('[theme] load failed', err))
+            .finally(() => setReady(true));
     }, []);
 
-    function toggle() {
-        const next = !isDark;
-        setIsDark(next);
-        AsyncStorage
-            .setItem(THEME_KEY, next ? 'dark' : 'light')
-            .catch(() => { /* persistence is best-effort */ });
+    const isDark = mode === 'system' ? system === 'dark' : mode === 'dark';
+
+    function setMode(next: ThemeMode) {
+        setModeState(next);
+        save(MODE_KEY, next);
     }
 
-    const colors = isDark ? DARK : LIGHT;
+    function setSkin(id: SkinId) {
+        setSkinState(getSkin(id));
+        save(SKIN_KEY, id);
+    }
+
+    const colors = isDark ? skin.dark : skin.light;
 
     return (
-        <ThemeContext.Provider value={{ isDark, toggle, colors, ready }}>
+        <ThemeContext.Provider
+            value={{ isDark, mode, skin, colors, setMode, setSkin, ready }}
+        >
             {children}
         </ThemeContext.Provider>
     );
