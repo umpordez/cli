@@ -4,7 +4,8 @@
 # simulators, capture every language, frame them for the stores.
 #
 # Usage:
-#   ./scripts/shots.sh                 iPhone + iPad, every language
+#   ./scripts/shots.sh                 iPhone (+ iPad when app.json
+#                                      supportsTablet), every language
 #   ./scripts/shots.sh phone [locale]  one device (phone | tablet |
 #                                      android | androidtablet)
 #   ./scripts/shots.sh --mock          no simulator: drawn mockups
@@ -83,7 +84,11 @@ if [[ ${#GROUPS_[@]} -eq 0 ]]; then
         echo "iOS simulators need a Mac: try 'android' or '--mock'." >&2
         exit 1
     fi
-    GROUPS_=(phone tablet)
+    GROUPS_=(phone)
+    # iPad screenshots only when the app runs on iPad (app.json).
+    if grep -Eq '"supportsTablet": *true' "$APP_DIR/app.json"; then
+        GROUPS_+=(tablet)
+    fi
 fi
 
 # ── iOS ─────────────────────────────────────────────────────────────

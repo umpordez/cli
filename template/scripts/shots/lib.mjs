@@ -37,14 +37,20 @@ export const TEXTS = JSON.parse(
     readFileSync(join(REPO, 'scripts', 'shots', 'texts.json'), 'utf8')
 );
 
-/** The app's languages, the default first: src/i18n/locales/<code>.ts */
+/**
+ * The app's languages, the default first: src/i18n/locales/<code>.ts,
+ * or a <code>/ folder when the texts are split by feature.
+ */
 export function appLocales() {
     const dir = join(APP, 'src', 'i18n', 'locales');
     const index = readFileSync(join(dir, 'index.ts'), 'utf8');
     const first = index.match(/DEFAULT_LOCALE = '([^']+)'/)?.[1];
-    const codes = readdirSync(dir)
-        .filter(f => f.endsWith('.ts') && f !== 'index.ts')
-        .map(f => f.slice(0, -3));
+    const codes = readdirSync(dir, { withFileTypes: true })
+        .map(e => e.isDirectory()
+            ? (existsSync(join(dir, e.name, 'index.ts')) ? e.name : null)
+            : (e.name.endsWith('.ts') && e.name !== 'index.ts'
+                ? e.name.slice(0, -3) : null))
+        .filter(Boolean);
     return [first, ...codes.filter(c => c !== first)].filter(Boolean);
 }
 

@@ -14,6 +14,7 @@
  * template with those same details, hash each file, and compare:
  *
  *   project missing template-file              → ADD
+ *     (unless the manifest had it: the user deleted it → KEEP OUT)
  *   project file === manifest hash (untouched)
  *     and template hash !== manifest hash      → AUTO-UPDATE
  *   project file === template hash             → SKIP (already current)
@@ -268,6 +269,13 @@ export async function updateProject(projectDirArg, opts = {}) {
         const oldHash = oldHashes[rel];
 
         if (!fs.existsSync(projAbs)) {
+            if (oldHash) {
+                // The project had it and the user deleted it: a
+                // choice, not a gap. It stays out.
+                console.log(dim(`  = ${rel} (deleted by you, kept out)`));
+                skipped++;
+                continue;
+            }
             await writeProjectFile(projectDir, rel, templateBuf);
             console.log(green('  +') + ` ${rel} ` + dim('(new)'));
             added++;

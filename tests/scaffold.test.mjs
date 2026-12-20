@@ -313,6 +313,14 @@ describe('update', () => {
         await updateProject(p.dir, { yes: true });
         assert.equal(p.read(ROUTES), '// mine');
     });
+
+    it('leaves out a file the user deleted', async () => {
+        const p = await scaffold('local', 'deleted');
+        fs.rmSync(path.join(p.dir, ROUTES));
+        ageManifest(p, ROUTES);
+        await updateProject(p.dir, { yes: true });
+        assert.equal(p.has(ROUTES), false);
+    });
 });
 
 describe('mobile theme', () => {

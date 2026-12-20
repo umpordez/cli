@@ -4,7 +4,7 @@
 
 ```bash
 brew install maestro            # once (or: curl -fsSL https://get.maestro.mobile.dev | bash)
-./scripts/shots.sh              # iPhone + iPad, every language, framed
+./scripts/shots.sh              # iPhone (+ iPad if supportsTablet), every language, framed
 open mobile/{{PROJECT_SLUG}}/screenshots/store
 ```
 
@@ -70,7 +70,9 @@ Another iOS model: `SHOTS_IPHONE="iPhone 16 Pro Max"`.
 - **Captions**: `scripts/shots/texts.json`, by `NN` and language. A
   headline that sells the benefit, a line that answers "so what?", the
   search words people use. Mirror [`store-copy.md`](./store-copy.md).
-- **Look**: brand font and colors at the top of `frame-shots.mjs`.
+- **Look**: brand font and colors at the top of `frame-shots.mjs`; a
+  line under the name on the Play feature graphic: `"feature": {
+  "tagline": "…" }` in `texts.json`.
 - **Redo a few**: `node scripts/frame-shots.mjs --only=01,03`,
   `--preset=iphone69`, `--locale=en`; `--selftest` frames a demo.
 

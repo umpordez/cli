@@ -190,6 +190,13 @@ function featureGraphic(root) {
         ? `<image href="${dataUri(readFileSync(iconFile))}" x="${ix}" y="${iy}" width="${s}" height="${s}" clip-path="url(#ic)"/>`
         : `<text x="${ix + s / 2}" y="${iy + s * 0.68}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${s * 0.55}" fill="${BRAND_BOT}">${esc(NAME[0] ?? '')}</text>`;
     const size = Math.min(104, Math.floor(560 / (NAME.length * 0.6)));
+    // Optional line under the name: "feature": { "tagline": "…" } in
+    // shots/texts.json (one language: the image serves them all).
+    const tagline = TEXTS.feature?.tagline ?? '';
+    const tagSize = 34;
+    const nameY = tagline
+        ? H / 2 - tagSize * 0.4
+        : H / 2 + size * 0.36;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   ${background(W, H, 1, 1)}
   <defs>
@@ -200,7 +207,8 @@ function featureGraphic(root) {
   <circle cx="${W * 0.05}" cy="${H * 1.05}" r="200" fill="#FFFFFF" opacity="0.06"/>
   <rect x="${ix}" y="${iy}" width="${s}" height="${s}" rx="${s * 0.22}" fill="#FFFFFF" filter="url(#sh)"/>
   ${icon}
-  <text x="${ix + s + 56}" y="${H / 2 + size * 0.36}" font-family="${FONT}" font-weight="700" font-size="${size}" letter-spacing="${-size * 0.02}" fill="${INK}">${esc(NAME)}</text>
+  <text x="${ix + s + 56}" y="${nameY}" font-family="${FONT}" font-weight="700" font-size="${size}" letter-spacing="${-size * 0.02}" fill="${INK}">${esc(NAME)}</text>
+  ${tagline ? `<text x="${ix + s + 60}" y="${nameY + tagSize * 1.9}" font-family="${FONT}" font-weight="500" font-size="${tagSize}" fill="${INK}" opacity="0.92">${esc(tagline)}</text>` : ''}
 </svg>`;
     const dir = join(root, 'feature-graphic');
     mkdirSync(dir, { recursive: true });

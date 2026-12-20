@@ -55,18 +55,25 @@ fi
 
 cd "$APP_DIR"
 
-# The app's languages, the default first (src/i18n/locales/<code>.ts).
+# The app's languages, the default first: src/i18n/locales/<code>.ts,
+# or a <code>/ folder when the texts are split by feature.
 DEFAULT=$(sed -n "s/.*DEFAULT_LOCALE = '\([^']*\)'.*/\1/p" \
     src/i18n/locales/index.ts)
 LOCALES=("$DEFAULT")
-for file in src/i18n/locales/*.ts; do
-    code=$(basename "$file" .ts)
-    if [[ "$code" != index && "$code" != "$DEFAULT" ]]; then
+for file in src/i18n/locales/*.ts src/i18n/locales/*/index.ts; do
+    [[ -f "$file" ]] || continue
+    if [[ "$(basename "$file")" == index.ts ]]; then
+        code=$(basename "$(dirname "$file")")
+    else
+        code=$(basename "$file" .ts)
+    fi
+    if [[ "$code" != locales && "$code" != "$DEFAULT" ]]; then
         LOCALES+=("$code")
     fi
 done
 if [[ -n "$ONLY" ]]; then
-    if [[ ! -f "src/i18n/locales/$ONLY.ts" ]]; then
+    if [[ ! -f "src/i18n/locales/$ONLY.ts" \
+        && ! -f "src/i18n/locales/$ONLY/index.ts" ]]; then
         echo "The app doesn't speak '$ONLY' (${LOCALES[*]})." >&2
         exit 1
     fi
