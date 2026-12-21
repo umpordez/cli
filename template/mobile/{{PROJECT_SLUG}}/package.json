@@ -10,6 +10,11 @@
         "web": "expo start --web",
         "prebuild": "bash ../../scripts/prebuild.sh",
         "shots": "bash ../../scripts/shots.sh",
+        "shots:ios": "bash ../../scripts/shots.sh ios",
+        "shots:play": "bash ../../scripts/shots.sh play",
+        "shots:mock": "bash ../../scripts/shots.sh --mock",
+        "shots:check": "bash ../../scripts/shots.sh --check",
+        "shots:clean": "bash ../../scripts/shots.sh clean",
         "lint": "eslint \"src/**/*.{ts,tsx}\"",
         "typecheck": "tsc --noEmit"
     },

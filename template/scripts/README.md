@@ -29,12 +29,13 @@ you find every command in one place.
 
 | Script | What it does |
 |---|---|
-| `shots.sh` | One command: build, boot simulators, capture every language, frame. `phone`, `tablet`, `android`, `androidtablet`, `--mock`, `--build`, `--seed`. |
-| `screenshots-capture.sh` | Capture on the booted device for every language (device language, clean status bar), then frame. |
+| `shots.sh` | One command: start its own simulators and emulators (created on first use), build once, capture every language, frame, check. `ios`, `play`, `phone`, `tablet`, `android`, `androidtablet`, `--build`, `--fresh`, `--seed`, `--mock`, `--check`, `clean` (frees the disk). Resumable. |
+| `screenshots-capture.sh` | Capture on one device for every language (device language, light mode, clean status bar), skip the finished ones, retry a failure once. |
 | `screenshots.flow.yaml` | The Maestro flow, matched by `testID`; sub-flows in `shots/`. |
 | `frame-shots.mjs` | Raw PNGs → captioned store sizes + Play feature graphic. `--preset=`, `--locale=`, `--only=`, `--selftest`. |
 | `gen-mockups.mjs` | Draw generic screens, no simulator → `screenshots/mock/`. |
-| `shots/texts.json` | Captions and mockup copy, per language. |
+| `shots/texts.json` | Captions, Play feature graphic taglines and mockup copy, per language. |
+| `shots/check.mjs` | Lists every store image and checks it against the App Store and Play rules. |
 | `appstore-resize.sh` | Re-encode any iPhone PNG to the App Store JPEG sizes, no alpha. |
 
 See [`docs/screenshots.md`](../docs/screenshots.md) for the workflow,

@@ -11,7 +11,9 @@
 # "theme-dark", "onboarding-skip"), never by text, so one flow serves
 # every language. To add a screen: give its button a testID, add a
 # block below, name the file NN-name (NN = store order) and add its
-# caption in scripts/shots/texts.json.
+# caption in scripts/shots/texts.json. Shots go through
+# shots/shot.flow.yaml, which waits for the screen to be still (no
+# animation, spinner or toast) before saving it: never wait by time.
 #
 # It CLEARS the app's data (clearState): never point it at a simulator
 # you use for testing. Stuck on a step? `maestro studio` shows the ids.
@@ -36,7 +38,10 @@ appId: ${APP_ID}
       visible:
         id: "onboarding-start"
     commands:
-      - takeScreenshot: "screenshots/${OUT}/00-welcome"
+      - runFlow:
+          file: shots/shot.flow.yaml
+          env:
+            NAME: 00-welcome
 - runFlow: shots/skip-onboarding.flow.yaml
 
 # ── Demo data ───────────────────────────────────────────────────────
@@ -62,21 +67,30 @@ appId: ${APP_ID}
     file: shots/go-to-tab.flow.yaml
     env:
       TAB: Home
-- takeScreenshot: "screenshots/${OUT}/01-home"
+- runFlow:
+    file: shots/shot.flow.yaml
+    env:
+      NAME: 01-home
 
 # ── 02 Explore ──────────────────────────────────────────────────────
 - runFlow:
     file: shots/go-to-tab.flow.yaml
     env:
       TAB: Explore
-- takeScreenshot: "screenshots/${OUT}/02-explore"
+- runFlow:
+    file: shots/shot.flow.yaml
+    env:
+      NAME: 02-explore
 
 # ── 03 Main action (center tab) ─────────────────────────────────────
 - runFlow:
     file: shots/go-to-tab.flow.yaml
     env:
       TAB: Action
-- takeScreenshot: "screenshots/${OUT}/03-action"
+- runFlow:
+    file: shots/shot.flow.yaml
+    env:
+      NAME: 03-action
 - runFlow: shots/close-sheet.flow.yaml
 
 # ── 04 Library ──────────────────────────────────────────────────────
@@ -84,7 +98,10 @@ appId: ${APP_ID}
     file: shots/go-to-tab.flow.yaml
     env:
       TAB: Library
-- takeScreenshot: "screenshots/${OUT}/04-library"
+- runFlow:
+    file: shots/shot.flow.yaml
+    env:
+      NAME: 04-library
 
 # ── 05 Profile (back at the top: set-language scrolled it) ──────────
 - runFlow:
@@ -100,7 +117,10 @@ appId: ${APP_ID}
           duration: 200
 - waitForAnimationToEnd:
     timeout: 1000
-- takeScreenshot: "screenshots/${OUT}/05-profile"
+- runFlow:
+    file: shots/shot.flow.yaml
+    env:
+      NAME: 05-profile
 
 # ── 06 Home in the dark theme ───────────────────────────────────────
 - runFlow:
@@ -111,4 +131,7 @@ appId: ${APP_ID}
     file: shots/go-to-tab.flow.yaml
     env:
       TAB: Home
-- takeScreenshot: "screenshots/${OUT}/06-dark"
+- runFlow:
+    file: shots/shot.flow.yaml
+    env:
+      NAME: 06-dark

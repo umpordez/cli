@@ -174,10 +174,13 @@ describe('languages', () => {
             assert.deepEqual(Object.keys(byLocale), ['es', 'en']);
         }
         assert.deepEqual(Object.keys(texts.mockups.copy), ['es', 'en']);
+        assert.ok(p.has('scripts/shots/check.mjs'));
+        assert.ok(p.has('scripts/shots/shot.flow.yaml'));
+        assert.match(p.read(`${APP}/package.json`), /"shots:play"/);
 
         const bare = await scaffold('local', 'shots-none');
         assert.ok(!bare.has('scripts/shots.sh'));
-        assert.doesNotMatch(bare.read(`${APP}/package.json`), /resvg/);
+        assert.doesNotMatch(bare.read(`${APP}/package.json`), /resvg|shots/);
     });
 
     it('add <language> matches creating with it', async () => {

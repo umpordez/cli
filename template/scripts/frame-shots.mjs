@@ -14,6 +14,9 @@
  *   node scripts/frame-shots.mjs --source=mock      gen-mockups.mjs set
  *   node scripts/frame-shots.mjs --selftest         demo frames, no raw
  *
+ * Sizes and store rules: PRESETS in scripts/shots/lib.mjs. Then
+ * `node scripts/shots/check.mjs` lists and checks what came out.
+ *
  * In:  mobile/{{PROJECT_SLUG}}/screenshots/raw*\/<locale>/NN-name.png
  * Out: mobile/{{PROJECT_SLUG}}/screenshots/store/<preset>/<locale>/
  * (--source=mock reads and writes under screenshots/mock/ instead.)
@@ -26,8 +29,8 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import {
-    APP, SHOTS, TEXTS, appLocales, dataUri, esc, parseArgs, pngSize,
-    renderPng
+    APP, FEATURE, PRESETS, RAW, SHOTS, TEXTS, appLocales, dataUri, esc,
+    parseArgs, pngSize, renderPng
 } from './shots/lib.mjs';
 
 const NAME = '{{PROJECT_NAME}}';
@@ -36,33 +39,6 @@ const BRAND_BOT = '{{PRIMARY_COLOR}}';
 // Put your brand font first (its files in assets/fonts). Static fonts
 // only: resvg draws variable ones (like Inter) at a single weight.
 const FONT = "'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif";
-
-// Raw sets, by the device that made them (screenshots-capture.sh).
-const RAW = {
-    phone: 'raw',
-    tablet: 'raw-tablet',
-    androidphone: 'raw-android',
-    androidtablet: 'raw-androidtablet'
-};
-
-// Exact canvases the stores accept. `max`: Play shows at most 8, Apple
-// 10. `fallback`: Play frames the iOS set until Android captures exist.
-const PRESETS = {
-    // App Store 6.9" (iPhone 17 Pro Max): the one Apple requires.
-    iphone69: { source: 'phone', w: 1320, h: 2868, max: 10 },
-    // App Store 6.9" slot also takes this one (iPhone 16 Plus class).
-    iphone: { source: 'phone', w: 1290, h: 2796, max: 10 },
-    // App Store 6.5": only asked for when there is no 6.9" set.
-    iphone65: { source: 'phone', w: 1242, h: 2688, max: 10 },
-    // App Store 13" iPad: required when app.json supportsTablet.
-    ipad: { source: 'tablet', w: 2048, h: 2732, max: 10 },
-    android: {
-        source: 'androidphone', fallback: 'phone', w: 1080, h: 2340, max: 8
-    },
-    androidtablet: {
-        source: 'androidtablet', fallback: 'tablet', w: 1600, h: 2560, max: 8
-    }
-};
 
 // Dark captions on a light brand color, white ones otherwise.
 function luminance(hex) {
@@ -152,7 +128,7 @@ function frameSvg(preset, caption, raw) {
     let shotH = shotW * rh / rw;
     // Bottom of the screen may bleed off the canvas a little: it reads
     // as a device held up, and keeps the screen large.
-    const room = (h - shotTop) * 1.04;
+    const room = (h - shotTop) * (preset.bleed ?? 1.04);
     if (shotH > room) {
         shotH = room;
         shotW = shotH * rw / rh;
@@ -178,10 +154,22 @@ function frameSvg(preset, caption, raw) {
 
 // ── Google Play feature graphic (1024×500) ──────────────────────────
 // Brand gradient, the app icon and the name. No claims or prices: Play
-// rejects them on this image. One image serves every language.
+// rejects them on this image. feature-graphic.png carries
+// "feature": { "tagline" } of scripts/shots/texts.json; with
+// "taglines" by language, each language also gets <locale>.png for
+// its own Play listing.
 function featureGraphic(root) {
-    const W = 1024;
-    const H = 500;
+    const dir = join(root, 'feature-graphic');
+    mkdirSync(dir, { recursive: true });
+    drawFeature(dir, 'feature-graphic.png', TEXTS.feature?.tagline ?? '');
+    const taglines = TEXTS.feature?.taglines ?? {};
+    for (const [locale, line] of Object.entries(taglines)) {
+        drawFeature(dir, `${locale}.png`, line);
+    }
+}
+
+function drawFeature(dir, file, tagline) {
+    const { w: W, h: H } = FEATURE;
     const iconFile = join(APP, 'assets', 'icon.png');
     const s = 176;
     const ix = 112;
@@ -190,13 +178,15 @@ function featureGraphic(root) {
         ? `<image href="${dataUri(readFileSync(iconFile))}" x="${ix}" y="${iy}" width="${s}" height="${s}" clip-path="url(#ic)"/>`
         : `<text x="${ix + s / 2}" y="${iy + s * 0.68}" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="${s * 0.55}" fill="${BRAND_BOT}">${esc(NAME[0] ?? '')}</text>`;
     const size = Math.min(104, Math.floor(560 / (NAME.length * 0.6)));
-    // Optional line under the name: "feature": { "tagline": "…" } in
-    // shots/texts.json (one language: the image serves them all).
-    const tagline = TEXTS.feature?.tagline ?? '';
-    const tagSize = 34;
-    const nameY = tagline
-        ? H / 2 - tagSize * 0.4
-        : H / 2 + size * 0.36;
+    const tag = fit(tagline, W - (ix + s + 60) - 48, 34, 0.5);
+    const tagSize = tag.size;
+    const tagLines = tagline ? tag.lines : [];
+    const block = size + tagLines.length * tagSize * 1.4;
+    const nameY = H / 2 - block / 2 + size * 0.8;
+    const tags = tagLines.map((line, i) => `<text x="${ix + s + 60}" `
+        + `y="${nameY + tagSize * 1.5 + i * tagSize * 1.35}" `
+        + `font-family="${FONT}" font-weight="500" font-size="${tagSize}" `
+        + `fill="${INK}" opacity="0.92">${esc(line)}</text>`).join('\n  ');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   ${background(W, H, 1, 1)}
   <defs>
@@ -208,12 +198,10 @@ function featureGraphic(root) {
   <rect x="${ix}" y="${iy}" width="${s}" height="${s}" rx="${s * 0.22}" fill="#FFFFFF" filter="url(#sh)"/>
   ${icon}
   <text x="${ix + s + 56}" y="${nameY}" font-family="${FONT}" font-weight="700" font-size="${size}" letter-spacing="${-size * 0.02}" fill="${INK}">${esc(NAME)}</text>
-  ${tagline ? `<text x="${ix + s + 60}" y="${nameY + tagSize * 1.9}" font-family="${FONT}" font-weight="500" font-size="${tagSize}" fill="${INK}" opacity="0.92">${esc(tagline)}</text>` : ''}
+  ${tags}
 </svg>`;
-    const dir = join(root, 'feature-graphic');
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'feature-graphic.png'), renderPng(svg));
-    console.log(`  ✓ feature-graphic/feature-graphic.png (${W}×${H})`);
+    writeFileSync(join(dir, file), renderPng(svg));
+    console.log(`  ✓ feature-graphic/${file} (${W}×${H})`);
 }
 
 function caption(key, locale) {

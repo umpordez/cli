@@ -32,6 +32,59 @@ function loadResvg() {
 
 export const Resvg = loadResvg();
 
+// Raw sets, by the device that made them (screenshots-capture.sh).
+export const RAW = {
+    phone: 'raw',
+    tablet: 'raw-tablet',
+    androidphone: 'raw-android',
+    androidtablet: 'raw-androidtablet'
+};
+
+const IPHONE_69 = [[1320, 2868], [1290, 2796], [1260, 2736]];
+
+/**
+ * The canvases frame-shots.mjs draws, and what each store accepts
+ * there (check.mjs). `max`: Play shows 8, Apple 10. `fallback`: Play
+ * frames the iOS set until Android captures exist. `bleed`: how far
+ * the screen may run off the bottom (more on 9:16 canvases).
+ *
+ * Apple takes exact sizes only (`sizes`). Play takes a range
+ * (`sides`, long side at most `ratio` × the short one); 9:16 and
+ * 1080 px or more is what it asks for to feature an app.
+ */
+export const PRESETS = {
+    iphone69: {
+        source: 'phone', w: 1320, h: 2868, max: 10, store: 'App Store',
+        slot: 'iPhone 6.9" (required)', sizes: IPHONE_69
+    },
+    iphone: {
+        source: 'phone', w: 1290, h: 2796, max: 10, store: 'App Store',
+        slot: 'iPhone 6.9" (older size)', sizes: IPHONE_69
+    },
+    iphone65: {
+        source: 'phone', w: 1242, h: 2688, max: 10, store: 'App Store',
+        slot: 'iPhone 6.5" (without a 6.9" set)',
+        sizes: [[1242, 2688], [1284, 2778]]
+    },
+    ipad: {
+        source: 'tablet', w: 2048, h: 2732, max: 10, store: 'App Store',
+        slot: 'iPad 13"', sizes: [[2064, 2752], [2048, 2732]]
+    },
+    android: {
+        source: 'androidphone', fallback: 'phone', w: 1080, h: 1920,
+        max: 8, min: 2, bleed: 1.15, store: 'Google Play', slot: 'Phone',
+        sides: [320, 3840], ratio: 2.3
+    },
+    androidtablet: {
+        source: 'androidtablet', fallback: 'tablet', w: 1440, h: 2560,
+        max: 8, bleed: 1.1, store: 'Google Play',
+        slot: '7" and 10" tablet', sides: [1080, 3840], ratio: 2.3
+    }
+};
+
+/** Play feature graphic: exactly this size, no alpha. */
+export const FEATURE = { w: 1024, h: 500 };
+
 /** Captions and mockup copy per language: scripts/shots/texts.json. */
 export const TEXTS = JSON.parse(
     readFileSync(join(REPO, 'scripts', 'shots', 'texts.json'), 'utf8')

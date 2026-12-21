@@ -163,6 +163,9 @@ export const LAYERS = [
                     json.captions[key] = keep(json.captions[key]);
                 }
                 json.mockups.copy = keep(json.mockups.copy);
+                if (json.feature?.taglines) {
+                    json.feature.taglines = keep(json.feature.taglines);
+                }
             }
         }
     },
@@ -185,7 +188,11 @@ export const LAYERS = [
         ],
         patch: {
             [`${MOBILE}/package.json`]: json => {
-                delete json.scripts.shots;
+                for (const name of Object.keys(json.scripts)) {
+                    if (name === 'shots' || name.startsWith('shots:')) {
+                        delete json.scripts[name];
+                    }
+                }
                 delete json.devDependencies['@resvg/resvg-js'];
             }
         }

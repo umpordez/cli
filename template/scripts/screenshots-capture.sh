@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
 # screenshots-capture — run the Maestro flow for every language of the
-# app on the booted simulator / emulator, then frame the results.
+# app on one simulator / emulator.
 #
-# The app must already be installed (scripts/shots.sh does it all:
-# build, simulators, capture, frame). The flow CLEARS the app's data:
-# never run it on a simulator you use for testing.
+# The app must already be installed: scripts/shots.sh does it all
+# (devices, build, capture, frame, check). The flow CLEARS the app's
+# data: never run it on a simulator you use for testing.
 #
 # Usage:
 #   ./scripts/screenshots-capture.sh phone           # iPhone  → raw/
@@ -14,9 +14,15 @@
 #   ./scripts/screenshots-capture.sh androidtablet   # tablet  → raw-androidtablet/
 #   ./scripts/screenshots-capture.sh phone en        # one language only
 #
+# Resumable: a language that finished gets a .done file next to its
+# PNGs and is skipped next time, unless FRESH=1 or it is named. A
+# language that fails is tried once more, then the others go on;
+# Maestro's log and its last screen are in screenshots/.logs/.
+#
 # Environment:
 #   MAESTRO_DEVICE=<udid|serial>   which device (default: the booted one)
 #   SEED=1                         open the demo-data link first
+#   FRESH=1                        shoot the finished languages again
 #   NO_FRAME=1                     skip frame-shots.mjs at the end
 #
 # Raw PNGs land in mobile/{{PROJECT_SLUG}}/screenshots/<raw>/<locale>/.
@@ -33,7 +39,7 @@ case "$GROUP" in
     android)       RAW=raw-android ;;
     androidtablet) RAW=raw-androidtablet ;;
     -h|--help)
-        sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
     *)
@@ -107,7 +113,8 @@ apple_locale() {
 }
 
 # The device in the target language (so system texts and the first
-# screen match) and a clean status bar: 9:41, full battery and signal.
+# screen match), light appearance, and a clean status bar: 9:41, full
+# battery and signal.
 prepare_ios() {
     local locale="$1" udid
     udid=$(ios_udid)
@@ -123,20 +130,31 @@ prepare_ios() {
     xcrun simctl shutdown "$udid"
     xcrun simctl boot "$udid"
     xcrun simctl bootstatus "$udid" -b >/dev/null
+    xcrun simctl ui "$udid" appearance light
     xcrun simctl status_bar "$udid" override --time "9:41" \
         --dataNetwork wifi --wifiMode active --wifiBars 3 \
         --cellularMode active --cellularBars 4 \
-        --batteryState charged --batteryLevel 100
+        --batteryState discharging --batteryLevel 100
 }
 
-# Android: SystemUI demo mode (9:41, full battery, no notification
-# icons). The language is switched by the flow, with the in-app
-# picker: Play images can't change the system one without root.
+# Android: light mode, no system animations (steadier shots), media
+# volume up (no "muted" toast), and SystemUI demo mode: 9:41, full
+# battery, no notification icons. The language is switched by the
+# flow, with the in-app picker: Play images can't change the system
+# one without root.
 prepare_android() {
     local adb_=(adb)
     if [[ -n "${MAESTRO_DEVICE:-}" ]]; then
         adb_=(adb -s "$MAESTRO_DEVICE")
     fi
+    local scale
+    for scale in window_animation_scale transition_animation_scale \
+        animator_duration_scale; do
+        "${adb_[@]}" shell settings put global "$scale" 0
+    done
+    "${adb_[@]}" shell cmd uimode night no >/dev/null
+    "${adb_[@]}" shell cmd media_session volume --stream 3 --set 10 \
+        >/dev/null 2>&1 || echo "    (couldn't raise the media volume)"
     local demo=(shell am broadcast -a com.android.systemui.demo)
     "${adb_[@]}" shell settings put global sysui_demo_allowed 1
     "${adb_[@]}" "${demo[@]}" -e command enter >/dev/null
@@ -149,37 +167,77 @@ prepare_android() {
         -e visible false >/dev/null
 }
 
-for locale in "${LOCALES[@]}"; do
-    echo "==> $GROUP · $locale"
+# One language, start to finish. Returns non-zero when Maestro fails
+# or saves nothing.
+capture() {
+    local locale="$1" out="screenshots/$RAW/$1"
+    local logs="screenshots/.logs/$GROUP/$locale"
     # A fresh set: renamed or removed screens don't linger.
-    mkdir -p "screenshots/$RAW/$locale"
-    find "screenshots/$RAW/$locale" -name '[0-9][0-9]-*.png' -delete
+    mkdir -p "$out"
+    find "$out" -name '[0-9][0-9]-*.png' -delete
+    rm -f "$out/.done"
+    rm -rf "$logs"
     if [[ "$PLATFORM" == ios ]]; then
         prepare_ios "$locale"
     else
         prepare_android
     fi
-    maestro ${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} test \
+    if ! maestro ${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} test \
+        --debug-output "$logs" \
         -e APP_ID="$APP_ID" \
         -e OUT="$RAW/$locale" \
         -e LOCALE="$locale" \
         -e SEED="${SEED:-0}" \
-        ../../scripts/screenshots.flow.yaml
+        ../../scripts/screenshots.flow.yaml; then
+        return 1
+    fi
+    local count
+    count=$(find "$out" -name '[0-9][0-9]-*.png' | wc -l | tr -d ' ')
+    if [[ "$count" -eq 0 ]]; then
+        echo "    the flow saved no screenshot" >&2
+        return 1
+    fi
     # iPadOS draws a window grabber in the bottom-right corner: paint
     # it out, it's system chrome and not the app.
     if [[ "$GROUP" == tablet ]]; then
-        node ../../scripts/shots/clean-ipad-corner.mjs \
-            "screenshots/$RAW/$locale"
+        node ../../scripts/shots/clean-ipad-corner.mjs "$out"
+    fi
+    date '+%Y-%m-%d %H:%M' > "$out/.done"
+    echo "    ✓ $count screens in $out/"
+}
+
+FAILED=()
+for locale in "${LOCALES[@]}"; do
+    if [[ -f "screenshots/$RAW/$locale/.done" && -z "${FRESH:-}" \
+        && -z "$ONLY" ]]; then
+        echo "==> $GROUP · $locale: done on $(cat \
+            "screenshots/$RAW/$locale/.done"), skipped (--fresh redoes it)"
+        continue
+    fi
+    echo "==> $GROUP · $locale"
+    if capture "$locale"; then
+        continue
+    fi
+    echo "==> $GROUP · $locale failed, trying once more"
+    if ! capture "$locale"; then
+        FAILED+=("$locale")
+        echo "    ✗ $locale: see screenshots/.logs/$GROUP/$locale/" >&2
     fi
 done
 
 echo ""
 echo "Raw screenshots: mobile/{{PROJECT_SLUG}}/screenshots/$RAW/"
-echo "Look at every one before uploading: a toast or a half-loaded list"
-echo "is easy to miss."
 
 if [[ -z "${NO_FRAME:-}" ]]; then
     echo ""
     echo "==> Framing"
     node ../../scripts/frame-shots.mjs
+    node ../../scripts/shots/check.mjs --quiet || true
+fi
+
+if [[ ${#FAILED[@]} -gt 0 ]]; then
+    echo "" >&2
+    echo "✗ $GROUP failed in: ${FAILED[*]}. The rest is saved; fix the" \
+        "step (maestro studio shows the ids) and run again to resume." >&2
+    exit 1
 fi

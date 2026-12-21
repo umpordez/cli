@@ -8,7 +8,7 @@
  *   node scripts/gen-mockups.mjs                 → screenshots/mock/raw*
  *   node scripts/frame-shots.mjs --source=mock   → screenshots/mock/store
  *
- * (`./scripts/shots.sh --mock` runs both.)
+ * (`./scripts/shots.sh --mock` runs both, then checks the sizes.)
  *
  * A starting point: generic screens in the brand color. Which screens
  * and their copy are in scripts/shots/texts.json ("mockups"); file
@@ -28,10 +28,13 @@ const MUTED = '#5B6670';
 const TEXT = '#E7EBEE';
 const FONT = "'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif";
 
-// Native sizes of the simulators shots.sh uses.
+// Native sizes of the simulators and emulators shots.sh uses, so
+// every store preset frames a set of its own.
 const DEVICES = {
-    raw: { w: 1320, h: 2868 },           // iPhone 17 Pro Max
-    'raw-tablet': { w: 2064, h: 2752 }   // iPad Pro 13"
+    raw: { w: 1320, h: 2868 },                  // iPhone 17 Pro Max
+    'raw-tablet': { w: 2064, h: 2752 },         // iPad Pro 13"
+    'raw-android': { w: 1080, h: 2400 },        // phone emulator
+    'raw-androidtablet': { w: 1600, h: 2560 }   // tablet emulator
 };
 
 function screenSvg(w, h, copy, screen, index) {

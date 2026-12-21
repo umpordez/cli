@@ -299,6 +299,40 @@ umpordez --version                check version
 to change the template, add a language or a question. `npm test` before
 sending a change.
 
+## What's new in 1.12
+
+- **Every store device in one command** — `./scripts/shots.sh` shoots
+  everything the machine can: iPhone 6.9", iPad 13" (with
+  `supportsTablet`), Android phone and tablet. `ios` and `play` shoot
+  one store; `phone`, `tablet`, `android`, `androidtablet` one device.
+  `npm run shots:ios`, `shots:play`, `shots:mock`, `shots:check`.
+- **Light on disk** — the iOS build goes to one folder in the project
+  (`ios/build/shots`), not a new copy in Xcode's DerivedData.
+  `./scripts/shots.sh clean` (or `--clean` after a run) deletes the
+  simulators, emulators and builds the script made and says how much
+  it freed; the screenshots stay. A full run costs about 15 GB until
+  then.
+- **Emulators created for you** — `<slug>_shots_phone` and `_tablet`,
+  written from the newest system image installed (no cmdline-tools
+  needed), started on fixed ports; with no image, it says how to
+  install one. Simulators and emulators are the project's own, never
+  yours. The app is built once per platform and installed on the
+  other device.
+- **Resumable** — each language that finishes on a device is kept; a
+  failure is tried once more and the rest goes on, so running the same
+  command again picks up where it stopped. `--fresh` shoots again.
+  Maestro logs in `screenshots/.logs/`.
+- **Checked for the stores** — the last step lists every file and
+  checks it: Apple's exact sizes, Play's sides and ratio, counts per
+  language, no alpha, 8 MB, the same screens in every language.
+- **Play at 9:16** — phone 1080×1920 and tablet 1440×2560 (the same
+  set fills the 7" and 10" slots), so Play can feature the app; a
+  feature graphic per language with `"taglines"` in `texts.json`.
+- Steadier captures: shots wait for the screen to be still (no
+  animation, `loading…` / `spinner…` / `toast…` testID), light mode
+  forced, no system animations on Android; `--mock` draws the Android
+  sets too.
+
 ## What's new in 1.11
 
 - **One `docs/` folder** — the docs of every app live in `docs/` at the
