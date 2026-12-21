@@ -211,10 +211,18 @@ function caption(key, locale) {
 
 // A set counts once it holds screens of its own, beyond a 00 recreation.
 function hasShots(dir) {
-    return existsSync(dir) && readdirSync(dir).some(l =>
-        existsSync(join(dir, l))
-        && readdirSync(join(dir, l))
-            .some(f => /^\d\d-.*\.png$/.test(f) && !f.startsWith('00')));
+    return localeDirs(dir).some(l => readdirSync(join(dir, l))
+        .some(f => /^\d\d-.*\.png$/.test(f) && !f.startsWith('00')));
+}
+
+// The <locale>/ folders of a set (not .DS_Store and other files).
+function localeDirs(dir) {
+    if (!existsSync(dir)) {
+        return [];
+    }
+    return readdirSync(dir, { withFileTypes: true })
+        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+        .map(e => e.name);
 }
 
 function frameAll(base, opts) {
@@ -253,7 +261,7 @@ function frameAll(base, opts) {
             console.log(`  – ${name}: skipped (no ${RAW[source]}/)`);
             continue;
         }
-        for (const locale of readdirSync(rawRoot)) {
+        for (const locale of localeDirs(rawRoot)) {
             if (opts.locale && locale !== opts.locale) {
                 continue;
             }
