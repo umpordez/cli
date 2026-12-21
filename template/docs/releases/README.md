@@ -15,9 +15,15 @@ Character limits to respect:
   language tight and benefit-first.
 
 Primary market is Brazil, so **pt-BR is the lead copy**; en mirrors it.
-Source of truth for what shipped: [`../CHANGELOG.md`](../CHANGELOG.md).
+Source of truth for what shipped:
+[`CHANGELOG.md`](../../mobile/{{PROJECT_SLUG}}/CHANGELOG.md).
 
 House style: never a hyphen as a separator; use `;` `,` `.` instead.
+
+Each release also gets its own file next to this one, `<version>.md`
+(e.g. `1.0.0.md`): build numbers, what changed, the device checks and
+the submission steps, the go/no-go for that version. This page keeps
+the store texts.
 
 ---
 

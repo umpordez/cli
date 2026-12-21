@@ -87,17 +87,21 @@ Languages: {{LOCALE_LIST}}, in every app.
 ## Documentation
 
 <!-- if server -->
-- **[doc/api.md](./doc/api.md)**: every endpoint, with request and
+- **[docs/api.md](./docs/api.md)**: every endpoint, with request and
   response.
-- **[architecture.md](./architecture.md)**: how the code is organized
-  and how to add a feature, step by step.
+- **[docs/architecture.md](./docs/architecture.md)**: how the code is
+  organized and how to add a feature, step by step.
 <!-- end -->
 - **[code.md](./code.md)**: code standards.
 - **[AGENTS.md](./AGENTS.md)**: the guide for Claude and other coding
   agents. Each app has its own next to the code.
 <!-- if storeKit -->
-- **[mobile/{{PROJECT_SLUG}}/docs](./mobile/{{PROJECT_SLUG}}/docs)**:
-  store listing, screenshots and releases.
+- **[docs/store.md](./docs/store.md)**: store listing, pricing and ASO;
+  the texts per language in [docs/store-copy.md](./docs/store-copy.md).
+- **[docs/screenshots.md](./docs/screenshots.md)**: store screenshots in
+  every language, one command.
+- **[docs/releases/](./docs/releases/README.md)**: store texts for each
+  release, and one `<version>.md` per release with its go/no-go.
 <!-- end -->
 
 ## Make it yours
@@ -105,7 +109,7 @@ Languages: {{LOCALE_LIST}}, in every app.
 | I want to… | Go to |
 |---|---|
 <!-- if server -->
-| Add a table and its endpoints | [architecture.md](./architecture.md#add-a-feature) |
+| Add a table and its endpoints | [docs/architecture.md](./docs/architecture.md#add-a-feature) |
 | Change the email texts | `server/i18n/locales/`, key `emails` |
 | Configure email, S3 or logins | `server/.env` |
 <!-- end -->

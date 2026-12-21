@@ -32,8 +32,18 @@ changing it.
 |---|---|
 | [code.md](./code.md) | Before writing any code: style rules |
 <!-- if server -->
-| [doc/api.md](./doc/api.md) | Calling or changing an endpoint |
-| [architecture.md](./architecture.md) | Adding a feature: patterns with examples |
+| [docs/api.md](./docs/api.md) | Calling or changing an endpoint |
+| [docs/architecture.md](./docs/architecture.md) | Adding a feature: patterns with examples |
+<!-- end -->
+<!-- if storeKit -->
+| [docs/store.md](./docs/store.md) | Store listing, pricing, ASO; texts per language in [store-copy.md](./docs/store-copy.md) |
+| [docs/screenshots.md](./docs/screenshots.md) | Capturing and framing the store screenshots |
+| [docs/releases/](./docs/releases/README.md) | Cutting a release: store texts, then `docs/releases/<version>.md` |
+<!-- end -->
+<!-- if docs -->
+
+Every doc of the project lives in `docs/`, for every app; next to the
+code there is only each app's `AGENTS.md` and `README.md`.
 <!-- end -->
 
 ## Commands
@@ -72,7 +82,7 @@ Before finishing a change, run in each package you touched:
 <!-- if server -->
 - Routes call models; only models touch the database.
 - Every query on account data filters by `account_id`.
-- An endpoint changed? Update `doc/api.md` (`npm test` checks that
+- An endpoint changed? Update `docs/api.md` (`npm test` checks that
   every route is there).
 <!-- end -->
 <!-- if mobile -->

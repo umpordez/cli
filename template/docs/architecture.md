@@ -1,7 +1,7 @@
 # Architecture
 
 How the code is organized and how to add to it. Style rules are in
-[code.md](./code.md), endpoints in [doc/api.md](./doc/api.md).
+[code.md](../code.md), endpoints in [api.md](./api.md).
 
 ## The idea
 
@@ -168,21 +168,21 @@ export default function makeEndpoint(app: Express): void {
 }
 ```
 
-Call it in `routes/index.ts`, add the three endpoints to `doc/api.md`
+Call it in `routes/index.ts`, add the three endpoints to `docs/api.md`
 and run `npm test`.
 
 ### 5. Screens
 
 <!-- if admin -->
-- Admin webapp: [ui/admin/AGENTS.md](./ui/admin/AGENTS.md#add-a-page).
+- Admin webapp: [ui/admin/AGENTS.md](../ui/admin/AGENTS.md#add-a-page).
 <!-- end -->
 <!-- if mobile -->
 - Mobile app:
-  [its AGENTS.md](./mobile/{{PROJECT_SLUG}}/AGENTS.md#add-a-screen).
+  [its AGENTS.md](../mobile/{{PROJECT_SLUG}}/AGENTS.md#add-a-screen).
 <!-- end -->
 <!-- if site -->
 - Public page: an endpoint in `server/apps/site-api`, then
-  [ui/site/AGENTS.md](./ui/site/AGENTS.md#add-a-page).
+  [ui/site/AGENTS.md](../ui/site/AGENTS.md#add-a-page).
 <!-- end -->
 
 ## Who can call a route

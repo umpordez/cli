@@ -44,8 +44,9 @@ vary are placeholders (`{{PROJECT_SLUG}}`), also in paths.
 `exclude`, `patch` (edits a JSON), `reuse` (files of another app in a
 different place) and files in `template/_layers/`.
 
-**Write a doc.** Markdown can have blocks by component; the flags are in
-`docFlags()`:
+**Write a doc.** Every doc of a project lives in `template/docs/`,
+for every app; the `docs` layer decides which ship. Markdown can have
+blocks by component; the flags are in `docFlags()`:
 
 ```md
 <!-- if server !admin -->
@@ -56,8 +57,11 @@ Only for projects with a server and no admin webapp.
 Blocks don't nest. Each app has one `AGENTS.md`, and its `CLAUDE.md`
 only imports it.
 
+**Move a template file.** Add it to `MOVED` in `update.mjs`, so
+`update` carries the project's copy along, edited or not.
+
 **Add an endpoint.** The route in `template/server/apps/` and a row in
-`template/doc/api.md`.
+`template/docs/api.md`.
 
 **Add a text.** The key in every `<code>.ts` of that app's
 `i18n/locales/`. Layers have their own.

@@ -37,9 +37,9 @@ you find every command in one place.
 | `shots/texts.json` | Captions and mockup copy, per language. |
 | `appstore-resize.sh` | Re-encode any iPhone PNG to the App Store JPEG sizes, no alpha. |
 
-See [`../mobile/<slug>/docs/screenshots.md`](../mobile) for the
-workflow, and `docs/store-listing.md` / `store-copy.md` /
-`releases.md` for the listing and release copy.
+See [`docs/screenshots.md`](../docs/screenshots.md) for the workflow,
+[`docs/store.md`](../docs/store.md) for the listing and
+[`docs/releases`](../docs/releases/README.md) for the release copy.
 
 <!-- end -->
 <!-- if server -->

@@ -24,6 +24,11 @@
  *   manifest has file template no longer ships → ASK (template removed)
  *   project has file not in manifest/template  → KEEP (user added)
  *
+ * A file the template MOVED (see MOVED) is carried to its new path
+ * first, edited or not, and then goes through the rules above; one
+ * the user deleted stays out at the new path too. Folders a removal
+ * or a move leaves empty go away.
+ *
  * The manifest always records the TEMPLATE hash, also for files the
  * user chose to keep: recording the user's own hash would make the
  * next update mistake their edit for an untouched file.
@@ -90,6 +95,74 @@ function isGeneratedAsset(rel) {
     }
     const tail = rel.split('/').slice(2).join('/');
     return ICON_TARGETS.some(t => tail === `assets/${t.name}`);
+}
+
+// Template files that changed place: old project path → new one
+// (`{{PROJECT_SLUG}}` as in the template). Only one-to-one moves; a
+// file that is gone for good just leaves the template.
+const MOVED = {
+    // 1.11.0: one docs/ folder for the whole project.
+    'doc/api.md': 'docs/api.md',
+    'architecture.md': 'docs/architecture.md',
+    'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'docs/store.md',
+    'mobile/{{PROJECT_SLUG}}/docs/store-copy.md': 'docs/store-copy.md',
+    'mobile/{{PROJECT_SLUG}}/docs/screenshots.md': 'docs/screenshots.md',
+    'mobile/{{PROJECT_SLUG}}/docs/releases.md': 'docs/releases/README.md'
+};
+
+/**
+ * Carries the project's copy of each moved file to its new path, and
+ * its manifest hash with it, so the file walk sees an untouched file
+ * (auto-update), an edited one (ask) or a deleted one (kept out)
+ * exactly as if it had always lived there.
+ *
+ * @returns {Promise<string[]>} old paths that were moved
+ */
+async function applyMoves(projectDir, hashes, template, slug) {
+    const moved = [];
+    for (const [from, to] of Object.entries(MOVED)) {
+        const oldRel = from.replaceAll('{{PROJECT_SLUG}}', slug);
+        const newRel = to.replaceAll('{{PROJECT_SLUG}}', slug);
+        if (!hashes[oldRel] || hashes[newRel] || !template.has(newRel)
+            || template.has(oldRel)) {
+            continue;
+        }
+        const oldAbs = path.join(projectDir, oldRel);
+        const newAbs = path.join(projectDir, newRel);
+        if (fs.existsSync(newAbs)) {
+            // Something of the user's is already there: leave both.
+            continue;
+        }
+        hashes[newRel] = hashes[oldRel];
+        delete hashes[oldRel];
+        if (!fs.existsSync(oldAbs)) {
+            continue;
+        }
+        await fs.promises.mkdir(path.dirname(newAbs), { recursive: true });
+        await fs.promises.rename(oldAbs, newAbs);
+        console.log(cyan('  →') + ` ${oldRel} → ${newRel}`);
+        moved.push(oldRel);
+    }
+    return moved;
+}
+
+/** Removes the folders of `rels` that ended up empty, bottom up. */
+async function pruneEmptyDirs(projectDir, rels) {
+    for (const rel of rels) {
+        let dir = path.dirname(rel);
+        while (dir !== '.') {
+            const abs = path.join(projectDir, dir);
+            const left = fs.existsSync(abs)
+                ? (await fs.promises.readdir(abs))
+                    .filter(name => name !== '.DS_Store')
+                : null;
+            if (!left || left.length) {
+                break;
+            }
+            await fs.promises.rm(abs, { recursive: true });
+            dir = path.dirname(dir);
+        }
+    }
 }
 
 function sha256(buf) {
@@ -228,7 +301,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         console.log(red('Manifest is missing required fields.'));
         process.exit(1);
     }
-    const oldHashes = manifest.files;
+    const oldHashes = { ...manifest.files };
     const details = opts.details ?? detailsFromManifest(manifest);
 
     console.log('');
@@ -241,6 +314,9 @@ export async function updateProject(projectDirArg, opts = {}) {
 
     const template = await renderTemplate(details);
     const newHashes = {};
+    const moved = await applyMoves(
+        projectDir, oldHashes, template, details.slug
+    );
 
     let acceptAll = !!opts.yes;
     let added = 0;
@@ -372,6 +448,8 @@ export async function updateProject(projectDirArg, opts = {}) {
         }
     }
 
+    await pruneEmptyDirs(projectDir, [...moved, ...removed]);
+
     // ── Ensure mobile icons exist (regenerate if missing) ─────────
     // After the file walk: if the project includes a mobile app and
     // any icon is missing from assets/, regenerate the full set from
@@ -423,7 +501,7 @@ export async function updateProject(projectDirArg, opts = {}) {
     console.log(green('  Update complete.'));
     console.log(dim(
         `  added=${added} updated=${updated} skipped=${skipped} `
-        + `asked=${asked} removed=${removed.length}`
+        + `asked=${asked} removed=${removed.length} moved=${moved.length}`
     ));
     console.log('');
     return { kept };

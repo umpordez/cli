@@ -1,8 +1,8 @@
 # server/
 
 Express + TypeScript + PostgreSQL (Knex). Two HTTP apps sharing
-`core/`. Endpoints: [`doc/api.md`](../doc/api.md). Step by step
-examples: [`architecture.md`](../architecture.md).
+`core/`. Endpoints: [`docs/api.md`](../docs/api.md). Step by step
+examples: [`docs/architecture.md`](../docs/architecture.md).
 
 ```
 server/
@@ -71,7 +71,7 @@ context (language, models) → cookies, json, log
   and end in `.js`, even for `.ts` files.
 - **Files on S3:** save the key, never the URL. Send
   `generateSignedUrl(key)` to clients.
-- **New endpoint?** Add it to `doc/api.md`; `npm test` checks.
+- **New endpoint?** Add it to `docs/api.md`; `npm test` checks.
 
 ## Login
 
@@ -85,7 +85,7 @@ One JWT, two ways to send it, both read by `try-set-user-by-token`:
 
 `backup.ts`, `content.ts`, `iap.ts` and `health.ts`. Without that app
 you can delete them, their lines in `routes/index.ts` and their
-sections in `doc/api.md`.
+sections in `docs/api.md`.
 
 `core/iap-verify.ts` is a stub that approves every purchase and refuses
 to run in production: implement it before selling anything.

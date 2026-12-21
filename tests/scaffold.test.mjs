@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -76,7 +77,7 @@ describe('create', () => {
 
     it('local has no trace of login, API or store kit', async () => {
         const p = await scaffold('local', 'lean');
-        for (const rel of ['server', 'ui', 'doc', `${APP}/native`,
+        for (const rel of ['server', 'ui', 'docs', `${APP}/native`,
             `${APP}/docs`, `${APP}/src/pages/auth`,
             `${APP}/src/services/fetch-api.ts`]) {
             assert.ok(!p.has(rel), rel);
@@ -89,7 +90,7 @@ describe('create', () => {
     it('local-web is one package, with the same versions', async () => {
         const p = await scaffold('local-web', 'one-package');
         for (const rel of ['ui', 'server/package.json', 'install.sh',
-            'doc', 'mobile']) {
+            'docs', 'mobile']) {
             assert.ok(!p.has(rel), rel);
         }
         const versions = text => {
@@ -209,7 +210,8 @@ describe('docs', () => {
         it(`${preset}: links work, absent apps aren't mentioned`,
             async () => {
                 const p = await scaffold(preset, `${preset}-docs`);
-                const absent = ['server/', 'ui/admin/', 'ui/site/', 'doc/']
+                const absent = ['server/', 'ui/admin/', 'ui/site/',
+                    'docs/api.md', 'docs/store.md', 'doc/', `${APP}/docs`]
                     .filter(dir => !p.has(dir));
                 const docs = Object.keys(snapshot(p.dir))
                     .filter(rel => rel.endsWith('.md'));
@@ -241,7 +243,7 @@ describe('docs', () => {
             });
     }
 
-    it('doc/api.md matches the routes', async () => {
+    it('docs/api.md matches the routes', async () => {
         const p = await scaffold('web', 'api-docs');
         // The same test every project with a server ships.
         execFileSync(process.execPath, [
@@ -312,6 +314,69 @@ describe('update', () => {
         assert.deepEqual(kept, [ROUTES]);
         await updateProject(p.dir, { yes: true });
         assert.equal(p.read(ROUTES), '// mine');
+    });
+
+    // Before 1.11 the docs were split: doc/, architecture.md at the
+    // root and mobile/<slug>/docs/. Puts a fresh project back in that
+    // layout, with the old content, as an older CLI wrote it.
+    const OLD_DOCS = {
+        'doc/api.md': 'docs/api.md',
+        'architecture.md': 'docs/architecture.md',
+        [`${APP}/docs/store-listing.md`]: 'docs/store.md',
+        [`${APP}/docs/store-copy.md`]: 'docs/store-copy.md',
+        [`${APP}/docs/screenshots.md`]: 'docs/screenshots.md',
+        [`${APP}/docs/releases.md`]: 'docs/releases/README.md'
+    };
+
+    function splitDocs(p) {
+        const file = '.umpordez/manifest.json';
+        const manifest = JSON.parse(p.read(file));
+        for (const [from, to] of Object.entries(OLD_DOCS)) {
+            const text = `old ${p.read(to)}`;
+            fs.mkdirSync(path.dirname(path.join(p.dir, from)), {
+                recursive: true
+            });
+            p.write(from, text);
+            fs.rmSync(path.join(p.dir, to));
+            delete manifest.files[to];
+            manifest.files[from] = crypto.createHash('sha256')
+                .update(text).digest('hex');
+        }
+        fs.rmSync(path.join(p.dir, 'docs'), { recursive: true });
+        p.write(file, JSON.stringify(manifest));
+    }
+
+    it('moves split docs into docs/, like a fresh create', async () => {
+        const p = await scaffold('saas', 'split-docs');
+        const fresh = snapshot(p.dir);
+        splitDocs(p);
+        assert.ok(p.has(`${APP}/docs/releases.md`));
+
+        await updateProject(p.dir, { yes: true });
+        assert.deepEqual(snapshot(p.dir), fresh);
+        for (const dir of ['doc', `${APP}/docs`]) {
+            assert.equal(p.has(dir), false, dir);
+        }
+    });
+
+    it('moves an edited doc and keeps a deleted one out', async () => {
+        const p = await scaffold('saas', 'split-edited');
+        splitDocs(p);
+        p.write('doc/api.md', '# mine');
+        fs.rmSync(path.join(p.dir, `${APP}/docs/store-copy.md`));
+
+        const { kept } = await updateProject(p.dir, { keepEdited: true });
+        assert.deepEqual(kept, ['docs/api.md']);
+        assert.equal(p.read('docs/api.md'), '# mine');
+        assert.equal(p.has('docs/store-copy.md'), false);
+        assert.ok(p.has('docs/releases/README.md'));
+        for (const dir of ['doc', `${APP}/docs`]) {
+            assert.equal(p.has(dir), false, dir);
+        }
+
+        const files = snapshot(p.dir);
+        await updateProject(p.dir, { yes: true });
+        assert.deepEqual(snapshot(p.dir), files);
     });
 
     it('leaves out a file the user deleted', async () => {

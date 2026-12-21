@@ -62,7 +62,7 @@ afterwards  →  tabs: Home, Explore, Action, Library, Profile
 2. A folder in `src/services/` with the reads and writes.
 3. If it needs the server, the call goes in `services/api.ts`.
 <!-- if server -->
-   Endpoints: [`doc/api.md`](../../doc/api.md).
+   Endpoints: [`docs/api.md`](../../docs/api.md).
 <!-- end -->
 
 ## Rules

@@ -2,7 +2,7 @@
 
 Admin webapp: React 19, Vite, Tailwind 4, shadcn/ui, TanStack Query.
 Port {{ADMIN_UI_PORT}}, talks to the API on {{API_PORT}}
-([endpoints](../../doc/api.md)).
+([endpoints](../../docs/api.md)).
 
 ```
 src/

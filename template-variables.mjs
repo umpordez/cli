@@ -148,7 +148,7 @@ export function presetNameForComponents(c) {
 export function includesForComponents(c) {
     const includes = [];
     if (c.server) {
-        includes.push('server', 'misc', 'doc');
+        includes.push('server', 'misc', 'docs');
     }
     if (c.adminUi) {
         includes.push('ui/admin');
@@ -157,7 +157,7 @@ export function includesForComponents(c) {
         includes.push('ui/site');
     }
     if (c.mobile) {
-        includes.push('mobile', 'scripts');
+        includes.push('mobile', 'scripts', 'docs');
     }
     return includes;
 }
@@ -170,7 +170,7 @@ export function rootFilesForComponents(c) {
     const files = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'code.md',
                    'install.sh', 'dev.sh'];
     if (c.server) {
-        files.push('architecture.md', 'seed.sh');
+        files.push('seed.sh');
     }
     return files;
 }

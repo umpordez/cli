@@ -42,8 +42,12 @@ change it, own it.
 │                              Apple Health + Health Connect
 ├── scripts/                  All helpers in one place (mobile, deploy,
 │                              version bumping, icon generation)
-├── doc/api.md                Every endpoint, checked by a test
-├── architecture.md, code.md  How to add a feature, code standards
+├── docs/                     Every doc of the project, one folder:
+│                              api.md (checked by a test),
+│                              architecture.md, store.md,
+│                              store-copy.md, screenshots.md,
+│                              releases/ (store texts + <version>.md)
+├── code.md                   Code standards
 ├── .claude/                  Claude Code permission allowlist
 └── AGENTS.md (one per app)   Guide for Claude and other coding agents
 ```
@@ -294,6 +298,17 @@ umpordez --version                check version
 [AGENTS.md](./AGENTS.md) explains how the generator works, with recipes
 to change the template, add a language or a question. `npm test` before
 sending a change.
+
+## What's new in 1.11
+
+- **One `docs/` folder** — the docs of every app live in `docs/` at the
+  project root: `api.md` and `architecture.md` (server), `store.md`
+  (was `store-listing.md`), `store-copy.md`, `screenshots.md` and
+  `releases/README.md` (was `releases.md`), with one `<version>.md` per
+  release next to it. `doc/` and `mobile/<slug>/docs/` are gone.
+- **`update` follows moved files** — `umpordez update` carries each
+  moved doc to its new place, also when you edited it, keeps a deleted
+  one out and removes the folders left empty.
 
 ## What's new in 1.10
 

@@ -81,7 +81,9 @@ version everywhere. Then:
 <!-- if storeKit -->
 - **Android:** `./scripts/release-android.sh` builds and sends to the
   Play Store internal track.
-- Listing, screenshots and release notes: [docs/](./docs).
+- Listing: [docs/store.md](../../docs/store.md); screenshots:
+  [docs/screenshots.md](../../docs/screenshots.md); release notes:
+  [docs/releases](../../docs/releases/README.md).
 <!-- end -->
 <!-- if !storeKit -->
 - **Android:** `eas build --platform android`. `umpordez add store`

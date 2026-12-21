@@ -132,8 +132,11 @@ export async function renderTemplate(details) {
     const sources = new Map(base);
     const patches = [];
     for (const layer of LAYERS.filter(l => l.when(details))) {
+        const exclude = typeof layer.exclude === 'function'
+            ? layer.exclude(details)
+            : layer.exclude;
         for (const rel of [...sources.keys()]) {
-            if (layer.exclude?.some(target => isUnder(rel, target))) {
+            if (exclude?.some(target => isUnder(rel, target))) {
                 sources.delete(rel);
             }
         }

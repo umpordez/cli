@@ -4,7 +4,8 @@
  * `template/` is the full product. A layer adapts it when `when()`
  * matches the project details, in these optional ways:
  *
- *   exclude  paths (files or whole dirs) that don't ship
+ *   exclude  paths (files or whole dirs) that don't ship, or a
+ *            function of the details that returns them
  *   reuse    { from, to, paths } — ships files of another app in a
  *            different place, so they exist once in the template
  *   files    everything under `template/_layers/<name>/`, mirrored
@@ -45,11 +46,34 @@ export function docFlags(details) {
         apple: details.authApple !== false,
         google: details.authGoogle !== false,
         iap: details.iap !== false,
-        storeKit: !!c.mobile && details.storeKit !== false
+        storeKit: hasStoreKit(details),
+        docs: !!c.server || hasStoreKit(details)
     };
 }
 
+function hasStoreKit(details) {
+    return !!details.components.mobile && details.storeKit !== false;
+}
+
+// docs/ at the project root holds the docs of every app; each file
+// ships with the piece it is about.
+const SERVER_DOCS = ['docs/api.md', 'docs/architecture.md'];
+const STORE_DOCS = [
+    'docs/store.md',
+    'docs/store-copy.md',
+    'docs/screenshots.md',
+    'docs/releases'
+];
+
 export const LAYERS = [
+    {
+        name: 'docs',
+        when: () => true,
+        exclude: details => [
+            ...(details.components.server ? [] : SERVER_DOCS),
+            ...(hasStoreKit(details) ? [] : STORE_DOCS)
+        ]
+    },
     {
         name: 'local-web',
         when: isLocalWeb,
@@ -147,7 +171,6 @@ export const LAYERS = [
         name: 'no-store-kit',
         when: d => d.storeKit === false,
         exclude: [
-            `${MOBILE}/docs`,
             `${MOBILE}/CHANGELOG.md`,
             `${MOBILE}/eas.json`,
             'scripts/appstore-resize.sh',

@@ -7,7 +7,7 @@ publishing checklist.
 > **The actual ship copy** (app name, subtitle, promotional text,
 > keywords, short description and full descriptions per locale) lives in
 > [`store-copy.md`](./store-copy.md). Release / "What's New" copy lives in
-> [`releases.md`](./releases.md). Paste straight from there into App Store
+> [`releases/`](./releases/README.md). Paste straight from there into App Store
 > Connect / Google Play Console.
 
 House style for the marketing copy: never a hyphen as a separator; use
@@ -96,7 +96,7 @@ manual:
 - ⬜ Upload icon + screenshots (see [`screenshots.md`](./screenshots.md))
 - ⬜ Privacy policy URL live (e.g. `https://{{DOMAIN}}/privacidade`)
 - ⬜ Data safety / privacy nutrition label filled in honestly
-- ⬜ First build submitted via `../../scripts/release-android.sh` (Play)
+- ⬜ First build submitted via `./scripts/release-android.sh` (Play)
   and EAS / Xcode (App Store)
 
 Bundle IDs (must match `app.json`):

@@ -10,8 +10,8 @@
 > here into App Store Connect / Google Play Console.
 >
 > Pricing, category, compliance reasoning and the publishing checklist
-> live in [`store-listing.md`](./store-listing.md); release / "What's New"
-> copy lives in [`releases.md`](./releases.md). This file is just the
+> live in [`store.md`](./store.md); release / "What's New"
+> copy lives in [`releases/`](./releases/README.md). This file is just the
 > descriptive text.
 
 **Positioning.** _One or two sentences on what {{PROJECT_NAME}} is and the
@@ -38,7 +38,7 @@ Write each store's description separately — never reuse one verbatim, since
 | Promotional Text | 170 chars | **yes** — change anytime |
 | Description | 4000 chars | needs new binary |
 | Keywords | 100 chars (CSV, no spaces) | needs new binary |
-| What's New | 4000 chars | per release (see releases.md) |
+| What's New | 4000 chars | per release (see releases/) |
 
 ### Google Play Console (per locale)
 | Field | Limit |
