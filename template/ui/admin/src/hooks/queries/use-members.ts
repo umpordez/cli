@@ -20,7 +20,6 @@ export interface AddMemberData {
     email: string;
     role: Role;
     name?: string;
-    password?: string;
 }
 
 const refresh = () => invalidate(queryKeys.members.all);

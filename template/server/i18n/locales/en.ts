@@ -17,7 +17,9 @@ export default {
         credentialsRequired: 'Email and password are required',
         credentialsInvalid: 'Incorrect email or password',
         passwordRequired: 'Password is required',
-        passwordTooShort: 'Password must be at least 6 characters',
+        passwordTooShort: 'Password must be at least 8 characters',
+        passwordTooLong:
+            'Password must be at most 72 characters',
         passwordIncorrect: 'Current password is incorrect',
         passwordsRequired: 'Current and new passwords are required',
 
@@ -41,8 +43,7 @@ export default {
         memberIsOwner: 'The account owner cannot be removed',
         memberOwnerOnly:
             'Only owners can set or change owners',
-        memberNeedsPassword:
-            'User not found. Provide a name and a password to create one.',
+        memberLastOwner: 'An account needs at least one owner',
 
         fileMissing: 'No file sent',
         fileNotFound: 'File not found',
@@ -63,9 +64,7 @@ export default {
         databaseDown: 'Service unavailable. Try again in a moment'
     },
     messages: {
-        signupExistingUser:
-            'A new account was created. Your email was already '
-            + 'registered, so sign in to access it.',
+        emailVerified: 'Email confirmed',
         resetLinkSent:
             'If the email exists, you will receive a recovery link',
         passwordChanged: 'Password changed'
@@ -86,6 +85,20 @@ export default {
             button: 'Reset password',
             expires: 'This link expires in 1 hour. If you did not ask for '
                 + 'it, ignore this email.'
+        },
+        verifyEmail: {
+            subject: 'Confirm your email',
+            body: 'Confirm that this email is yours:',
+            button: 'Confirm email',
+            expires: 'This link expires in 2 days. If it was not you, '
+                + 'ignore this email.'
+        },
+        memberInvite: {
+            subject: 'You were invited',
+            body: '{{inviter}} added you to {{account}}. Choose a password '
+                + 'to get in:',
+            button: 'Choose a password',
+            expires: 'This link expires in 7 days.'
         }
     }
 };

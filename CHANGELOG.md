@@ -3,6 +3,31 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## [Unreleased]
+
+A security and typing audit of the template. After `umpordez update`,
+run the new migrations (`npm run migrate:latest` in `server/`).
+
+- **Accounts cannot be taken over through an email.** Signup with an
+  email in use is a 409 (it used to attach a new account to that user
+  and say so). Signup sends a link that proves the email
+  (`users.utc_email_verified_on`, `POST /api/verify-email/:token`, a
+  `/verify/:token` page in the admin webapp). Adding a member no
+  longer takes a password: an email without a user gets an invite
+  link to choose one. A new email in the profile needs the current
+  password and a new proof. A social login that finds an unproved
+  user with its email clears that password and ends its sessions.
+  Passwords are 8 to 72 characters, bcrypt cost 12.
+- **Sessions.** The access token lasts an hour, is verified as HS256
+  only and its payload parsed. A refresh token is consumed in one
+  `DELETE … RETURNING`, so two requests with the same one cannot both
+  pass. A browser gets the session as two httpOnly cookies and no
+  token in JSON, and the admin webapp refreshes it on a 401; logout
+  deletes the refresh token. Login takes the same time for an unknown
+  email, forgot-password does not wait for the mail server, and the
+  sample `smtp.example.com` no longer counts as configured. The last
+  owner of an account cannot be demoted.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

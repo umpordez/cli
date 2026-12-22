@@ -179,16 +179,10 @@ function AddMemberForm({ accountId, onClose }: {
     const [email, setEmail] = useState('');
     const [role, setRole] = useState<Role>('user');
     const [name, setName] = useState('');
-    const [password, setPassword] = useState('');
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        add.mutate({
-            email,
-            role,
-            name: name || undefined,
-            password: password || undefined
-        }, {
+        add.mutate({ email, role, ...(name && { name }) }, {
             onSuccess: () => {
                 toast.success(t('members.added'));
                 onClose();
@@ -218,27 +212,12 @@ function AddMemberForm({ accountId, onClose }: {
                     value={role}
                     onChange={setRole}
                 />
-                <div className="rounded-lg border border-dashed p-3 space-y-3">
-                    <p className="text-xs text-muted-foreground">
-                        {t('members.newUserHint')}
-                    </p>
-                    <Field
-                        label={t('common.name')}
-                        value={name}
-                        onChange={e => setName(e.target.value)}
-                        error={errors.name}
-                    />
-                    <Field
-                        label={t('common.password')}
-                        type="password"
-                        autoComplete="new-password"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        hint={t('common.passwordHint')}
-                        error={errors.password}
-                        minLength={6}
-                    />
-                </div>
+                <Field
+                    label={t('common.name')}
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    error={errors.name}
+                />
                 <DialogFooter>
                     <Button type="button" variant="outline" onClick={onClose}>
                         {t('common.cancel')}

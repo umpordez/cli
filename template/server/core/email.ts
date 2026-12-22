@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'node:path';
 import _ from 'lodash';
 import logger from './logger.js';
+import { isPlaceholder } from './placeholder.js';
 import {
     translator,
     type Locale,
@@ -28,7 +29,7 @@ function getTransporter(): Mail {
     return _transporter;
 }
 
-type EmailTemplate = Exclude<
+export type EmailTemplate = Exclude<
     keyof Messages['emails'], 'hello' | 'footer'
 >;
 
@@ -49,11 +50,8 @@ export function renderEmail(
 }
 
 export function isEmailConfigured(): boolean {
-    return !!(
-        process.env.EMAIL_HOST
-        && process.env.EMAIL_USER
-        && process.env.EMAIL_PASSWORD
-    );
+    const { EMAIL_HOST, EMAIL_USER, EMAIL_PASSWORD } = process.env;
+    return ![EMAIL_HOST, EMAIL_USER, EMAIL_PASSWORD].some(isPlaceholder);
 }
 
 export async function sendEmail(
@@ -63,25 +61,15 @@ export async function sendEmail(
     locale: Locale
 ): Promise<void> {
     const subject = translator(locale)(`emails.${templateName}.subject`);
-    try {
-        const html = renderEmail(templateName, variables, locale);
+    const html = renderEmail(templateName, variables, locale);
 
-        await getTransporter().sendMail({
-            from: `"${process.env.EMAIL_NAME}" <${process.env.EMAIL_FROM}>`,
-            replyTo: process.env.EMAIL_REPLY_TO,
-            to,
-            subject,
-            html
-        });
+    await getTransporter().sendMail({
+        from: `"${process.env.EMAIL_NAME}" <${process.env.EMAIL_FROM}>`,
+        replyTo: process.env.EMAIL_REPLY_TO,
+        to,
+        subject,
+        html
+    });
 
-        logger.info('Email sent', { to, subject, template: templateName });
-    } catch (error) {
-        logger.error('Failed to send email', {
-            error: error instanceof Error ? error.message : String(error),
-            to,
-            subject,
-            template: templateName
-        });
-        throw error;
-    }
+    logger.info('Email sent', { to, subject, template: templateName });
 }

@@ -22,7 +22,7 @@ import { AuthStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Signup'>;
 
-const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 8;
 
 export default function SignupScreen({ navigation }: Props) {
     const { signUp } = useAuth();

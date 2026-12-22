@@ -239,7 +239,7 @@ function UserForm({ user, onClose }: {
                     onChange={e => setPassword(e.target.value)}
                     hint={t(user ? 'users.keepPassword' : 'common.passwordHint')}
                     error={errors.password}
-                    minLength={6}
+                    minLength={8}
                     required={!user}
                 />
                 <DialogFooter>

@@ -2,19 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { Field } from '@/components/field';
 import fetchApi, { fieldErrors } from '@/lib/fetch-api';
 import type { Role } from '@/lib/types';
 import { AuthPage, TextLink } from './auth-page';
 
-type SignupResponse =
-    | { existingUser: true; message: string }
-    | {
-        existingUser?: false;
-        user: { id: string; role: Role };
-        account: { id: string };
-    };
+interface SignupResponse {
+    user: { id: string; role: Role };
+    account: { id: string };
+}
 
 export default function SignupPage() {
     const { t } = useTranslation();
@@ -32,11 +28,6 @@ export default function SignupPage() {
             account_name: accountName || name
         }, 'POST'),
         onSuccess: res => {
-            if (res.existingUser) {
-                toast.info(res.message);
-                navigate('/login');
-                return;
-            }
             localStorage.setItem('user', JSON.stringify(res.user));
             navigate(`/account/${res.account.id}`);
         }
@@ -85,7 +76,7 @@ export default function SignupPage() {
                 onChange={e => setPassword(e.target.value)}
                 hint={t('common.passwordHint')}
                 error={errors.password}
-                minLength={6}
+                minLength={8}
                 required
             />
             <Field

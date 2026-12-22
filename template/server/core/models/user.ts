@@ -1,6 +1,12 @@
-import bcrypt from 'bcrypt';
 import BaseModel from './base.js';
+import type {
+    AccountRow,
+    CountRow,
+    MembershipRow,
+    UserRow
+} from './rows.js';
 import logger from '#core/logger.js';
+import { hashPassword, PASSWORD_MIN } from '#core/passwords.js';
 import {
     ValidationError,
     NotFoundError,
@@ -11,12 +17,13 @@ export interface CreateUserData {
     email: string;
     password: string | null;
     name: string;
-    role?: string;
-    accountName?: string;
+    role?: string | undefined;
+    accountName?: string | undefined;
     skipAccountCreation?: boolean;
     provider?: 'google' | 'apple';
     providerUserId?: string;
     avatarUrl?: string | null;
+    emailVerified?: boolean;
 }
 
 export interface UserAccount {
@@ -45,73 +52,122 @@ export interface PaginatedResult<T> {
     totalPages: number;
 }
 
+export interface PageOptions {
+    page?: number | undefined;
+    limit?: number | undefined;
+    search?: string | undefined;
+}
+
+export function pageOf(options: PageOptions) {
+    const page = Math.max(1, options.page || 1);
+    const limit = Math.min(100, Math.max(1, options.limit || 20));
+    return {
+        page,
+        limit,
+        offset: (page - 1) * limit,
+        search: options.search?.trim()
+    };
+}
+
+export function totalOf(rows: CountRow[]): number {
+    return parseInt(String(rows[0]?.count ?? 0), 10);
+}
+
+interface AccountLink {
+    user_id: string;
+    role: string;
+    id: string;
+    name: string;
+}
+
+const PROFILE = [
+    'id',
+    'name',
+    'email',
+    'role',
+    'avatar_key',
+    'is_premium',
+    'premium_until',
+    'premium_provider',
+    'utc_email_verified_on',
+    'utc_created_on'
+] as const;
+
+const SUMMARY = ['id', 'email', 'name', 'role', 'utc_created_on'] as const;
+
 class UserModel extends BaseModel {
-    async create(data: CreateUserData) {
-        const email = data.email.toLowerCase().trim();
+    private users() {
+        return this.knex<UserRow>('users');
+    }
 
-        const existing = await this.knex('users')
+    private async demandFreeEmail(
+        email: string,
+        exceptUserId: string = ''
+    ): Promise<void> {
+        const taken = await this.users()
             .where({ email })
-            .first();
+            .first('id');
 
-        if (existing) {
+        if (taken && taken.id !== exceptUserId) {
             throw new ConflictError('emailInUse');
         }
+    }
 
-        const passwordHash = data.password
-            ? await bcrypt.hash(data.password, 10)
-            : null;
+    async create(data: CreateUserData) {
+        const email = data.email.toLowerCase().trim();
+        await this.demandFreeEmail(email);
 
-        const [user] = await this.knex('users')
+        const [user] = await this.users()
             .insert({
                 email,
-                password_hash: passwordHash,
+                password_hash: data.password
+                    ? await hashPassword(data.password)
+                    : null,
                 name: data.name,
                 role: data.role || 'user',
                 provider: data.provider ?? null,
                 provider_user_id: data.providerUserId ?? null,
-                avatar_url: data.avatarUrl ?? null
+                avatar_url: data.avatarUrl ?? null,
+                utc_email_verified_on: data.emailVerified ? new Date() : null
             })
-            .returning(['id', 'email', 'name', 'role', 'utc_created_on']);
-
-        if (!data.skipAccountCreation) {
-            const [account] = await this.knex('accounts')
-                .insert({
-                    name: data.accountName || data.name,
-                    status: 'active',
-                    settings: JSON.stringify({})
-                })
-                .returning(['id', 'name', 'status']);
-
-            await this.knex('user_in_accounts').insert({
-                user_id: user.id,
-                account_id: account.id,
-                role: 'owner'
-            });
-
-            logger.info(
-                `{user} created user=${user.email}`
-                + ` role=${user.role} account_id=${account.id}`
-            );
-        } else {
-            logger.info(`{user} created user=${user.email} role=${user.role}`);
+            .returning([...SUMMARY]);
+        if (!user) {
+            throw new Error(`insert of ${email} returned no row`);
         }
+
+        if (data.skipAccountCreation) {
+            logger.info(`{user} created user=${user.email} role=${user.role}`);
+            return user;
+        }
+
+        const [account] = await this.knex<AccountRow>('accounts')
+            .insert({
+                name: data.accountName || data.name,
+                status: 'active',
+                settings: JSON.stringify({})
+            })
+            .returning('id');
+        if (!account) {
+            throw new Error(`insert of the account of ${email} failed`);
+        }
+
+        await this.knex<MembershipRow>('user_in_accounts').insert({
+            user_id: user.id,
+            account_id: account.id,
+            role: 'owner'
+        });
+
+        logger.info(
+            `{user} created user=${user.email}`
+            + ` role=${user.role} account_id=${account.id}`
+        );
 
         return user;
     }
 
     async findById(id: string) {
-        const user = await this.knex('users')
-            .select(
-                'id',
-                'name',
-                'email',
-                'role',
-                'avatar_key',
-                'is_premium',
-                'premium_until',
-                'premium_provider',
-                'utc_created_on'
-            )
+        const user = await this.users()
+            .select(...PROFILE)
             .where({ id })
             .first();
 
@@ -132,7 +188,7 @@ class UserModel extends BaseModel {
         }
     ) {
         await this.findById(userId);
-        await this.knex('users')
+        await this.users()
             .where({ id: userId })
             .update({
                 is_premium: args.active,
@@ -149,9 +205,9 @@ class UserModel extends BaseModel {
 
     async getPremiumStatus(userId: string): Promise<{
         is_premium: boolean;
-        premium_until: string | null;
+        premium_until: Date | null;
     }> {
-        const row = await this.knex('users')
+        const row = await this.users()
             .select('is_premium', 'premium_until')
             .where({ id: userId })
             .first();
@@ -163,73 +219,46 @@ class UserModel extends BaseModel {
 
     async updateAvatar(userId: string, avatarKey: string | null) {
         await this.findById(userId);
-        await this.knex('users')
+        await this.users()
             .where({ id: userId })
             .update({ avatar_key: avatarKey });
         logger.info(`{user} avatar-updated user_id=${userId}`);
         return this.findById(userId);
     }
 
-    async list(options: {
-        page?: number;
-        limit?: number;
-        search?: string;
-    } = {}): Promise<PaginatedResult<UserWithAccounts>> {
-        const page = Math.max(1, options.page || 1);
-        const limit = Math.min(100, Math.max(1, options.limit || 20));
-        const offset = (page - 1) * limit;
-        const search = options.search?.trim();
+    async list(
+        options: PageOptions = {}
+    ): Promise<PaginatedResult<UserWithAccounts>> {
+        const { page, limit, offset, search } = pageOf(options);
 
-        const baseQuery = this.knex('users');
-        if (search) {
-            baseQuery.where(function () {
-                this.whereILike('name', `%${search}%`)
+        const baseQuery = this.users().where(matching => {
+            if (search) {
+                matching.whereILike('name', `%${search}%`)
                     .orWhereILike('email', `%${search}%`);
-            });
-        }
+            }
+        });
 
-        const [{ count }] = await baseQuery.clone().count('id as count');
-        const total = parseInt(String(count), 10);
+        const total = totalOf(
+            await baseQuery.clone().count<CountRow[]>('id as count')
+        );
 
         const users = await baseQuery.clone()
-            .select('id', 'name', 'email', 'role', 'utc_created_on')
+            .select(...SUMMARY)
             .orderBy('utc_created_on', 'desc')
             .limit(limit)
             .offset(offset);
 
-        const userIds = users.map((u: { id: string }) => u.id);
+        const accountLinks = await this.knex('user_in_accounts as ua')
+            .join('accounts as a', 'a.id', 'ua.account_id')
+            .whereIn('ua.user_id', users.map(user => user.id))
+            .select<AccountLink[]>('ua.user_id', 'ua.role', 'a.id', 'a.name');
 
-        const accountLinks = userIds.length > 0
-            ? await this.knex('user_in_accounts as ua')
-                .join('accounts as a', 'a.id', 'ua.account_id')
-                .whereIn('ua.user_id', userIds)
-                .select(
-                    'ua.user_id',
-                    'ua.role as account_role',
-                    'a.id as account_id',
-                    'a.name as account_name'
-                )
-            : [];
-
-        const accountsByUser:
-            Record<string, UserWithAccounts['accounts']> = {};
-        for (const link of accountLinks) {
-            if (!accountsByUser[link.user_id]) {
-                accountsByUser[link.user_id] = [];
-            }
-            accountsByUser[link.user_id].push({
-                id: link.account_id,
-                name: link.account_name,
-                role: link.account_role
-            });
-        }
-
-        const rows = users.map(
-            (u: Omit<UserWithAccounts, 'accounts'>) => ({
-                ...u,
-                accounts: accountsByUser[u.id] || []
-            })
-        );
+        const rows = users.map(user => ({
+            ...user,
+            accounts: accountLinks
+                .filter(link => link.user_id === user.id)
+                .map(({ id, name, role }) => ({ id, name, role }))
+        }));
 
         return {
             rows,
@@ -243,15 +272,15 @@ class UserModel extends BaseModel {
     async adminUpdate(
         id: string,
         data: {
-            name?: string;
-            email?: string;
-            role?: string;
-            password?: string;
+            name?: string | undefined;
+            email?: string | undefined;
+            role?: string | undefined;
+            password?: string | undefined;
         }
     ) {
-        await this.findById(id);
+        const current = await this.findById(id);
 
-        const updateData: Record<string, string> = {};
+        const updateData: Partial<UserRow> = {};
         if (data.name) {
             updateData.name = data.name;
         }
@@ -259,28 +288,22 @@ class UserModel extends BaseModel {
             updateData.role = data.role;
         }
 
-        if (data.email) {
-            const email = data.email.toLowerCase().trim();
-            const existing = await this.knex('users')
-                .where({ email })
-                .whereNot({ id })
-                .first();
-
-            if (existing) {
-                throw new ConflictError('emailInUse');
-            }
+        const email = data.email?.toLowerCase().trim();
+        if (email && email !== current.email) {
+            await this.demandFreeEmail(email, id);
             updateData.email = email;
+            updateData.utc_email_verified_on = null;
         }
 
         if (data.password) {
-            if (data.password.length < 6) {
+            if (data.password.length < PASSWORD_MIN) {
                 throw new ValidationError('passwordTooShort');
             }
-            updateData.password_hash = await bcrypt.hash(data.password, 10);
+            updateData.password_hash = await hashPassword(data.password);
         }
 
         if (Object.keys(updateData).length > 0) {
-            await this.knex('users').where({ id }).update(updateData);
+            await this.users().where({ id }).update(updateData);
         }
 
         if (data.password) {
@@ -301,87 +324,81 @@ class UserModel extends BaseModel {
 
         await this.knex('user_in_accounts').where({ user_id: id }).del();
         await this.knex('password_reset_tokens').where({ user_id: id }).del();
-        await this.knex('users').where({ id }).del();
+        await this.users().where({ id }).del();
 
         logger.info(`{user} deleted user_id=${id}`);
     }
 
     async updateProfile(
         userId: string,
-        data: { name?: string; email?: string }
+        data: {
+            name?: string | undefined;
+            email?: string | undefined;
+            currentPassword?: string | undefined;
+        }
     ) {
         if (!data.name && !data.email) {
             throw new ValidationError('nameOrEmailRequired');
         }
 
-        const updateData: Record<string, string> = {};
+        const current = await this.findById(userId);
+        const updateData: Partial<UserRow> = {};
         if (data.name) {
             updateData.name = data.name;
         }
 
-        if (data.email) {
-            const email = data.email.toLowerCase().trim();
-            const existing = await this.knex('users')
-                .where({ email })
-                .whereNot({ id: userId })
-                .first();
-
-            if (existing) {
-                throw new ConflictError('emailInUse');
+        const email = data.email?.toLowerCase().trim();
+        const changesEmail = !!email && email !== current.email;
+        if (email && changesEmail) {
+            if (!data.currentPassword) {
+                throw new ValidationError('passwordRequired');
             }
+            await this.context.auth.demandPassword(
+                userId,
+                data.currentPassword
+            );
+            await this.demandFreeEmail(email, userId);
             updateData.email = email;
+            updateData.utc_email_verified_on = null;
         }
 
         if (Object.keys(updateData).length === 0) {
-            return this.findById(userId);
+            return current;
         }
 
-        await this.knex('users').where({ id: userId }).update(updateData);
+        await this.users().where({ id: userId }).update(updateData);
 
         logger.info(`{user} profile-updated user_id=${userId}`);
 
-        return this.findById(userId);
+        const updated = await this.findById(userId);
+        if (changesEmail) {
+            await this.context.auth.sendEmailLink(updated, 'verify');
+        }
+        return updated;
     }
 
     async getAccounts(userId: string): Promise<UserAccount[]> {
-        const user = await this.knex('users')
+        const user = await this.users()
             .select('role')
             .where({ id: userId })
             .first();
 
         if (user?.role === 'admin') {
-            const accounts = await this.knex('accounts')
+            const accounts = await this.knex<AccountRow>('accounts')
                 .select('id', 'name', 'status')
                 .orderBy('name');
 
-            return accounts.map(
-                (account: UserAccount['account']) => ({
-                    account,
-                    role: 'admin'
-                })
-            );
+            return accounts.map(account => ({ account, role: 'admin' }));
         }
 
         const rows = await this.knex('user_in_accounts as ua')
             .join('accounts as a', 'a.id', 'ua.account_id')
             .where('ua.user_id', userId)
-            .select('a.id', 'a.name', 'a.status', 'ua.role');
+            .select<(UserAccount['account'] & { role: string })[]>(
+                'a.id', 'a.name', 'a.status', 'ua.role'
+            );
 
-        return rows.map(
-            (row: {
-                id: string;
-                name: string;
-                status: string;
-                role: string;
-            }) => ({
-                account: {
-                    id: row.id,
-                    name: row.name,
-                    status: row.status
-                },
-                role: row.role
-            })
-        );
+        return rows.map(({ role, ...account }) => ({ account, role }));
     }
 
     async getAccount(
@@ -390,42 +407,27 @@ class UserModel extends BaseModel {
         userRole: string
     ): Promise<UserAccount | null> {
         if (userRole === 'admin') {
-            const account = await this.knex('accounts')
+            const account = await this.knex<AccountRow>('accounts')
+                .select('id', 'name', 'status')
                 .where({ id: accountId })
                 .first();
 
-            if (!account) {
-                return null;
-            }
-
-            return {
-                account: {
-                    id: account.id,
-                    name: account.name,
-                    status: account.status
-                },
-                role: 'admin'
-            };
+            return account ? { account, role: 'admin' } : null;
         }
 
         const row = await this.knex('user_in_accounts as ua')
             .join('accounts as a', 'a.id', 'ua.account_id')
             .where({ 'ua.user_id': userId, 'ua.account_id': accountId })
-            .select('a.id', 'a.name', 'a.status', 'ua.role')
-            .first();
+            .first<UserAccount['account'] & { role: string }>(
+                'a.id', 'a.name', 'a.status', 'ua.role'
+            );
 
         if (!row) {
             return null;
         }
 
-        return {
-            account: {
-                id: row.id,
-                name: row.name,
-                status: row.status
-            },
-            role: row.role
-        };
+        const { role, ...account } = row;
+        return { account, role };
     }
 }
 

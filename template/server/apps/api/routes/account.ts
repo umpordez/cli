@@ -7,12 +7,8 @@ import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import demandAccountAccessMiddleware
     from '#shared/middlewares/demand-account-access.js';
 import demandAccountRole from '#shared/middlewares/demand-account-role.js';
-import {
-    emailField,
-    nameField,
-    passwordField
-} from '#shared/schemas.js';
-import { buildHandler } from '#shared/utils.js';
+import { emailField, nameField } from '#shared/schemas.js';
+import { accountOf, buildHandler, signedIn } from '#shared/utils.js';
 
 const router = express.Router();
 const demandManager = demandAccountRole('owner', 'manager');
@@ -25,8 +21,7 @@ const updateSettingsSchema = z.object({
 const addMemberSchema = z.object({
     email: emailField,
     role: z.enum(['owner', 'manager', 'user']).default('user'),
-    name: nameField.optional(),
-    password: passwordField.optional()
+    name: nameField.optional()
 });
 
 const updateMemberRoleSchema = z.object({
@@ -35,18 +30,18 @@ const updateMemberRoleSchema = z.object({
 
 async function handleGetDashboard(req: Request, res: Response): Promise<void> {
     const dashboard = await req.context.account.getAccountDashboard(
-        req.accountId!
+        accountOf(req).id
     );
 
     res.json({
         ok: true,
-        accountId: req.accountId,
+        accountId: accountOf(req).id,
         ...dashboard
     });
 }
 
 async function handleGetSettings(req: Request, res: Response): Promise<void> {
-    const account = await req.context.account.findById(req.accountId!);
+    const account = await req.context.account.findById(accountOf(req).id);
     res.json({ ok: true, account });
 }
 
@@ -55,15 +50,15 @@ async function handleUpdateSettings(
     res: Response
 ): Promise<void> {
     const data = updateSettingsSchema.parse(req.body);
-    const account = await req.context.account.update(req.accountId!, data);
+    const account = await req.context.account.update(accountOf(req).id, data);
     res.json({ ok: true, account });
 }
 
 async function handleDeleteAccount(req: Request, res: Response): Promise<void> {
     await req.context.account.delete(
-        req.accountId!,
-        req.user!.id,
-        req.accountRole!
+        accountOf(req).id,
+        signedIn(req).id,
+        accountOf(req).role
     );
     res.json({ ok: true });
 }
@@ -74,7 +69,7 @@ async function handleListMembers(req: Request, res: Response): Promise<void> {
     const search = (req.query.search as string) || '';
 
     const result = await req.context.account.listMembers(
-        req.accountId!,
+        accountOf(req).id,
         { page, limit, search }
     );
     res.json({ ok: true, ...result });
@@ -82,10 +77,11 @@ async function handleListMembers(req: Request, res: Response): Promise<void> {
 
 async function handleAddMember(req: Request, res: Response): Promise<void> {
     const data = addMemberSchema.parse(req.body);
+    const { id, role } = accountOf(req);
     const member = await req.context.account.addMember(
-        req.accountId!,
+        id,
         data,
-        req.accountRole!
+        { name: signedIn(req).name, role }
     );
     res.json({ ok: true, member });
 }
@@ -96,17 +92,17 @@ async function handleUpdateMemberRole(
 ): Promise<void> {
     const { role } = updateMemberRoleSchema.parse(req.body);
     await req.context.account.updateMemberRole(
-        req.accountId!,
+        accountOf(req).id,
         req.params.userId as string,
         role,
-        req.accountRole!
+        accountOf(req).role
     );
     res.json({ ok: true });
 }
 
 async function handleRemoveMember(req: Request, res: Response): Promise<void> {
     await req.context.account.removeMember(
-        req.accountId!,
+        accountOf(req).id,
         req.params.userId as string
     );
     res.json({ ok: true });

@@ -12,7 +12,7 @@ export default {
         email: 'Correo',
         emailPlaceholder: 'tu@email.com',
         password: 'Contraseña',
-        passwordHint: 'Mínimo 6 caracteres',
+        passwordHint: 'Mínimo 8 caracteres',
         createdOn: 'Creado el',
         actions: 'Acciones',
         noResults: 'Nada coincide con esta búsqueda.',
@@ -95,6 +95,16 @@ export default {
         invalidBody: 'Este enlace caducó o ya se usó.',
         requestNew: 'Pedir un enlace nuevo'
     },
+    verify: {
+        title: 'Confirma tu correo',
+        subtitle: 'Un clic y este correo queda confirmado como tuyo.',
+        submit: 'Confirmar correo',
+        doneTitle: 'Correo confirmado',
+        doneBody: 'Gracias. Puedes seguir usando tu cuenta.',
+        continue: 'Continuar',
+        invalidTitle: 'Enlace no válido',
+        invalidBody: 'Este enlace caducó o ya fue usado.'
+    },
     dashboard: {
         title: 'Panel',
         adminSubtitle: 'Visión general de la plataforma',
@@ -152,8 +162,7 @@ export default {
         add: 'Añadir usuario',
         adding: 'Añadiendo...',
         addHint: 'Si el correo ya está registrado, ese usuario se une a la '
-            + 'cuenta. Si no, se crea un usuario nuevo.',
-        newUserHint: 'Completa estos campos si el usuario aún no existe:',
+            + 'cuenta. Si no, recibe un correo para elegir su contraseña.',
         added: 'Usuario añadido',
         changeRole: 'Cambiar rol',
         changeRoleOf: 'Cambiar el rol de {{name}}',
@@ -196,6 +205,7 @@ export default {
         accountsHint: 'Cuentas a las que tienes acceso',
         changePassword: 'Cambiar contraseña',
         currentPassword: 'Contraseña actual',
+        emailNeedsPassword: 'Tu contraseña actual, para cambiar el correo',
         newPassword: 'Nueva contraseña',
         passwordChanged: 'Contraseña cambiada'
     },

@@ -77,7 +77,7 @@ test('auth: signup, login and the signed-in user', async () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.user.email, email);
     assert.ok(res.body.refreshToken);
-    assert.match(String(res.headers['set-cookie']), /auth_token=.+HttpOnly/);
+    assert.equal(res.headers['set-cookie'], undefined);
 
     const me = await request(app).get('/api/auth')
         .set(...bearer(res.body.token));

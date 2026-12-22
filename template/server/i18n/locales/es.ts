@@ -17,7 +17,9 @@ export default {
         credentialsRequired: 'El correo y la contraseña son obligatorios',
         credentialsInvalid: 'Correo o contraseña incorrectos',
         passwordRequired: 'La contraseña es obligatoria',
-        passwordTooShort: 'La contraseña debe tener al menos 6 caracteres',
+        passwordTooShort: 'La contraseña debe tener al menos 8 caracteres',
+        passwordTooLong:
+            'La contraseña debe tener como máximo 72 caracteres',
         passwordIncorrect: 'La contraseña actual es incorrecta',
         passwordsRequired:
             'La contraseña actual y la nueva son obligatorias',
@@ -45,9 +47,7 @@ export default {
         memberIsOwner: 'No se puede quitar al propietario de la cuenta',
         memberOwnerOnly:
             'Solo los propietarios pueden definir o cambiar propietarios',
-        memberNeedsPassword:
-            'Usuario no encontrado. Indica nombre y contraseña para crear '
-            + 'uno.',
+        memberLastOwner: 'Una cuenta necesita al menos un propietario',
 
         fileMissing: 'No se envió ningún archivo',
         fileNotFound: 'Archivo no encontrado',
@@ -70,9 +70,7 @@ export default {
             'Servicio no disponible. Inténtalo de nuevo en un momento'
     },
     messages: {
-        signupExistingUser:
-            'Se creó una cuenta nueva. Tu correo ya estaba registrado, '
-            + 'así que inicia sesión para acceder.',
+        emailVerified: 'Correo confirmado',
         resetLinkSent:
             'Si el correo existe, recibirás un enlace de recuperación',
         passwordChanged: 'Contraseña cambiada'
@@ -94,6 +92,20 @@ export default {
             button: 'Restablecer contraseña',
             expires: 'Este enlace caduca en 1 hora. Si no lo pediste, '
                 + 'ignora este correo.'
+        },
+        verifyEmail: {
+            subject: 'Confirma tu correo',
+            body: 'Confirma que este correo es tuyo:',
+            button: 'Confirmar correo',
+            expires: 'Este enlace caduca en 2 días. Si no fuiste tú, '
+                + 'ignora este correo.'
+        },
+        memberInvite: {
+            subject: 'Te invitaron',
+            body: '{{inviter}} te añadió a {{account}}. Elige una '
+                + 'contraseña para entrar:',
+            button: 'Elegir una contraseña',
+            expires: 'Este enlace caduca en 7 días.'
         }
     }
 };

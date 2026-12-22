@@ -17,7 +17,9 @@ export default {
         credentialsRequired: 'Email e senha são obrigatórios',
         credentialsInvalid: 'Email ou senha incorretos',
         passwordRequired: 'Senha é obrigatória',
-        passwordTooShort: 'A senha deve ter no mínimo 6 caracteres',
+        passwordTooShort: 'A senha deve ter no mínimo 8 caracteres',
+        passwordTooLong:
+            'A senha deve ter no máximo 72 caracteres',
         passwordIncorrect: 'Senha atual incorreta',
         passwordsRequired: 'Senha atual e nova senha são obrigatórias',
 
@@ -41,9 +43,7 @@ export default {
         memberIsOwner: 'Não é possível remover o proprietário da conta',
         memberOwnerOnly:
             'Somente proprietários podem definir ou alterar proprietários',
-        memberNeedsPassword:
-            'Usuário não encontrado. Informe nome e senha para criar um '
-            + 'novo.',
+        memberLastOwner: 'Uma conta precisa de pelo menos um dono',
 
         fileMissing: 'Nenhum arquivo enviado',
         fileNotFound: 'Arquivo não encontrado',
@@ -66,9 +66,7 @@ export default {
             'Serviço indisponível. Tente de novo em instantes'
     },
     messages: {
-        signupExistingUser:
-            'Uma nova conta foi criada. Como seu email já estava '
-            + 'cadastrado, faça login para acessá-la.',
+        emailVerified: 'Email confirmado',
         resetLinkSent:
             'Se o email existir, você receberá um link de recuperação',
         passwordChanged: 'Senha alterada com sucesso'
@@ -90,6 +88,20 @@ export default {
             button: 'Redefinir senha',
             expires: 'Este link expira em 1 hora. Se você não solicitou '
                 + 'esta recuperação, ignore este email.'
+        },
+        verifyEmail: {
+            subject: 'Confirme seu email',
+            body: 'Confirme que este email é seu:',
+            button: 'Confirmar email',
+            expires: 'Este link expira em 2 dias. Se não foi você, '
+                + 'ignore este email.'
+        },
+        memberInvite: {
+            subject: 'Você foi convidado',
+            body: '{{inviter}} adicionou você a {{account}}. Escolha uma '
+                + 'senha para entrar:',
+            button: 'Escolher uma senha',
+            expires: 'Este link expira em 7 dias.'
         }
     }
 };

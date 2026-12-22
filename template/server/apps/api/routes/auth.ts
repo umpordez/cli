@@ -1,4 +1,9 @@
-import type { Express, Request, Response } from 'express';
+import type {
+    CookieOptions,
+    Express,
+    Request,
+    Response
+} from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
@@ -17,8 +22,13 @@ import {
     nameField,
     passwordField
 } from '#shared/schemas.js';
-import { buildHandler } from '#shared/utils.js';
-import { ForbiddenError, ValidationError } from '#core/errors.js';
+import { buildHandler, signedIn } from '#shared/utils.js';
+import {
+    ForbiddenError,
+    UnauthorizedError,
+    ValidationError
+} from '#core/errors.js';
+import { ACCESS_TOKEN_TTL_SECONDS } from '#core/models/auth.js';
 import { createS3Upload, generateSignedUrl, deleteFromS3 } from '#core/s3.js';
 import logger from '#core/logger.js';
 import type { ErrorKey } from '#root/i18n/index.js';
@@ -30,22 +40,63 @@ import {
 
 const router = express.Router();
 
-const COOKIE_OPTIONS = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: (process.env.NODE_ENV === 'production'
-        ? 'strict'
-        : 'lax') as 'strict' | 'lax',
-    maxAge: 30 * 24 * 60 * 60 * 1000,
-    path: '/'
-};
+const DAY = 24 * 60 * 60 * 1000;
+const ACCESS_COOKIE = 'auth_token';
+const REFRESH_COOKIE = 'refresh_token';
+const REFRESH_COOKIE_PATH = '/api';
 
-function setAuthCookie(res: Response, token: string): void {
-    res.cookie('auth_token', token, COOKIE_OPTIONS);
+function cookieOptions(path: string, maxAge: number): CookieOptions {
+    const isProduction = process.env.NODE_ENV === 'production';
+    return {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? 'strict' : 'lax',
+        maxAge,
+        path
+    };
 }
 
-function clearAuthCookie(res: Response): void {
-    res.clearCookie('auth_token', { path: '/' });
+interface SessionTokens {
+    token: string;
+    refreshToken?: string | undefined;
+}
+
+function isBrowser(req: Request): boolean {
+    return typeof req.headers.origin === 'string';
+}
+
+function answerSession(
+    req: Request,
+    res: Response,
+    tokens: SessionTokens
+): Partial<SessionTokens> {
+    if (!isBrowser(req)) {
+        return tokens;
+    }
+    res.cookie(
+        ACCESS_COOKIE,
+        tokens.token,
+        cookieOptions('/', ACCESS_TOKEN_TTL_SECONDS * 1000)
+    );
+    if (tokens.refreshToken) {
+        res.cookie(
+            REFRESH_COOKIE,
+            tokens.refreshToken,
+            cookieOptions(REFRESH_COOKIE_PATH, 60 * DAY)
+        );
+    }
+    return {};
+}
+
+function clearSessionCookies(res: Response): void {
+    res.clearCookie(ACCESS_COOKIE, { path: '/' });
+    res.clearCookie(REFRESH_COOKIE, { path: REFRESH_COOKIE_PATH });
+}
+
+const cookies = z.object({ [REFRESH_COOKIE]: z.string().min(10) }).partial();
+
+function refreshTokenOf(req: Request, fromBody?: string): string | undefined {
+    return fromBody ?? cookies.safeParse(req.cookies).data?.[REFRESH_COOKIE];
 }
 
 const loginSchema = z.object({
@@ -71,7 +122,8 @@ const resetPasswordSchema = z.object({
 
 const updateProfileSchema = z.object({
     name: nameField,
-    email: emailField
+    email: emailField,
+    current_password: z.string().optional()
 });
 
 const changePasswordSchema = z.object({
@@ -79,6 +131,12 @@ const changePasswordSchema = z.object({
         .min(1, 'passwordRequired' satisfies ErrorKey),
     new_password: passwordField,
     refreshToken: z.string().optional()
+});
+
+const refreshSchema = z.object({
+    refreshToken: z.string()
+        .min(10, 'refreshTokenInvalid' satisfies ErrorKey)
+        .optional()
 });
 
 const avatarUpload = createS3Upload({
@@ -96,109 +154,91 @@ async function resolveAvatarUrl(
     return generateSignedUrl(avatarKey, 3600);
 }
 
-interface UserRow {
+interface Profile {
     id: string;
     email: string;
     name: string;
     role: string;
-    avatar_key?: string | null;
+    avatar_key: string | null;
+    utc_email_verified_on: Date | null;
 }
 
-async function userWithAvatar(user: UserRow) {
+async function userWithAvatar(user: Profile) {
     return {
         id: user.id,
         email: user.email,
         name: user.name,
         role: user.role,
-        avatar_url: await resolveAvatarUrl(user.avatar_key ?? null)
+        email_verified: !!user.utc_email_verified_on,
+        avatar_url: await resolveAvatarUrl(user.avatar_key)
     };
 }
 
-async function issueMobileTokens(
+async function startSession(
     req: Request,
+    res: Response,
     userId: string
-): Promise<{ token: string; refreshToken: string }> {
-    const token = req.context.auth.generateToken(userId);
-    const ua = req.headers['user-agent'];
-    const refreshToken = await req.context.auth.issueRefreshToken(
-        userId,
-        typeof ua === 'string' ? ua.slice(0, 512) : undefined
-    );
-    return { token, refreshToken };
+): Promise<Partial<SessionTokens>> {
+    const userAgent = req.headers['user-agent']?.slice(0, 512);
+    return answerSession(req, res, {
+        token: req.context.auth.generateToken(userId),
+        refreshToken: await req.context.auth.issueRefreshToken(
+            userId,
+            userAgent
+        )
+    });
 }
 
 async function handleLogin(req: Request, res: Response): Promise<void> {
     const { email, password } = loginSchema.parse(req.body);
-    const result = await req.context.auth.login(email, password);
+    const { user } = await req.context.auth.login(email, password);
 
-    setAuthCookie(res, result.token);
-    const fullUser = await req.context.user.findById(result.user.id);
-    const tokens = await issueMobileTokens(req, result.user.id);
+    const profile = await req.context.user.findById(user.id);
     res.json({
         ok: true,
-        user: await userWithAvatar(fullUser),
-        token: tokens.token,
-        refreshToken: tokens.refreshToken
+        user: await userWithAvatar(profile),
+        ...await startSession(req, res, user.id)
     });
 }
 
 async function handleSignup(req: Request, res: Response): Promise<void> {
     const { email, password, name, account_name } =
         signupSchema.parse(req.body);
-    const result = await req.context.auth.signup({
+    const { user, account } = await req.context.auth.signup({
         email, password, name, accountName: account_name
     });
 
-    if (result.existingUser) {
-        res.json({
-            ok: true,
-            existingUser: true,
-            message: req.context.t('messages.signupExistingUser')
-        });
-        return;
-    }
-
-    setAuthCookie(res, result.token);
-    const tokens = await issueMobileTokens(req, result.user.id);
     res.json({
         ok: true,
-        user: result.user,
-        account: result.account,
-        token: tokens.token,
-        refreshToken: tokens.refreshToken
+        user,
+        account,
+        ...await startSession(req, res, user.id)
     });
 }
 
 async function handleLogout(req: Request, res: Response): Promise<void> {
-    clearAuthCookie(res);
-    const refreshToken = req.body?.refreshToken;
-    if (typeof refreshToken === 'string' && refreshToken.length > 0) {
-        try {
-            await req.context.auth.revokeRefreshToken(refreshToken);
-        } catch (err) {
-            logger.error('{auth} revoke refresh token error', err);
-        }
+    clearSessionCookies(res);
+    const { refreshToken } = refreshSchema.parse(req.body ?? {});
+    const session = refreshTokenOf(req, refreshToken);
+    if (session) {
+        await req.context.auth.revokeRefreshToken(session);
     }
     res.json({ ok: true });
 }
-
-const refreshSchema = z.object({
-    refreshToken: z.string()
-        .min(10, 'refreshTokenInvalid' satisfies ErrorKey)
-});
 
 async function handleRefresh(
     req: Request,
     res: Response
 ): Promise<void> {
-    const { refreshToken } = refreshSchema.parse(req.body);
-    const result = await req.context.auth.rotateRefreshToken(refreshToken);
-    res.json({
-        ok: true,
-        user: result.user,
-        token: result.token,
-        refreshToken: result.refreshToken
-    });
+    const { refreshToken } = refreshSchema.parse(req.body ?? {});
+    const session = refreshTokenOf(req, refreshToken);
+    if (!session) {
+        throw new UnauthorizedError('refreshTokenInvalid');
+    }
+
+    const { user, ...tokens } =
+        await req.context.auth.rotateRefreshToken(session);
+    res.json({ ok: true, user, ...answerSession(req, res, tokens) });
 }
 
 const appleMobileSchema = z.object({
@@ -244,14 +284,11 @@ async function handleAppleMobile(
         name: fullName
     });
 
-    setAuthCookie(res, req.context.auth.generateToken(user.id));
-    const tokens = await issueMobileTokens(req, user.id);
-    const fullUser = await req.context.user.findById(user.id);
+    const profile = await req.context.user.findById(user.id);
     res.json({
         ok: true,
-        user: await userWithAvatar(fullUser),
-        token: tokens.token,
-        refreshToken: tokens.refreshToken
+        user: await userWithAvatar(profile),
+        ...await startSession(req, res, user.id)
     });
 }
 
@@ -362,7 +399,10 @@ async function handleGoogleCallback(
         avatarUrl: verified.picture ?? null
     });
 
-    const tokens = await issueMobileTokens(req, user.id);
+    const tokens = {
+        token: req.context.auth.generateToken(user.id),
+        refreshToken: await req.context.auth.issueRefreshToken(user.id)
+    };
 
     if (parsedState.kind === 'app') {
         const url = `${mobileScheme}://auth`
@@ -372,7 +412,11 @@ async function handleGoogleCallback(
         return;
     }
 
-    setAuthCookie(res, tokens.token);
+    res.cookie(
+        ACCESS_COOKIE,
+        tokens.token,
+        cookieOptions('/', ACCESS_TOKEN_TTL_SECONDS * 1000)
+    );
     res.redirect(
         process.env.BASE_UI_URL ?? 'http://localhost:{{ADMIN_UI_PORT}}'
     );
@@ -412,8 +456,16 @@ async function handleResetPassword(req: Request, res: Response): Promise<void> {
     });
 }
 
+async function handleVerifyEmail(req: Request, res: Response): Promise<void> {
+    await req.context.auth.verifyEmail(req.params.token as string);
+    res.json({
+        ok: true,
+        message: req.context.t('messages.emailVerified')
+    });
+}
+
 async function handleAuth(req: Request, res: Response): Promise<void> {
-    const rawUser = req.user!;
+    const rawUser = signedIn(req);
     const fullUser = await req.context.user.findById(rawUser.id);
     const user = await userWithAvatar(fullUser);
     const accountId = req.query.account as string | undefined;
@@ -440,17 +492,18 @@ async function handleAuth(req: Request, res: Response): Promise<void> {
 }
 
 async function handleGetAccounts(req: Request, res: Response): Promise<void> {
-    const accounts = await req.context.user.getAccounts(req.user!.id);
+    const accounts = await req.context.user.getAccounts(signedIn(req).id);
     res.json({ ok: true, accounts });
 }
 
 async function handleUpdateProfile(req: Request, res: Response): Promise<void> {
-    const { name, email } = updateProfileSchema.parse(req.body);
+    const { name, email, current_password } =
+        updateProfileSchema.parse(req.body);
     const user = await req.context.user.updateProfile(
-        req.user!.id,
-        { name, email }
+        signedIn(req).id,
+        { name, email, currentPassword: current_password }
     );
-    res.json({ ok: true, user });
+    res.json({ ok: true, user: await userWithAvatar(user) });
 }
 
 async function handleChangePassword(
@@ -459,19 +512,19 @@ async function handleChangePassword(
 ): Promise<void> {
     const { current_password, new_password, refreshToken } =
         changePasswordSchema.parse(req.body);
+    const { id } = signedIn(req);
     await req.context.auth.changePassword(
-        req.user!.id,
+        id,
         current_password,
         new_password,
-        refreshToken
+        refreshTokenOf(req, refreshToken)
     );
 
-    const token = req.context.auth.generateToken(req.user!.id);
-    setAuthCookie(res, token);
+    const token = req.context.auth.generateToken(id);
     res.json({
         ok: true,
         message: req.context.t('messages.passwordChanged'),
-        token
+        ...answerSession(req, res, { token })
     });
 }
 
@@ -482,7 +535,7 @@ async function handleUploadAvatar(req: Request, res: Response): Promise<void> {
         throw new ValidationError('fileMissing');
     }
 
-    const currentUser = await req.context.user.findById(req.user!.id);
+    const currentUser = await req.context.user.findById(signedIn(req).id);
     if (currentUser.avatar_key) {
         try {
             await deleteFromS3(currentUser.avatar_key);
@@ -491,12 +544,15 @@ async function handleUploadAvatar(req: Request, res: Response): Promise<void> {
         }
     }
 
-    const user = await req.context.user.updateAvatar(req.user!.id, file.key);
+    const user = await req.context.user.updateAvatar(
+        signedIn(req).id,
+        file.key
+    );
     res.json({ ok: true, user: await userWithAvatar(user) });
 }
 
 async function handleDeleteAvatar(req: Request, res: Response): Promise<void> {
-    const currentUser = await req.context.user.findById(req.user!.id);
+    const currentUser = await req.context.user.findById(signedIn(req).id);
 
     if (currentUser.avatar_key) {
         try {
@@ -506,7 +562,7 @@ async function handleDeleteAvatar(req: Request, res: Response): Promise<void> {
         }
     }
 
-    const user = await req.context.user.updateAvatar(req.user!.id, null);
+    const user = await req.context.user.updateAvatar(signedIn(req).id, null);
     res.json({ ok: true, user: await userWithAvatar(user) });
 }
 
@@ -539,6 +595,12 @@ router.post(
     '/reset-password/:token',
     resetPasswordLimit,
     buildHandler(handleResetPassword)
+);
+
+router.post(
+    '/verify-email/:token',
+    resetPasswordLimit,
+    buildHandler(handleVerifyEmail)
 );
 
 router.get(

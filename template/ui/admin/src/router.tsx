@@ -64,6 +64,10 @@ export const router = createBrowserRouter([{
             page(
                 'recover/:token',
                 () => import('@/pages/public/reset-password')
+            ),
+            page(
+                'verify/:token',
+                () => import('@/pages/public/verify-email')
             )
         ]),
         section('/user', () => import('@/layouts/user'), selectAccount, [

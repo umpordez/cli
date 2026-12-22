@@ -12,7 +12,7 @@ export default {
         email: 'Email',
         emailPlaceholder: 'seu@email.com',
         password: 'Senha',
-        passwordHint: 'Mínimo 6 caracteres',
+        passwordHint: 'Mínimo 8 caracteres',
         createdOn: 'Criado em',
         actions: 'Ações',
         noResults: 'Nada encontrado para essa busca.',
@@ -95,6 +95,16 @@ export default {
         invalidBody: 'Este link expirou ou já foi utilizado.',
         requestNew: 'Solicitar novo link'
     },
+    verify: {
+        title: 'Confirme seu email',
+        subtitle: 'Um clique e este email fica confirmado como seu.',
+        submit: 'Confirmar email',
+        doneTitle: 'Email confirmado',
+        doneBody: 'Obrigado. Você pode continuar usando sua conta.',
+        continue: 'Continuar',
+        invalidTitle: 'Link inválido',
+        invalidBody: 'Este link expirou ou já foi usado.'
+    },
     dashboard: {
         title: 'Dashboard',
         adminSubtitle: 'Visão geral da plataforma',
@@ -152,8 +162,7 @@ export default {
         add: 'Adicionar usuário',
         adding: 'Adicionando...',
         addHint: 'Se o email já estiver cadastrado, o usuário será associado. '
-            + 'Caso contrário, um novo usuário será criado.',
-        newUserHint: 'Preencha os campos abaixo se o usuário ainda não existir:',
+            + 'Senão, ele recebe um email para escolher a senha.',
         added: 'Usuário adicionado',
         changeRole: 'Alterar função',
         changeRoleOf: 'Alterar função de {{name}}',
@@ -196,6 +205,7 @@ export default {
         accountsHint: 'Contas que você tem acesso',
         changePassword: 'Alterar senha',
         currentPassword: 'Senha atual',
+        emailNeedsPassword: 'Sua senha atual, para trocar o email',
         newPassword: 'Nova senha',
         passwordChanged: 'Senha alterada com sucesso'
     },

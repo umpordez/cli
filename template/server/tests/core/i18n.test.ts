@@ -76,7 +76,7 @@ describe('[i18n] emails', () => {
         for (const locale of LOCALES) {
             const html = renderEmail('forgetPassword', {
                 user: { name: '<b>Ana</b>' },
-                recoverPasswordUrl: 'https://example.com/recover/abc'
+                linkUrl: 'https://example.com/recover/abc'
             }, locale);
             const t = translator(locale);
             assert.ok(html.includes(`lang="${locale}"`));

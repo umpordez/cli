@@ -159,11 +159,19 @@ thrown reaches the error handler, which logs, translates and answers.
 | `demandAccountAccess` | Member of `:accountId`; sets `req.accountId` and `req.accountRole` |
 | `demandAccountRole('owner', …)` | Has one of these roles in the account |
 
-**Login** is one JWT: browsers send it in the httpOnly cookie
-`auth_token`, apps as `Authorization: Bearer <token>` with a refresh
-token that works once (each use returns a new pair). Refresh and reset
-tokens are saved as a sha256 hash, and a new password signs the user
-out everywhere (`auth.revokeSessions`).
+**Login** is a JWT that lasts an hour and a refresh token that lasts
+60 days and works once (each use returns a new pair). A browser (a
+request with `Origin`) gets both as httpOnly cookies, `auth_token` and
+`refresh_token`, never in JSON; an app gets them in the answer and
+sends `Authorization: Bearer <token>`. Refresh, reset, invite and
+verify tokens are saved as a sha256 hash, and a new password signs the
+user out everywhere (`auth.revokeSessions`).
+
+**An email is proved by a link.** Signup sends one
+(`users.utc_email_verified_on`), an invited member gets one to choose
+a password, and a new email in the profile needs the current password
+and a new proof. A social login that finds an unproved user with the
+same email takes it over: that password and its sessions are gone.
 
 ```bash
 cd server
@@ -242,20 +250,21 @@ is missing or left over.
 | Endpoint | Access | Send | Get |
 |---|---|---|---|
 | `GET /api/status` | public | | 200 when the API and its database answer, 503 otherwise |
-| `POST /api/login` | public | `email`, `password` | `user`, `token`, `refreshToken`, cookie |
-| `POST /api/signup` | public | `email`, `password` (6+), `name`, `account_name?` | `user`, `account`, tokens, cookie. An email that already has a user gets a new account and `existingUser: true`, without signing in |
-| `POST /api/logout` | public | `refreshToken?` | clears the cookie, revokes the token |
-| `POST /api/auth/refresh` | public | `refreshToken` | `user`, a new pair of tokens |
+| `POST /api/login` | public | `email`, `password` | `user`, and the session: `token` and `refreshToken` for an app, two httpOnly cookies for a browser |
+| `POST /api/signup` | public | `email`, `password` (8 to 72), `name`, `account_name?` | `user`, `account`, the session. Sends the link that verifies the email. An email in use is a 409 `emailInUse` |
+| `POST /api/logout` | public | `refreshToken?` (an app; a browser sends its cookie) | clears the cookies, revokes the refresh token |
+| `POST /api/auth/refresh` | public | `refreshToken` (an app; a browser sends its cookie) | `user`, a new session. A refresh token works once |
 | `POST /api/forgot-password` | public | `email` | `message`; the same when the email does not exist |
 | `GET /api/reset-password/:token` | public | | `ok: false` when expired or used |
-| `POST /api/reset-password/:token` | public | `password` (6+) | `message` |
+| `POST /api/reset-password/:token` | public | `password` (8 to 72) | `message`. Also how an invited member chooses a password |
+| `POST /api/verify-email/:token` | public | | `message`; 404 when expired or used |
 | `POST /api/auth/apple/mobile` | public | `id_token`, `firstName?`, `lastName?` | `user`, tokens |
 | `GET /api/auth/google/app` | public | | redirect to Google |
 | `GET /api/auth/google/callback` | public | called by Google | redirect to `{{MOBILE_SCHEME}}://auth?token=…&refreshToken=…`, or `?error=…` |
 | `GET /api/auth` | user | `?account=<id>` (optional) | `user`; with `account`, also `account` and the `role` in it |
 | `GET /api/user/accounts` | user | | `accounts: { account, role }[]` |
-| `POST /api/user/update-profile` | user | `name`, `email` | `user` |
-| `POST /api/user/change-password` | user | `current_password`, `new_password` (6+), `refreshToken?` | `message`, a new `token`, cookie. Every other session ends |
+| `POST /api/user/update-profile` | user | `name`, `email`, `current_password` (only for a new email) | `user`. A new email is unverified and gets a new link |
+| `POST /api/user/change-password` | user | `current_password`, `new_password` (8 to 72), `refreshToken?` | `message`, a new `token` (or cookie). Every other session ends |
 | `POST /api/user/avatar` | user | form field `avatar`: JPG, PNG or WebP up to 2 MB | `user` |
 | `DELETE /api/user/avatar` | user | | `user` |
 | `GET /api/account/:accountId/dashboard` | member | | `stats: { members }`, `membersByDay` (14 days) |
@@ -263,13 +272,13 @@ is missing or left over.
 | `POST /api/account/:accountId/settings` | manager | `name`, `settings?` (object) | `account` |
 | `DELETE /api/account/:accountId/delete` | owner | | |
 | `GET /api/account/:accountId/members` | member | list parameters | list of `{ id, name, email, role, utc_created_on }` |
-| `POST /api/account/:accountId/members` | manager | `email`, `role?`, `name?`, `password?` | `member`. An email without a user needs `name` and `password` |
-| `POST /api/account/:accountId/members/:userId` | manager | `role` | Only an owner makes or changes an owner |
+| `POST /api/account/:accountId/members` | manager | `email`, `role?`, `name?` | `member`. An email without a user gets one with no password and an invite link to choose it (`invited: true`) |
+| `POST /api/account/:accountId/members/:userId` | manager | `role` | Only an owner makes or changes an owner, and the last one stays |
 | `DELETE /api/account/:accountId/members/:userId` | manager | | An owner cannot be removed |
 | `GET /api/admin/dashboard` | admin | | `stats: { users, accounts }`, `recentUsers`, `recentAccounts`, `usersByDay` |
 | `GET /api/admin/accounts` | admin | list parameters | list of accounts |
 | `GET /api/admin/users` | admin | list parameters | list of users with their `accounts` |
-| `POST /api/admin/users` | admin | `name`, `email`, `password` (6+), `role?` | `user` |
+| `POST /api/admin/users` | admin | `name`, `email`, `password` (8 to 72), `role?` | `user` |
 | `POST /api/admin/users/:id` | admin | `name`, `email`, `role?`, `password?` | `user` |
 | `DELETE /api/admin/users/:id` | admin | | not allowed on yourself |
 | `POST /api/files/upload` | user | form field `file`: PDF, JPG, PNG, Word or Excel up to 10 MB | `file: { key, url, originalName, size, mimetype }` |

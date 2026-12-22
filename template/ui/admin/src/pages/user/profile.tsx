@@ -138,12 +138,19 @@ function PersonalSection() {
     const update = useUpdateProfile();
     const [name, setName] = useState(user?.name ?? '');
     const [email, setEmail] = useState(user?.email ?? '');
+    const [password, setPassword] = useState('');
+    const changesEmail = !!user && email.trim() !== user.email;
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        update.mutate({ name, email }, {
+        update.mutate({
+            name,
+            email,
+            ...(changesEmail && { current_password: password })
+        }, {
             onSuccess: () => {
                 toast.success(t('profile.updated'));
+                setPassword('');
                 void loadUser();
             }
         });
@@ -165,6 +172,17 @@ function PersonalSection() {
                     onChange={e => setEmail(e.target.value)}
                     required
                 />
+                {changesEmail && (
+                    <Field
+                        label={t('profile.currentPassword')}
+                        type="password"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        hint={t('profile.emailNeedsPassword')}
+                        required
+                    />
+                )}
                 <div className="flex justify-end">
                     <Button type="submit" disabled={update.isPending}>
                         {t(update.isPending ? 'common.saving' : 'common.save')}
@@ -252,7 +270,7 @@ function PasswordSection() {
                     value={next}
                     onChange={e => setNext(e.target.value)}
                     hint={t('common.passwordHint')}
-                    minLength={6}
+                    minLength={8}
                     required
                 />
                 <div className="flex justify-end">

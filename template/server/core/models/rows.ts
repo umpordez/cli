@@ -1,0 +1,57 @@
+export interface UserRow {
+    id: string;
+    email: string;
+    password_hash: string | null;
+    name: string;
+    role: string;
+    avatar_key: string | null;
+    avatar_url: string | null;
+    provider: string | null;
+    provider_user_id: string | null;
+    is_premium: boolean;
+    premium_until: Date | null;
+    premium_provider: string | null;
+    premium_external_id: string | null;
+    utc_email_verified_on: Date | null;
+    utc_sessions_revoked_on: Date | null;
+    utc_created_on: string;
+}
+
+export interface AccountRow {
+    id: string;
+    name: string;
+    status: string;
+    settings: Record<string, unknown> | string | null;
+    utc_created_on: string;
+}
+
+export interface MembershipRow {
+    id: string;
+    user_id: string;
+    account_id: string;
+    role: string;
+    utc_created_on: string;
+}
+
+export type EmailTokenPurpose = 'reset' | 'invite' | 'verify';
+
+export interface EmailTokenRow {
+    id: string;
+    user_id: string;
+    token_hash: string;
+    purpose: EmailTokenPurpose;
+    expires_at: Date;
+    used: boolean;
+}
+
+export interface RefreshTokenRow {
+    id: string;
+    user_id: string;
+    token_hash: string;
+    expires_at: Date;
+    user_agent: string | null;
+}
+
+export interface CountRow {
+    count: string | number;
+}

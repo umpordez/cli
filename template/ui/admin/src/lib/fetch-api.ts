@@ -52,11 +52,38 @@ function toQueryString(params: object): string {
     return entries.length ? `?${new URLSearchParams(entries)}` : '';
 }
 
-export default async function fetchApi<T = { ok: boolean }>(
+interface Answer {
+    ok?: boolean;
+    message?: string;
+    code?: string;
+    errors?: ApiError['fields'];
+}
+
+const SIGNED_OUT = ['login', 'signup', 'auth/refresh'];
+
+let refreshing: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+    refreshing ??= fetch(`${API_BASE_URL}/api/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include'
+    }).then(
+        response => response.ok,
+        (err: unknown) => {
+            console.error(err);
+            return false;
+        }
+    ).finally(() => {
+        refreshing = null;
+    });
+    return refreshing;
+}
+
+async function send(
     path: string,
-    body?: object | null,
-    method: Method = 'GET'
-): Promise<T> {
+    body: object | null | undefined,
+    method: Method
+): Promise<{ response: Response; data: Answer }> {
     const isForm = body instanceof FormData;
     const hasBody = method !== 'GET' && !!body;
     const query = method === 'GET' && body ? toQueryString(body) : '';
@@ -79,12 +106,29 @@ export default async function fetchApi<T = { ok: boolean }>(
         throw new ApiError(i18n.t('errors.network'), 0, 'network');
     }
 
-    const data = await response.json().catch(err => {
-        console.error(err);
-        return { ok: false };
-    });
+    const data = await response.json().then(
+        (json: Answer) => json,
+        (err: unknown): Answer => {
+            console.error(err);
+            return { ok: false };
+        }
+    );
+    return { response, data };
+}
 
-    if (response.status === 401 && path !== 'login') {
+export default async function fetchApi<T = { ok: boolean }>(
+    path: string,
+    body?: object | null,
+    method: Method = 'GET'
+): Promise<T> {
+    let { response, data } = await send(path, body, method);
+
+    const expired = response.status === 401 && !SIGNED_OUT.includes(path);
+    if (expired && await refreshSession()) {
+        ({ response, data } = await send(path, body, method));
+    }
+
+    if (response.status === 401 && !SIGNED_OUT.includes(path)) {
         clearSession();
         window.location.href = loginUrl();
     }
@@ -96,7 +140,7 @@ export default async function fetchApi<T = { ok: boolean }>(
             data.errors
         );
     }
-    return data;
+    return data as T;
 }
 
 export function clearSession(): void {

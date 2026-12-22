@@ -1,6 +1,7 @@
 import './env.js';
 import { z } from 'zod';
 import logger from './logger.js';
+import { isPlaceholder } from './placeholder.js';
 
 export interface Config {
     isProduction: boolean;
@@ -25,8 +26,6 @@ export class ConfigError extends Error {
     }
 }
 
-const PLACEHOLDER = /change-?me|your-|example|placeholder|\{\{/i;
-
 function isOrigin(value: string): boolean {
     return URL.canParse(value) && new URL(value).origin === value;
 }
@@ -49,7 +48,7 @@ function secret(isProduction: boolean) {
     }
     return set
         .min(32, 'needs 32+ characters: openssl rand -hex 32')
-        .refine(value => !PLACEHOLDER.test(value), {
+        .refine(value => !isPlaceholder(value), {
             error: 'still has the sample value: openssl rand -hex 32'
         });
 }
@@ -75,8 +74,7 @@ const OPTIONAL = {
 function productionWarnings(env: NodeJS.ProcessEnv): string[] {
     const warnings: string[] = [];
     for (const [name, effect] of Object.entries(OPTIONAL)) {
-        const value = env[name];
-        if (!value || PLACEHOLDER.test(value)) {
+        if (isPlaceholder(env[name])) {
             warnings.push(`${name} is not set: ${effect}`);
         }
     }

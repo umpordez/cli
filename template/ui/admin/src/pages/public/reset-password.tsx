@@ -69,7 +69,7 @@ export default function ResetPasswordPage() {
                 onChange={e => setPassword(e.target.value)}
                 hint={t('common.passwordHint')}
                 error={fieldErrors(reset.error).password}
-                minLength={6}
+                minLength={8}
                 required
             />
             <Field
@@ -79,7 +79,7 @@ export default function ResetPasswordPage() {
                 value={confirm}
                 onChange={e => setConfirm(e.target.value)}
                 error={mismatch && t('reset.mismatch')}
-                minLength={6}
+                minLength={8}
                 required
             />
         </AuthPage>

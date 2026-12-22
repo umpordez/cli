@@ -22,7 +22,11 @@ export function useUserAccounts() {
 
 export function useUpdateProfile() {
     return useMutation({
-        mutationFn: (data: { name: string; email: string }) =>
+        mutationFn: (data: {
+            name: string;
+            email: string;
+            current_password?: string;
+        }) =>
             fetchApi('user/update-profile', data, 'POST')
     });
 }

@@ -12,7 +12,7 @@ export default {
         email: 'Email',
         emailPlaceholder: 'you@email.com',
         password: 'Password',
-        passwordHint: 'At least 6 characters',
+        passwordHint: 'At least 8 characters',
         createdOn: 'Created on',
         actions: 'Actions',
         noResults: 'Nothing matches this search.',
@@ -95,6 +95,16 @@ export default {
         invalidBody: 'This link has expired or was already used.',
         requestNew: 'Request a new link'
     },
+    verify: {
+        title: 'Confirm your email',
+        subtitle: 'One click and this email is confirmed as yours.',
+        submit: 'Confirm email',
+        doneTitle: 'Email confirmed',
+        doneBody: 'Thank you. You can keep using your account.',
+        continue: 'Continue',
+        invalidTitle: 'Invalid link',
+        invalidBody: 'This link has expired or was already used.'
+    },
     dashboard: {
         title: 'Dashboard',
         adminSubtitle: 'Platform overview',
@@ -152,8 +162,7 @@ export default {
         add: 'Add user',
         adding: 'Adding...',
         addHint: 'If the email is already registered, that user joins the '
-            + 'account. Otherwise a new user is created.',
-        newUserHint: 'Fill in the fields below if the user does not exist yet:',
+            + 'account. Otherwise they get an email to choose a password.',
         added: 'User added',
         changeRole: 'Change role',
         changeRoleOf: 'Change the role of {{name}}',
@@ -197,6 +206,7 @@ export default {
         accountsHint: 'Accounts you have access to',
         changePassword: 'Change password',
         currentPassword: 'Current password',
+        emailNeedsPassword: 'Your current password, to change the email',
         newPassword: 'New password',
         passwordChanged: 'Password changed'
     },
