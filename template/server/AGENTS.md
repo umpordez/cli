@@ -78,7 +78,7 @@ security headers, CORS → context (language, models) → log
 - **Migrations are raw SQL** (`knex.schema.raw`) and never edited after
   they ran somewhere else.
 - **Imports use aliases** (`#core/…`, `#shared/…`, `#api/…`, `#root/…`)
-  and end in `.js`, even for `.ts` files.
+  and end in `.js`, even for `.ts` files. Lint refuses `../../`.
 - **Files on S3:** save the key, never the URL. Send
   `generateSignedUrl(key)` to clients.
 - **New endpoint?** Add it to `docs/api.md`; `npm test` checks.

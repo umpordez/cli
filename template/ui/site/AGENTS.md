@@ -90,8 +90,9 @@ read. Animations go behind `motion-safe:`.
 ## Rules
 
 - No fixed text in a template: always `t()`.
-- Nothing is imported from another package of the project: lint
-  refuses it ([code.md](../../code.md#structure)).
+- Nothing is imported from another package of the project, nor from
+  two folders up: lint refuses both
+  ([code.md](../../code.md#structure)).
 - Never write `/en` by hand, in a route or a link: `hrefFor()`.
 - `SITE_URL` in production is `https://{{DOMAIN}}`: canonical links,
   the sitemap and the image of shared links are built from it. The

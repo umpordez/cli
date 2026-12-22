@@ -297,7 +297,9 @@ Anything else belongs in the database.
 - New code follows the five structure rules of
   [code.md](./code.md#structure). `server/` and `web/` never import
   each other, not even a type: what both need goes in `shared/`, and
-  `npm run lint` refuses the rest.
+  `npm run lint` refuses the rest. `web/` imports with `@/` and
+  `@shared/`, never `../../`; `server/` has no alias (node runs what
+  `tsc` compiles), so there `../../shared/…` is right.
 - What the UI imports goes in `devDependencies`: Vite bundles it. Only
   what `cli.ts` and `server/` import goes in `dependencies`.
 

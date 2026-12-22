@@ -163,8 +163,10 @@ the `local` and the `saas` presets, their screens and data differ.
 (and of `_layers/local-web/`), described in the Structure section of
 `template/code.md`. The suite installs nothing, so `import bans` in
 `tests/scaffold.test.mjs` reads the imports of the generated files
-instead: a new ban goes in the config, in that test and in the table
-of `code.md`, and only when the template already passes it. A group
+instead, and applies each generated config (its plugins replaced by
+empty ones) to the project's own imports and to a list of planted
+ones: a new ban goes in the config, in `PLANTED` there and in the
+table of `code.md`, and only when the template already passes it. A group
 is a gitignore pattern: an alias that starts with `#` is written
 `\\#api/**`.
 

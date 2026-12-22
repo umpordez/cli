@@ -448,7 +448,14 @@ hand-written nginx, unit and scripts failed in three ways.
   `no-restricted-imports`: nothing from another package, no screen
   or page imported by shared code, `core/` never from `apps/`, no
   `knex` in a route; in a local web app, `server/` and `web/` meet
-  only in `shared/`. The starter already passes them.
+  only in `shared/`; and no `../../` where there is an alias, which
+  is everywhere but the `server/` of a local web app (node runs what
+  `tsc` compiles there). The starter passes them all: its mobile
+  screens now import with `@/`. A feature's files are covered at any
+  depth, and `npm test` here applies each generated config to planted
+  imports. What did not change: the starter is still split by kind
+  (`pages/<area>/`, `services/`, one text file per language), so "one
+  folder per feature" is where new code goes, not what you get.
 - **Commits** — `AGENTS.md` says how: a short lowercase first line,
   a blank line, a body that tells what was wrong, what changed and
   what was left out.

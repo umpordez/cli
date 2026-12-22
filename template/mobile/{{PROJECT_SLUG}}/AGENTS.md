@@ -128,8 +128,8 @@ new screens don't.
 `npm test` runs every `src/**/*.test.ts` with `node --test`: the
 skins' contrast, the languages (same keys and `{{placeholders}}` in
 every file of `i18n/locales/`) and the migrations on a fresh SQLite.
-Code under test stays pure (no React or Expo imports) and uses
-relative imports. A new migration with a rule worth keeping (a unique
+Code under test stays pure (no React or Expo imports); `@/` works
+there as in the app. A new migration with a rule worth keeping (a unique
 key, a cascade) gets a case in `services/db/migrations.test.ts`.
 
 ## Rules
@@ -145,7 +145,8 @@ key, a cascade) gets a case in `services/db/migrations.test.ts`.
   with the components, hooks and tests only it uses; what two
   features need moves to `components/`, `hooks/` or `services/`.
   Lint refuses a screen imported from those, another feature's folder
-  and another package ([code.md](../../code.md#structure)).
+  from any file of a feature, another package and `../../`: import
+  with `@/` ([code.md](../../code.md#structure)).
 - **Every text goes through `t()`**, colors come from `useTheme()`.
   New screens are built from `components/ui` (`<T>`, `<Card>`,
   `<Button>`, `<Screen>`).

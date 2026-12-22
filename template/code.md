@@ -67,19 +67,19 @@ moves into its folder when it is worked on.
 | Package | A feature is | Lint refuses |
 |---|---|---|
 <!-- if mobile -->
-| `mobile/{{PROJECT_SLUG}}/` | `src/pages/<feature>/`: its screens, the components, hooks and tests only it uses. Its data is `src/services/<feature>.ts`, because screens never open the database; its texts are one key in each language file | another package; a screen imported by `components/`, `contexts/`, `hooks/`, `i18n/`, `services/`, `theme/` or `utils/`; another folder of `src/pages/` from a file of `src/pages/<feature>/` |
+| `mobile/{{PROJECT_SLUG}}/` | `src/pages/<feature>/`: its screens, the components, hooks and tests only it uses. Its data is `src/services/<feature>.ts`, because screens never open the database; its texts are one key in each language file | another package; `../../`; a screen imported by `components/`, `contexts/`, `hooks/`, `i18n/`, `services/`, `theme/` or `utils/`; another feature's folder from any file under `src/pages/<feature>/`, however deep (inside its feature a file uses `./` and one `../`) |
 <!-- end -->
 <!-- if server -->
-| `server/` | layered on purpose: `apps/api/routes/<name>.ts`, `core/models/<name>.ts` and its test, with the same name | another package; `apps/` imported by `core/`, `i18n/`, `emails/` or `migrations/`; one API imported by the other; `knex` in `apps/` |
+| `server/` | layered on purpose: `apps/api/routes/<name>.ts`, `core/models/<name>.ts` and its test, with the same name | another package; `../../`; `apps/` imported by `core/`, `i18n/`, `emails/` or `migrations/`; one API imported by the other; `knex` in `apps/` |
 <!-- end -->
 <!-- if admin -->
-| `ui/admin/` | `src/pages/<layout>/<feature>.tsx` and `src/hooks/queries/use-<feature>.ts`; a folder `src/pages/<layout>/<feature>/` once it has parts of its own | another package; `@/pages/…` anywhere but `src/router.tsx`; another folder of `src/pages/` from a page |
+| `ui/admin/` | `src/pages/<layout>/<feature>.tsx` and `src/hooks/queries/use-<feature>.ts`; a folder `src/pages/<layout>/<feature>/` once it has parts of its own | another package; `../../`; `@/pages/…` anywhere but `src/router.tsx`; another folder of `src/pages/` from a page or from a file of its folder, however deep |
 <!-- end -->
 <!-- if site -->
-| `ui/site/` | a view in `views/pages/`, its route in `app.ts`, its texts under one key | another package |
+| `ui/site/` | a view in `views/pages/`, its route in `app.ts`, its texts under one key | another package; `../../` |
 <!-- end -->
 <!-- if localWeb -->
-| this package | a resource has the same name in `shared/`, `server/models/`, `server/routes/`, `web/src/hooks/` and `web/src/pages/`; a piece with more than that is `server/<piece>/` and `web/src/<piece>/` (its page, its hook, its texts) | `web/` in `server/` or `cli.ts`; `server/` in `web/`; either one in `shared/` |
+| this package | a resource has the same name in `shared/`, `server/models/`, `server/routes/`, `web/src/hooks/` and `web/src/pages/`; a piece with more than that is `server/<piece>/` and `web/src/<piece>/` (its page, its hook, its texts) | `web/` in `server/` or `cli.ts`; `server/` in `web/`; either one in `shared/`; `../../` in `web/` |
 <!-- end -->
 
 | Name or folder | What it tells |
@@ -88,6 +88,7 @@ moves into its folder when it is worked on.
 | `i18n/locales/<code>.ts` | texts only, one file per language; the default language defines the keys |
 <!-- if mobile -->
 | `components/ui/` in the mobile app | the UI kit: knows no feature and no data |
+| `assets/` in the mobile app | outside `src/`, so outside `@/`: an image is a `require('../../assets/…')` |
 <!-- end -->
 <!-- if admin -->
 | `components/ui/` in the admin | shadcn/ui as it came: not restyled, not linted for format |
@@ -98,6 +99,7 @@ moves into its folder when it is worked on.
 <!-- end -->
 <!-- if localWeb -->
 | `migrations/` | ran somewhere already: never edited, only added |
+| `server/` | no alias, `../../shared/…` allowed: `tsc` compiles it and node runs the result as it is |
 | `server/models/` | the only place with queries |
 | `shared/` | imported by both sides, imports neither |
 | `extras.ts` | written by `umpordez add`: left as it is |
@@ -126,7 +128,25 @@ moves into its folder when it is worked on.
 
 - Strict. No `any`: use `unknown` and narrow it.
 - `interface` for objects; explicit return types on exported functions.
-- Import with the alias, never `../../`.
+- Import with the alias, never `../../`: lint refuses two `../` in a
+  row. `./` and one `../` are for a file's own folder and the one
+  above it.
+<!-- if mobile -->
+  In the mobile app `@/` is `src/`, for Metro, `tsc` and the tests.
+<!-- end -->
+<!-- if admin -->
+  In the admin `@/` is `src/`.
+<!-- end -->
+<!-- if server -->
+  In the server: `#core/`, `#shared/`, `#api/`, `#root/`, `#tests/`.
+<!-- end -->
+<!-- if site -->
+  The site has no alias, and no file deep enough to need one.
+<!-- end -->
+<!-- if localWeb -->
+  In `web/`, `@/` is `web/src/` and `@shared/` is `shared/`.
+  `server/` has no alias and is the one exception (table above).
+<!-- end -->
 <!-- if server -->
 - Data from outside goes through zod before use.
 <!-- end -->

@@ -83,7 +83,8 @@ npm run lint && npm run build     # before finishing
 - **Only `router.tsx` imports a page.** What two pages need moves to
   `components/`, `hooks/` or `lib/`; nothing comes from another
   package, the API's types included: they are declared in
-  `lib/types.ts`. Lint refuses the rest
+  `lib/types.ts`. Imports use `@/`, never `../../`. Lint refuses
+  the rest, at any depth under `src/pages/`
   ([code.md](../../code.md#structure)).
 - Imports use `@/`. Styles are Tailwind classes with theme colors
   (`bg-primary`, `text-muted-foreground`), defined in `index.css`.
