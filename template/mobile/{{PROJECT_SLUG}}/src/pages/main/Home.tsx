@@ -1,9 +1,9 @@
 import { View } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Card, IconBadge, Screen, T } from '../../components/ui';
-import { useAuth } from '../../contexts/AuthContext';
-import { useTheme } from '../../contexts/ThemeContext';
+import { Card, IconBadge, Screen, T } from '@/components/ui';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/contexts/ThemeContext';
 
 export default function HomeScreen() {
     const { colors } = useTheme();

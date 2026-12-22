@@ -1,10 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import PremiumGate from '../../components/PremiumGate';
-import { Card, Screen, Section, T } from '../../components/ui';
-import { useAuth } from '../../contexts/AuthContext';
-import { AppStackParamList } from '../../routes/types';
+import PremiumGate from '@/components/PremiumGate';
+import { Card, Screen, Section, T } from '@/components/ui';
+import { useAuth } from '@/contexts/AuthContext';
+import { AppStackParamList } from '@/routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 

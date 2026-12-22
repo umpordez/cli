@@ -3,8 +3,8 @@ import { LogIn, LogOut, Sparkles, Star } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import LanguagePicker from '../../components/LanguagePicker';
-import ThemePicker from '../../components/ThemePicker';
+import LanguagePicker from '@/components/LanguagePicker';
+import ThemePicker from '@/components/ThemePicker';
 import {
     Button,
     Card,
@@ -15,13 +15,13 @@ import {
     Screen,
     Section,
     T
-} from '../../components/ui';
-import { useAuth } from '../../contexts/AuthContext';
-import { useDialog } from '../../contexts/DialogContext';
-import { useTheme } from '../../contexts/ThemeContext';
-import { getCurrentLocale, LANGUAGES } from '../../i18n';
-import { AppStackParamList } from '../../routes/types';
-import { openStorePage, storePageUrl } from '../../services/review-prompt';
+} from '@/components/ui';
+import { useAuth } from '@/contexts/AuthContext';
+import { useDialog } from '@/contexts/DialogContext';
+import { useTheme } from '@/contexts/ThemeContext';
+import { getCurrentLocale, LANGUAGES } from '@/i18n';
+import { AppStackParamList } from '@/routes/types';
+import { openStorePage, storePageUrl } from '@/services/review-prompt';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 

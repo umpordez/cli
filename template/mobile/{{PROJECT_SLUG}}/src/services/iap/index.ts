@@ -13,8 +13,8 @@
  */
 
 import { Platform } from 'react-native';
-import config from '../../config';
-import i18n from '../../i18n';
+import config from '@/config';
+import i18n from '@/i18n';
 import { fetchApi } from '../fetch-api';
 import type { ApiUser } from '../api';
 

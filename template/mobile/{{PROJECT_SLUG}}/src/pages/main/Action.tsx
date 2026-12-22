@@ -1,8 +1,8 @@
 import { Sparkles } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, IconBadge, Screen, T } from '../../components/ui';
-import { useTheme } from '../../contexts/ThemeContext';
-import { noteHappyMoment } from '../../services/review-prompt';
+import { Button, IconBadge, Screen, T } from '@/components/ui';
+import { useTheme } from '@/contexts/ThemeContext';
+import { noteHappyMoment } from '@/services/review-prompt';
 
 /**
  * The center-tab CTA screen. Replace this with the primary action of

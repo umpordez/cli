@@ -11,10 +11,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sparkles } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useTheme } from '../../contexts/ThemeContext';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { useAuth } from '../../contexts/AuthContext';
-import { OnboardingStackParamList } from '../../routes/types';
+import { useTheme } from '@/contexts/ThemeContext';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useAuth } from '@/contexts/AuthContext';
+import { OnboardingStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<
     OnboardingStackParamList,

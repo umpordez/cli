@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 import { Compass, Layers, LockOpen } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Card, IconBadge, Screen, T } from '../../components/ui';
-import { useTheme } from '../../contexts/ThemeContext';
+import { Card, IconBadge, Screen, T } from '@/components/ui';
+import { useTheme } from '@/contexts/ThemeContext';
 
 // One look per card, the same in every language.
 const LOOKS = [
