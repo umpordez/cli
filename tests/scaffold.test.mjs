@@ -624,7 +624,7 @@ describe('add', () => {
         assert.ok(p.has('server/worker/task.ts'));
         assert.ok(p.has('web/src/worker/i18n/locales/es.ts'));
         await addToProject('mcp', p.dir, { yes: true });
-        assert.ok(p.has('server/mcp/protocol/server.ts'));
+        assert.ok(p.has('server/mcp/runtime/server.ts'));
         assert.ok(p.has('web/src/mcp/i18n/locales/es.ts'));
     });
 
@@ -660,6 +660,7 @@ const LOCAL_WEB_PIECES = {
         trace: /worker/i,
         paths: /worker|systemd/i,
         files: ['misc/systemd/meu-app-worker.service'],
+        changes: [],
         env: 'server/worker/env.ts',
         port: { key: 'worker-port', name: 'MEU_APP_WORKER_PORT', after: 1 }
     },
@@ -667,6 +668,7 @@ const LOCAL_WEB_PIECES = {
         trace: /mcp/i,
         paths: /mcp/i,
         files: ['server/tools.ts', 'tests/mcp.test.ts'],
+        changes: ['package.json'],
         env: 'server/mcp/env.ts',
         port: { key: 'mcp-port', name: 'MEU_APP_MCP_PORT', after: 2 }
     }
@@ -751,6 +753,7 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
                     .filter(rel => plain[rel] !== grown[rel]);
                 assert.deepEqual(changed.sort(), [
                     '.env.sample', 'AGENTS.md', 'README.md',
+                    ...its.changes,
                     'server/extras.ts', 'web/src/i18n/extras.ts',
                     'web/src/pages/extras.ts'
                 ]);
@@ -1385,18 +1388,25 @@ describe('import bans', () => {
             ['src/tools/x/tool.ts', '../registry.js', /another tool/],
             ['src/tools/kit.ts', '../registry.js', /never the reverse/],
             ['src/services/x.ts', '../registry.js', /never the reverse/],
-            ['src/services/x.ts', '../http-server.js', /never the reverse/],
-            ['src/prompts/x.ts', '../app.js', /never the reverse/],
+            ['src/services/x.ts', '../config.js', /never the reverse/],
+            ['src/prompts/x.ts', '../main.js', /never the reverse/],
             ['src/errors.ts', './main.js', /never the reverse/],
-            ['src/protocol/x.ts', '../errors.js', /MCP itself/],
-            ['src/protocol/x.ts', './server.js'],
+            ['src/auth.ts', './config.js', /never the reverse/],
+            ['src/server.ts', './errors.js', /same in every project/],
+            ['src/http.ts', './config.js', /same in every project/],
+            ['src/tool.ts', './registry.js', /same in every project/],
+            ['src/http.ts', './server.js'],
+            ['src/server.ts', './tool.js'],
+            ['src/auth.ts', './http.js'],
+            ['src/prompts/x.ts', '../server.js'],
             ['src/tools/x/tool.ts', '../kit.js'],
             ['src/tools/x/tool.test.ts', '../testing.js'],
             ['src/tools/x/tool.test.ts', './tool.js'],
             ['src/services/x.ts', '../errors.js'],
             ['src/registry.ts', './tools/x/tool.js'],
-            ['src/app.ts', './registry.js'],
-            ['tests/x.test.ts', '../src/app.js']
+            ['src/main.ts', './registry.js'],
+            ['src/config.ts', './auth.js'],
+            ['tests/x.test.ts', '../src/registry.js']
         ],
         'local-web ': [
             ['server/x.ts', '../web/src/main', /UI/],

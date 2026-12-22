@@ -8,13 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { scaffoldProject } from '../create.mjs';
 import { PRESETS, resolveDetails } from '../details.mjs';
 import { addToProject } from '../add.mjs';
+import { MCP_RUNTIME } from '../layers.mjs';
 import { setInProject } from '../set.mjs';
 import { updateProject } from '../update.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
 const TEMPLATE = path.join(HERE, '..', 'template');
-const PROTOCOL = ['http.ts', 'server.ts', 'stdio.ts', 'tool.ts'];
+const RUNTIME = ['http.ts', 'server.ts', 'tool.ts'];
+const SDK = '@modelcontextprotocol/sdk';
 const EXAMPLES = ['count_words', 'find_notes', 'read_note'];
 const log = console.log;
 let root;
@@ -84,8 +86,8 @@ describe('mcp kind', () => {
     it('is one package: a registry, two transports, a folder per tool',
         async () => {
             const p = await scaffold('mcp', 'kind');
-            for (const rel of ['server', 'ui', 'mobile', 'misc', 'scripts',
-                'seed.sh', 'web']) {
+            for (const rel of ['server', 'ui', 'mobile', 'seed.sh', 'web',
+                'mcp/src/protocol']) {
                 assert.ok(!p.has(rel), rel);
             }
             for (const rel of [
@@ -94,11 +96,13 @@ describe('mcp kind', () => {
                 'mcp/bin/meu-app-mcp.cjs', 'mcp/eslint.config.js',
                 'mcp/src/main.ts', 'mcp/src/registry.ts',
                 'mcp/src/config.ts', 'mcp/src/logger.ts',
+                'mcp/src/auth.ts',
                 'mcp/src/tools/kit.ts', 'mcp/src/services/notes.ts',
                 'mcp/src/resources/notes-index.ts',
                 'mcp/src/prompts/summarize-note.ts',
                 'mcp/tests/e2e.test.ts', 'mcp/tests/http.test.ts',
-                ...PROTOCOL.map(name => `mcp/src/protocol/${name}`),
+                'mcp/tests/oauth.test.ts',
+                ...RUNTIME.map(name => `mcp/src/${name}`),
                 ...EXAMPLES.flatMap(name => [
                     `mcp/src/tools/${name}/tool.ts`,
                     `mcp/src/tools/${name}/tool.test.ts`
@@ -131,7 +135,15 @@ describe('mcp kind', () => {
             }
             assert.doesNotMatch(json.scripts.start, /--http/);
             assert.match(json.scripts['start:http'], /--http/);
-            assert.deepEqual(Object.keys(json.dependencies), ['zod']);
+            assert.deepEqual(
+                Object.keys(json.dependencies), [SDK, 'jose', 'zod']
+            );
+            assert.deepEqual(json.files, ['bin', 'dist', 'notes']);
+            assert.ok(json.engines.node);
+            assert.equal(json.scripts.prepare, undefined);
+            for (const step of ['typecheck', 'lint', 'npm test', 'build']) {
+                assert.ok(json.scripts.prepublishOnly.includes(step), step);
+            }
             assert.match(p.read('mcp/bin/meu-app-mcp.cjs'),
                 /dist\/main\.js/);
 
@@ -155,18 +167,32 @@ describe('mcp kind', () => {
             assert.match(config, /MEU_APP_MCP_HOST: .*default\('127\.0\.0\.1'\)/);
             assert.match(config, /\.default\(7007\)/);
             assert.match(config, /MEU_APP_MCP_TOKEN: z\.string\(\)\s+\.min\(32/);
-            const http = p.read('mcp/src/protocol/http.ts');
-            for (const guard of [/timingSafeEqual/, /checkHost/, /corsFor/,
-                /maxBodyBytes/, /'\/health'/]) {
+            const http = p.read('mcp/src/http.ts');
+            for (const guard of [/checkHost/, /corsFor/, /checkToken/,
+                /maxRequestBodySize/, /'\/health'/,
+                /sessionIdGenerator: undefined/]) {
                 assert.match(http, guard);
             }
+            const auth = p.read('mcp/src/auth.ts');
+            for (const guard of [/timingSafeEqual/, /jwtVerify/,
+                /requiredClaims: \['exp'\]/]) {
+                assert.match(auth, guard);
+            }
+            assert.match(config, /MEU_APP_MCP_OAUTH_ISSUER: address/);
+            assert.match(
+                p.read('mcp/.env.sample'), /^MEU_APP_MCP_OAUTH_AUDIENCE=$/m
+            );
             assert.match(p.read('mcp/.env.sample'), /^MEU_APP_MCP_PORT=7007$/m);
             assert.match(p.read('mcp/.env.sample'), /^MEU_APP_MCP_TOKEN=$/m);
 
             const readme = p.read('README.md');
             assert.match(readme, /## MCP server/);
-            assert.match(readme, /### Add a tool/);
+            assert.match(readme, /^\*\*Add a tool\.\*\*/m);
             assert.match(readme, /MEU_APP_MCP_ALLOWED_ORIGINS/);
+            assert.match(readme, /MEU_APP_MCP_OAUTH_ISSUER/);
+            assert.match(readme, /oauth-protected-resource/);
+            assert.match(readme, /npm publish/);
+            assert.match(readme, /"args": \["-y", "meu-app-mcp"\]/);
             assert.doesNotMatch(readme, /MEU_APP_MCP_API_URL/);
             assert.match(readme, /"command": "meu-app-mcp"/);
             assert.match(readme, /"url": "http:\/\/127\.0\.0\.1:7007\/mcp"/);
@@ -328,44 +354,57 @@ describe('add mcp', () => {
 });
 
 describe('one mcp', () => {
-    it('local-web and the kind run the same protocol files', async () => {
+    it('local-web and the kind run the same runtime files', async () => {
         const kind = await scaffold('mcp', 'same-kind');
         const piece = await scaffold('local-web', 'same-piece', {
             mcp: true
         });
-        for (const name of PROTOCOL) {
+        assert.deepEqual([...MCP_RUNTIME].sort(), RUNTIME);
+        for (const name of RUNTIME) {
             assert.equal(
-                piece.read(`server/mcp/protocol/${name}`),
-                kind.read(`mcp/src/protocol/${name}`),
+                piece.read(`server/mcp/runtime/${name}`),
+                kind.read(`mcp/src/${name}`),
                 name
             );
         }
-        assert.deepEqual(
-            fs.readdirSync(path.join(TEMPLATE, 'mcp/src/protocol')).sort(),
-            PROTOCOL
-        );
         const copies = fs
             .readdirSync(path.join(TEMPLATE, '_layers'), { recursive: true })
-            .filter(rel => PROTOCOL.some(name =>
-                rel.endsWith(`mcp/${name}`)
-                && rel !== 'local-web-mcp/server/mcp/http.ts'));
+            .filter(rel => /(^|\/)(runtime|protocol)\//.test(rel));
         assert.deepEqual(copies, []);
-        assert.match(piece.read('server/mcp/http.ts'),
-            /from '\.\/protocol\/http\.js'/);
+        assert.match(piece.read('server/mcp/app.ts'),
+            /from '\.\/runtime\/server\.js'/);
         assert.match(piece.read('server/tools.ts'),
-            /from '\.\/mcp\/protocol\/tool\.js'/);
+            /from '\.\/mcp\/runtime\/tool\.js'/);
+
+        const sdk = text => JSON.parse(text).dependencies[SDK];
+        assert.ok(sdk(piece.read('package.json')));
+        assert.equal(
+            sdk(piece.read('package.json')),
+            sdk(kind.read('mcp/package.json'))
+        );
+        const plain = await scaffold('local-web', 'same-plain');
+        assert.equal(sdk(plain.read('package.json')), undefined);
+        assert.ok(!plain.has('server/mcp'));
     });
 
-    it('the protocol knows nothing of the project it is in', () => {
-        for (const name of PROTOCOL) {
+    it('the runtime is the SDK, and knows nothing of the project', () => {
+        const own = new RegExp(
+            `^\\./(${RUNTIME.join('|').replaceAll('.ts', '')})\\.js$`
+        );
+        for (const name of RUNTIME) {
             const text = fs.readFileSync(
-                path.join(TEMPLATE, 'mcp/src/protocol', name), 'utf8'
+                path.join(TEMPLATE, 'mcp/src', name), 'utf8'
             );
             assert.doesNotMatch(text, /\{\{[A-Z_]+\}\}/, name);
             for (const [, spec] of text.matchAll(/from '([^']+)'/g)) {
-                assert.match(spec, /^(\.\/|node:|zod$)/, `${name}: ${spec}`);
+                assert.ok(
+                    own.test(spec) || /^(node:|zod$)/.test(spec)
+                    || spec.startsWith(`${SDK}/`),
+                    `${name}: ${spec}`
+                );
             }
         }
+        assert.ok(!fs.existsSync(path.join(TEMPLATE, 'mcp/src/protocol')));
     });
 
     it('local-web keeps its own piece: add mcp is not the package',

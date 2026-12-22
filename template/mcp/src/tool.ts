@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
 export interface Tool {
     name: string;
@@ -7,19 +7,6 @@ export interface Tool {
     output?: z.ZodType;
     changes: boolean;
     run(input: unknown, signal: AbortSignal): Promise<unknown>;
-}
-
-function jsonSchema(shape: z.ZodType, io: 'input' | 'output'): object {
-    const { $schema: _draft, ...rest } = z.toJSONSchema(shape, { io });
-    return rest;
-}
-
-export function takes(tool: Tool): object {
-    return jsonSchema(tool.input, 'input');
-}
-
-export function gives(tool: Tool): object | undefined {
-    return tool.output && jsonSchema(tool.output, 'output');
 }
 
 export function tool<In, Out = unknown>(

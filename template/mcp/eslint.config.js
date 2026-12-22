@@ -47,15 +47,16 @@ const CLIMBS = {
 };
 
 const WIRING = {
-    regex: '(^|/)(registry|app|main|http-server)\\.js$',
-    message: 'The registry and the transports import the tools, the '
-        + 'services and the protocol, never the reverse.'
+    regex: '(^|/)(registry|main|config)\\.js$',
+    message: 'The registry, the configuration and main import the '
+        + 'tools and the services, never the reverse.'
 };
 
-const OUTSIDE_PROTOCOL = {
-    regex: '^\\.\\./',
-    message: 'protocol/ is MCP itself and knows nothing of this server: '
-        + 'it imports its own files only.'
+const OUTSIDE_RUNTIME = {
+    regex: '^\\./(?!(server|http|tool)\\.js$)',
+    message: 'server.ts, http.ts and tool.ts are the same in every '
+        + 'project: they import each other and packages, never this '
+        + 'server.'
 };
 
 const OUTSIDE_TOOL = {
@@ -74,7 +75,6 @@ export default [
     { ignores: ['dist'] },
     ...tseslint.configs.recommended,
     {
-        files: ['**/*.{ts,js,cjs,mjs}'],
         plugins: { local: noComments },
         rules: { 'local/no-comments': 'error' }
     },
@@ -103,13 +103,13 @@ export default [
     {
         files: [
             'src/{services,resources,prompts}/**/*.ts',
-            'src/{config,errors,logger,root,untrusted}.ts'
+            'src/{auth,errors,logger,root,untrusted}.ts'
         ],
         rules: bans(WIRING)
     },
     {
-        files: ['src/protocol/**/*.ts'],
-        rules: bans(OUTSIDE_PROTOCOL)
+        files: ['src/{server,http,tool}.ts'],
+        rules: bans(OUTSIDE_RUNTIME)
     },
     {
         files: ['src/tools/*.ts'],

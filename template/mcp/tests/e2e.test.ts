@@ -10,10 +10,11 @@ import {
 import {
     StreamableHTTPClientTransport
 } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { makeMcp, NAME } from '../src/app.js';
 import { readConfig } from '../src/config.js';
-import { listen, makeHttpServer } from '../src/http-server.js';
+import { listen, makeHttpServer } from '../src/http.js';
+import { makeRegistry, NAME } from '../src/registry.js';
 import { ROOT, VERSION } from '../src/root.js';
+import { makeServer } from '../src/server.js';
 
 const TOKEN = 'a-token-of-the-test-that-is-long-enough';
 
@@ -54,7 +55,7 @@ async function usesEverything(client: Client): Promise<void> {
     const counted = await client.callTool({
         name: 'count_words', arguments: { text: 'one two three' }
     });
-    assert.equal(counted.isError, false);
+    assert.ok(!counted.isError);
     assert.deepEqual(counted.structuredContent, {
         words: 3, characters: 13, lines: 1, minutes: 0.1
     });
@@ -81,7 +82,8 @@ async function usesEverything(client: Client): Promise<void> {
         name: 'count_words', arguments: { text: 7 }
     });
     assert.equal(wrong.isError, true);
-    assert.match(textOf(wrong), /^invalid: /);
+    assert.match(textOf(wrong), /Invalid arguments for tool count_words/);
+    assert.match(textOf(wrong), /text/);
 
     const { resources } = await client.listResources();
     assert.deepEqual(resources.map(one => one.uri), ['notes://index']);
@@ -123,11 +125,13 @@ test('an MCP client runs the command and uses everything over stdio',
 test('an MCP client connects to the address and uses everything over HTTP',
     async t => {
         t.mock.method(console, 'error', () => {});
+        t.mock.method(console, 'warn', () => {});
         const config = readConfig({
             {{ENV_PREFIX}}_MCP_NOTES_DIR: notesDir(t),
             {{ENV_PREFIX}}_MCP_TOKEN: TOKEN
         });
-        const server = makeHttpServer(makeMcp(config), NAME, config);
+        const parts = makeRegistry(config);
+        const server = makeHttpServer(() => makeServer(parts), config.access);
         const port = await listen(server, '127.0.0.1', 0);
         t.after(() => {
             server.close();

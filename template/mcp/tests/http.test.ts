@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { test, type TestContext } from 'node:test';
-import { makeMcp, NAME } from '../src/app.js';
+import { sameToken } from '../src/auth.js';
 import { readConfig } from '../src/config.js';
-import { listen, makeHttpServer } from '../src/http-server.js';
-import { sameToken } from '../src/protocol/http.js';
+import { listen, makeHttpServer } from '../src/http.js';
+import { makeRegistry, NAME } from '../src/registry.js';
+import { PACKAGE } from '../src/root.js';
+import { makeServer } from '../src/server.js';
 
 const TOKEN = 'a-token-of-the-test-that-is-long-enough';
 const SITE = 'https://app.example.com';
@@ -29,7 +31,8 @@ async function serving(
 ): Promise<(asked?: Asked) => Promise<Response>> {
     t.mock.method(console, 'warn', () => {});
     const config = readConfig(env);
-    const server = makeHttpServer(makeMcp(config), NAME, config);
+    const parts = makeRegistry(config);
+    const server = makeHttpServer(() => makeServer(parts), config.access);
     const port = await listen(server, '127.0.0.1', 0);
     t.after(() => {
         server.close();
@@ -40,7 +43,11 @@ async function serving(
         body = JSON.stringify(hello)
     } = {}) => fetch(`http://127.0.0.1:${port}${path}`, {
         method,
-        headers: { 'Content-Type': 'application/json', ...headers },
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            ...headers
+        },
         body: method === 'POST' ? body : undefined
     });
 }
@@ -50,7 +57,8 @@ test('http: with no token set, this computer gets in', async t => {
 
     const first = await ask();
     assert.equal(first.status, 200);
-    assert.ok(first.headers.get('mcp-session-id'));
+    assert.equal(first.headers.get('mcp-session-id'), null);
+    assert.match(first.headers.get('content-type') ?? '', /^application\/json/);
     assert.equal(first.headers.get('access-control-allow-origin'), null);
     assert.equal(first.headers.get('cache-control'), 'no-store');
     const { result } = await first.json() as {
@@ -62,13 +70,21 @@ test('http: with no token set, this computer gets in', async t => {
         jsonrpc: '2.0', method: 'notifications/initialized'
     }) });
     assert.equal(noted.status, 202);
+
+    const listed = await ask({ body: JSON.stringify({
+        jsonrpc: '2.0', id: 2, method: 'tools/list'
+    }) });
+    const { result: { tools } } = await listed.json() as {
+        result: { tools: { name: string }[] };
+    };
+    assert.ok(tools.some(tool => tool.name === 'find_notes'));
 });
 
 test('http: /health says who answers, and nothing else', async t => {
     const ask = await serving(t, { {{ENV_PREFIX}}_MCP_TOKEN: TOKEN });
     const health = await ask({ method: 'GET', path: '/health' });
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { ok: true, app: NAME });
+    assert.deepEqual(await health.json(), { ok: true, app: PACKAGE });
     assert.equal((await ask({ method: 'GET', path: '/' })).status, 404);
 });
 
@@ -137,7 +153,8 @@ test('http: a page of another site is refused, a listed one gets CORS',
 test('http: a domain of someone else that points here is refused',
     async t => {
         const ask = await serving(t, {
-            {{ENV_PREFIX}}_MCP_ALLOWED_HOSTS: 'mcp.example.com'
+            {{ENV_PREFIX}}_MCP_ALLOWED_HOSTS: 'mcp.example.com',
+            {{ENV_PREFIX}}_MCP_TOKEN: TOKEN
         });
         const address = (await ask({ method: 'GET', path: '/health' })).url;
         const withHost = (host: string) => new Promise<number>(done => {
@@ -175,6 +192,10 @@ test('http: only a JSON POST of a fair size is read', async t => {
     assert.equal(error.code, -32700);
 
     assert.equal((await ask({
-        headers: { 'MCP-Protocol-Version': '1999-01-01' }
+        headers: { 'MCP-Protocol-Version': '1999-01-01' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' })
     })).status, 400);
+    assert.equal((await ask({
+        headers: { Accept: 'text/html' }
+    })).status, 406);
 });

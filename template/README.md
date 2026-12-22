@@ -53,6 +53,9 @@ Needs Node (see `.nvmrc`).
 <!-- if !server site -->
 The site runs on http://localhost:{{SITE_PORT}}.
 <!-- end -->
+<!-- if mcpServer -->
+The MCP server runs on http://127.0.0.1:{{MCP_PORT}}/mcp.
+<!-- end -->
 <!-- if mobile -->
 
 The first time, build the app into a simulator or device (needs Xcode
@@ -83,6 +86,9 @@ import each other.
 <!-- if site -->
 | `ui/site/` | Public site, rendered on the server, SEO ready |
 <!-- end -->
+<!-- if mcpServer -->
+| `mcp/` | MCP server: tools, a resource and a prompt for AI apps, over stdio and HTTP: [MCP server](#mcp-server) |
+<!-- end -->
 <!-- if fullApp -->
 | `mobile/{{PROJECT_SLUG}}/` | Expo app: onboarding, login, offline SQLite, backup, notifications |
 <!-- end -->
@@ -98,10 +104,12 @@ import each other.
 <!-- if deploy -->
 | `misc/` | nginx, systemd and log rotation: [Production](#production) |
 <!-- end -->
+<!-- if !mcpOnly -->
 
 Languages: {{LOCALE_LIST}}, in every app. Each one keeps its texts in
 `i18n/locales/<code>.ts`; the default language defines the keys, and
 `tsc` fails when another one is missing a key.
+<!-- end -->
 <!-- if server -->
 
 ## Server
@@ -395,6 +403,146 @@ icon routes from `app.ts`.
 cd ui/site && npm run dev
 npx tsc --noEmit && npm run lint
 ```
+<!-- end -->
+<!-- if mcpServer -->
+
+## MCP server
+
+`mcp/` is what AI apps (Claude, ChatGPT, Cursor…) can do with
+{{PROJECT_NAME}}, over the [Model Context Protocol](https://modelcontextprotocol.io).
+It runs on the official SDK (`@modelcontextprotocol/sdk`), with two
+transports over one registry: stdio, for an app that runs the command
+`{{PROJECT_SLUG}}-mcp`, and Streamable HTTP at `/mcp`.
+
+```
+mcp/
+├── src/main.ts            the command: flags, .env, which transport
+├── src/registry.ts        the name, the guide and every tool, resource
+│                          and prompt, one line each
+├── src/server.ts          builds the SDK's McpServer from the registry
+├── src/http.ts            /mcp, /health, who gets in; node:http
+├── src/auth.ts            the two ways in: a token, or OAuth
+├── src/config.ts          the environment, parsed with zod
+├── src/tool.ts            what a tool is
+├── src/errors.ts          ToolError and the one line a model reads
+├── src/untrusted.ts       marks a text that came from outside
+├── src/logger.ts          stderr only, secrets redacted
+├── src/services/          what tools read from: files, an API
+├── src/tools/<name>/      tool.ts (schemas + handler) and tool.test.ts
+├── src/tools/kit.ts       all a tool imports from outside its folder
+├── src/resources/         one file each
+├── src/prompts/           one file each
+├── tests/                 an MCP client over stdio and HTTP, the HTTP
+│                          rules, OAuth
+└── notes/                 the example data of the example tools
+```
+
+```bash
+cd mcp
+npm run dev          # HTTP on 127.0.0.1:{{MCP_PORT}}, restarts on change
+npm run build        # dist/, what the command runs
+npm start            # stdio, as an AI app starts it
+npm run start:http   # HTTP, built
+npm run typecheck && npm run lint && npm test
+```
+
+**Add a tool.** Copy a folder of `src/tools/`: `count_words` is pure,
+`find_notes` reads through a service, `read_note` also fails with a
+`ToolError` and marks what it read with `untrusted()`. In `tool.ts`:
+`name` (snake_case), `about` (for a model that never saw this server:
+what it does, when to use it, what comes back, what comes next),
+`input` and `output` as zod schemas, `run`, and `changes: true` on a
+tool that writes. Then its line in `tools` of `src/registry.ts`, and
+`tool.test.ts` next to it; `tests/e2e.test.ts` checks it as an MCP
+client sees it. A tool gets what it needs as arguments of its factory
+(`findNotes(notes)`), built once in `makeRegistry()`; what two tools
+need is a service in `src/services/`, exported as a type from
+`src/tools/kit.ts`. A resource is a file in `src/resources/` and a
+prompt one in `src/prompts/`, each with its line in the registry. The
+three examples and `notes/` are there to be deleted.
+
+**Use it from an AI app.** `./install.sh` built it, and `npm link` in
+`mcp/` gives the command. An app that runs a command (Claude Desktop,
+Claude Code, Cursor), in its MCP settings:
+
+```json
+{
+    "mcpServers": {
+        "{{PROJECT_SLUG}}": { "command": "{{PROJECT_SLUG}}-mcp" }
+    }
+}
+```
+
+In Claude Code: `claude mcp add {{PROJECT_SLUG}} -- {{PROJECT_SLUG}}-mcp`.
+With no `npm link`, the command is `node` and the args are the full
+path of `mcp/bin/{{PROJECT_SLUG}}-mcp.cjs`. Variables go in an `env`
+object next to `command`, or in `mcp/.env`. An app that connects to an
+address:
+
+```json
+{
+    "mcpServers": {
+        "{{PROJECT_SLUG}}": {
+            "type": "http",
+            "url": "http://127.0.0.1:{{MCP_PORT}}/mcp",
+            "headers": { "Authorization": "Bearer <the token>" }
+        }
+    }
+}
+```
+
+or `claude mcp add --transport http {{PROJECT_SLUG}} http://127.0.0.1:{{MCP_PORT}}/mcp`.
+The `headers` line is for when a token is set.
+
+**HTTP is closed with nothing set.** It listens on 127.0.0.1, refuses
+a `Host` that is not this computer (DNS rebinding) and an `Origin` of
+another site, reads only `application/json` up to 1 MB, sends no CORS
+header, and `GET /health` says `{ ok, app }` and nothing else. Each
+request is answered with JSON by a server of its own: there is no
+stream and no session to keep.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `{{ENV_PREFIX}}_MCP_HOST` | `127.0.0.1` | Where it listens |
+| `{{ENV_PREFIX}}_MCP_PORT` | `{{MCP_PORT}}` | The port |
+| `{{ENV_PREFIX}}_MCP_TOKEN` | none | 32+ characters (`openssl rand -hex 32`). With it, `/mcp` needs `Authorization: Bearer <token>`, compared in constant time |
+| `{{ENV_PREFIX}}_MCP_OAUTH_ISSUER` | none | The authorization server, as its tokens name it in `iss`. With it, `/mcp` needs one of its access tokens |
+| `{{ENV_PREFIX}}_MCP_OAUTH_AUDIENCE` | none | The public address of this server (`https://mcp.{{DOMAIN}}/mcp`): the `aud` a token must carry |
+| `{{ENV_PREFIX}}_MCP_ALLOWED_HOSTS` | none | Host names it also answers on, with commas: the domain a proxy serves it under |
+| `{{ENV_PREFIX}}_MCP_ALLOWED_ORIGINS` | none | Browser origins that may call it, with commas. Only these get CORS headers |
+| `{{ENV_PREFIX}}_MCP_MAX_BODY_KB` | `1024` | The longest request |
+| `{{ENV_PREFIX}}_MCP_NOTES_DIR` | `notes` | The folder of the example tools |
+| `{{ENV_PREFIX}}_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`, on stderr |
+
+They are read from the environment, then from `mcp/.env`. A host that
+is not this computer, or any name in `ALLOWED_HOSTS`, needs the token
+or OAuth, or it does not start; the two together do not start either.
+
+**OAuth.** This server is the resource, never the authorization
+server: point it at one you already have (Auth0, Keycloak, WorkOS,
+Entra…) with the two variables. It then serves
+`/.well-known/oauth-protected-resource`, answers a request without a
+valid token with 401 and a `WWW-Authenticate` that names that
+document, and accepts a JWT access token signed by a key of the
+issuer's JWKS (found through its metadata), with that `iss`, that
+`aud` and an `exp` still ahead. The AI app does the rest with the
+authorization server on its own.
+
+**Publish it.** `mcp/` is a package of its own: `npm publish` in it
+runs the checks and the build first (`prepublishOnly`) and ships
+`bin/`, `dist/` and `notes/`. Then anyone uses it with
+`{ "command": "npx", "args": ["-y", "{{PROJECT_SLUG}}-mcp"] }`.
+<!-- end -->
+<!-- if mcpApi -->
+
+**The project's data.** `mcp/` never imports `server/`: a tool reaches
+the data through the API, as the apps do. `src/services/api.ts` calls
+the public API (`server/apps/site-api/`, at
+`{{ENV_PREFIX}}_MCP_API_URL`, by default
+`http://localhost:{{SITE_API_PORT}}`), and `api_status` is the example.
+So a tool over a table is an endpoint there first, then
+`api.get('/site/…')` parsed with zod here. What a person wrote in a row
+comes back through `untrusted()`.
 <!-- end -->
 <!-- if mobile -->
 
@@ -809,13 +957,18 @@ screenshots and the release scripts.
 <!-- if mobile -->
 | Add an app screen, change the icon | [Mobile app](#mobile-app) |
 <!-- end -->
+<!-- if mcpServer -->
+| Let an AI app do one more thing | [MCP server](#mcp-server): add a tool |
+<!-- end -->
+<!-- if !mcpOnly -->
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
+<!-- end -->
 | Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
 
 Grow the project with the CLI that created it. Files you edited are
 kept:
 
 ```bash
-umpordez add server|admin|site|mobile|store
+umpordez add server|admin|site|mobile|store|mcp
 umpordez update .     # get fixes from newer template versions
 ```

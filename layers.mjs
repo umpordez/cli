@@ -72,9 +72,11 @@ const MOBILE_SCRIPTS = fs
     .filter(name => !DEPLOY_SCRIPTS.includes(name))
     .map(name => `scripts/${name}`);
 
-const MCP_PROTOCOL = fs
-    .readdirSync(new URL('./template/mcp/src/protocol', import.meta.url))
-    .filter(name => name.endsWith('.ts'));
+export const MCP_RUNTIME = ['server.ts', 'http.ts', 'tool.ts'];
+const MCP_SDK = '@modelcontextprotocol/sdk';
+const MCP_PACKAGE = JSON.parse(fs.readFileSync(
+    new URL('./template/mcp/package.json', import.meta.url), 'utf8'
+));
 
 export const LAYERS = [
     {
@@ -123,9 +125,17 @@ export const LAYERS = [
         name: 'local-web-mcp',
         when: hasMcp,
         reuse: {
-            from: 'mcp/src/protocol',
-            to: 'server/mcp/protocol',
-            paths: MCP_PROTOCOL
+            from: 'mcp/src',
+            to: 'server/mcp/runtime',
+            paths: MCP_RUNTIME
+        },
+        patch: {
+            'package.json': json => {
+                json.dependencies = Object.fromEntries(Object.entries({
+                    ...json.dependencies,
+                    [MCP_SDK]: MCP_PACKAGE.dependencies[MCP_SDK]
+                }).sort(([a], [b]) => a.localeCompare(b)));
+            }
         }
     },
     {

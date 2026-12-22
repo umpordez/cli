@@ -1,21 +1,26 @@
-import http from 'node:http';
-import type { Readable, Writable } from 'node:stream';
+import { once } from 'node:events';
+import type http from 'node:http';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import {
+    StdioServerTransport
+} from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ZodError } from 'zod';
 import { HttpError } from '../errors.js';
-import { listen } from '../http.js';
 import { VERSION } from '../root.js';
 import { failure } from '../tools.js';
 import { PORT_ENV } from './env.js';
-import { makeMcpHttp } from './http.js';
+import { NAME } from './http.js';
 import { GUIDE, STARTERS } from './prompts.js';
-import { Mcp } from './protocol/server.js';
-import { serveStdio } from './protocol/stdio.js';
-import type { Tool } from './protocol/tool.js';
+import { listen, LOOPBACK, makeHttpServer } from './runtime/http.js';
+import { makeServer } from './runtime/server.js';
+import type { Tool } from './runtime/tool.js';
 
-export function makeMcp(
-    tools: Tool[], explain: (err: unknown) => string = failure
-): Mcp {
-    return new Mcp({
+type Explain = (err: unknown) => string;
+
+const MAX_BODY_BYTES = 1024 * 1024;
+
+export function makeMcp(tools: Tool[], explain: Explain = failure): McpServer {
+    return makeServer({
         name: '{{PROJECT_SLUG}}',
         version: VERSION,
         tools,
@@ -27,22 +32,42 @@ export function makeMcp(
     });
 }
 
-export async function startMcp({
-    tools, port, explain, input = process.stdin, output = process.stdout
-}: {
+export function makeMcpHttp(tools: Tool[], explain?: Explain): http.Server {
+    return makeHttpServer(() => makeMcp(tools, explain), {
+        name: NAME,
+        hosts: LOOPBACK,
+        origins: [],
+        maxBodyBytes: MAX_BODY_BYTES
+    });
+}
+
+async function serveStdio(tools: Tool[], explain: Explain): Promise<void> {
+    const running = new Set<Promise<unknown>>();
+    const watched = tools.map(tool => ({
+        ...tool,
+        run: (input: unknown, signal: AbortSignal) => {
+            const answer = tool.run(input, signal)
+                .finally(() => running.delete(answer));
+            running.add(answer);
+            return answer;
+        }
+    }));
+    await makeMcp(watched, explain).connect(new StdioServerTransport());
+    await once(process.stdin, 'end');
+    await Promise.allSettled(running);
+}
+
+export async function startMcp({ tools, port, explain }: {
     tools: Tool[];
     port?: number;
-    explain(err: unknown): string;
-    input?: Readable;
-    output?: Writable;
+    explain: Explain;
 }): Promise<void> {
-    const mcp = makeMcp(tools, explain);
     if (port === undefined) {
-        await serveStdio(mcp, input, output);
+        await serveStdio(tools, explain);
         return;
     }
     try {
-        await listen(http.createServer(makeMcpHttp(mcp)), port);
+        await listen(makeMcpHttp(tools, explain), '127.0.0.1', port);
     } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
             throw err;

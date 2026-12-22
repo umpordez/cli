@@ -193,9 +193,10 @@ server/worker/            the second process: task.ts is what it does,
 <!-- end -->
 <!-- if mcp -->
 server/tools.ts           what an AI can do here: one entry per tool
-server/mcp/               the MCP server: server.ts is the protocol,
-                          stdio.ts and http.ts carry it, prompts.ts is
-                          what the AI is told
+server/mcp/               the MCP server: app.ts builds it and picks
+                          stdio or HTTP, prompts.ts is what the AI is
+                          told, runtime/ is the official SDK put to use
+                          (the same three files in every project)
 <!-- end -->
 server/routes/<name>.ts   validates with zod, calls the model
 server/models/<name>.ts   the only place with queries (Knex)
@@ -259,7 +260,9 @@ stdio only the protocol goes to the output; `--http` answers
 `POST /mcp` on `127.0.0.1:{{MCP_PORT}}` and checks `Host` and `Origin`.
 It is up whatever the state of the database, which it never creates:
 a tool that fails answers with why and what to do next. The protocol
-is written by hand in `server/mcp/server.ts`, with no dependency.
+is the official SDK (`@modelcontextprotocol/sdk`): `server/mcp/runtime/`
+turns the tools into its server, and `umpordez update` keeps those
+three files current.
 <!-- end -->
 
 ## Make it yours

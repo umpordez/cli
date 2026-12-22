@@ -37,7 +37,7 @@ fi
 #: if mcpServer
 if [ -d mcp ]; then
     echo "Installing MCP server dependencies..."
-    (cd mcp && npm install)
+    (cd mcp && npm install && npm run build)
     echo "MCP server dependencies installed"
     echo ""
 fi

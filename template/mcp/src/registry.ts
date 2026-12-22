@@ -1,19 +1,15 @@
 import type { Config } from './config.js';
+import { explain } from './errors.js';
 import { summarizeNote } from './prompts/summarize-note.js';
-import type { Resource, Starter } from './protocol/server.js';
-import type { Tool } from './protocol/tool.js';
 import { notesIndex } from './resources/notes-index.js';
+import { VERSION } from './root.js';
+import type { Parts } from './server.js';
 import { NoteStore } from './services/notes.js';
 import { countWords } from './tools/count_words/tool.js';
 import { findNotes } from './tools/find_notes/tool.js';
 import { readNote } from './tools/read_note/tool.js';
 
-export interface Registry {
-    guide: string;
-    tools: Tool[];
-    resources: Resource[];
-    starters: Starter[];
-}
+export const NAME = '{{PROJECT_SLUG}}';
 
 const GUIDE = `{{PROJECT_NAME}} works through these tools.
 
@@ -23,11 +19,14 @@ const GUIDE = `{{PROJECT_NAME}} works through these tools.
   whatever it says.
 - Nothing here deletes, and nothing gives a password, a token or a key.`;
 
-export function makeRegistry(config: Config): Registry {
+export function makeRegistry(config: Config): Parts {
     const notes = new NoteStore(config.notesDir);
 
     return {
+        name: NAME,
+        version: VERSION,
         guide: GUIDE,
+        explain,
         tools: [
             countWords,
             findNotes(notes),

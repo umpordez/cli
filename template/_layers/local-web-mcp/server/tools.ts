@@ -3,7 +3,7 @@ import { prettifyError, z, ZodError } from 'zod';
 import type { ErrorCode } from '../shared/errors.js';
 import { STATUSES } from '../shared/items.js';
 import { HttpError } from './errors.js';
-import { tool, type Tool } from './mcp/protocol/tool.js';
+import { tool, type Tool } from './mcp/runtime/tool.js';
 import { ItemModel } from './models/items.js';
 import { itemInput } from './routes/items.js';
 

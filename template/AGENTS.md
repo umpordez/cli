@@ -39,6 +39,9 @@ this file.
 <!-- if site -->
 | `ui/site/` | Public site (Express + EJS), port {{SITE_PORT}} |
 <!-- end -->
+<!-- if mcpServer -->
+| `mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} |
+<!-- end -->
 <!-- if mobile -->
 | `mobile/{{PROJECT_SLUG}}/` | Mobile app (Expo) |
 | `scripts/` | Build, run, icons, versions, database |
@@ -71,6 +74,9 @@ Before finishing a change, run in each package you touched:
 <!-- if mobile -->
 | `mobile/{{PROJECT_SLUG}}/` | `npm run typecheck && npm run lint && npm test` |
 <!-- end -->
+<!-- if mcpServer -->
+| `mcp/` | `npm run typecheck && npm run lint && npm test` |
+<!-- end -->
 
 ## Style
 
@@ -89,10 +95,15 @@ Before finishing a change, run in each package you touched:
 <!-- if !server -->
   Log with `console.error('[area] what failed', err)`.
 <!-- end -->
+<!-- if !mcpOnly -->
 - Code and logs in English. Everything a person reads goes through
   `t()` and exists in every file of `i18n/locales/`: {{LOCALE_LIST}}.
   A new text is one key, added to every language. To add a language:
   `umpordez add <code>`.
+<!-- end -->
+<!-- if mcpOnly -->
+- Code, logs and what a model reads are in English.
+<!-- end -->
 
 | What | How | Example |
 |---|---|---|
@@ -141,6 +152,9 @@ ending in `.js` even for `.ts` files.
 <!-- if site -->
 The site has no alias, and no file deep enough to need one.
 <!-- end -->
+<!-- if mcpServer -->
+The MCP server has no alias: a tool imports `../kit.js`.
+<!-- end -->
 
 | Package | A feature is | Lint refuses |
 |---|---|---|
@@ -156,11 +170,19 @@ The site has no alias, and no file deep enough to need one.
 <!-- if site -->
 | `ui/site/` | a view in `views/pages/`, its route in `app.ts`, its texts under one key | another package; `../../` |
 <!-- end -->
+<!-- if mcpServer -->
+| `mcp/` | `src/tools/<name>/`: `tool.ts` and its test. Its data is `src/services/<name>.ts` | another package; `../../`; another tool's folder; the registry, the configuration or `main.ts` imported by a tool, a service, a resource or a prompt; this server imported by `server.ts`, `http.ts` or `tool.ts` |
+<!-- end -->
 
 | Name or folder | What it tells |
 |---|---|
 | `*.test.ts` | runs in `node:test`, never ships; no other file imports it |
+<!-- if !mcpOnly -->
 | `i18n/locales/<code>.ts` | texts only; the default language defines the keys |
+<!-- end -->
+<!-- if mcpServer -->
+| `mcp/src/tools/kit.ts` | all a tool may import from outside its folder |
+<!-- end -->
 <!-- if mobile -->
 | `components/ui/` in the mobile app | the UI kit: knows no feature and no data |
 <!-- end -->
@@ -241,6 +263,36 @@ The site has no alias, and no file deep enough to need one.
 - A new page is also a path in `PUBLIC_PATHS`, which feeds the sitemap.
 - `SITE_URL` in production comes from the systemd unit, and what the
   unit sets wins over `.env`.
+<!-- end -->
+<!-- if mcpServer -->
+
+## MCP server
+
+- **It is the official SDK, used as little as possible.** `server.ts`
+  turns the registry into an `McpServer`, `http.ts` gives each request
+  one over the SDK's Streamable HTTP transport. Nothing of the protocol
+  is written here: a new need is first looked for in the SDK.
+- **What an AI app reads is English**, whatever the languages of the
+  project: `about`, the errors and the guide are written for a model.
+- **A tool answers with what its `output` schema says, and only
+  that:** the result is parsed with it, so a field that is not
+  declared never leaves. Clients get it as `structuredContent` and as
+  text.
+- **A failure is `throw new ToolError(code, message, next)`:** the
+  model reads `code: message. next` and tries another way. Any other
+  error is logged whole and answered as `internal`, with no message
+  and no stack.
+- **What comes from outside** (a file, a page, an API, a row a person
+  wrote) is returned through `untrusted(source, text)`, and never
+  placed in `about` or in the guide.
+- **No tool deletes, and none returns a token, a password or a key.**
+  A tool that changes something says so with `changes: true`.
+- **stdout is the protocol on stdio:** write with the logger, never
+  `console.log`.
+- **HTTP stays closed by default.** A new variable is a key of
+  `src/config.ts`, parsed with zod, with a row in the README table and
+  a line in `.env.sample`. Never an authorization server here: OAuth
+  only checks the tokens of one.
 <!-- end -->
 <!-- if mobile -->
 
@@ -325,7 +377,7 @@ remembers how; don't edit it by hand: `umpordez set` changes it.
 
 ```bash
 umpordez update .        # get template fixes; asks about edited files
-umpordez add <piece>     # server | admin | site | mobile | store | language
+umpordez add <piece>     # server | admin | site | mobile | store | mcp | language
 umpordez set <key> <v>   # domain | name | color | bundle-id | languages…
 ```
 

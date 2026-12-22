@@ -1,4 +1,4 @@
-import type { Starter } from './protocol/server.js';
+import type { Starter } from './runtime/server.js';
 
 export const GUIDE = `{{PROJECT_NAME}} is the app of one person, on their
 own computer. You work on what it keeps through these tools.

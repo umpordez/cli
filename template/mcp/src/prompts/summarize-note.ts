@@ -1,4 +1,4 @@
-import type { Starter } from '../protocol/server.js';
+import type { Starter } from '../server.js';
 
 export const summarizeNote: Starter = {
     name: 'summarize_note',

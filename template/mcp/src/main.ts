@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { prettifyError, ZodError } from 'zod';
-import { makeMcp, NAME } from './app.js';
+import {
+    StdioServerTransport
+} from '@modelcontextprotocol/sdk/server/stdio.js';
 import { readConfig, type Config } from './config.js';
-import { listen, makeHttpServer } from './http-server.js';
+import { listen, makeHttpServer } from './http.js';
 import { makeLogger, type Logger } from './logger.js';
-import { serveStdio } from './protocol/stdio.js';
+import { makeRegistry, NAME } from './registry.js';
 import { ROOT, VERSION } from './root.js';
+import { makeServer } from './server.js';
 
 const COMMAND = '{{PROJECT_SLUG}}-mcp';
 const FLAGS = ['--http', '--help', '--version'];
@@ -37,12 +40,14 @@ function loadEnvFile(): void {
 }
 
 async function serveHttp(config: Config, log: Logger): Promise<void> {
-    const server = makeHttpServer(makeMcp(config), `${NAME}-mcp`, config);
+    const parts = makeRegistry(config);
+    const server = makeHttpServer(() => makeServer(parts), config.access);
     const port = await listen(server, config.host, config.port);
+    const { auth, hosts, origins } = config.access;
     log.info(`mcp on http://${config.host}:${port}/mcp`, {
-        access: config.token ? 'bearer' : 'this computer only',
-        hosts: config.allowedHosts,
-        origins: config.allowedOrigins
+        access: auth ? 'a bearer token' : 'this computer only',
+        hosts,
+        origins
     });
     for (const signal of ['SIGINT', 'SIGTERM'] as const) {
         process.once(signal, () => {
@@ -75,7 +80,8 @@ async function main(args: string[]): Promise<void> {
     }
     console.log = console.error;
     log.debug('mcp on stdio');
-    await serveStdio(makeMcp(config), process.stdin, process.stdout);
+    const server = makeServer(makeRegistry(config));
+    await server.connect(new StdioServerTransport());
 }
 
 main(process.argv.slice(2)).catch((err: unknown) => {
