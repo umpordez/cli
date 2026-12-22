@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { OnboardingStackParamList } from '../../routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Welcome'>;
@@ -25,6 +26,7 @@ const PILLAR_KEYS = [
 
 export default function WelcomeScreen({ navigation }: Props) {
     const { colors } = useTheme();
+    const reduceMotion = useReduceMotion();
     const { t } = useTranslation();
 
     const fade  = useRef(new Animated.Value(0)).current;
@@ -54,7 +56,10 @@ export default function WelcomeScreen({ navigation }: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        transform: [{ translateY: slide }]
+                        // Reduce motion: the fade alone.
+                        transform: reduceMotion
+                            ? []
+                            : [{ translateY: slide }]
                     }
                 ]}
             >

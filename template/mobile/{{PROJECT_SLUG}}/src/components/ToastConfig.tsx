@@ -9,7 +9,6 @@
 
 import { Pressable, View } from 'react-native';
 import Toast, { ToastConfigParams } from 'react-native-toast-message';
-import * as Haptics from 'expo-haptics';
 import {
     CircleAlert,
     CircleCheck,
@@ -19,6 +18,8 @@ import {
 import { T } from '@/components/ui';
 import { useTheme } from '@/contexts/ThemeContext';
 import i18n from '@/i18n';
+import { noteTrouble } from '@/services/review-prompt';
+import { haptic } from '@/utils/haptics';
 
 type ToastType = 'success' | 'error' | 'info' | 'undo';
 
@@ -43,6 +44,10 @@ export function showToast(
     text1: string,
     text2?: string
 ) {
+    if (type === 'error') {
+        // Nobody is asked for a rating right after an error.
+        noteTrouble();
+    }
     Toast.show({ type, text1, text2 });
 }
 
@@ -51,8 +56,7 @@ export function showToast(
  * for anything that can be restored (deleting an item, clearing a mark).
  */
 export function showUndo(message: string, onUndo: () => void) {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        .catch(err => console.error('[toast] haptics', err));
+    haptic('success');
     const props: UndoProps = {
         onUndo,
         actionLabel: i18n.t('common.undo')
@@ -138,8 +142,7 @@ function AppToast({ text1, text2, type, undo }: ToastProps) {
                 <Pressable
                     onPress={() => {
                         Toast.hide();
-                        Haptics.selectionAsync()
-                            .catch(err => console.error('[toast]', err));
+                        haptic('select');
                         onUndo();
                     }}
                     accessibilityRole="button"

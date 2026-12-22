@@ -29,6 +29,7 @@ import {
     restoreItem,
     setItemDone
 } from '../services/items';
+import { noteHappyMoment } from '../services/review-prompt';
 
 export default function HomeScreen() {
     const { colors } = useTheme();
@@ -60,13 +61,23 @@ export default function HomeScreen() {
         }
     }
 
+    async function handleToggle(item: Item) {
+        const saved = await mutate(() => setItemDone(item.id, !item.done));
+        // The happy moment of this starter: the last item of a real
+        // list gets its check. Move the call to yours; the rules in
+        // services/review-prompt-plan.ts decide whether to ask.
+        if (saved && !item.done && total >= 3 && done === total - 1) {
+            noteHappyMoment();
+        }
+    }
+
     function renderItem({ item }: { item: Item }) {
         return (
             <Card style={s.row}>
                 <Pressable
                     style={s.rowMain}
                     onPress={() => {
-                        void mutate(() => setItemDone(item.id, !item.done));
+                        void handleToggle(item);
                     }}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: item.done }}

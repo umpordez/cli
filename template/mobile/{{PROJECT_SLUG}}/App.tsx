@@ -15,6 +15,7 @@ import AnimatedSplash from './src/components/AnimatedSplash';
 import { toastConfig } from './src/components/ToastConfig';
 import { initDb } from './src/services/db';
 import { syncAllContent } from './src/services/content';
+import { initReviewPrompt } from './src/services/review-prompt';
 import { hideSplash, keepSplash } from './src/services/splash';
 import { SPLASH_ANIMATED } from './src/config';
 
@@ -47,6 +48,8 @@ export default function App() {
             hideSplash();
             setSplashDone(true);
         }, SPLASH_FALLBACK_MS);
+
+        void initReviewPrompt();
 
         // Nothing waits on this: screens read from SQLite, which
         // serves cached data while the network sync runs.

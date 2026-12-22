@@ -12,13 +12,16 @@ src/
 ├── services/db/         SQLite connection + migrations
 ├── services/items.ts    SQL of the `items` table
 ├── services/prefs.ts    small JSON values: getJsonPref / setJsonPref
+├── services/review-prompt.ts  when to ask for a store rating
 ├── hooks/useQuery.ts    read from a service, re-read after a write
+├── hooks/useReduceMotion.ts   the system's "reduce motion" setting
 ├── components/ui/       T, Screen, Card, Row, Button, EmptyState…
 ├── components/          Sheet, ToastConfig, ThemePicker, LanguagePicker
 ├── contexts/            ThemeContext (skin + mode), DialogContext
 ├── theme/               colors.ts: the skins, the first one is the
 │                        project color; contrast.ts and its test
-├── utils/               date.ts (local days), async.ts (timeouts)
+├── utils/               date.ts (local days), async.ts (timeouts),
+│                        haptics.ts, responsive.ts (tablet column)
 └── i18n/locales/        texts, one file per language
 ```
 
@@ -84,7 +87,13 @@ change lightness or saturation, never the hue.
 - What can be undone is not asked: do it, then
   `showUndo(message, restore)`. `showToast('success' | 'error', …)`
   for the rest (`components/ToastConfig`).
-- More room than a dialog: `components/Sheet`.
+- More room than a dialog: `components/Sheet`. One choice from a
+  list: `PickerSheet` (`components/ui`).
+- A store rating is asked only by `noteHappyMoment()`
+  (`services/review-prompt`), called where the app did something
+  good; never build a "rate us" screen.
+- Haptics through `haptic('success')` (`utils/haptics`). An animation
+  that moves or scales checks `useReduceMotion()` (`hooks/`).
 
 ## Tests
 

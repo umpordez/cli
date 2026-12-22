@@ -12,6 +12,7 @@ import { Sparkles } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useAuth } from '../../contexts/AuthContext';
 import { OnboardingStackParamList } from '../../routes/types';
 
@@ -31,6 +32,7 @@ type Props = NativeStackScreenProps<
  */
 export default function FirstActionScreen(_props: Props) {
     const { colors } = useTheme();
+    const reduceMotion = useReduceMotion();
     const { completeOnboarding } = useAuth();
     const { t } = useTranslation();
 
@@ -72,7 +74,10 @@ export default function FirstActionScreen(_props: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        transform: [{ scale }]
+                        // Reduce motion: the fade alone.
+                        transform: reduceMotion
+                            ? []
+                            : [{ scale }]
                     }
                 ]}
             >

@@ -48,10 +48,11 @@ import {
     View
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { Button, T } from '@/components/ui';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { haptic } from '@/utils/haptics';
 
 export type DialogTone = 'default' | 'danger' | 'success' | 'warning';
 
@@ -217,16 +218,11 @@ function DialogView({
     const anim = useRef(new Animated.Value(0)).current;
     const titleRef = useRef<ComponentRef<typeof View>>(null);
     const closing = useRef(false);
-    const [reduceMotion, setReduceMotion] = useState(false);
+    const reduceMotion = useReduceMotion();
 
     useEffect(() => {
-        AccessibilityInfo.isReduceMotionEnabled()
-            .then(setReduceMotion)
-            .catch(err => console.error('[dialog] reduce motion', err));
         if (warn) {
-            Haptics.notificationAsync(
-                Haptics.NotificationFeedbackType.Warning
-            ).catch(err => console.error('[dialog] haptics', err));
+            haptic('warning');
         }
         Animated.timing(anim, {
             toValue: 1,

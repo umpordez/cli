@@ -19,6 +19,7 @@ import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { ChevronLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useLayout } from '@/utils/responsive';
 import T from './Text';
 
 interface Props {
@@ -73,17 +74,25 @@ export default function Screen({
         };
     }, []);
     const bottomInset = inTabs || keyboard ? 0 : insets.bottom;
+    // On a tablet the page stays a centered column: header, body and
+    // footer share it, so they line up.
+    const { column } = useLayout();
+    const inColumn: ViewStyle = {
+        width: '100%',
+        maxWidth: column,
+        alignSelf: 'center'
+    };
 
     const header = (title || back || right) ? (
         <View
-            style={{
+            style={[inColumn, {
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingHorizontal: 20,
                 paddingTop: 8,
                 paddingBottom: 8,
                 gap: 8
-            }}
+            }]}
         >
             {back && (
                 <Pressable
@@ -156,7 +165,12 @@ export default function Screen({
                     </View>
                 ) : scroll ? (
                     <ScrollView
-                        contentContainerStyle={[pad, { gap: 14 }, contentStyle]}
+                        contentContainerStyle={[
+                            inColumn,
+                            pad,
+                            { gap: 14 },
+                            contentStyle
+                        ]}
                         keyboardShouldPersistTaps="handled"
                         keyboardDismissMode="interactive"
                         showsVerticalScrollIndicator={false}
@@ -164,22 +178,27 @@ export default function Screen({
                         {children}
                     </ScrollView>
                 ) : (
-                    <View style={[{ flex: 1 }, pad, contentStyle]}>
+                    <View style={[inColumn, { flex: 1 }, pad, contentStyle]}>
                         {children}
                     </View>
                 )}
                 {footer && !loading && (
                     <View
                         style={{
-                            paddingHorizontal: 20,
-                            paddingTop: 10,
-                            paddingBottom: 12 + bottomInset,
                             borderTopWidth: 1,
                             borderTopColor: colors.border,
                             backgroundColor: colors.bg
                         }}
                     >
-                        {footer}
+                        <View
+                            style={[inColumn, {
+                                paddingHorizontal: 20,
+                                paddingTop: 10,
+                                paddingBottom: 12 + bottomInset
+                            }]}
+                        >
+                            {footer}
+                        </View>
                     </View>
                 )}
             </KeyboardAvoidingView>

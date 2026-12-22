@@ -14,3 +14,5 @@ export { default as IconBadge } from './IconBadge';
 export { default as EmptyState } from './EmptyState';
 export { default as ProgressBar } from './ProgressBar';
 export { default as Ring } from './Ring';
+export { default as PickerSheet } from './PickerSheet';
+export type { PickerOption } from './PickerSheet';

@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import config from '../../config';
 import { AuthStackParamList } from '../../routes/types';
 
@@ -27,6 +28,7 @@ type ProviderId = 'google' | 'apple' | null;
 export default function AuthLandingScreen({ navigation }: Props) {
     const { continueWithToken, signInWithApple } = useAuth();
     const { colors } = useTheme();
+    const reduceMotion = useReduceMotion();
     const { t } = useTranslation();
     const [provider, setProvider] = useState<ProviderId>(null);
     const [error, setError]       = useState<string>('');
@@ -217,7 +219,10 @@ export default function AuthLandingScreen({ navigation }: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        transform: [{ translateY: slide }]
+                        // Reduce motion: the fade alone.
+                        transform: reduceMotion
+                            ? []
+                            : [{ translateY: slide }]
                     }
                 ]}
             >

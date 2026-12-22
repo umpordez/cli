@@ -12,6 +12,7 @@ import { DialogProvider } from './src/contexts/DialogContext';
 import Routes from './src/routes';
 import { toastConfig } from './src/components/ToastConfig';
 import { initDb } from './src/services/db';
+import { initReviewPrompt } from './src/services/review-prompt';
 import { hideSplash, keepSplash } from './src/services/splash';
 
 keepSplash();
@@ -28,6 +29,7 @@ export default function App() {
     // mounted, so it fades straight into that screen.
     useEffect(() => {
         const fallback = setTimeout(hideSplash, SPLASH_FALLBACK_MS);
+        void initReviewPrompt();
         initDb()
             .then(() => setReady(true))
             .catch((err: Error) => {

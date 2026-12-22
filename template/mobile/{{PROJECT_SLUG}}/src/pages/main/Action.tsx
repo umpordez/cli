@@ -2,6 +2,7 @@ import { Sparkles } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, IconBadge, Screen, T } from '../../components/ui';
 import { useTheme } from '../../contexts/ThemeContext';
+import { noteHappyMoment } from '../../services/review-prompt';
 
 /**
  * The center-tab CTA screen. Replace this with the primary action of
@@ -18,6 +19,10 @@ export default function ActionScreen() {
     // Where your product's main flow starts.
     function handleStart() {
         console.info('[action] start');
+        // Move this to where the flow ends well (a goal reached, a
+        // session finished): it is the moment a store rating may be
+        // asked for, by the rules in services/review-prompt-plan.ts.
+        noteHappyMoment();
     }
 
     return (

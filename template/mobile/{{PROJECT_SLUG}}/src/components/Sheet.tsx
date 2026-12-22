@@ -1,6 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
-    AccessibilityInfo,
     Animated,
     Easing,
     KeyboardAvoidingView,
@@ -14,8 +13,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { IconButton, T } from '@/components/ui';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useLayout } from '@/utils/responsive';
+// Not from the ui index: PickerSheet, which is in it, imports this.
+import IconButton from './ui/IconButton';
+import T from './ui/Text';
 
 interface Props {
     visible: boolean;
@@ -45,13 +48,8 @@ export default function Sheet({
     const anim = useRef(new Animated.Value(0)).current;
     // Stays mounted while it slides out after `visible` turns false.
     const [mounted, setMounted] = useState(visible);
-    const [reduceMotion, setReduceMotion] = useState(false);
-
-    useEffect(() => {
-        AccessibilityInfo.isReduceMotionEnabled()
-            .then(setReduceMotion)
-            .catch(err => console.error('[sheet] reduce motion', err));
-    }, []);
+    const reduceMotion = useReduceMotion();
+    const { column } = useLayout();
 
     useEffect(() => {
         if (visible) {
@@ -111,6 +109,10 @@ export default function Sheet({
                         transform: slide,
                         opacity: reduceMotion ? anim : 1,
                         maxHeight: '92%',
+                        // On a tablet: as wide as the page behind.
+                        width: '100%',
+                        maxWidth: column,
+                        alignSelf: 'center',
                         backgroundColor: colors.bg,
                         borderTopLeftRadius: 28,
                         borderTopRightRadius: 28,

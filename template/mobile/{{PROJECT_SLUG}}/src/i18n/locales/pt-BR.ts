@@ -230,6 +230,7 @@ export default {
     },
     // Used by components/ThemePicker.
     theme: {
+        skin: 'cor',
         light: 'claro',
         dark: 'escuro',
         system: 'sistema'
@@ -249,6 +250,7 @@ export default {
         planPremium: 'premium',
         appearance: 'aparência',
         languageLabel: 'idioma',
+        rateApp: 'avaliar o app',
         languagePicker: {
             title: 'idioma',
             subtitle: 'escolha o idioma do app.'

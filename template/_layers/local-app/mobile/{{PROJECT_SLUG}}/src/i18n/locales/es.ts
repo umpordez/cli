@@ -25,10 +25,13 @@ export default {
     settings: {
         title: 'Ajustes',
         appearance: 'Apariencia',
-        language: 'Idioma'
+        language: 'Idioma',
+        about: 'Acerca de',
+        rateApp: 'Valorar la app'
     },
     // Used by components/ThemePicker.
     theme: {
+        skin: 'Color',
         light: 'Claro',
         dark: 'Oscuro',
         system: 'Sistema'

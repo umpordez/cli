@@ -14,7 +14,9 @@ place.
 <!-- end -->
 | `run-ios.sh` | Build + run on iOS without opening Xcode. Auto-detects connected device; falls back to simulator. `--simulator`, `--device "Name"`, `--clean`. |
 <!-- if storeKit -->
-| `release-android.sh` | EAS local build → submit to Play Store internal track → delete the AAB. Reads service-account key from `server/.env` if available. |
+| `release-preflight.sh` | Read-only checks before a store build: typecheck, lint, tests, `expo install --check`, the same version in `package.json`, `app.json`, `android/` and `ios/`, a dated changelog section, no `TODO` left in `app.json` and `eas.json`. `--quick` skips the slow ones. Exits 1 when a check fails. |
+| `build-android.sh` | EAS build on this machine. Default: the production `.aab`. `--apk` builds the preview `.apk`, `--install` puts it on the connected phone, `--profile <name>` picks another profile of `eas.json`, `--clean` wipes the Gradle build folders first. |
+| `release-android.sh` | `build-android.sh` → submit to the Play internal track → delete the AAB. `--path <aab>` submits one that is already built, to retry a failed submit without building again. Reads the service account key from `server/.env` if available. |
 <!-- end -->
 | `bump-version.sh` | Walks every file that holds the version (`package.json`, `app.json`, `android/.../build.gradle`, every `ios/**/Info.plist` including extensions, `project.pbxproj`) and updates them in lockstep. `patch` (default), `minor`, `major`, or explicit `<version> <build>`. |
 | `db.sh` | Open the app's SQLite database from the booted iOS simulator: shell, one-off query, or `--path` for a GUI client. |

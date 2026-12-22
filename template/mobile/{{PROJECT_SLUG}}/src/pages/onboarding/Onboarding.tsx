@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { OnboardingStackParamList } from '../../routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Onboarding'>;
@@ -37,6 +38,7 @@ interface StepShape {
 
 export default function OnboardingScreen({ navigation }: Props) {
     const { colors } = useTheme();
+    const reduceMotion = useReduceMotion();
     const { t } = useTranslation();
     const [step, setStep] = useState<number>(0);
     const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -151,7 +153,10 @@ export default function OnboardingScreen({ navigation }: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        transform: [{ translateY: slide }]
+                        // Reduce motion: the fade alone.
+                        transform: reduceMotion
+                            ? []
+                            : [{ translateY: slide }]
                     }
                 ]}
             >

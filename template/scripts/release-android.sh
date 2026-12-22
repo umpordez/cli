@@ -3,77 +3,111 @@
 # release-android — build a production AAB locally with EAS, submit it
 # to Google Play (internal track), then delete the AAB on success.
 #
+# The build itself is build-android.sh; this script is the "and ship
+# it" half.
+#
+# Usage:
+#   ./scripts/release-android.sh              # build, then submit
+#   ./scripts/release-android.sh --path build-1234.aab
+#                                             # submit an existing AAB
+#
+# The Play track is not a flag: it is eas.json's
+# submit.production.android.track (internal). Promote from internal to
+# production in the Play Console, where the staged rollout lives.
+#
 # Pre-requisites:
 #   - eas-cli installed and logged in (`npx eas login`)
-#   - google-play-key.json present at the project root (service account
-#     with the Google Play Developer API enabled). The path is read
-#     from eas.json under submit.production.android.serviceAccountKeyPath.
+#   - google-play-key.json in mobile/{{PROJECT_SLUG}}/: the Play
+#     service account (Google Play Developer API enabled, and the
+#     account invited to the app in the Play Console). It is
+#     git-ignored. With GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in
+#     server/.env the file is written from there on every run.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
+SERVER_ENV="$SCRIPT_DIR/../server/.env"
+
+AAB_PATH=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --path)
+            shift
+            if [[ $# -eq 0 ]]; then
+                echo "ERROR: --path needs an .aab path" >&2
+                exit 1
+            fi
+            AAB_PATH="$1"
+            shift
+            ;;
+        -h|--help)
+            # The whole leading comment, however long it grows.
+            awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
+                 NR > 1 { exit }' "$0"
+            exit 0
+            ;;
+        *)
+            echo "Unknown flag: $1" >&2
+            echo "Try: $0 --help" >&2
+            exit 1
+            ;;
+    esac
+done
+
+# A path given from where the command was typed still works after the
+# cd below.
+if [[ -n "$AAB_PATH" && "$AAB_PATH" != /* && -f "$AAB_PATH" ]]; then
+    AAB_PATH="$(cd "$(dirname "$AAB_PATH")" && pwd)/$(basename "$AAB_PATH")"
+fi
 
 cd "$APP_DIR"
 
-# If server/.env defines GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, refresh
-# google-play-key.json from there so a rotated key is picked up
-# automatically. Otherwise the manually-placed file is used as-is.
-if [[ -f "$SCRIPT_DIR/../server/.env" ]] && grep -q '^GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=' "$SCRIPT_DIR/../server/.env"; then
+# A rotated key in server/.env is picked up on every run. Without it
+# the file placed by hand is used as it is.
+if [[ -f "$SERVER_ENV" ]] \
+    && grep -q '^GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=' "$SERVER_ENV"; then
     echo "==> Extracting Play service account key from server/.env..."
     node "$SCRIPT_DIR/extract-play-key.js"
 fi
 
 if [[ ! -f google-play-key.json ]]; then
-    echo "ERROR: google-play-key.json not found at $APP_DIR/google-play-key.json" >&2
-    echo "       Either drop a service account JSON there manually, or" >&2
-    echo "       set GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in server/.env" >&2
-    echo "       so this script can extract it on each run." >&2
+    echo "ERROR: google-play-key.json not found at" >&2
+    echo "       $APP_DIR/google-play-key.json" >&2
+    echo "       Drop the Play service account JSON there, or set" >&2
+    echo "       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in server/.env so" >&2
+    echo "       this script writes it on each run." >&2
     exit 1
 fi
 
-shopt -s nullglob
+if [[ -z "$AAB_PATH" ]]; then
+    artifact_file="$(mktemp "${TMPDIR:-/tmp}/release-android.XXXXXX")"
+    trap 'rm -f "$artifact_file"' EXIT
 
-# Snapshot existing artifacts so we can identify the new one.
-# macOS ships bash 3.2 which lacks associative arrays — use a plain array.
-before=()
-for f in build-*.aab; do
-    before+=("$f")
-done
+    ARTIFACT_OUT="$artifact_file" bash "$SCRIPT_DIR/build-android.sh"
 
-echo "==> Building Android production AAB locally..."
-eas build --platform android --profile production --local --non-interactive
-
-new_aab=""
-for f in build-*.aab; do
-    seen=0
-    if (( ${#before[@]} > 0 )); then
-        for b in "${before[@]}"; do
-            if [[ "$f" == "$b" ]]; then
-                seen=1
-                break
-            fi
-        done
+    AAB_PATH="$(cat "$artifact_file")"
+    if [[ -z "$AAB_PATH" ]]; then
+        echo "ERROR: build-android.sh produced no artifact" >&2
+        exit 1
     fi
-    if [[ $seen -eq 0 ]]; then
-        new_aab="$f"
-        break
-    fi
-done
+fi
 
-if [[ -z "$new_aab" ]]; then
-    echo "ERROR: build completed but no new build-*.aab was created" >&2
+if [[ ! -f "$AAB_PATH" ]]; then
+    echo "ERROR: $AAB_PATH not found (looked in $APP_DIR)" >&2
     exit 1
 fi
 
-echo "==> Built: $new_aab ($(du -h "$new_aab" | cut -f1))"
-echo "==> Submitting to Google Play (track: internal)..."
+echo "==> Submitting $AAB_PATH to Google Play (internal track)..."
 
-if eas submit --platform android --profile production --path "$new_aab" --non-interactive; then
-    echo "==> Submit succeeded — deleting $new_aab"
-    rm "$new_aab"
+if eas submit --platform android --profile production \
+    --path "$AAB_PATH" --non-interactive; then
+    echo "==> Submit succeeded: deleting $AAB_PATH"
+    rm "$AAB_PATH"
     echo "Done."
 else
-    echo "ERROR: submit failed. Keeping $new_aab so you can retry." >&2
+    echo "ERROR: submit failed. Keeping $AAB_PATH so you can retry:" >&2
+    echo "       ./scripts/release-android.sh --path $AAB_PATH" >&2
     exit 1
 fi
