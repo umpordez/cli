@@ -5,6 +5,7 @@ import { LanguageMenu } from '@/components/language-menu';
 import { Spinner } from '@/components/spinner';
 import { UserProvider, useUser } from '@/hooks/use-user';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { loginUrl } from '@/lib/return-to';
 import {
     Building2,
     UserCircle,
@@ -20,7 +21,7 @@ function UserLayoutInner() {
 
     useEffect(() => {
         if (!loading && !user) {
-            navigate('/login');
+            navigate(loginUrl(), { replace: true });
         }
     }, [user, loading, navigate]);
 
@@ -40,15 +41,16 @@ function UserLayoutInner() {
     return (
         <div className="min-h-screen bg-background">
             <header className="border-b bg-background sticky top-0 z-10">
-                <div className="container mx-auto px-4 h-14 flex items-center justify-between">
+                <div className="container mx-auto px-4 h-14 flex items-center justify-between gap-2">
                     <Link
                         to="/user/select-account"
-                        className="text-lg font-semibold hover:opacity-80 transition-opacity"
+                        className="min-w-0 truncate text-lg font-semibold hover:opacity-80 transition-opacity"
                     >
                         {'{{PROJECT_NAME}}'}
                     </Link>
 
-                    <nav className="flex items-center gap-1">
+                    {/* On a phone only the icons fit: aria-label names them. */}
+                    <nav className="flex shrink-0 items-center gap-1">
                         {navItems.map((item) => {
                             const Icon = item.icon;
                             const isActive = location.pathname === item.href;
@@ -56,13 +58,15 @@ function UserLayoutInner() {
                                 <Link
                                     key={item.href}
                                     to={item.href}
-                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors ${
+                                    aria-label={item.label}
+                                    aria-current={isActive ? 'page' : undefined}
+                                    className={`flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-md text-sm transition-colors ${
                                         isActive
                                             ? 'bg-accent text-accent-foreground font-medium'
                                             : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
                                     }`}
                                 >
-                                    <Icon className="h-4 w-4" />
+                                    <Icon className="h-4 w-4" aria-hidden="true" />
                                     <span className="hidden sm:inline">{item.label}</span>
                                 </Link>
                             );
@@ -71,24 +75,26 @@ function UserLayoutInner() {
                         {user.role === 'admin' && (
                             <Link
                                 to="/admin/dashboard"
-                                className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+                                aria-label={t('nav.administration')}
+                                className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
                             >
-                                <Shield className="h-4 w-4" />
+                                <Shield className="h-4 w-4" aria-hidden="true" />
                                 <span className="hidden sm:inline">{t('nav.administration')}</span>
                             </Link>
                         )}
 
-                        <div className="w-px h-6 bg-border mx-1" />
+                        <div className="hidden sm:block w-px h-6 bg-border mx-1" />
 
                         <LanguageMenu />
                         <ThemeToggle />
 
                         <button
+                            type="button"
                             onClick={logout}
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                            title={t('nav.logout')}
+                            className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+                            aria-label={t('nav.logout')}
                         >
-                            <LogOut className="h-4 w-4" />
+                            <LogOut className="h-4 w-4" aria-hidden="true" />
                             <span className="hidden sm:inline">{t('nav.logout')}</span>
                         </button>
                     </nav>

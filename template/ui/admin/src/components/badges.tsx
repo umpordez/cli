@@ -45,6 +45,8 @@ export function StatusDot({ status }: { status: Status }) {
     const { t } = useTranslation();
     return (
         <span
+            role="img"
+            aria-label={t(`status.${status}`)}
             title={t(`status.${status}`)}
             className={cn('h-2 w-2 rounded-full shrink-0', DOT_COLORS[status])}
         />

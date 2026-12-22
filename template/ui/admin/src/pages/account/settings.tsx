@@ -90,14 +90,14 @@ function DangerZone() {
         <div className="rounded-lg border-2 border-destructive/30 bg-destructive/5 p-4 space-y-4">
             <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2 text-destructive">
-                    <AlertOctagon className="h-5 w-5" />
+                    <AlertOctagon className="h-5 w-5" aria-hidden="true" />
                     {t('settings.dangerZone')}
                 </h2>
                 <p className="text-sm text-muted-foreground mt-1">
                     {t('settings.dangerHint')}
                 </p>
             </div>
-            <div className="p-4 rounded-lg border border-destructive/20 bg-background flex items-start justify-between gap-4">
+            <div className="p-4 rounded-lg border border-destructive/20 bg-background flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <h3 className="font-medium text-destructive">
                         {t('settings.deleteTitle')}
@@ -108,7 +108,7 @@ function DangerZone() {
                 </div>
                 <Dialog onOpenChange={() => setTyped('')}>
                     <DialogTrigger asChild>
-                        <Button variant="destructive">
+                        <Button variant="destructive" className="shrink-0">
                             <Trash2 />
                             {t('settings.deleteButton')}
                         </Button>
@@ -125,6 +125,7 @@ function DangerZone() {
                                 label={t('settings.typeToConfirm', { name: account.name })}
                                 value={typed}
                                 onChange={e => setTyped(e.target.value)}
+                                autoComplete="off"
                                 autoFocus
                             />
                             <DialogFooter>

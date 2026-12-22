@@ -21,7 +21,12 @@ export default {
         toggleTheme: 'Toggle theme',
         toggleMenu: 'Toggle menu',
         language: 'Language',
-        close: 'Close'
+        close: 'Close',
+        loading: 'Loading...',
+        retry: 'Try again',
+        loadFailed: 'Could not load this.',
+        menu: 'Menu',
+        skipToContent: 'Skip to content'
     },
     roles: {
         admin: 'Administrator',
@@ -132,7 +137,8 @@ export default {
         empty: 'No users yet.',
         new: 'New user',
         edit: 'Edit user',
-        newPassword: 'New password (leave empty to keep it)',
+        newPassword: 'New password',
+        keepPassword: 'Leave empty to keep the current one',
         created: 'User created',
         updated: 'User updated',
         deleted: 'User deleted',
@@ -198,7 +204,8 @@ export default {
         hello: 'Hi, {{name}}!',
         subtitle: 'Pick an account to continue',
         search: 'Search accounts...',
-        empty: 'You are not part of any account yet.'
+        empty: 'You are not part of any account yet.',
+        emptyHint: 'Ask the owner of an account to add you.'
     },
     datePicker: {
         pickDate: 'Pick a date',
@@ -216,6 +223,12 @@ export default {
     errors: {
         generic: 'Something went wrong. Try again.',
         network: 'Connection error. Check your internet.',
+        tooLarge: 'That is too large to send.',
+        tooManyRequests:
+            'Too many attempts. Wait a moment and try again.',
+        unavailable:
+            'The server is not answering. Try again in a moment.',
+        pageBroke: 'This page could not be shown.',
         pageNotFound: 'Page not found',
         backHome: 'Back to home'
     }

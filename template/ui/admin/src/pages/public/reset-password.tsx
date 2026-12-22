@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Field } from '@/components/field';
 import { Spinner } from '@/components/spinner';
-import fetchApi from '@/lib/fetch-api';
+import fetchApi, { fieldErrors } from '@/lib/fetch-api';
 import { AuthPage, TextLink } from './auth-page';
 
 export default function ResetPasswordPage() {
@@ -14,6 +14,7 @@ export default function ResetPasswordPage() {
     const navigate = useNavigate();
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
+    const [mismatch, setMismatch] = useState(false);
 
     // Fails when the token is unknown, used or expired.
     const check = useQuery({
@@ -31,11 +32,10 @@ export default function ResetPasswordPage() {
     });
 
     function handleSubmit() {
-        if (password !== confirm) {
-            toast.error(t('reset.mismatch'));
-            return;
+        setMismatch(password !== confirm);
+        if (password === confirm) {
+            reset.mutate();
         }
-        reset.mutate();
     }
 
     if (check.isPending) {
@@ -68,7 +68,8 @@ export default function ResetPasswordPage() {
                 autoComplete="new-password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder={t('common.passwordHint')}
+                hint={t('common.passwordHint')}
+                error={fieldErrors(reset.error).password}
                 minLength={6}
                 required
             />
@@ -78,6 +79,7 @@ export default function ResetPasswordPage() {
                 autoComplete="new-password"
                 value={confirm}
                 onChange={e => setConfirm(e.target.value)}
+                error={mismatch && t('reset.mismatch')}
                 minLength={6}
                 required
             />

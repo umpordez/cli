@@ -1,71 +1,99 @@
-import { createBrowserRouter } from 'react-router-dom';
-
-import PublicLayout from '@/layouts/public';
-import UserLayout from '@/layouts/user';
-import AdminLayout from '@/layouts/admin';
-import AccountLayout from '@/layouts/account';
-
-import LoginPage from '@/pages/public/login';
-import SignupPage from '@/pages/public/signup';
-import ForgotPasswordPage from '@/pages/public/forgot-password';
-import ResetPasswordPage from '@/pages/public/reset-password';
+import type { ComponentType } from 'react';
+import {
+    createBrowserRouter,
+    Outlet,
+    useNavigation,
+    type RouteObject
+} from 'react-router-dom';
+import { RouteError } from '@/components/route-error';
+import { LoadingBar, Spinner } from '@/components/spinner';
 import ErrorPage from '@/pages/public/error';
 
-import SelectAccountPage from '@/pages/user/select-account';
-import ProfilePage from '@/pages/user/profile';
+type Load = () => Promise<{ default: ComponentType }>;
 
-import AdminDashboardPage from '@/pages/admin/dashboard';
-import AdminAccountsPage from '@/pages/admin/accounts';
-import AdminUsersPage from '@/pages/admin/users';
+// Each layout and page is its own file in the build, downloaded when
+// someone first goes there: the login doesn't wait for the dashboards.
+function lazy(load: Load): RouteObject['lazy'] {
+    return async () => ({ Component: (await load()).default });
+}
 
-import AccountDashboardPage from '@/pages/account/dashboard';
-import AccountMembersPage from '@/pages/account/members';
-import AccountSettingsPage from '@/pages/account/settings';
+const page = (path: string, load: Load): RouteObject =>
+    ({ path, lazy: lazy(load) });
 
-export const router = createBrowserRouter([
-    {
-        path: '/',
-        element: <PublicLayout />,
-        errorElement: <ErrorPage />,
-        children: [
-            { index: true, element: <LoginPage /> },
-            { path: 'login', element: <LoginPage /> },
-            { path: 'signup', element: <SignupPage /> },
-            { path: 'forgot-password', element: <ForgotPasswordPage /> },
-            { path: 'recover/:token', element: <ResetPasswordPage /> }
-        ]
-    },
-    {
-        path: '/user',
-        element: <UserLayout />,
-        children: [
-            { index: true, element: <SelectAccountPage /> },
-            { path: 'select-account', element: <SelectAccountPage /> },
-            { path: 'profile', element: <ProfilePage /> }
-        ]
-    },
-    {
-        path: '/admin',
-        element: <AdminLayout />,
-        children: [
-            { index: true, element: <AdminDashboardPage /> },
-            { path: 'dashboard', element: <AdminDashboardPage /> },
-            { path: 'users', element: <AdminUsersPage /> },
-            { path: 'accounts', element: <AdminAccountsPage /> }
-        ]
-    },
-    {
-        path: '/account/:accountId',
-        element: <AccountLayout />,
-        children: [
-            { index: true, element: <AccountDashboardPage /> },
-            { path: 'dashboard', element: <AccountDashboardPage /> },
-            { path: 'members', element: <AccountMembersPage /> },
-            { path: 'settings', element: <AccountSettingsPage /> }
-        ]
-    },
-    {
-        path: '*',
-        element: <ErrorPage />
-    }
-]);
+// Around every route: says a page is on its way while it downloads.
+function Root() {
+    const { state } = useNavigation();
+    return (
+        <>
+            {state === 'loading' && <LoadingBar />}
+            <Outlet />
+        </>
+    );
+}
+
+/**
+ * A layout and its pages. `home` also answers at the layout's own
+ * address. A page that breaks says so inside the layout, with the menu
+ * still there.
+ */
+function section(
+    path: string,
+    layout: Load,
+    home: Load,
+    pages: RouteObject[]
+): RouteObject {
+    return {
+        path,
+        lazy: lazy(layout),
+        children: [{
+            errorElement: <RouteError />,
+            children: [{ index: true, lazy: lazy(home) }, ...pages]
+        }]
+    };
+}
+
+const login: Load = () => import('@/pages/public/login');
+const selectAccount: Load = () => import('@/pages/user/select-account');
+const adminDashboard: Load = () => import('@/pages/admin/dashboard');
+const accountDashboard: Load = () => import('@/pages/account/dashboard');
+
+export const router = createBrowserRouter([{
+    element: <Root />,
+    // Whole screen, for a layout that broke.
+    errorElement: <ErrorPage />,
+    hydrateFallbackElement: <Spinner />,
+    children: [
+        section('/', () => import('@/layouts/public'), login, [
+            page('login', login),
+            page('signup', () => import('@/pages/public/signup')),
+            page(
+                'forgot-password',
+                () => import('@/pages/public/forgot-password')
+            ),
+            page(
+                'recover/:token',
+                () => import('@/pages/public/reset-password')
+            )
+        ]),
+        section('/user', () => import('@/layouts/user'), selectAccount, [
+            page('select-account', selectAccount),
+            page('profile', () => import('@/pages/user/profile'))
+        ]),
+        section('/admin', () => import('@/layouts/admin'), adminDashboard, [
+            page('dashboard', adminDashboard),
+            page('users', () => import('@/pages/admin/users')),
+            page('accounts', () => import('@/pages/admin/accounts'))
+        ]),
+        section(
+            '/account/:accountId',
+            () => import('@/layouts/account'),
+            accountDashboard,
+            [
+                page('dashboard', accountDashboard),
+                page('members', () => import('@/pages/account/members')),
+                page('settings', () => import('@/pages/account/settings'))
+            ]
+        ),
+        { path: '*', element: <ErrorPage /> }
+    ]
+}]);

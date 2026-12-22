@@ -23,6 +23,7 @@ import {
 } from '@/hooks/queries/use-users';
 import { useConfirm } from '@/hooks/use-confirm';
 import { usePagedSearch } from '@/hooks/use-paged-search';
+import { fieldErrors } from '@/lib/fetch-api';
 import type { Role } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
 
@@ -33,7 +34,7 @@ export default function AdminUsersPage() {
     const { t } = useTranslation();
     const confirm = useConfirm();
     const paging = usePagedSearch();
-    const { data } = useUsers(paging.filters);
+    const { data, error, refetch } = useUsers(paging.filters);
     const remove = useDeleteUser();
     const [editing, setEditing] = useState<User | 'new' | null>(null);
 
@@ -65,6 +66,8 @@ export default function AdminUsersPage() {
             <DataTable
                 paging={paging}
                 data={data}
+                error={error}
+                onRetry={refetch}
                 count={count}
                 searchPlaceholder={t('users.search')}
                 empty={t('users.empty')}
@@ -108,6 +111,7 @@ export default function AdminUsersPage() {
                                     variant="ghost"
                                     size="icon"
                                     title={t('common.edit')}
+                                    aria-label={t('common.edit')}
                                     onClick={() => setEditing(user)}
                                 >
                                     <Pencil />
@@ -117,6 +121,7 @@ export default function AdminUsersPage() {
                                     size="icon"
                                     className="text-destructive"
                                     title={t('common.delete')}
+                                    aria-label={t('common.delete')}
                                     disabled={remove.isPending}
                                     onClick={() => handleDelete(user)}
                                 >
@@ -178,6 +183,7 @@ function UserForm({ user, onClose }: {
 }) {
     const { t } = useTranslation();
     const save = useSaveUser();
+    const errors = fieldErrors(save.error);
     const [name, setName] = useState(user?.name ?? '');
     const [email, setEmail] = useState(user?.email ?? '');
     const [role, setRole] = useState<Role>(user?.role ?? 'user');
@@ -209,6 +215,7 @@ function UserForm({ user, onClose }: {
                     label={t('common.name')}
                     value={name}
                     onChange={e => setName(e.target.value)}
+                    error={errors.name}
                     required
                 />
                 <Field
@@ -216,6 +223,7 @@ function UserForm({ user, onClose }: {
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
+                    error={errors.email}
                     required
                 />
                 <RoleField
@@ -230,7 +238,8 @@ function UserForm({ user, onClose }: {
                     autoComplete="new-password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    placeholder={t('common.passwordHint')}
+                    hint={t(user ? 'users.keepPassword' : 'common.passwordHint')}
+                    error={errors.password}
                     minLength={6}
                     required={!user}
                 />

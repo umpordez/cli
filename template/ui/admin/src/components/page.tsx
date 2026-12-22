@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { CircleAlert, Inbox, RotateCw, type LucideIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn, formatNumber } from '@/lib/utils';
 
 export function PageHeader({ title, subtitle, children }: {
     title: ReactNode;
@@ -9,14 +12,17 @@ export function PageHeader({ title, subtitle, children }: {
     children?: ReactNode;
 }) {
     return (
-        <div className="flex items-center justify-between gap-4">
-            <div>
-                <h1 className="text-2xl font-bold">{title}</h1>
+        // On a phone the buttons go under the title, not beside it.
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+                <h1 className="text-2xl font-bold break-words">{title}</h1>
                 {subtitle && (
                     <p className="text-muted-foreground text-sm mt-1">{subtitle}</p>
                 )}
             </div>
-            {children}
+            {children && (
+                <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
+            )}
         </div>
     );
 }
@@ -37,7 +43,7 @@ export function ColorIcon({ icon: Icon, color }: {
 }) {
     return (
         <div className={cn('p-2 rounded-md', ICON_COLORS[color])}>
-            <Icon className="h-4 w-4" />
+            <Icon className="h-4 w-4" aria-hidden="true" />
         </div>
     );
 }
@@ -55,7 +61,7 @@ export function Section({ title, subtitle, icon, color = 'gray', action, childre
         <section className="rounded-lg border">
             <div className="p-4 border-b flex items-center gap-3">
                 {icon && <ColorIcon icon={icon} color={color} />}
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                     <h2 className="font-semibold">{title}</h2>
                     {subtitle && (
                         <p className="text-xs text-muted-foreground">{subtitle}</p>
@@ -81,6 +87,82 @@ export function StatCard({ label, icon, color, children }: {
                 <ColorIcon icon={icon} color={color} />
             </div>
             <div className="mt-2">{children}</div>
+        </div>
+    );
+}
+
+/** The big number of a StatCard, or its placeholder while it loads. */
+export function StatNumber({ value }: { value: number | undefined }) {
+    if (value === undefined) {
+        return <Skeleton className="h-9 w-16" />;
+    }
+    return <p className="text-3xl font-bold tabular-nums">{formatNumber(value)}</p>;
+}
+
+/** Nothing to show yet: says so and, with `action`, offers what's next. */
+export function EmptyState({ icon: Icon = Inbox, title, description, action, bare }: {
+    icon?: LucideIcon;
+    title: ReactNode;
+    description?: ReactNode;
+    /** A button or a link. */
+    action?: ReactNode;
+    /** No border: for inside a table or a Section. */
+    bare?: boolean;
+}) {
+    return (
+        <div
+            className={cn(
+                'flex flex-col items-center gap-2 px-4 py-10 text-center',
+                !bare && 'rounded-lg border border-dashed'
+            )}
+        >
+            <div className="mb-1 rounded-full bg-muted p-3 text-muted-foreground">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="font-medium text-foreground">{title}</p>
+            {description && (
+                <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
+            )}
+            {action && <div className="mt-2">{action}</div>}
+        </div>
+    );
+}
+
+/** A load that failed: why, and a button to try again. */
+export function ErrorState({ title, error, onRetry, bare }: {
+    /** In place of "Could not load this." */
+    title?: ReactNode;
+    /** What the query threw; its message is already translated. */
+    error?: unknown;
+    onRetry?: () => void;
+    bare?: boolean;
+}) {
+    const { t } = useTranslation();
+    return (
+        <div
+            role="alert"
+            className={cn(
+                'flex flex-col items-center gap-2 px-4 py-10 text-center',
+                !bare && 'rounded-lg border'
+            )}
+        >
+            <div className="mb-1 rounded-full bg-destructive/10 p-3 text-destructive">
+                <CircleAlert className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="font-medium text-foreground">
+                {title ?? t('common.loadFailed')}
+            </p>
+            {error instanceof Error && (
+                <p className="max-w-sm break-words text-sm text-muted-foreground">
+                    {error.message}
+                </p>
+            )}
+            {onRetry && (
+                <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
+                    <RotateCw />
+                    {t('common.retry')}
+                </Button>
+            )}
         </div>
     );
 }

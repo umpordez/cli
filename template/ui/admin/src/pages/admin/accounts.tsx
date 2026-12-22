@@ -11,7 +11,7 @@ import { formatDate } from '@/lib/utils';
 export default function AdminAccountsPage() {
     const { t } = useTranslation();
     const paging = usePagedSearch();
-    const { data } = useAccounts(paging.filters);
+    const { data, error, refetch } = useAccounts(paging.filters);
     const count = t('accounts.count', { count: data?.total ?? 0 });
 
     return (
@@ -20,6 +20,8 @@ export default function AdminAccountsPage() {
             <DataTable
                 paging={paging}
                 data={data}
+                error={error}
+                onRetry={refetch}
                 count={count}
                 searchPlaceholder={t('accounts.search')}
                 empty={t('accounts.empty')}
@@ -48,6 +50,7 @@ export default function AdminAccountsPage() {
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     title={t('accounts.open')}
+                                    aria-label={t('accounts.open')}
                                 >
                                     <ExternalLink />
                                 </a>

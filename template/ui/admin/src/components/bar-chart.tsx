@@ -33,7 +33,10 @@ export function BarChart({ data, title, unit }: {
                             <Tooltip key={date}>
                                 <TooltipTrigger asChild>
                                     <div
-                                        className="flex-1 rounded-sm bg-primary cursor-pointer transition-opacity hover:opacity-80"
+                                        role="img"
+                                        tabIndex={0}
+                                        aria-label={`${formatDay(date)}: ${count} ${unit(count)}`}
+                                        className="flex-1 rounded-sm bg-primary transition-opacity hover:opacity-80"
                                         style={{ height: `${Math.max(count / max * 100, 4)}%` }}
                                     />
                                 </TooltipTrigger>
@@ -46,11 +49,11 @@ export function BarChart({ data, title, unit }: {
                         ))}
                     </div>
                 </TooltipProvider>
-                <div className="flex gap-1 mt-2">
+                <div className="flex gap-1 mt-2" aria-hidden="true">
                     {data.map(({ date }, i) => (
                         <p
                             key={date}
-                            className="flex-1 text-center text-[10px] text-muted-foreground"
+                            className="flex-1 min-w-0 whitespace-nowrap text-center text-[10px] text-muted-foreground"
                         >
                             {(i % 3 === 0 || i === data.length - 1) && formatDay(date)}
                         </p>

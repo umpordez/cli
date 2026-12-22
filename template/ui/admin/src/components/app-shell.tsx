@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Menu, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -41,19 +41,45 @@ interface AppShellProps {
 export function AppShell({ brand, sections }: AppShellProps) {
     return (
         <SidebarProvider>
+            <SkipToContent />
             <AppSidebar brand={brand} sections={sections} />
-            <SidebarInset>
+            <SidebarInset className="min-w-0">
                 <AppHeader />
-                <main className="flex-1 p-6">
+                {/* SidebarInset is the <main>. */}
+                <div id={MAIN_ID} tabIndex={-1} className="flex-1 p-4 sm:p-6 outline-none">
                     <Outlet />
-                </main>
+                </div>
             </SidebarInset>
         </SidebarProvider>
     );
 }
 
+const MAIN_ID = 'main';
+
+// First stop of the Tab key, off screen until then: jumps over the
+// menu, straight to the page.
+function SkipToContent() {
+    const { t } = useTranslation();
+    return (
+        <a
+            href={`#${MAIN_ID}`}
+            className="fixed left-2 top-2 z-50 -translate-y-16 rounded-md border bg-background px-3 py-2 text-sm shadow-sm focus:translate-y-0"
+        >
+            {t('common.skipToContent')}
+        </a>
+    );
+}
+
 function AppSidebar({ brand, sections }: AppShellProps) {
     const { pathname } = useLocation();
+    const { setOpenMobile } = useSidebar();
+
+    // On a phone the menu covers the page: picking one closes it.
+    useEffect(() => {
+        setOpenMobile(false);
+    }, [pathname, setOpenMobile]);
+
+    const isActive = (href: string) => `${pathname}/`.startsWith(`${href}/`);
 
     return (
         <Sidebar collapsible="icon">
@@ -86,10 +112,13 @@ function AppSidebar({ brand, sections }: AppShellProps) {
                                     <SidebarMenuItem key={href}>
                                         <SidebarMenuButton
                                             asChild
-                                            isActive={`${pathname}/`.startsWith(`${href}/`)}
+                                            isActive={isActive(href)}
                                             tooltip={label}
                                         >
-                                            <Link to={href}>
+                                            <Link
+                                                to={href}
+                                                aria-current={isActive(href) ? 'page' : undefined}
+                                            >
                                                 <Icon />
                                                 <span>{label}</span>
                                             </Link>
@@ -130,8 +159,10 @@ function AppHeader() {
                 <SidebarTrigger className="-ml-1" />
             )}
             <Separator orientation="vertical" className="mr-2 h-4" />
-            <span className="text-sm text-muted-foreground">{user?.name}</span>
-            <div className="ml-auto flex gap-2">
+            <span className="min-w-0 truncate text-sm text-muted-foreground">
+                {user?.name}
+            </span>
+            <div className="ml-auto flex shrink-0 gap-2">
                 <LanguageMenu />
                 <ThemeToggle />
             </div>

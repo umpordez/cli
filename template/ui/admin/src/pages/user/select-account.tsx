@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, ChevronRight, Inbox } from 'lucide-react';
+import { Building2, ChevronRight, SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StatusDot } from '@/components/badges';
 import { SearchInput } from '@/components/data-table';
-import { PageHeader } from '@/components/page';
+import { EmptyState, ErrorState, PageHeader } from '@/components/page';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUserAccounts } from '@/hooks/queries/use-auth';
 import { useUser } from '@/hooks/use-user';
@@ -12,7 +12,7 @@ import { useUser } from '@/hooks/use-user';
 export default function SelectAccountPage() {
     const { t } = useTranslation();
     const { user } = useUser();
-    const { data: accounts } = useUserAccounts();
+    const { data: accounts, error, refetch } = useUserAccounts();
     const [search, setSearch] = useState('');
 
     const filtered = accounts?.filter(({ account }) =>
@@ -35,9 +35,12 @@ export default function SelectAccountPage() {
             )}
 
             <div className="space-y-2">
-                {!accounts && [1, 2, 3].map(i => (
+                {!accounts && !error && [1, 2, 3].map(i => (
                     <Skeleton key={i} className="h-16" />
                 ))}
+                {!accounts && error && (
+                    <ErrorState error={error} onRetry={refetch} />
+                )}
                 {filtered?.map(({ account, role }) => (
                     <Link
                         key={account.id}
@@ -45,7 +48,7 @@ export default function SelectAccountPage() {
                         className="flex items-center gap-4 p-4 rounded-lg border hover:bg-accent transition-colors"
                     >
                         <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
-                            <Building2 className="h-5 w-5 text-primary" />
+                            <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
                         </div>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
@@ -56,17 +59,21 @@ export default function SelectAccountPage() {
                                 {t(`roles.${role}`)}
                             </p>
                         </div>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <ChevronRight
+                            aria-hidden="true"
+                            className="h-4 w-4 text-muted-foreground shrink-0"
+                        />
                     </Link>
                 ))}
-                {filtered?.length === 0 && (
-                    <div className="text-center text-muted-foreground py-12 space-y-3">
-                        <Inbox className="h-8 w-8 mx-auto" />
-                        <p>
-                            {t(search ? 'common.noResults' : 'selectAccount.empty')}
-                        </p>
-                    </div>
-                )}
+                {filtered?.length === 0 && (search ? (
+                    <EmptyState icon={SearchX} title={t('common.noResults')} />
+                ) : (
+                    <EmptyState
+                        icon={Building2}
+                        title={t('selectAccount.empty')}
+                        description={t('selectAccount.emptyHint')}
+                    />
+                ))}
             </div>
         </div>
     );

@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { StatusDot } from '@/components/badges';
 import { Field } from '@/components/field';
-import { PageHeader, Section } from '@/components/page';
+import { ErrorState, PageHeader, Section } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -30,7 +30,7 @@ const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 export default function ProfilePage() {
     const { t } = useTranslation();
     return (
-        <div className="max-w-lg space-y-8">
+        <div className="max-w-lg mx-auto space-y-8">
             <PageHeader
                 title={t('profile.title')}
                 subtitle={t('profile.subtitle')}
@@ -72,7 +72,7 @@ function PhotoSection() {
 
     return (
         <Section title={t('profile.photo')} icon={Camera} color="green">
-            <div className="p-4 flex items-center gap-4">
+            <div className="p-4 flex flex-wrap items-center gap-4">
                 <div className="relative h-20 w-20 shrink-0 rounded-full overflow-hidden border-2 border-muted bg-primary/10 flex items-center justify-center">
                     {user?.avatar_url ? (
                         <img
@@ -92,7 +92,7 @@ function PhotoSection() {
                     )}
                 </div>
                 <div className="space-y-2">
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Button
                             size="sm"
                             disabled={busy}
@@ -124,6 +124,7 @@ function PhotoSection() {
                     ref={input}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
+                    aria-label={t('profile.photo')}
                     className="hidden"
                     onChange={handleChange}
                 />
@@ -177,7 +178,7 @@ function PersonalSection() {
 
 function AccountsSection() {
     const { t } = useTranslation();
-    const { data: accounts } = useUserAccounts();
+    const { data: accounts, error, refetch } = useUserAccounts();
 
     return (
         <Section
@@ -187,7 +188,10 @@ function AccountsSection() {
             color="purple"
         >
             <div className="divide-y">
-                {!accounts && <Skeleton className="h-10 m-4" />}
+                {!accounts && !error && <Skeleton className="h-10 m-4" />}
+                {!accounts && error && (
+                    <ErrorState bare error={error} onRetry={refetch} />
+                )}
                 {accounts?.map(({ account, role }) => (
                     <Link
                         key={account.id}
@@ -248,7 +252,7 @@ function PasswordSection() {
                     autoComplete="new-password"
                     value={next}
                     onChange={e => setNext(e.target.value)}
-                    placeholder={t('common.passwordHint')}
+                    hint={t('common.passwordHint')}
                     minLength={6}
                     required
                 />

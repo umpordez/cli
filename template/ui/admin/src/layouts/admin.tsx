@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/app-shell';
 import { Spinner } from '@/components/spinner';
 import { UserProvider, useUser } from '@/hooks/use-user';
+import { loginUrl } from '@/lib/return-to';
 
 function AdminLayoutInner() {
     const { t } = useTranslation();
@@ -13,10 +14,14 @@ function AdminLayoutInner() {
     const allowed = user?.role === 'admin';
 
     useEffect(() => {
-        if (!loading && !allowed) {
-            navigate('/login');
+        if (loading || allowed) {
+            return;
         }
-    }, [allowed, loading, navigate]);
+        // Signed in but not an admin: a login would change nothing.
+        navigate(user ? '/user/select-account' : loginUrl(), {
+            replace: true
+        });
+    }, [user, allowed, loading, navigate]);
 
     if (loading || !allowed) {
         return <Spinner />;

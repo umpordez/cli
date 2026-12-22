@@ -13,6 +13,7 @@ import { Spinner } from '@/components/spinner';
 import { UserProvider, useUser } from '@/hooks/use-user';
 import fetchApi from '@/lib/fetch-api';
 import { showError } from '@/lib/query-client';
+import { loginUrl } from '@/lib/return-to';
 import type { Account, Role } from '@/lib/types';
 
 interface AccountContextType {
@@ -61,7 +62,7 @@ function AccountLayoutInner() {
         if (userId) {
             void reload();
         } else if (!loading) {
-            navigate('/login');
+            navigate(loginUrl(), { replace: true });
         }
     }, [userId, loading, reload, navigate]);
 

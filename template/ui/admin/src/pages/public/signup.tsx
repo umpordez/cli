@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Field } from '@/components/field';
-import fetchApi from '@/lib/fetch-api';
+import fetchApi, { fieldErrors } from '@/lib/fetch-api';
 import type { Role } from '@/lib/types';
 import { AuthPage, TextLink } from './auth-page';
 
@@ -44,6 +44,8 @@ export default function SignupPage() {
         }
     });
 
+    const errors = fieldErrors(signup.error);
+
     return (
         <AuthPage
             title={t('signup.title')}
@@ -64,6 +66,7 @@ export default function SignupPage() {
                 value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder={t('signup.namePlaceholder')}
+                error={errors.name}
                 required
             />
             <Field
@@ -73,6 +76,7 @@ export default function SignupPage() {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder={t('common.emailPlaceholder')}
+                error={errors.email}
                 required
             />
             <Field
@@ -81,7 +85,8 @@ export default function SignupPage() {
                 autoComplete="new-password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder={t('common.passwordHint')}
+                hint={t('common.passwordHint')}
+                error={errors.password}
                 minLength={6}
                 required
             />

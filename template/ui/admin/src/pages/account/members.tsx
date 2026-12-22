@@ -26,6 +26,7 @@ import {
 import { useConfirm } from '@/hooks/use-confirm';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useAccountContext } from '@/layouts/account';
+import { fieldErrors } from '@/lib/fetch-api';
 import type { Role } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
 
@@ -43,7 +44,9 @@ export default function AccountMembersPage() {
     const canManage = role !== 'user';
     const confirm = useConfirm();
     const paging = usePagedSearch();
-    const { data } = useMembers(account.id, paging.filters);
+    const { data, error, refetch } = useMembers(
+        account.id, paging.filters
+    );
     const remove = useRemoveMember(account.id);
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<Member | null>(null);
@@ -83,6 +86,8 @@ export default function AccountMembersPage() {
             <DataTable
                 paging={paging}
                 data={data}
+                error={error}
+                onRetry={refetch}
                 count={count}
                 searchPlaceholder={t('users.search')}
                 empty={t('members.empty')}
@@ -121,6 +126,7 @@ export default function AccountMembersPage() {
                                     variant="ghost"
                                     size="icon"
                                     title={t('members.changeRole')}
+                                    aria-label={t('members.changeRole')}
                                     onClick={() => setEditing(member)}
                                 >
                                     <Pencil />
@@ -131,6 +137,7 @@ export default function AccountMembersPage() {
                                         size="icon"
                                         className="text-destructive"
                                         title={t('common.remove')}
+                                        aria-label={t('common.remove')}
                                         disabled={remove.isPending}
                                         onClick={() => handleRemove(member)}
                                     >
@@ -171,6 +178,7 @@ function AddMemberForm({ accountId, onClose }: {
     const { t } = useTranslation();
     const roles = useAssignableRoles();
     const add = useAddMember(accountId);
+    const errors = fieldErrors(add.error);
     const [email, setEmail] = useState('');
     const [role, setRole] = useState<Role>('user');
     const [name, setName] = useState('');
@@ -203,6 +211,7 @@ function AddMemberForm({ accountId, onClose }: {
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
+                    error={errors.email}
                     required
                     autoFocus
                 />
@@ -220,6 +229,7 @@ function AddMemberForm({ accountId, onClose }: {
                         label={t('common.name')}
                         value={name}
                         onChange={e => setName(e.target.value)}
+                        error={errors.name}
                     />
                     <Field
                         label={t('common.password')}
@@ -227,7 +237,8 @@ function AddMemberForm({ accountId, onClose }: {
                         autoComplete="new-password"
                         value={password}
                         onChange={e => setPassword(e.target.value)}
-                        placeholder={t('common.passwordHint')}
+                        hint={t('common.passwordHint')}
+                        error={errors.password}
                         minLength={6}
                     />
                 </div>

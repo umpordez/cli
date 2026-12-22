@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Field } from '@/components/field';
 import fetchApi from '@/lib/fetch-api';
+import { returnTo } from '@/lib/return-to';
 import type { Role } from '@/lib/types';
 import { AuthPage, TextLink } from './auth-page';
 
@@ -20,11 +21,11 @@ export default function LoginPage() {
         onSuccess: ({ user }) => {
             localStorage.setItem('user', JSON.stringify(user));
             const last = localStorage.getItem('lastAccountId');
-            if (user.role === 'admin') {
-                navigate('/admin/dashboard');
-            } else {
-                navigate(last ? `/account/${last}` : '/user/select-account');
-            }
+            const home = user.role === 'admin'
+                ? '/admin/dashboard'
+                : last ? `/account/${last}` : '/user/select-account';
+            // Sent here by a page that needs a login: back to it.
+            navigate(returnTo() ?? home, { replace: true });
         }
     });
 

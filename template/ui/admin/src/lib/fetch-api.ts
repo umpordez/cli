@@ -1,7 +1,64 @@
 import i18n, { getCurrentLocale } from '@/i18n';
 import { API_BASE_URL } from './config';
+import { loginUrl } from './return-to';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/**
+ * What fetchApi() throws. `message` is already in the user's language,
+ * ready for a toast.
+ */
+export class ApiError extends Error {
+    /** HTTP status; 0 when the request never got an answer. */
+    status: number;
+    /** Same in every language, e.g. `emailInUse`: branch on this. */
+    code: string;
+    /** What the API refused in a form, one entry per field. */
+    fields: { field: string; message: string }[];
+
+    constructor(
+        message: string,
+        status: number,
+        code: string,
+        fields: ApiError['fields'] = []
+    ) {
+        super(message);
+        this.name = 'ApiError';
+        this.status = status;
+        this.code = code;
+        this.fields = fields;
+    }
+}
+
+/**
+ * The message of each refused field, by name:
+ *
+ *   const errors = fieldErrors(save.error);
+ *   <Field label={...} error={errors.email} />
+ */
+export function fieldErrors(error: unknown): Record<string, string> {
+    if (!(error instanceof ApiError)) {
+        return {};
+    }
+    return Object.fromEntries(
+        error.fields.map(({ field, message }) => [field, message])
+    );
+}
+
+// Answers that don't come from the API (nginx refusing a big upload,
+// the API down behind it) have no message: these stand in.
+function fallbackMessage(status: number): string {
+    if (status === 413) {
+        return i18n.t('errors.tooLarge');
+    }
+    if (status === 429) {
+        return i18n.t('errors.tooManyRequests');
+    }
+    if (status >= 502 && status <= 504) {
+        return i18n.t('errors.unavailable');
+    }
+    return i18n.t('errors.generic');
+}
 
 function toQueryString(params: object): string {
     const entries = Object.entries(params)
@@ -11,9 +68,8 @@ function toQueryString(params: object): string {
 }
 
 /**
- * Calls the API and returns its JSON. Anything else — no connection,
- * an error status, `ok: false` — throws an Error whose message is
- * already in the user's language, ready for a toast.
+ * Calls the API and returns its JSON. Anything else (no connection, an
+ * error status, `ok: false`) throws an ApiError.
  *
  * @param path - after `/api/`, e.g. `admin/users`
  * @param body - query string on GET; JSON or FormData otherwise
@@ -42,7 +98,7 @@ export default async function fetchApi<T = { ok: boolean }>(
         });
     } catch (err) {
         console.error(err);
-        throw new Error(i18n.t('errors.network'), { cause: err });
+        throw new ApiError(i18n.t('errors.network'), 0, 'network');
     }
 
     const data = await response.json().catch(err => {
@@ -53,10 +109,15 @@ export default async function fetchApi<T = { ok: boolean }>(
     // Session gone. On login, a 401 is just a wrong password.
     if (response.status === 401 && path !== 'login') {
         clearSession();
-        window.location.href = '/login';
+        window.location.href = loginUrl();
     }
     if (!response.ok || data.ok === false) {
-        throw new Error(data.message || i18n.t('errors.generic'));
+        throw new ApiError(
+            data.message || fallbackMessage(response.status),
+            response.status,
+            data.code || 'unknown',
+            data.errors
+        );
     }
     return data;
 }

@@ -27,7 +27,12 @@ export function AuthPage({ title, subtitle, submit, loading, onSubmit, children,
             {onSubmit && (
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {children}
-                    <Button type="submit" disabled={loading} className="w-full">
+                    <Button
+                        type="submit"
+                        disabled={loading}
+                        aria-busy={loading}
+                        className="w-full"
+                    >
                         {submit}
                     </Button>
                 </form>

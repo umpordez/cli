@@ -38,7 +38,7 @@ export function LanguageMenu() {
                         className={matchLocale(i18n.language) === locale
                             ? 'font-semibold' : undefined}
                     >
-                        <span className="mr-2">{LANGUAGES[locale].flag}</span>
+                        <span className="mr-2" aria-hidden="true">{LANGUAGES[locale].flag}</span>
                         {LANGUAGES[locale].name}
                     </DropdownMenuItem>
                 ))}

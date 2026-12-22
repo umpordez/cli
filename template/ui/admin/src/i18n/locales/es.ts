@@ -21,7 +21,12 @@ export default {
         toggleTheme: 'Cambiar tema',
         toggleMenu: 'Mostrar u ocultar menú',
         language: 'Idioma',
-        close: 'Cerrar'
+        close: 'Cerrar',
+        loading: 'Cargando...',
+        retry: 'Reintentar',
+        loadFailed: 'No se pudo cargar.',
+        menu: 'Menú',
+        skipToContent: 'Saltar al contenido'
     },
     roles: {
         admin: 'Administrador',
@@ -132,7 +137,8 @@ export default {
         empty: 'Aún no hay usuarios.',
         new: 'Nuevo usuario',
         edit: 'Editar usuario',
-        newPassword: 'Nueva contraseña (déjala vacía para mantenerla)',
+        newPassword: 'Nueva contraseña',
+        keepPassword: 'Déjala vacía para mantener la actual',
         created: 'Usuario creado',
         updated: 'Usuario actualizado',
         deleted: 'Usuario eliminado',
@@ -197,7 +203,8 @@ export default {
         hello: '¡Hola, {{name}}!',
         subtitle: 'Elige una cuenta para continuar',
         search: 'Buscar cuenta...',
-        empty: 'Aún no formas parte de ninguna cuenta.'
+        empty: 'Aún no formas parte de ninguna cuenta.',
+        emptyHint: 'Pide al propietario de una cuenta que te añada.'
     },
     datePicker: {
         pickDate: 'Elige una fecha',
@@ -215,6 +222,12 @@ export default {
     errors: {
         generic: 'Algo salió mal. Inténtalo de nuevo.',
         network: 'Error de conexión. Revisa tu internet.',
+        tooLarge: 'Eso es demasiado grande para enviarlo.',
+        tooManyRequests:
+            'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
+        unavailable:
+            'El servidor no responde. Inténtalo de nuevo en un momento.',
+        pageBroke: 'No se pudo mostrar esta página.',
         pageNotFound: 'Página no encontrada',
         backHome: 'Volver al inicio'
     }

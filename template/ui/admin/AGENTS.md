@@ -6,7 +6,7 @@ Port {{ADMIN_UI_PORT}}, talks to the API on {{API_PORT}}
 
 ```
 src/
-├── router.tsx        every route, grouped by layout
+├── router.tsx        every route, grouped by layout, loaded on demand
 ├── layouts/          public, user, admin, account: who can enter + menu
 ├── pages/            one folder per layout
 ├── components/
@@ -15,7 +15,7 @@ src/
 ├── hooks/queries/    one file per entity: reads and writes
 ├── hooks/            use-user, use-confirm, use-paged-search
 ├── i18n/             languages, texts, date formats
-└── lib/              fetch-api, query-keys, types, formatters
+└── lib/              fetch-api, return-to, query-keys, types, formatters
 ```
 
 ## Commands
@@ -30,9 +30,13 @@ npm run lint && npm run build     # before finishing
 | Need | Use |
 |---|---|
 | Page title with buttons | `PageHeader` (`components/page`) |
-| Box with a title, number card | `Section`, `StatCard` (`components/page`) |
+| Box with a title, number card | `Section`, `StatCard`, `StatNumber` (`components/page`) |
+| Nothing to show yet | `EmptyState` (`components/page`) |
+| A load that failed | `ErrorState` with `error` and `onRetry={refetch}` |
+| While it loads | `Skeleton` in the shape of what is coming |
 | List with search and pages | `usePagedSearch` + `DataTable` |
-| Label + input or select | `Field`, `SelectField` (`components/field`) |
+| Label + input or select | `Field`, `SelectField` (`components/field`), with `hint` and `error` |
+| What the API refused, per field | `fieldErrors(mutation.error)` (`lib/fetch-api`) |
 | Role select | `RoleField` (`components/role-field`) |
 | Role and status labels | `RoleBadge`, `StatusBadge` (`components/badges`) |
 | Bars per day | `BarChart` |
@@ -49,17 +53,28 @@ npm run lint && npm run build     # before finishing
 2. **Page**: `pages/account/things.tsx`. `pages/admin/accounts.tsx` is
    the smallest list, `pages/admin/users.tsx` has create, edit and
    delete.
-3. **Route**: in `router.tsx`, under the layout it belongs to.
+3. **Route**: in `router.tsx`, a `page('things', () => import(…))`
+   under the layout it belongs to.
 4. **Menu**: in `layouts/account.tsx` or `layouts/admin.tsx`.
 5. **Texts**: in every file of `i18n/locales/`.
 
 ## Rules
 
 - **`fetchApi()` for every request.** It sends the cookie and the
-  language, and throws when the API answers an error, with the message
-  already translated. Don't check `res.ok`.
+  language, and throws an `ApiError` when the API answers an error:
+  `message` already translated, `status`, and a `code` to branch on
+  (`error.code === 'emailInUse'`). Don't check `res.ok`.
 - **Failed mutations already show a toast** (`lib/query-client.ts`).
   Handle only `onSuccess`.
+- **Every read has three faces**: loading (`Skeleton`), failed
+  (`ErrorState`) and empty (`EmptyState`). `DataTable` draws its own;
+  give it `error` and `onRetry`.
+- **It has to work on a phone** (360 px wide): columns that don't fit
+  get `hidden sm:table-cell`, rows of buttons wrap.
+- **A button with only an icon has an `aria-label`.** Help for a field
+  goes in `hint`, not in the placeholder.
+- **Send people to `loginUrl()`**, not `'/login'`: after signing in
+  they come back to the page they asked for.
 - **Server data lives in TanStack Query**, not in `useState`. After a
   write: `invalidate(queryKeys.things.all)`.
 - **No fixed text in JSX**, placeholders and `title` included: `t()`.
