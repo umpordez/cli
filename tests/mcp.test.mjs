@@ -90,8 +90,7 @@ describe('mcp kind', () => {
             }
             for (const rel of [
                 'README.md', 'AGENTS.md', 'CLAUDE.md', 'install.sh',
-                'dev.sh', 'mcp/package.json', 'mcp/AGENTS.md',
-                'mcp/CLAUDE.md', 'mcp/.env.sample',
+                'dev.sh', 'mcp/package.json', 'mcp/.env.sample',
                 'mcp/bin/meu-app-mcp.cjs', 'mcp/eslint.config.js',
                 'mcp/src/main.ts', 'mcp/src/registry.ts',
                 'mcp/src/config.ts', 'mcp/src/logger.ts',
@@ -108,7 +107,6 @@ describe('mcp kind', () => {
                 assert.ok(p.has(rel), rel);
             }
             assert.equal(p.manifest().preset, 'mcp');
-            assert.equal(p.read('mcp/CLAUDE.md'), '@AGENTS.md\n');
 
             const registry = p.read('mcp/src/registry.ts');
             for (const name of EXAMPLES) {
@@ -166,24 +164,26 @@ describe('mcp kind', () => {
             assert.match(p.read('mcp/.env.sample'), /^MEU_APP_MCP_TOKEN=$/m);
 
             const readme = p.read('README.md');
-            assert.match(readme, /## Use it from an AI app/);
+            assert.match(readme, /## MCP server/);
+            assert.match(readme, /### Add a tool/);
+            assert.match(readme, /MEU_APP_MCP_ALLOWED_ORIGINS/);
+            assert.doesNotMatch(readme, /MEU_APP_MCP_API_URL/);
             assert.match(readme, /"command": "meu-app-mcp"/);
             assert.match(readme, /"url": "http:\/\/127\.0\.0\.1:7007\/mcp"/);
             assert.doesNotMatch(readme, /Languages:/);
-            assert.match(p.read('AGENTS.md'), /mcp\/AGENTS\.md/);
+            assert.match(p.read('AGENTS.md'), /## MCP server/);
             assert.doesNotMatch(p.read('AGENTS.md'), /## Languages/);
             assert.match(p.read('dev.sh'), /cd mcp && npm run dev/);
             assert.match(p.read('install.sh'), /cp mcp\/\.env\.sample/);
         });
 
-    it('no comments in its code, and no markdown but the two guides',
+    it('no comments in its code, and no markdown of its own',
         async () => {
             const p = await scaffold('mcp', 'quiet');
             const files = Object.keys(snapshot(p.dir))
                 .filter(rel => rel.startsWith('mcp/'));
             assert.deepEqual(
-                files.filter(rel => rel.endsWith('.md')).sort(),
-                ['mcp/AGENTS.md', 'mcp/CLAUDE.md']
+                files.filter(rel => rel.endsWith('.md')), []
             );
             for (const rel of files.filter(rel => /\.(ts|js|cjs)$/.test(rel))) {
                 const comments = p.read(rel).split('\n').filter(line =>
@@ -303,10 +303,11 @@ describe('add mcp', () => {
             const changed = own.filter(rel =>
                 rel in plain && plain[rel] !== withApi[rel]);
             assert.deepEqual(changed.sort(), [
-                'mcp/.env.sample', 'mcp/AGENTS.md',
+                'mcp/.env.sample',
                 'mcp/src/registry.ts', 'mcp/src/tools/kit.ts'
             ]);
-            for (const rel of changed.filter(rel => !rel.endsWith('.md'))) {
+            assert.match(text(withApi, 'README.md'), /MEU_APP_MCP_API_URL/);
+            for (const rel of changed) {
                 assert.ok(isSubsequence(
                     text(plain, rel).split('\n'),
                     text(withApi, rel).split('\n')

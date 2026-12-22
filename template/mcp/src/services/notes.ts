@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -56,7 +57,9 @@ export class NoteStore {
         if (!file) {
             return null;
         }
-        const handle = await fs.open(file, 'r');
+        const handle = await fs.open(
+            file, constants.O_RDONLY | constants.O_NOFOLLOW
+        );
         try {
             const { size } = await handle.stat();
             const buffer = Buffer.alloc(Math.min(size, MAX_BYTES));

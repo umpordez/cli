@@ -72,6 +72,23 @@ Only for projects with a server and no admin webapp.
 Blocks don't nest. Each app has one `AGENTS.md`, and its `CLAUDE.md`
 only imports it.
 
+**Change the MCP server.** `template/mcp/` is the package a project
+gets as `mcp/`: with `--preset mcp` it is the whole project, with
+`--mcp` or `umpordez add mcp` a piece of another (`components.mcp`,
+`hasMcpServer()`; the flags `mcpServer`, `mcpOnly` and `mcpApi` in the
+docs and scripts). Its documentation is the `MCP server` section of
+the template's `README.md` and `AGENTS.md`: the package has no
+markdown of its own. `src/protocol/` is MCP itself and exists once: the
+`local-web-mcp` layer ships the same files as `server/mcp/protocol/`
+through `reuse`, so they import only each other and zod, take no
+placeholder, and pass both lint configs. A change there needs the
+tests of both generated projects (`mcp/` and a `local-web --mcp`).
+The `mcp-api` layer is what the package gains next to a server: it
+replaces `registry.ts`, `tools/kit.ts` and `.env.sample`, and
+`tests/mcp.test.mjs` keeps each one the base file plus its own lines.
+The suite installs nothing, so after a change there: generate, then
+`npm i && npm run typecheck && npm run lint && npm test` in `mcp/`.
+
 **Change the deploy kit.** `template/misc/` (nginx before and after
 the certificate, systemd units, logrotate), `template/scripts/setup.sh`
 and `deploy.sh`, and `template/docs/deploy.md`; the `deploy-kit` layer
@@ -157,6 +174,7 @@ the `local` and the `saas` presets, their screens and data differ.
 | `mobile-api` | mobile + server |
 | `web` | server + admin + site |
 | `saas` | everything |
+| `mcp` | `mcp/`: an MCP server, stdio and HTTP; `--mcp` or `umpordez add mcp` puts it in any of the others but `local-web`, which has its own piece |
 
 **Change an import ban.** The borders of a generated project are the
 `no-restricted-imports` entries of each package's `eslint.config`

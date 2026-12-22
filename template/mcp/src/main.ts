@@ -40,7 +40,7 @@ async function serveHttp(config: Config, log: Logger): Promise<void> {
     const server = makeHttpServer(makeMcp(config), `${NAME}-mcp`, config);
     const port = await listen(server, config.host, config.port);
     log.info(`mcp on http://${config.host}:${port}/mcp`, {
-        token: !!config.token,
+        access: config.token ? 'bearer' : 'this computer only',
         hosts: config.allowedHosts,
         origins: config.allowedOrigins
     });

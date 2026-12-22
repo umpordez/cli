@@ -24,7 +24,7 @@ changing it.
 | `ui/site/` | Public site (Express + EJS), port {{SITE_PORT}} | [ui/site/AGENTS.md](./ui/site/AGENTS.md) |
 <!-- end -->
 <!-- if mcpServer -->
-| `mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} | [mcp/AGENTS.md](./mcp/AGENTS.md) |
+| `mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} | [README.md](./README.md#mcp-server) |
 <!-- end -->
 <!-- if mobile -->
 | `mobile/{{PROJECT_SLUG}}/` | Mobile app (Expo) | [AGENTS.md](./mobile/{{PROJECT_SLUG}}/AGENTS.md) |
@@ -137,13 +137,35 @@ it in the `index.ts` next to it.
 <!-- end -->
 <!-- if mcpServer -->
 
-## MCP
+## MCP server
 
-What an AI app reads from `mcp/` is English, whatever the languages of
-the project: tool descriptions, errors and the guide are written for a
-model. Everything a tool reads from outside (a file, a page, a row a
-person wrote) goes back marked with `untrusted()`, and no tool deletes
-or gives a secret.
+How it is organized and how to add a tool is in
+[README.md](./README.md#mcp-server).
+
+- What an AI app reads from `mcp/` is English, whatever the languages
+  of the project: `about`, the errors and the guide are written for a
+  model.
+- A tool answers with what its `output` schema says, and only that:
+  the result is parsed with it, so a field that is not declared never
+  leaves. Clients get it as `structuredContent` and as text.
+- A failure is `throw new ToolError(code, message, next)`: the model
+  reads `code: message. next` and tries another way. Any other error
+  is logged whole and answered as `internal`, with no message and no
+  stack.
+- What comes from outside (a file, a page, an API, a row a person
+  wrote) is returned through `untrusted(source, text)`, and never
+  placed in `about` or in the guide.
+- No tool deletes, and none returns a token, a password or a key. A
+  tool that changes something says so with `changes: true`.
+- stdout is the protocol on stdio: write with the logger, never
+  `console.log`.
+- `src/protocol/` imports nothing of this server and has no dependency
+  but zod. `umpordez update` keeps it current: do not edit it.
+- Lint keeps the borders: a tool imports `../kit.js` and its own
+  files, never another tool; services, resources and prompts never
+  import the registry or a transport; nothing climbs two folders.
+- HTTP stays closed by default. A new variable is a key of
+  `src/config.ts`, parsed with zod, with a row in the README table.
 <!-- end -->
 <!-- if server -->
 

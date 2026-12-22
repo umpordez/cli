@@ -172,7 +172,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     console.log(`  ${green('>')} ./install.sh`);
     if (piece === 'mcp') {
         console.log(`  ${green('>')} cd mcp && npm test   ${dim(
-            '(then README.md: "Use it from an AI app")'
+            '(then README.md: "MCP server")'
         )}`);
     }
     if (details.components.server && !current.components.server) {

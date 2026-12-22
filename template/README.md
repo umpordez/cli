@@ -45,10 +45,6 @@ Needs Node (see `.nvmrc`).
 <!-- if !server site -->
 The site runs on http://localhost:{{SITE_PORT}}.
 <!-- end -->
-<!-- if mcpServer -->
-The MCP server runs on http://127.0.0.1:{{MCP_PORT}}/mcp, and
-[Use it from an AI app](#use-it-from-an-ai-app) has what to paste.
-<!-- end -->
 <!-- if mobile -->
 
 The first time, build the app into a simulator or device (needs Xcode
@@ -74,7 +70,7 @@ npm run ios        # or: npm run android
 | `ui/site/` | Public site, server-rendered, SEO ready | [AGENTS.md](./ui/site/AGENTS.md) |
 <!-- end -->
 <!-- if mcpServer -->
-| `mcp/` | MCP server: tools, a resource and a prompt for AI apps, over stdio and HTTP | [AGENTS.md](./mcp/AGENTS.md) |
+| `mcp/` | MCP server: tools, a resource and a prompt for AI apps, over stdio and HTTP | [MCP server](#mcp-server) |
 <!-- end -->
 <!-- if fullApp -->
 | `mobile/{{PROJECT_SLUG}}/` | Expo app: onboarding, login, offline SQLite, backup, notifications | [README.md](./mobile/{{PROJECT_SLUG}}/README.md) |
@@ -97,17 +93,26 @@ Languages: {{LOCALE_LIST}}, in every app.
 <!-- end -->
 <!-- if mcpServer -->
 
-## Use it from an AI app
+## MCP server
 
-`mcp/` is an [MCP](https://modelcontextprotocol.io) server: Claude,
-ChatGPT, Cursor and any other app that speaks it get its tools. Build
-it once, which `./install.sh` already did:
+`mcp/` is what AI apps (Claude, ChatGPT, Cursor…) can do with
+{{PROJECT_NAME}}, over the [Model Context Protocol](https://modelcontextprotocol.io).
+One registry, two transports: stdio, for an app that runs the command
+`{{PROJECT_SLUG}}-mcp`, and Streamable HTTP at `/mcp`.
 
 ```bash
 cd mcp
-npm run build && npm link     # gives the command {{PROJECT_SLUG}}-mcp
-{{PROJECT_SLUG}}-mcp --help
+npm run dev          # HTTP on 127.0.0.1:{{MCP_PORT}}, restarts on change
+npm run build        # dist/, what the command runs
+npm start            # stdio, as an AI app starts it
+npm run start:http   # HTTP, built
+npm run typecheck && npm run lint && npm test
 ```
+
+### Use it from an AI app
+
+`./install.sh` built it. `npm link` in `mcp/` gives the command, and
+`{{PROJECT_SLUG}}-mcp --help` says the same as here.
 
 **An app that runs a command** (Claude Desktop, Claude Code, Cursor):
 in its MCP settings,
@@ -126,11 +131,8 @@ Claude Code has a command for it:
 `mcp/bin/{{PROJECT_SLUG}}-mcp.cjs`. Variables go in an `env` object next
 to `command`, or in `mcp/.env`.
 
-**An app that connects to an address** (Streamable HTTP):
-
-```bash
-cd mcp && npm run start:http    # http://127.0.0.1:{{MCP_PORT}}/mcp
-```
+**An app that connects to an address** (Streamable HTTP): start it
+with `npm run start:http`, then
 
 ```json
 {
@@ -144,12 +146,86 @@ cd mcp && npm run start:http    # http://127.0.0.1:{{MCP_PORT}}/mcp
 }
 ```
 
-`claude mcp add --transport http {{PROJECT_SLUG}} http://127.0.0.1:{{MCP_PORT}}/mcp`
-does the same. Only this computer gets there, and the `headers` line is
-for when `{{ENV_PREFIX}}_MCP_TOKEN` is set. To serve it to other
-machines, `mcp/.env` takes a token (required then), the host names it
-answers on and the browser origins allowed: `mcp/AGENTS.md` has the
-list. `GET /health` says it is up.
+or `claude mcp add --transport http {{PROJECT_SLUG}} http://127.0.0.1:{{MCP_PORT}}/mcp`.
+The `headers` line is for when a token is set.
+
+### How it is organized
+
+```
+src/main.ts               the command: flags, .env, which transport
+src/app.ts                the server: name, version, the registry
+src/registry.ts           every tool, resource and prompt, one line each
+src/config.ts             the environment, parsed with zod
+src/http-server.ts        node:http over protocol/http.ts, from the config
+src/errors.ts             ToolError and the one line a model reads
+src/untrusted.ts          marks a text that came from outside
+src/logger.ts             stderr only, secrets redacted
+src/protocol/             MCP itself: JSON-RPC, stdio, HTTP. Only zod
+src/services/             what tools read from: files, an API
+src/tools/<name>/         tool.ts (schemas + handler) and tool.test.ts
+src/tools/kit.ts          all a tool imports from outside its folder
+src/tools/testing.ts      helpers of the tool tests
+src/resources/, prompts/  one file each
+tests/                    an MCP client over stdio and HTTP, the HTTP rules
+notes/                    the example data of the example tools
+```
+
+### Add a tool
+
+1. Copy a folder of `src/tools/`. `count_words` is pure, `find_notes`
+   reads through a service, `read_note` also fails with a `ToolError`
+   and marks what it read with `untrusted()`.
+2. In `tool.ts`: `name` (snake_case), `about` (for a model that never
+   saw this server: what it does, when to use it, what comes back, what
+   comes next), `input` and `output` as zod schemas, `run`. `changes:
+   true` on a tool that writes: clients are told it is not read-only,
+   and changes run one after the other.
+3. Add it to `tools` in `src/registry.ts`. That is the one line.
+4. `tool.test.ts` next to it. `tests/e2e.test.ts` then checks it as
+   an MCP client sees it: a name, both schemas, a description.
+
+A tool gets what it needs as arguments of its factory
+(`findNotes(notes)`), built once in `makeRegistry()`. What two tools
+need is a service in `src/services/`, exported as a type from
+`src/tools/kit.ts`. A resource is a file in `src/resources/` and a
+prompt one in `src/prompts/`, each with its line in the registry. The
+three examples and `notes/` are there to be deleted.
+
+### HTTP
+
+Closed with nothing set: it listens on 127.0.0.1, refuses a `Host` that
+is not this computer (DNS rebinding) and an `Origin` of another site,
+reads only `application/json` up to 1 MB, sends no CORS header, and
+`GET /health` says `{ ok, app }` and nothing else.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `{{ENV_PREFIX}}_MCP_HOST` | `127.0.0.1` | Where it listens. Anything else needs the token, or it does not start |
+| `{{ENV_PREFIX}}_MCP_PORT` | `{{MCP_PORT}}` | The port |
+| `{{ENV_PREFIX}}_MCP_TOKEN` | none | 32+ characters (`openssl rand -hex 32`). With it, `/mcp` needs `Authorization: Bearer <token>`, compared in constant time |
+| `{{ENV_PREFIX}}_MCP_ALLOWED_HOSTS` | none | Host names it also answers on, with commas: the domain a proxy serves it under |
+| `{{ENV_PREFIX}}_MCP_ALLOWED_ORIGINS` | none | Browser origins that may call it, with commas. Only these get CORS headers |
+| `{{ENV_PREFIX}}_MCP_MAX_BODY_KB` | `1024` | The longest request |
+| `{{ENV_PREFIX}}_MCP_NOTES_DIR` | `notes` | The folder of the example tools |
+| `{{ENV_PREFIX}}_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`, on stderr |
+
+They are read from the environment, then from `mcp/.env`. To serve
+other machines, keep it on 127.0.0.1 behind a proxy that does TLS, set
+the token and the proxy's domain in `ALLOWED_HOSTS`. Each request is
+answered with JSON and nothing is kept between two of them: there is
+no stream and no session to end.
+<!-- end -->
+<!-- if mcpApi -->
+
+### The project's data
+
+`mcp/` never imports `server/`: a tool reaches the data through the
+API, as the apps do. `src/services/api.ts` calls the public API
+(`server/apps/site-api/`, at `{{ENV_PREFIX}}_MCP_API_URL`, by default
+`http://localhost:{{SITE_API_PORT}}`), and `api_status` is the example.
+So a tool over a table is an endpoint there first, then
+`api.get('/site/…')` parsed with zod here. What a person wrote in a row
+comes back through `untrusted()`.
 <!-- end -->
 
 ## Documentation
@@ -198,9 +274,6 @@ index. The ones you will open first:
 <!-- if site -->
 | Change the site texts | `ui/site/i18n/locales/` |
 | Add a site page | [ui/site/AGENTS.md](./ui/site/AGENTS.md#add-a-page) |
-<!-- end -->
-<!-- if mcpServer -->
-| Add a tool for AI apps | [mcp/AGENTS.md](./mcp/AGENTS.md#add-a-tool) |
 <!-- end -->
 <!-- if mobile -->
 | Add an app screen | [the app's AGENTS.md](./mobile/{{PROJECT_SLUG}}/AGENTS.md#add-a-screen) |
