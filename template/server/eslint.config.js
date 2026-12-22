@@ -38,8 +38,47 @@ const KNEX = [{
     message: "No knex in a route: write a model method."
 }];
 
+const noComments = {
+    rules: {
+        "no-comments": {
+            meta: {
+                type: "suggestion",
+                schema: [],
+                messages: {
+                    found: "No comments. Say it in the code or in "
+                        + "the commit."
+                }
+            },
+            create(context) {
+                const kept = new RegExp("eslint-|@ts-(expect-error"
+                    + "|ignore|nocheck)|^/\\s*<|@type\\s*\\{"
+                    + "|^\\s*global\\s");
+                return {
+                    Program() {
+                        const all = context.sourceCode
+                            .getAllComments();
+                        for (const c of all) {
+                            if (c.type === "Shebang"
+                                || kept.test(c.value)) {
+                                continue;
+                            }
+                            context.report({
+                                loc: c.loc, messageId: "found"
+                            });
+                        }
+                    }
+                };
+            }
+        }
+    }
+};
+
 export default [
     ...tseslint.configs.recommended,
+    {
+        plugins: { local: noComments },
+        rules: { "local/no-comments": "error" }
+    },
     {
         files: ["**/*.{ts,tsx}"],
         plugins: {
