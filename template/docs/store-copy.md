@@ -4,15 +4,16 @@
 > block. Screenshot captions live in `scripts/shots/texts.json`, in
 > every language of the app.
 
-> **This is the single canonical source for ship copy** — app name,
-> subtitle, promotional text, keywords, short description and full
-> descriptions (App Store + Google Play, per locale). Paste straight from
-> here into App Store Connect / Google Play Console.
+> **A draft sheet, not what ships.** The texts the stores get are
+> files of the app: `mobile/{{PROJECT_SLUG}}/store.config.json` (App
+> Store) and `mobile/{{PROJECT_SLUG}}/fastlane/metadata/android/`
+> (Google Play). Write here with the limits in view, then put each
+> text in its file; `node scripts/check-store.mjs` counts them, and
+> [`store.md`](./store.md) says how they are sent.
 >
 > Pricing, category, compliance reasoning and the publishing checklist
 > live in [`store.md`](./store.md); release / "What's New"
-> copy lives in [`releases/`](./releases/README.md). This file is just the
-> descriptive text.
+> copy lives in [`releases/`](./releases/README.md).
 
 **Positioning.** _One or two sentences on what {{PROJECT_NAME}} is and the
 promise a user feels immediately. Lead with that promise in every field

@@ -48,8 +48,9 @@ change it, own it.
 │                              architecture.md, api.md (checked by a
 │                              test), deploy.md, mobile.md, scripts.md,
 │                              store.md, store-copy.md, screenshots.md,
-│                              releases/ (store texts + a go/no-go
-│                              checklist for the first version)
+│                              releases/ (the order of a release, store
+│                              texts, a go/no-go checklist for the
+│                              first version)
 ├── code.md                   Code standards
 ├── .claude/                  Claude Code permission allowlist
 └── AGENTS.md (one per app)   Guide for Claude and other coding agents
@@ -211,7 +212,7 @@ umpordez add server     # Express API + PostgreSQL
 umpordez add admin      # React admin webapp (brings the server)
 umpordez add site       # public site / landing page
 umpordez add mobile     # mobile app
-umpordez add store      # store listing, screenshots, release scripts
+umpordez add store      # store listings as files, screenshots, release scripts
 umpordez add worker     # local-web: a background process
 umpordez add mcp        # local-web: an MCP server for your AI app
 umpordez add es         # a language, in every app: pt-BR, en, es
@@ -296,15 +297,30 @@ umpordez build-deps ../builds
 ### Mobile release
 
 ```bash
-./scripts/release-preflight.sh        # typecheck, lint, tests, versions, changelog, TODOs
-./scripts/bump-version.sh patch       # every file that holds the version
+./scripts/bump-version.sh patch       # every file that holds the version, store config included
+./scripts/release.sh                  # preflight, then the next step for each store
+./scripts/release.sh --listing        # texts and images to both stores
+./scripts/release.sh --android        # build → Play internal track → release notes
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
-./scripts/release-android.sh          # build → Play internal track
-# iOS: eas build --platform ios, or Archive in Xcode
+# iOS: Archive in Xcode from the .xcworkspace, or eas build --platform ios
 ```
 
-`docs/releases/0.1.0.md` in the project walks the first release from
-the store accounts to the submit.
+The store kit keeps the listings as files of the app and sends them:
+
+| File in `mobile/<slug>/` | Store | Sent by |
+|---|---|---|
+| `store.config.json` (texts, screenshots, review contact) | App Store | `eas metadata:push` |
+| `fastlane/metadata/android/<locale>/` (texts, release notes) | Google Play | `scripts/play-listing.mjs`: the Play Developer API with the service account key, no fastlane |
+
+`scripts/check-store.mjs` checks limits, keywords, languages and that
+every listed screenshot exists; `scripts/shots.sh` writes the App Store
+screenshots into `store.config.json`; `play-listing.mjs --check` prints
+what Play has. `scripts/release-preflight.sh` runs the checks: versions
+in every file, changelog, listings, Play notes, TODOs.
+
+`docs/releases/README.md` in the project has the order of a release as
+it works, and `docs/releases/0.1.0.md` walks the first one from the
+store accounts to the submit.
 
 ### All commands
 

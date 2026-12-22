@@ -180,3 +180,15 @@ see first. Also:
   graphic, no other platforms' devices.
 - Same order and story in every language.
 - After a redesign, shoot again: old screens get apps rejected.
+
+Then they go with the listing, not by hand ([store.md](./store.md)):
+
+- **App Store:** `./scripts/shots.sh` ends by writing the 6.9" iPhone
+  set (and the 13" iPad set, when there is one) into
+  `mobile/{{PROJECT_SLUG}}/store.config.json`, per locale;
+  `eas metadata:push` sends them. After deleting or renaming images,
+  `node scripts/store-screenshots.mjs` writes the list again: it only
+  lists files that exist.
+- **Google Play:** `node scripts/play-listing.mjs` sends the phone
+  set, the tablet set as 7" and 10", and the feature graphic.
+  `--dry` says what would go.

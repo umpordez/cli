@@ -14,11 +14,15 @@ place.
 <!-- end -->
 | `run-ios.sh` | Build + run on iOS without opening Xcode. Auto-detects connected device; falls back to simulator. `--simulator`, `--device "Name"`, `--clean`. |
 <!-- if storeKit -->
-| `release-preflight.sh` | Read-only checks before a store build: typecheck, lint, tests, `expo install --check`, the same version in `package.json`, `app.json`, `android/` and `ios/`, a dated changelog section, no `TODO` left in `app.json` and `eas.json`. `--quick` skips the slow ones. Exits 1 when a check fails. |
+| `release.sh` | The one command of a release: runs the preflight, then prints the next step for each store with this version's numbers. `--listing` also sends texts and images to both stores (`eas metadata:push` in the app folder, `play-listing.mjs`); `--android` also runs `release-android.sh`. Sends nothing without a flag, and never a version for review. |
+| `release-preflight.sh` | Read-only checks before a store build: typecheck, lint, tests, `expo install --check`, the same version in `package.json`, `app.json`, `store.config.json`, `android/` and `ios/`, a dated changelog section, the store listings (`check-store.mjs`), Play notes for the version code, the Play key file, no `TODO` left in `app.json`, `eas.json` and the listings. `--quick` skips the slow ones. Exits 1 when a check fails. |
+| `check-store.mjs` | Checks the listings: `store.config.json` (App Store) and `fastlane/metadata/android/` (Play). Length limits, keywords, https URLs, a listing for every language of the app, `apple.version` equal to the app's, every listed screenshot on disk, no promo word in the Play title. `node scripts/check-store.mjs`. |
+| `play-listing.mjs` | The Play listing through the API, every language in one edit: texts, 512 px icon, phone and tablet screenshots, feature graphic, contact. `--dry` says what would go, `--check` prints what Play has (texts, image counts, builds on each track), `--notes <versionCode>` writes the release notes of a build. No dependency: uses the key `eas.json` names. |
+| `store-screenshots.mjs` | Writes in `store.config.json` the App Store screenshots that exist, per locale, for `eas metadata:push`. `shots.sh` runs it. |
 | `build-android.sh` | EAS build on this machine. Default: the production `.aab`. `--apk` builds the preview `.apk`, `--install` puts it on the connected phone, `--profile <name>` picks another profile of `eas.json`, `--clean` wipes the Gradle build folders first. |
-| `release-android.sh` | `build-android.sh` → submit to the Play internal track → delete the AAB. `--path <aab>` submits one that is already built, to retry a failed submit without building again. Reads the service account key from `server/.env` if available. |
+| `release-android.sh` | `build-android.sh` → submit to the Play internal track → release notes of the version code → delete the AAB. `--path <aab>` submits one that is already built, to retry a failed submit without building again. Reads the service account key from `server/.env` if available. Not for an app's first release: Play takes that one by hand. |
 <!-- end -->
-| `bump-version.sh` | Walks every file that holds the version (`package.json`, `app.json`, `android/.../build.gradle`, every `ios/**/Info.plist` including extensions, `project.pbxproj`) and updates them in lockstep. `patch` (default), `minor`, `major`, or explicit `<version> <build>`. |
+| `bump-version.sh` | Walks every file that holds the version (`package.json`, `app.json`, `store.config.json`, `android/.../build.gradle`, every `ios/**/Info.plist` including extensions, the app's `project.pbxproj`, never the Pods one) and updates them in lockstep. `patch` (default), `minor`, `major`, or explicit `<version> <build>`. |
 | `db.sh` | Open the app's SQLite database from the booted iOS simulator: shell, one-off query, or `--path` for a GUI client. |
 | `generate-icons.sh` | (Re)generate the icon/splash asset set. From-scratch (uses primary color + first letter) or from a source PNG. |
 <!-- if storeKit -->
@@ -31,7 +35,7 @@ place.
 
 | Script | What it does |
 |---|---|
-| `shots.sh` | One command: start its own simulators and emulators (created on first use), build once, capture every language, frame, check. `ios`, `play`, `phone`, `tablet`, `android`, `androidtablet`, `--build`, `--fresh`, `--seed`, `--mock`, `--check`, `clean` (frees the disk). Resumable. |
+| `shots.sh` | One command: start its own simulators and emulators (created on first use), build once, capture every language, frame, check, list the App Store sets in `store.config.json`. `ios`, `play`, `phone`, `tablet`, `android`, `androidtablet`, `--build`, `--fresh`, `--seed`, `--mock`, `--check`, `clean` (frees the disk). Resumable. |
 | `screenshots-capture.sh` | Capture on one device for every language (device language, light mode, clean status bar), skip the finished ones, retry a failure once. |
 | `screenshots.flow.yaml` | The Maestro flow, matched by `testID`; sub-flows in `shots/`. |
 | `frame-shots.mjs` | Raw PNGs → captioned store sizes + Play feature graphic. `--preset=`, `--locale=`, `--only=`, `--selftest`. |

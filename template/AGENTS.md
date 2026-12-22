@@ -41,9 +41,9 @@ changing it.
 | [docs/mobile.md](./docs/mobile.md) | Running the app, native code, sign-in and store setup |
 <!-- end -->
 <!-- if storeKit -->
-| [docs/store.md](./docs/store.md) | Store listing, pricing, ASO; texts per language in [store-copy.md](./docs/store-copy.md) |
+| [docs/store.md](./docs/store.md) | Store listings: where the texts are, how they are sent to each store, what only the consoles do; `node scripts/check-store.mjs` |
 | [docs/screenshots.md](./docs/screenshots.md) | Capturing and framing the store screenshots |
-| [docs/releases/](./docs/releases/README.md) | Cutting a release: store texts, then `docs/releases/<version>.md` |
+| [docs/releases/](./docs/releases/README.md) | Cutting a release: the order, `./scripts/release.sh`, store texts, then `docs/releases/<version>.md` |
 <!-- end -->
 
 Every doc of the project lives in `docs/`, for every app, indexed in

@@ -83,7 +83,22 @@ only imports it.
 
 **Add a language.** One entry in `LANGUAGES` (`languages.mjs`) and a
 `<code>.ts` next to each `en.ts` in `template/`. The tests list what is
-missing.
+missing. The entry names its store locales (`apple`, `play`): the
+language also needs a block in the mobile app's `store.config.json`
+and a folder in its `fastlane/metadata/android/`.
+
+**Change the store kit.** The listings are files of the mobile app
+(`store.config.json`, `fastlane/metadata/android/<locale>/`); the
+`store-kit` layer keeps only the project's languages. The scripts that
+read and send them are `template/scripts/check-store.mjs`,
+`store-screenshots.mjs`, `play-listing.mjs` (paths and locale matching
+in `scripts/store/lib.mjs`), `bump-version.sh`, `release-preflight.sh`
+and `release.sh`. They find languages and images when they run, so a
+project that adds a store locale by hand needs no new render. A test
+runs them on a generated project, with a fake `ios/`: a starter text
+is a `TODO`, which the preflight refuses and `check-store` only warns
+about. What a release taught goes in `template/docs/store.md` and
+`template/docs/releases/README.md`.
 
 **Add a question to create.** Default and validator in `details.mjs`,
 the question in a group of `GROUPS` (`create.mjs`), the flag in

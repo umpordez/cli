@@ -163,14 +163,24 @@ From the project root, `./scripts/bump-version.sh patch` updates the
 version everywhere it is written.
 
 <!-- if storeKit -->
-`./scripts/release-preflight.sh` checks what can be checked before a
-build; `./scripts/build-android.sh --apk --install` puts a real build
-on your phone.
+`./scripts/release.sh` checks what can be checked before a build
+(`./scripts/release-preflight.sh`) and then says what is next for each
+store; `./scripts/build-android.sh --apk --install` puts a real build
+on your phone. Two things that cost an afternoon when forgotten:
 
-The first release has its own checklist, from the store accounts to
-the submit: [releases/0.1.0.md](./releases/0.1.0.md). The listing is
-in [store.md](./store.md) and the screenshots in
-[screenshots.md](./screenshots.md).
+- After a bump or a new native package, `pod install` in `ios/`, and
+  archive from the `.xcworkspace`, never the `.xcodeproj`: the project
+  alone fails with "Expo.modulemap not found".
+- Translated iOS permission texts (Expo's `locales/<code>.json`) go
+  under the `"ios"` key of each file. At the top level Expo also
+  writes them to Android's `strings.xml`, and the Android release
+  build stops at `lintVitalRelease` with `ExtraTranslation`.
+
+The order of a release is in [releases/](./releases/README.md), and
+the first one has its own checklist, from the store accounts to the
+submit: [releases/0.1.0.md](./releases/0.1.0.md). The listing, and how
+it is sent to both stores, is in [store.md](./store.md); the
+screenshots in [screenshots.md](./screenshots.md).
 <!-- end -->
 <!-- if !storeKit -->
 - **iOS:** archive in Xcode, or `eas build --platform ios`.

@@ -34,10 +34,10 @@ folder. Next to the code there is only each app's `AGENTS.md` and
 | [deploy.md](./deploy.md) | First deploy and every one after: build, server setup, checks, rollback |
 <!-- end -->
 <!-- if storeKit -->
-| [store.md](./store.md) | Store listing: pricing, category, ASO, the console checklist |
-| [store-copy.md](./store-copy.md) | The listing texts per language, ready to paste |
+| [store.md](./store.md) | Store listings: where the texts are, how they go to each store, pricing, category, ASO, what only the consoles do |
+| [store-copy.md](./store-copy.md) | A sheet to draft the listing texts per language, with the limits |
 | [screenshots.md](./screenshots.md) | Store screenshots in every language, one command |
-| [releases/](./releases/README.md) | Store texts of each release, and one `<version>.md` with its go/no-go. The first one is ready: [0.1.0.md](./releases/0.1.0.md) |
+| [releases/](./releases/README.md) | The order of a release, the store texts of each one, and one `<version>.md` with its go/no-go. The first one is ready: [0.1.0.md](./releases/0.1.0.md) |
 <!-- end -->
 <!-- if mobile !storeKit -->
 | `umpordez add store` | Brings the store listing, screenshots and release docs when you are ready to publish |

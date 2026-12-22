@@ -154,6 +154,12 @@ key, a cascade) gets a case in `services/db/migrations.test.ts`.
 - **Keep the `testID`s** of tabs (`tab-<route>`), the language and
   theme pickers and onboarding: the store screenshot flow
   (`scripts/screenshots.flow.yaml`) finds the screens by them.
+- **The store listings are files here**: `store.config.json` (App
+  Store) and `fastlane/metadata/android/` (Google Play). A change to
+  what the app does is a change to them too;
+  `scripts/check-store.mjs` checks the limits. The version moves only
+  with `scripts/bump-version.sh`, which keeps `store.config.json` in
+  step.
 <!-- end -->
 <!-- if !iap -->
 
