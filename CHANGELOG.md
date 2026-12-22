@@ -28,6 +28,20 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   sample `smtp.example.com` no longer counts as configured. The last
   owner of an account cannot be demoted.
 
+- **Content and files.** `POST /api/content/sign` signed a URL for
+  any key of the bucket, with no login, behind an HMAC whose secret
+  shipped inside the app. It now needs a login and a path under
+  `content/`; `CONTENT_SECRET` and the app's `signing.ts` are gone.
+  Uploads moved to `/api/account/:accountId/files/…`: keys are
+  `uploads/<accountId>/…` and only members read them, the extension
+  and content type come from the allowed type, never from the name
+  sent, downloads are attachments with a clean file name. A backup
+  over 20 MB is refused and deleted, 20 uploads an hour per user. The
+  S3 client is created on the first use: empty `AWS_*` keys answer
+  503 `filesNotConfigured` instead of stopping the boot, and
+  `S3_BUCKET` has no default. The app's backup import refuses a
+  column name that is not an identifier.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

@@ -57,9 +57,15 @@ export const resetPasswordLimit = limiter(10, MINUTE);
 
 export const tokenLimit = limiter(60, MINUTE);
 
-export const changePasswordLimit = limiter(5, MINUTE, {
-    keyGenerator: req => `user:${req.user!.id}`
-});
+function userLimiter(limit: number, windowMs: number): RequestHandler {
+    return limiter(limit, windowMs, {
+        keyGenerator: req => `user:${req.user?.id ?? 'nobody'}`
+    });
+}
+
+export const changePasswordLimit = userLimiter(5, MINUTE);
+
+export const backupLimit = userLimiter(20, HOUR);
 
 export const publicWriteLimit = limiter(60, MINUTE, {
     skip: req => ['GET', 'HEAD', 'OPTIONS'].includes(req.method)

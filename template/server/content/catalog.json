@@ -11,7 +11,7 @@
             "id": "getting-started",
             "type": "post",
             "title": "Como funciona",
-            "body": "O catálogo viaja por inteiro até o SQLite local. Itens com asset_path apontam para arquivos no S3 que o cliente baixa sob demanda via URLs assinadas com HMAC."
+            "body": "O catálogo viaja por inteiro até o SQLite local. Itens com asset_path apontam para arquivos no S3 que o cliente baixa sob demanda via URLs assinadas, que só quem está logado recebe."
         }
     ]
 }

@@ -1,15 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { z } from 'zod';
 import dirname from '#root/dirname.js';
 
 const CATALOG_PATH = path.resolve(dirname, 'content', 'catalog.json');
 
-export interface ContentItem {
-    id: string;
-    type: string;
-    [key: string]: unknown;
-}
+const contentItem = z.looseObject({
+    id: z.string(),
+    type: z.string()
+});
+
+const catalogFile = z.object({
+    items: z.array(contentItem).default([])
+});
+
+export type ContentItem = z.infer<typeof contentItem>;
 
 export interface ContentCatalog {
     version: string;
@@ -21,10 +27,7 @@ let _cache: ContentCatalog | null = null;
 
 function loadFromDisk(): ContentCatalog {
     const raw = fs.readFileSync(CATALOG_PATH);
-    const parsed = JSON.parse(raw.toString('utf8')) as {
-        version?: number;
-        items?: ContentItem[];
-    };
+    const { items } = catalogFile.parse(JSON.parse(raw.toString('utf8')));
 
     const hash = crypto
         .createHash('sha256')
@@ -35,14 +38,12 @@ function loadFromDisk(): ContentCatalog {
     return {
         version: hash,
         generatedAt: new Date().toISOString(),
-        items: parsed.items ?? []
+        items
     };
 }
 
 export function getContentCatalog(): ContentCatalog {
-    if (!_cache) {
-        _cache = loadFromDisk();
-    }
+    _cache ??= loadFromDisk();
     return _cache;
 }
 

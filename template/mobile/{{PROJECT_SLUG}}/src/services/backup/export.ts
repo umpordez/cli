@@ -1,6 +1,7 @@
 import { getDb, USER_TABLES } from '../db';
 
 const BACKUP_VERSION = 1;
+const COLUMN_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export interface BackupPayload {
     version: number;
@@ -13,13 +14,9 @@ export async function exportUserTables(): Promise<BackupPayload> {
     const tables: BackupPayload['tables'] = {};
 
     for (const table of USER_TABLES) {
-        try {
-            tables[table] = await db.getAllAsync<Record<string, unknown>>(
-                `SELECT * FROM ${table} ORDER BY id ASC`
-            );
-        } catch {
-            tables[table] = [];
-        }
+        tables[table] = await db.getAllAsync<Record<string, unknown>>(
+            `SELECT * FROM ${table} ORDER BY id ASC`
+        );
     }
 
     return {
@@ -50,6 +47,12 @@ export async function importUserTables(
                 const cols = Object.keys(row);
                 if (cols.length === 0) {
                     continue;
+                }
+                const strange = cols.find(col => !COLUMN_NAME.test(col));
+                if (strange !== undefined) {
+                    throw new Error(
+                        `Invalid backup: column "${strange}" in ${table}`
+                    );
                 }
                 const placeholders = cols.map(() => '?').join(', ');
                 const values = cols.map(c => row[c]) as

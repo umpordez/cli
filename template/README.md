@@ -207,8 +207,10 @@ What is already there to use:
   says how many proxies are in front.
 - **More than one write:** `req.context.knexTransaction(async () => …)`.
   If anything throws, nothing is saved.
-- **Files:** `createS3Upload({ folder, allowedMimeTypes, maxFileSize })`
-  as a middleware. Save `file.key`; clients get `generateSignedUrl(key)`.
+- **Files:** `createS3Upload({ folder, extensions, maxFileSize })`
+  as a middleware: `folder(req)` says whose file it is, `extensions`
+  maps each allowed type to its extension. Save `file.key`; clients
+  get `generateSignedUrl(key)`.
 - **Emails:** a template in `emails/<name>.html`, `emails.<name>` with
   a `subject` in every language, then `sendEmail(to, '<name>', vars,
   locale)`.
@@ -281,16 +283,16 @@ is missing or left over.
 | `POST /api/admin/users` | admin | `name`, `email`, `password` (8 to 72), `role?` | `user` |
 | `POST /api/admin/users/:id` | admin | `name`, `email`, `role?`, `password?` | `user` |
 | `DELETE /api/admin/users/:id` | admin | | not allowed on yourself |
-| `POST /api/files/upload` | user | form field `file`: PDF, JPG, PNG, Word or Excel up to 10 MB | `file: { key, url, originalName, size, mimetype }` |
-| `GET /api/files/signed-url` | user | `?url=` key or S3 URL | `signedUrl`, valid for 1 hour |
-| `GET /api/files/download/*key` | user | key in the path | the file |
+| `POST /api/account/:accountId/files/upload` | member | form field `file`: PDF, JPG, PNG, WebP, Word or Excel up to 10 MB | `file: { key, originalName, size, mimetype }`; the key is `uploads/<accountId>/…` |
+| `GET /api/account/:accountId/files/signed-url` | member | `?key=` | `signedUrl`, valid for 1 hour |
+| `GET /api/account/:accountId/files/download/*key` | member | key in the path | the file, as an attachment |
 | `GET /api/backup/info` | user | | `exists`, `size`, `lastModified` |
 | `POST /api/backup/upload-url` | user | | `url` for a `PUT` of the JSON, valid 10 minutes |
-| `POST /api/backup/promote` | user | | the upload becomes the backup |
+| `POST /api/backup/promote` | user | | the upload becomes the backup; 413 and deleted when over 20 MB |
 | `GET /api/backup/download-url` | user | | `url`, `size`; `ok: false` when there is none |
 | `GET /api/content/version` | public | | `version`, `generatedAt` |
 | `GET /api/content/catalog` | public | | `version`, `generatedAt`, `items` |
-| `POST /api/content/sign` | signature | `path` of the file on S3 | `url` (1 hour), `size` |
+| `POST /api/content/sign` | user | `path` of the file on S3, under `content/` | `url` (1 hour), `size` |
 | `POST /api/content/reload` | admin | | `version`; rereads the catalog without a restart |
 | `POST /api/iap/validate` | user | iOS: `platform`, `transactionId`, `originalTransactionId`. Android: `platform`, `purchaseToken`, `productId` | `is_premium`, `user` |
 | `GET /api/iap/status` | user | | `is_premium`, `premium_until` |
@@ -299,12 +301,13 @@ is missing or left over.
 | `GET /site/health` | public | | `message`; 503 when the database does not answer |
 | `GET /site/info` | public | | `accounts: { id, name }[]`, up to 10. An example: remove it if your customers are private |
 
-- Files: save the `key`. Any signed-in user who knows it can read a
-  file sent through `/upload`; for private documents, write a route
-  that checks who owns it.
-- `content/sign` needs `x-content-timestamp` (seconds) and
-  `x-content-signature`, the hex HMAC-SHA256 of `<timestamp>:<path>`
-  with `CONTENT_SECRET`, valid for 5 minutes.
+- Files: save the `key`. A file belongs to the account it was sent
+  to, and only its members read it. The extension and the content
+  type come from the list of allowed types, never from the name the
+  client sent. Without `AWS_*` and `S3_BUCKET` these routes answer
+  503 `filesNotConfigured`; the rest of the server runs.
+- `content/sign` signs only keys under `content/` of the bucket, for
+  signed-in users.
 - `backup`, `content`, `iap` and `health` are used only by the full
   mobile app: without it, delete those route files, their lines in
   `routes/index.ts` and their rows here. `core/iap-verify.ts` approves
@@ -312,7 +315,8 @@ is missing or left over.
   selling.
 - Limits per minute: login 20 per IP and 5 per email (wrong passwords
   only), forgot-password 5, reset 10, refresh and social logins 60,
-  writes on the public API 60; signup 10 an hour.
+  writes on the public API 60; signup 10 an hour, backups 20 an hour
+  per user.
 <!-- end -->
 <!-- if admin -->
 
@@ -695,8 +699,7 @@ production addresses (`https://app.`, `api.`, `api-site.{{DOMAIN}}`),
 key in `.env.sample` is added on the server before the deploy.
 <!-- end -->
 <!-- if deploy server fullApp -->
-`CONTENT_SECRET` there is the value the app was built with, and
-`GOOGLE_REDIRECT_URI` the `https://api.{{DOMAIN}}` one.
+`GOOGLE_REDIRECT_URI` there is the `https://api.{{DOMAIN}}` one.
 <!-- end -->
 <!-- if deploy site mobile -->
 Once the app is published, `APP_STORE_ID` and `PLAY_STORE_ID` go in

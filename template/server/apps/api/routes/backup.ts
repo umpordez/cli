@@ -3,7 +3,8 @@ import express from 'express';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { buildHandler } from '#shared/utils.js';
+import { backupLimit } from '#shared/middlewares/rate-limit.js';
+import { buildHandler, signedIn } from '#shared/utils.js';
 import {
     generatePutUrl,
     generateSignedUrl,
@@ -11,7 +12,7 @@ import {
     deleteFromS3,
     headS3Object
 } from '#core/s3.js';
-import { AppError } from '#core/errors.js';
+import { AppError, NotFoundError } from '#core/errors.js';
 import logger from '#core/logger.js';
 
 const router = express.Router();
@@ -24,9 +25,10 @@ function stagingKey(userId: string): string {
 }
 
 const URL_TTL_S = 600;
+const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 async function handleInfo(req: Request, res: Response): Promise<void> {
-    const head = await headS3Object(realKey(req.user!.id));
+    const head = await headS3Object(realKey(signedIn(req).id));
     if (!head) {
         res.json({ ok: true, exists: false });
         return;
@@ -43,7 +45,7 @@ async function handleUploadUrl(
     req: Request,
     res: Response
 ): Promise<void> {
-    const url = await generatePutUrl(stagingKey(req.user!.id), {
+    const url = await generatePutUrl(stagingKey(signedIn(req).id), {
         expiresIn: URL_TTL_S,
         contentType: 'application/json'
     });
@@ -54,9 +56,18 @@ async function handlePromote(
     req: Request,
     res: Response
 ): Promise<void> {
-    const userId = req.user!.id;
+    const userId = signedIn(req).id;
     const src = stagingKey(userId);
     const dst = realKey(userId);
+
+    const staged = await headS3Object(src);
+    if (!staged) {
+        throw new NotFoundError('fileNotFound');
+    }
+    if (staged.size > MAX_BACKUP_BYTES) {
+        await deleteFromS3(src);
+        throw new AppError('backupTooLarge', 413);
+    }
 
     try {
         await copyS3Object(src, dst);
@@ -76,13 +87,16 @@ async function handleDownloadUrl(
     req: Request,
     res: Response
 ): Promise<void> {
-    const head = await headS3Object(realKey(req.user!.id));
+    const head = await headS3Object(realKey(signedIn(req).id));
     if (!head) {
-        res.json({ ok: false, message: 'No backup found.' });
+        res.json({
+            ok: false,
+            message: req.context.t('errors.fileNotFound')
+        });
         return;
     }
     const url = await generateSignedUrl(
-        realKey(req.user!.id),
+        realKey(signedIn(req).id),
         URL_TTL_S
     );
     res.json({ ok: true, url, size: head.size });
@@ -99,6 +113,7 @@ router.post(
     '/backup/upload-url',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
+    backupLimit,
     buildHandler(handleUploadUrl)
 );
 
@@ -106,6 +121,7 @@ router.post(
     '/backup/promote',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
+    backupLimit,
     buildHandler(handlePromote)
 );
 

@@ -8,98 +8,94 @@ import {
     type GetObjectCommandInput
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import multer from 'multer';
+import multer, { type Multer } from 'multer';
 import multerS3 from 'multer-s3';
-import path from 'path';
 import crypto from 'crypto';
-import { ValidationError } from './errors.js';
+import type { RequestHandler } from 'express';
+import { AppError, ValidationError } from './errors.js';
+import { isPlaceholder } from './placeholder.js';
 
 let _s3Client: S3Client | null = null;
 
-export function getS3Client(): S3Client {
-    if (!_s3Client) {
-        const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-        const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
-        const region = process.env.AWS_REGION || 'us-east-1';
+type S3Variable = 'AWS_ACCESS_KEY_ID' | 'AWS_SECRET_ACCESS_KEY' | 'S3_BUCKET';
 
-        if (!accessKeyId || !secretAccessKey) {
-            throw new Error(
-                'AWS credentials not configured. Set '
-                + 'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY '
-                + 'environment variables.'
-            );
-        }
-
-        _s3Client = new S3Client({
-            region,
-            credentials: { accessKeyId, secretAccessKey },
-            forcePathStyle: true
-        });
+function env(name: S3Variable): string {
+    const value = process.env[name];
+    if (!value || isPlaceholder(value)) {
+        throw new AppError('filesNotConfigured', 503);
     }
+    return value;
+}
 
+export function getS3Client(): S3Client {
+    _s3Client ??= new S3Client({
+        region: process.env.AWS_REGION || 'us-east-1',
+        credentials: {
+            accessKeyId: env('AWS_ACCESS_KEY_ID'),
+            secretAccessKey: env('AWS_SECRET_ACCESS_KEY')
+        },
+        forcePathStyle: true
+    });
     return _s3Client;
 }
 
 export function getBucketName(): string {
-    return process.env.S3_BUCKET || 'project-files';
+    return env('S3_BUCKET');
 }
 
-interface CreateS3UploadOptions {
-    folder?: string;
-    allowedMimeTypes?: string[];
-    maxFileSize?: number;
-    acl?: 'private' | 'public-read';
+export const IMAGES = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp'
+};
+
+export const DOCUMENTS = {
+    ...IMAGES,
+    'application/pdf': 'pdf',
+    'application/msword': 'doc',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+        'docx',
+    'application/vnd.ms-excel': 'xls',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+        'xlsx'
+};
+
+interface S3UploadOptions {
+    folder: (req: Express.Request) => string;
+    extensions: Record<string, string>;
+    maxFileSize: number;
 }
 
-const DEFAULT_ALLOWED_MIME_TYPES = [
-    'application/pdf',
-    'image/jpeg',
-    'image/png',
-    'image/jpg',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-];
-
-export function createS3Upload(options: CreateS3UploadOptions = {}) {
-    const {
-        folder = 'documents',
-        allowedMimeTypes = DEFAULT_ALLOWED_MIME_TYPES,
-        maxFileSize = 10 * 1024 * 1024,
-        acl = 'private'
-    } = options;
-
-    const storageOptions: Parameters<typeof multerS3>[0] = {
-        s3: getS3Client(),
-        bucket: getBucketName(),
-        contentType: multerS3.AUTO_CONTENT_TYPE,
-        metadata: (req, file, cb) => {
-            cb(null, {
-                fieldName: file.fieldname,
-                originalName: file.originalname,
-                uploadedBy: req.user?.id || 'unknown',
-                uploadedAt: new Date().toISOString()
-            });
-        },
-        key: (_req, file, cb) => {
-            const timestamp = Date.now();
-            const randomString = crypto.randomBytes(8).toString('hex');
-            const ext = path.extname(file.originalname);
-            const key = `${folder}/${timestamp}-${randomString}${ext}`;
-            cb(null, key);
-        }
-    };
-
-    if (acl === 'public-read') {
-        storageOptions.acl = 'public-read';
-    }
+function buildUpload(options: S3UploadOptions): Multer {
+    const { folder, extensions, maxFileSize } = options;
 
     return multer({
-        storage: multerS3(storageOptions),
-        limits: { fileSize: maxFileSize },
+        storage: multerS3({
+            s3: getS3Client(),
+            bucket: getBucketName(),
+            contentType: (_req, file, cb) => {
+                cb(null, file.mimetype);
+            },
+            contentDisposition: 'attachment',
+            metadata: (req, file, cb) => {
+                cb(null, {
+                    fieldName: file.fieldname,
+                    originalName: encodeURIComponent(file.originalname),
+                    uploadedBy: req.user?.id || 'unknown',
+                    uploadedAt: new Date().toISOString()
+                });
+            },
+            key: (req, file, cb) => {
+                const random = crypto.randomBytes(16).toString('hex');
+                cb(null, [
+                    folder(req),
+                    `${Date.now()}-${random}.${extensions[file.mimetype]}`
+                ].join('/'));
+            }
+        }),
+        limits: { fileSize: maxFileSize, files: 1 },
         fileFilter: (_req, file, cb) => {
-            if (allowedMimeTypes.includes(file.mimetype)) {
+            if (Object.hasOwn(extensions, file.mimetype)) {
                 cb(null, true);
             } else {
                 cb(new ValidationError('fileTypeNotAllowed'));
@@ -108,47 +104,22 @@ export function createS3Upload(options: CreateS3UploadOptions = {}) {
     });
 }
 
-export function normalizeS3Url(url: string): string {
-    if (!url) {
-        return url;
-    }
+export function createS3Upload(options: S3UploadOptions) {
+    let upload: Multer | undefined;
 
-    const virtualHostedMatch = url.match(
-        /https?:\/\/([^.]+)\.s3\.([^.]+)\.amazonaws\.com\/(.+)/
-    );
-
-    if (virtualHostedMatch) {
-        const [, bucket, region, key] = virtualHostedMatch;
-        return `https://s3.${region}.amazonaws.com/${bucket}/${key}`;
-    }
-
-    return url;
+    return {
+        single(field: string): RequestHandler {
+            return (req, res, next) => {
+                upload ??= buildUpload(options);
+                upload.single(field)(req, res, next);
+            };
+        }
+    };
 }
 
-export function extractS3Key(url: string): string | null {
-    if (!url) {
-        return null;
-    }
-
-    const virtualHostedMatch = url.match(
-        /https?:\/\/[^.]+\.s3\.[^.]+\.amazonaws\.com\/(.+)/
-    );
-    if (virtualHostedMatch) {
-        return virtualHostedMatch[1];
-    }
-
-    const pathStyleMatch = url.match(
-        /https?:\/\/s3\.[^.]+\.amazonaws\.com\/[^/]+\/(.+)/
-    );
-    if (pathStyleMatch) {
-        return pathStyleMatch[1];
-    }
-
-    if (!url.startsWith('http')) {
-        return url;
-    }
-
-    return null;
+export function downloadName(key: string): string {
+    const name = key.split('/').pop() ?? '';
+    return name.replace(/[^\w.-]/g, '_') || 'file';
 }
 
 export async function generateSignedUrl(
@@ -163,7 +134,7 @@ export async function generateSignedUrl(
 
     if (options?.filename) {
         commandParams.ResponseContentDisposition =
-            `attachment; filename="${encodeURIComponent(options.filename)}"`;
+            `attachment; filename="${downloadName(options.filename)}"`;
     }
 
     if (options?.contentType) {

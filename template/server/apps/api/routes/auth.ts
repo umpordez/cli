@@ -29,7 +29,12 @@ import {
     ValidationError
 } from '#core/errors.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from '#core/models/auth.js';
-import { createS3Upload, generateSignedUrl, deleteFromS3 } from '#core/s3.js';
+import {
+    createS3Upload,
+    deleteFromS3,
+    generateSignedUrl,
+    IMAGES
+} from '#core/s3.js';
 import logger from '#core/logger.js';
 import type { ErrorKey } from '#root/i18n/index.js';
 import {
@@ -140,9 +145,9 @@ const refreshSchema = z.object({
 });
 
 const avatarUpload = createS3Upload({
-    folder: 'avatars',
-    allowedMimeTypes: ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'],
-    maxFileSize: 2 * 1024 * 1024,
+    folder: req => `avatars/${signedIn(req).id}`,
+    extensions: IMAGES,
+    maxFileSize: 2 * 1024 * 1024
 });
 
 async function resolveAvatarUrl(

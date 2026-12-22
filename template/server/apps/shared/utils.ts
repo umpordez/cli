@@ -9,14 +9,18 @@ export function buildHandler(handler: AsyncHandler) {
     };
 }
 
-export function signedIn(req: Request): NonNullable<Request['user']> {
+export function signedIn(
+    req: Express.Request
+): NonNullable<Express.Request['user']> {
     if (!req.user) {
         throw new UnauthorizedError();
     }
     return req.user;
 }
 
-export function accountOf(req: Request): { id: string; role: string } {
+export function accountOf(
+    req: Express.Request
+): { id: string; role: string } {
     if (!req.accountId || !req.accountRole) {
         throw new ForbiddenError('accountForbidden');
     }

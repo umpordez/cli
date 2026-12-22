@@ -1,70 +1,20 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import demandAdminUserMiddleware
     from '#shared/middlewares/demand-admin-user.js';
 import { buildHandler } from '#shared/utils.js';
-import { ForbiddenError, ValidationError } from '#core/errors.js';
+import { NotFoundError } from '#core/errors.js';
 import { generateSignedUrl, headS3Object } from '#core/s3.js';
 import { getContentCatalog, reloadContent } from '#core/content.js';
-import logger from '#core/logger.js';
+import type { ErrorKey } from '#root/i18n/index.js';
 
 const router = express.Router();
 
-const CONTENT_SECRET = process.env.CONTENT_SECRET ?? '';
-const SIGNATURE_WINDOW_SECS = 300;
-
-interface SignaturePieces {
-    timestamp: string;
-    signature: string;
-}
-
-function readSignature(req: Request): SignaturePieces {
-    const ts = (req.headers['x-content-timestamp'] as string)
-        ?? (req.query.ts as string)
-        ?? '';
-    const sig = (req.headers['x-content-signature'] as string)
-        ?? (req.query.sig as string)
-        ?? '';
-    return { timestamp: String(ts), signature: String(sig) };
-}
-
-function verifyContentSignature(
-    sig: SignaturePieces,
-    contentPath: string
-): boolean {
-    if (!CONTENT_SECRET) {
-        logger.error(
-            '{content} CONTENT_SECRET not set — rejecting all requests'
-        );
-        return false;
-    }
-    if (!sig.timestamp || !sig.signature) {
-        return false;
-    }
-
-    const now = Math.floor(Date.now() / 1000);
-    const ts = Number(sig.timestamp);
-    if (!Number.isFinite(ts) || Math.abs(now - ts) > SIGNATURE_WINDOW_SECS) {
-        return false;
-    }
-
-    const expected = createHmac('sha256', CONTENT_SECRET)
-        .update(`${sig.timestamp}:${contentPath}`)
-        .digest('hex');
-
-    try {
-        return timingSafeEqual(
-            Buffer.from(sig.signature),
-            Buffer.from(expected)
-        );
-    } catch {
-        return false;
-    }
-}
+const CONTENT_PATH = /^content\/[\w./-]+$/;
 
 async function handleVersion(
     _req: Request,
@@ -86,7 +36,12 @@ async function handleCatalog(
 }
 
 const signSchema = z.object({
-    path: z.string().min(1).max(512)
+    path: z.string('contentPathInvalid' satisfies ErrorKey)
+        .max(512, 'contentPathInvalid' satisfies ErrorKey)
+        .regex(CONTENT_PATH, 'contentPathInvalid' satisfies ErrorKey)
+        .refine(path => !path.includes('..'), {
+            error: 'contentPathInvalid' satisfies ErrorKey
+        })
 });
 
 async function handleSign(
@@ -94,14 +49,10 @@ async function handleSign(
     res: Response
 ): Promise<void> {
     const { path: contentPath } = signSchema.parse(req.body);
-    const sig = readSignature(req);
-    if (!verifyContentSignature(sig, contentPath)) {
-        throw new ForbiddenError('contentSignatureInvalid');
-    }
 
     const head = await headS3Object(contentPath);
     if (!head) {
-        throw new ValidationError('contentNotFound');
+        throw new NotFoundError('contentNotFound');
     }
 
     const url = await generateSignedUrl(contentPath, 3600);
@@ -122,7 +73,12 @@ async function handleReload(
 
 router.get('/content/version', buildHandler(handleVersion));
 router.get('/content/catalog', buildHandler(handleCatalog));
-router.post('/content/sign', buildHandler(handleSign));
+router.post(
+    '/content/sign',
+    trySetUserByTokenMiddleware,
+    demandUserMiddleware,
+    buildHandler(handleSign)
+);
 router.post(
     '/content/reload',
     trySetUserByTokenMiddleware,

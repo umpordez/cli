@@ -1,44 +1,45 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
+import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { buildHandler } from '#shared/utils.js';
+import demandAccountAccessMiddleware
+    from '#shared/middlewares/demand-account-access.js';
+import { accountOf, buildHandler } from '#shared/utils.js';
 import {
     createS3Upload,
+    DOCUMENTS,
+    downloadFromS3,
+    downloadName,
     generateSignedUrl,
-    extractS3Key,
-    downloadFromS3
+    headS3Object
 } from '#core/s3.js';
 import {
     ForbiddenError,
     NotFoundError,
     ValidationError
 } from '#core/errors.js';
-import logger from '#core/logger.js';
+import type { ErrorKey } from '#root/i18n/index.js';
 
-const router = express.Router();
+const router = express.Router({ mergeParams: true });
 
-const FOLDER = 'uploads';
+function folderOf(req: Express.Request): string {
+    return `uploads/${accountOf(req).id}`;
+}
 
 const upload = createS3Upload({
-    folder: FOLDER,
-    allowedMimeTypes: [
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-        'image/jpg',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument'
-            + '.wordprocessingml.document',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    ],
-    maxFileSize: 10 * 1024 * 1024,
+    folder: folderOf,
+    extensions: DOCUMENTS,
+    maxFileSize: 10 * 1024 * 1024
 });
 
-function demandUploadKey(key: string): void {
-    if (!key.startsWith(`${FOLDER}/`)) {
+const fileKey = z.string('fileKeyRequired' satisfies ErrorKey)
+    .min(1, 'fileKeyRequired' satisfies ErrorKey)
+    .max(512, 'fileKeyRequired' satisfies ErrorKey);
+
+function demandAccountKey(req: Request, key: string): void {
+    if (!key.startsWith(`${folderOf(req)}/`) || key.includes('..')) {
         throw new ForbiddenError();
     }
 }
@@ -53,7 +54,6 @@ async function handleUpload(req: Request, res: Response): Promise<void> {
     res.json({
         ok: true,
         file: {
-            url: file.location,
             key: file.key,
             originalName: file.originalname,
             size: file.size,
@@ -63,44 +63,25 @@ async function handleUpload(req: Request, res: Response): Promise<void> {
 }
 
 async function handleGetSignedUrl(req: Request, res: Response): Promise<void> {
-    const { url } = req.query;
+    const { key } = z.object({ key: fileKey }).parse(req.query);
+    demandAccountKey(req, key);
 
-    if (!url || typeof url !== 'string') {
-        throw new ValidationError('fileUrlInvalid');
-    }
-
-    const key = extractS3Key(url);
-
-    if (!key) {
-        throw new ValidationError('fileUrlInvalid');
-    }
-
-    demandUploadKey(key);
     const signedUrl = await generateSignedUrl(key, 3600);
     res.json({ ok: true, signedUrl });
 }
 
 async function handleDownload(req: Request, res: Response): Promise<void> {
-    const rawKey = req.params.key;
-    const key = Array.isArray(rawKey) ? rawKey.join('/') : rawKey;
+    const { key: parts } = z.object({ key: z.array(z.string()).min(1) })
+        .parse(req.params);
+    const key = fileKey.parse(parts.join('/'));
+    demandAccountKey(req, key);
 
-    if (!key) {
-        throw new ValidationError('fileKeyRequired');
-    }
-
-    demandUploadKey(key);
-
-    try {
-        const buffer = await downloadFromS3(key);
-        res.setHeader(
-            'Content-Disposition',
-            `attachment; filename="${key.split('/').pop()}"`
-        );
-        res.send(buffer);
-    } catch (err) {
-        logger.error('{files} download failed', err);
+    if (!await headS3Object(key)) {
         throw new NotFoundError('fileNotFound');
     }
+
+    res.attachment(downloadName(key));
+    res.send(await downloadFromS3(key));
 }
 
 router.post('/upload', upload.single('file'), buildHandler(handleUpload));
@@ -109,9 +90,10 @@ router.get('/download/*key', buildHandler(handleDownload));
 
 export default function makeEndpoint(app: Express): void {
     app.use(
-        '/api/files',
+        '/api/account/:accountId/files',
         trySetUserByTokenMiddleware,
         demandUserMiddleware,
+        demandAccountAccessMiddleware,
         router
     );
 }
