@@ -16,12 +16,15 @@ import {
 import { updateNotice } from './server/console/update.js';
 import { connectionTo, openDatabase } from './server/db.js';
 import { env } from './server/env.js';
+import { EXTRAS } from './server/extras.js';
 import { DESCRIPTION, VERSION } from './server/root.js';
 
 const DB_ENV = '{{ENV_PREFIX}}_DATABASE_URL';
 const PORT_ENV = '{{ENV_PREFIX}}_PORT';
 // A new command: its name here, a line in help() and its `if` in main().
-const COMMANDS = ['setup', 'status', 'doctor', 'help'];
+const COMMANDS = [
+    'setup', 'status', 'doctor', 'help', ...EXTRAS.map(({ name }) => name)
+];
 // What the shell gets back: 0 is fine, 1 is something that failed.
 const BAD_USAGE = 2;
 
@@ -35,7 +38,8 @@ ${bold('Commands')}
   {{PROJECT_SLUG}} setup    get the database ready, and open nothing
   {{PROJECT_SLUG}} status   where things stand, with nothing started
   {{PROJECT_SLUG}} doctor   check all that it needs, and change nothing
-
+${EXTRAS.map(({ name, about }) =>
+    `  {{PROJECT_SLUG}} ${name.padEnd(9)}${about}\n`).join('')}
 ${bold('Options')}
   --port <port>   default {{WEB_PORT}}, also read from ${PORT_ENV}
   --db <url>      PostgreSQL to use, also read from ${DB_ENV}
@@ -189,12 +193,17 @@ async function doctor(
 async function status(
     flags: { db?: string; port: string; json: boolean }
 ): Promise<void> {
-    const now = await peek(
-        flags.db, db => readStatus(db, Number(flags.port))
-    );
+    const [now, ...more] = await peek(flags.db, db => Promise.all([
+        readStatus(db, Number(flags.port)),
+        ...EXTRAS.map(extra => extra.status(db))
+    ]));
     console.log(flags.json
-        ? JSON.stringify(now, null, 4)
-        : ['', ...statusLines(now), ''].join('\n'));
+        ? JSON.stringify(
+            Object.assign(now, ...more.map(({ json }) => json)), null, 4
+        )
+        : [
+            '', ...statusLines(now), ...more.flatMap(({ lines }) => lines), ''
+        ].join('\n'));
 }
 
 /** `setup`: the first run, without the site. */
@@ -243,10 +252,16 @@ async function main(): Promise<void> {
             return await setup(flags.db);
         }
 
-        const { db } = await connect(flags.db);
+        const opened = await connect(flags.db);
+        const extra = EXTRAS.find(({ name }) => name === command);
+        if (extra) {
+            return await extra.run(opened);
+        }
+
         const { port } = await startServer({
-            db, port: Number(flags.port), dev: flags.dev
+            db: opened.db, port: Number(flags.port), dev: flags.dev
         });
+        await Promise.all(EXTRAS.map(extra => extra.start(opened)));
         const address = `http://localhost:${port}`;
         // First, so that it loads while the terminal says the rest.
         const opening = flags.open ? open(address) : null;

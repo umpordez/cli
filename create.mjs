@@ -15,7 +15,7 @@ import {
     LANGUAGES,
     parseLocales
 } from './languages.mjs';
-import { isLocalApp, isLocalWeb } from './layers.mjs';
+import { hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import {
     SITE_IMAGE_DIR,
@@ -84,6 +84,12 @@ async function promptComponents() {
 function confirm(name, message, value = true) {
     return { type: 'confirm', name, message, default: value };
 }
+
+const WORKER = confirm(
+    'worker',
+    'Background worker? (a second process for what runs on its own)',
+    false
+);
 
 // Email + password always ships.
 const MOBILE_EXTRAS = [
@@ -185,11 +191,19 @@ const GROUPS = {
         ],
     },
     localWeb: {
-        label: 'Database name & port',
+        label: 'Database name, port & worker',
         when: isLocalWeb,
         questions: d => [
             ask(d, 'dbName', 'Database name:'),
             ask(d, 'webPort', 'Port:'),
+            { ...WORKER, default: d.worker },
+            ask(d, 'workerPort', 'Worker port:', {
+                // It follows a port that was just changed.
+                default: a => a.webPort === d.webPort
+                    ? d.workerPort
+                    : String(+a.webPort + 1),
+                when: a => a.worker,
+            }),
         ],
     },
     ports: {
@@ -301,6 +315,9 @@ async function promptProjectDetails(given) {
     }
     if (!answers.locales) {
         answers = { ...answers, locales: await promptLocales() };
+    }
+    if (answers.components.localWeb && answers.worker === undefined) {
+        answers = { ...answers, ...await inquirer.prompt([WORKER]) };
     }
 
     for (;;) {
@@ -453,6 +470,9 @@ function showSummary(details) {
     if (c.localWeb) {
         row('Database', details.dbName);
         row('Port', details.webPort);
+        row('Worker', hasWorker(details)
+            ? `yes, on port ${details.workerPort}`
+            : 'no');
     } else {
         row('Domain', details.domain);
     }

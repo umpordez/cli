@@ -1,3 +1,5 @@
+import { extras } from '../extras';
+
 export default {
     common: {
         save: 'Salvar',
@@ -15,7 +17,8 @@ export default {
         language: 'Idioma',
         close: 'Fechar',
         broke: 'Essa página quebrou.',
-        retry: 'Tentar de novo'
+        retry: 'Tentar de novo',
+        loadFailed: 'Não foi possível carregar.'
     },
     nav: {
         items: 'Itens'
@@ -49,5 +52,6 @@ export default {
         forbidden: 'Acesso negado.',
         internal: 'Algo deu errado. Tente de novo.',
         network: 'Sem conexão com o servidor. Ele está rodando?'
-    }
+    },
+    ...extras('pt-BR')
 };

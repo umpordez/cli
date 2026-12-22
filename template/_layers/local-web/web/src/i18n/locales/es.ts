@@ -1,3 +1,5 @@
+import { extras } from '../extras';
+
 export default {
     common: {
         save: 'Guardar',
@@ -15,7 +17,8 @@ export default {
         language: 'Idioma',
         close: 'Cerrar',
         broke: 'Esta página falló.',
-        retry: 'Reintentar'
+        retry: 'Reintentar',
+        loadFailed: 'No se pudo cargar.'
     },
     nav: {
         items: 'Elementos'
@@ -49,5 +52,6 @@ export default {
         forbidden: 'Acceso denegado.',
         internal: 'Algo salió mal. Inténtalo de nuevo.',
         network: 'Sin conexión con el servidor. ¿Está en marcha?'
-    }
+    },
+    ...extras('es')
 };

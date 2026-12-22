@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import { CircleAlert, Inbox, RotateCw, type LucideIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function PageHeader({ title, subtitle, children }: {
@@ -100,5 +103,73 @@ export function Tag({ tone = 'quiet', children }: {
         >
             {children}
         </span>
+    );
+}
+
+/** Nothing to show yet: says so and, with `action`, offers what's next. */
+export function EmptyState({ icon: Icon = Inbox, title, description, action, bare }: {
+    icon?: LucideIcon;
+    title: ReactNode;
+    description?: ReactNode;
+    /** A button or a link. */
+    action?: ReactNode;
+    /** No border: for inside a table or a Section. */
+    bare?: boolean;
+}) {
+    return (
+        <div
+            className={cn(
+                'flex flex-col items-center gap-2 px-4 py-10 text-center',
+                !bare && 'rounded-lg border border-dashed'
+            )}
+        >
+            <div className="mb-1 rounded-full bg-muted p-3 text-muted-foreground">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="font-medium text-foreground">{title}</p>
+            {description && (
+                <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
+            )}
+            {action && <div className="mt-2">{action}</div>}
+        </div>
+    );
+}
+
+/** A load that failed: why, and a button to try again. */
+export function ErrorState({ title, error, onRetry, bare }: {
+    /** In place of "Could not load this." */
+    title?: ReactNode;
+    /** What the query threw; its message is already translated. */
+    error?: unknown;
+    onRetry?: () => void;
+    bare?: boolean;
+}) {
+    const { t } = useTranslation();
+    return (
+        <div
+            role="alert"
+            className={cn(
+                'flex flex-col items-center gap-2 px-4 py-10 text-center',
+                !bare && 'rounded-lg border'
+            )}
+        >
+            <div className="mb-1 rounded-full bg-destructive/10 p-3 text-destructive">
+                <CircleAlert className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="font-medium text-foreground">
+                {title ?? t('common.loadFailed')}
+            </p>
+            {error instanceof Error && (
+                <p className="max-w-sm break-words text-sm text-muted-foreground">
+                    {error.message}
+                </p>
+            )}
+            {onRetry && (
+                <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
+                    <RotateCw />
+                    {t('common.retry')}
+                </Button>
+            )}
+        </div>
     );
 }

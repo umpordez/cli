@@ -87,6 +87,7 @@ export function resolveDetails(answers) {
     const domain = given.domain ?? `${slug}.local`;
     const appId = toAppId(domain);
     const local = given.mobileStarter === 'local';
+    const webPort = given.webPort ?? '5858';
 
     return {
         mobileStarter: 'full',
@@ -108,7 +109,9 @@ export function resolveDetails(answers) {
         siteApiPort: '4001',
         adminUiPort: '5173',
         sitePort: '3000',
-        webPort: '5858',
+        webPort,
+        // The next one, or the one before when there is no next.
+        workerPort: String(+webPort + (+webPort < 65535 ? 1 : -1)),
         outputDir: `./${slug}`,
         defaultTheme: 'light',
         iosBundleId: `${appId}.app`,
@@ -120,6 +123,8 @@ export function resolveDetails(answers) {
         ...(local && { authApple: false, authGoogle: false, iap: false }),
         slug,
         domain,
+        // A second process, only for the local web app.
+        worker: !!given.worker && !!components.localWeb,
         // The first one is the default language.
         locales: parseLocales(given.locales ?? DEFAULT_LOCALES),
         primaryColor: given.primaryColor?.replace(/^#?/, '#')
@@ -150,6 +155,7 @@ export const FLAGS = {
     'admin-port': 'adminUiPort',
     'site-port': 'sitePort',
     port: 'webPort',
+    'worker-port': 'workerPort',
 };
 
 /** Label stored in the manifest (informational for new projects). */
@@ -214,6 +220,7 @@ export const VALIDATORS = {
     adminUiPort: port,
     sitePort: port,
     webPort: port,
+    workerPort: port,
     iosBundleId: matches(
         /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/i,
         'Must be reverse-DNS (e.g. com.brand.app)'

@@ -34,6 +34,11 @@ export function isLocalWeb(details) {
     return !!details.components.localWeb;
 }
 
+/** Local web app with a second process for what runs on its own. */
+export function hasWorker(details) {
+    return isLocalWeb(details) && !!details.worker;
+}
+
 /** What `<!-- if … -->` blocks in the template's Markdown can test. */
 export function docFlags(details) {
     const c = details.components;
@@ -43,6 +48,7 @@ export function docFlags(details) {
         site: !!c.site,
         mobile: !!c.mobile,
         localWeb: isLocalWeb(details),
+        worker: hasWorker(details),
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
@@ -110,6 +116,12 @@ export const LAYERS = [
         }
     },
     {
+        // Only adds files: server/extras.ts, web/src/pages/extras.ts
+        // and web/src/i18n/extras.ts are how the base finds them.
+        name: 'local-web-worker',
+        when: hasWorker
+    },
+    {
         // App-store landing (store buttons, pricing) over the SaaS one.
         name: 'app-landing',
         when: d => !!d.components.site && !!d.appLanding
@@ -131,8 +143,13 @@ export const LAYERS = [
         ].map(p => `${MOBILE}/${p}`).concat([
             'scripts/install-native.sh'
         ]),
-        // The one service both starters share.
-        include: [`${MOBILE}/src/services/splash.ts`],
+        // The services both starters share.
+        include: [
+            'splash.ts',
+            'review-prompt.ts',
+            'review-prompt-plan.ts',
+            'review-prompt-plan.test.ts'
+        ].map(p => `${MOBILE}/src/services/${p}`),
         patch: {
             [`${MOBILE}/package.json`]: json => {
                 for (const dep of [
@@ -197,10 +214,12 @@ export const LAYERS = [
             `${MOBILE}/CHANGELOG.md`,
             `${MOBILE}/eas.json`,
             'scripts/appstore-resize.sh',
+            'scripts/build-android.sh',
             'scripts/extract-play-key.js',
             'scripts/frame-shots.mjs',
             'scripts/gen-mockups.mjs',
             'scripts/release-android.sh',
+            'scripts/release-preflight.sh',
             'scripts/screenshots-capture.sh',
             'scripts/screenshots.flow.yaml',
             'scripts/shots',

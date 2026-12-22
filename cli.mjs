@@ -23,7 +23,7 @@ function fail(message) {
 }
 
 async function runCreate(args) {
-    const { yes, preset, ...rest } = parseFlags(args);
+    const { yes, preset, worker, ...rest } = parseFlags(args);
     const given = {};
 
     if (preset !== undefined) {
@@ -44,6 +44,12 @@ async function runCreate(args) {
             fail(`--${flag}: ${valid}`);
         }
         given[detail] = value;
+    }
+    if (worker) {
+        if (!given.components?.localWeb) {
+            fail('--worker needs --preset local-web');
+        }
+        given.worker = true;
     }
     if (yes && !given.name) {
         fail('--yes needs --name');
@@ -70,6 +76,8 @@ const COMMANDS = {
         more: () => [
             `--preset <${Object.keys(PRESETS).join('|')}>`,
             '--yes  no questions: defaults for the rest (preset: local)',
+            '--worker  with --preset local-web: a second process for '
+                + 'what runs on its own',
             Object.keys(FLAGS).map(f => `--${f}`).join(' '),
             `--languages takes ${Object.keys(LANGUAGES).join(',')}`
                 + ' — the first is the default',
@@ -78,7 +86,7 @@ const COMMANDS = {
     },
     add: {
         args: '<piece> [path] [--yes]',
-        about: 'Grow a project: server, admin, site, mobile, store, es...',
+        about: 'Grow a project: server, admin, site, mobile, worker, es...',
         more: () => [
             `pieces: ${Object.keys(PIECES).join(', ')}`,
             'Files you edited are kept and listed.'
@@ -196,7 +204,7 @@ async function runBuild(args) {
 }
 
 // Flags that never take a value, so `--yes ./path` parses right.
-const SWITCHES = new Set(['yes']);
+const SWITCHES = new Set(['yes', 'worker']);
 
 function parseFlags(args) {
     const flags = {};

@@ -45,6 +45,15 @@ vary are placeholders (`{{PROJECT_SLUG}}`), also in paths.
 after all), `patch` (edits a JSON), `reuse` (files of another app in a
 different place) and files in `template/_layers/`.
 
+**Add an optional piece to local-web.** Layers replace whole files, and
+TypeScript has no blocks like the docs do. So the base has three lists
+that are empty (`server/extras.ts`, `web/src/pages/extras.ts`,
+`web/src/i18n/extras.ts`) and the layer of the piece replaces only
+those: everything else it brings is new files. What a piece can give
+the command (a subcommand, routes, a line of `status` and of `doctor`)
+is `Extra` in `server/extra.ts`. `local-web-worker` is the example:
+the `worker` detail, `--worker` at create, `umpordez add worker`.
+
 **Write a doc.** Every doc of a project lives in `template/docs/`,
 for every app; the `docs` layer decides which ship. Markdown can have
 blocks by component; the flags are in `docFlags()`:
@@ -105,7 +114,7 @@ the `local` and the `saas` presets, their screens and data differ.
 | Preset | Has |
 |---|---|
 | `local` | mobile, data only on the device |
-| `local-web` | one package: command + API + UI over the local PostgreSQL |
+| `local-web` | one package: command + API + UI over the local PostgreSQL; `--worker` adds a second process |
 | `mobile-api` | mobile + server |
 | `web` | server + admin + site |
 | `saas` | everything |

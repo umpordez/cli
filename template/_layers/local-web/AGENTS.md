@@ -23,6 +23,15 @@ server/db.ts              connection, creates the database, migrations
 server/console/           the terminal: colors and questions
                           (terminal.ts), doctor (checks.ts), status,
                           installing PostgreSQL, the npm update notice
+server/extras.ts          the pieces `umpordez add` brought, if any:
+                          what each gives the command is in extra.ts
+<!-- if worker -->
+server/worker/            the second process: task.ts is what it does,
+                          runner.ts when, app.ts its own small API,
+                          lock.ts why there is only one, keeper.ts how
+                          the site keeps it up, client.ts how to call
+                          it, extra.ts what the command gets from it
+<!-- end -->
 server/routes/<name>.ts   validates with zod, calls the model
 server/models/<name>.ts   the only place with queries (Knex)
 shared/<name>.ts          types and constants of both sides
@@ -33,6 +42,10 @@ web/src/hooks/use-*.ts    React Query: one file per resource
 web/src/components/       DataTable, Field, SelectField, PageHeader
 web/src/components/ui/    shadcn/ui
 web/src/i18n/locales/     every text of the UI
+<!-- if worker -->
+web/src/worker/           its page, its hook and its texts
+misc/systemd/             services for the site and the worker (Linux)
+<!-- end -->
 ```
 
 ## Commands
@@ -55,6 +68,9 @@ The command itself, from `cli.ts` in dev or `dist/` once built:
 | `{{PROJECT_SLUG}} setup` | Only the database: creates, migrates, helps to install |
 | `{{PROJECT_SLUG}} status` | Counts from the database, starts nothing; `--json` |
 | `{{PROJECT_SLUG}} doctor` | Node, version, database, tables, site; changes nothing; `--json` |
+<!-- if worker -->
+| `{{PROJECT_SLUG}} worker` | Only the worker, in this terminal, until Ctrl+C |
+<!-- end -->
 
 Exit codes: 0 fine, 1 failed, 2 unknown command or option.
 
@@ -71,6 +87,35 @@ detail)` adds the reason in words, shown after the translated text.
 | `POST /api/items` | `name`, `status`, `notes`, `due_on` | `item` |
 | `PATCH /api/items/:id` | any of those fields | `item` |
 | `DELETE /api/items/:id` | | |
+<!-- if worker -->
+| `GET /api/worker` | | `up`, `problem`, `running`, `next`, and `run`: the last one, with its `result` or `error` |
+| `POST /api/worker/run` | | 202: it started, follow it in `GET /api/worker` |
+
+## The worker
+
+A second process, for what runs with nobody clicking. `{{PROJECT_SLUG}}`
+starts it (`Keeper`), checks on it every 15 seconds, starts it again if
+it died and replaces it when its code is older than the site's
+(`currentBuild()`). Started that way it leaves when the site asks, on
+Ctrl+C, or after a minute with no site. `{{PROJECT_SLUG}} worker` runs
+one by hand, and that one stays until it is stopped.
+
+There is one per database: it holds a PostgreSQL advisory lock while it
+lives (`takePlace()`), and a second one says so and leaves. It listens
+on `127.0.0.1:{{WORKER_PORT}}`, or `{{ENV_PREFIX}}_WORKER_PORT`, for
+the site and the commands only:
+
+| Endpoint | Does |
+|---|---|
+| `GET /health` | Who it is: `app`, `build`, `database`, `attached` |
+| `GET /state` | `running`, `next`, and `run`, the last one |
+| `POST /run` | Starts a run now, or joins the one going; 202 |
+| `POST /quit` | Leaves after its run. Only for one the site started |
+
+Each run is a row of `worker_runs`, with what the task returned or the
+error; the last 100 are kept. The web app and the commands never call
+the worker directly: they go through `server/worker/client.ts`.
+<!-- end -->
 
 ## Recipes
 
@@ -85,6 +130,9 @@ detail)` adds the reason in words, shown after the translated text.
 2. Replace `items`, `item`, `Item` in them, in `server/app.ts`, in
    `server/console/status.ts` (what `status` counts) and in
    `web/src/app.tsx`. Leave Tailwind's `items-center` alone.
+<!-- if worker -->
+   The example task reads the table too: `server/worker/task.ts`.
+<!-- end -->
 3. Change the texts in every file of `web/src/i18n/locales/`.
 4. If it already ran, start over: `dropdb {{DB_NAME}}` **erases the
    data**, so ask the owner first.
@@ -130,6 +178,23 @@ hook, like `items`, and an `app.use` in `server/app.ts` before the
 3. An error someone will run into gets its sentence in `explain()` and
    a row in the README, under "If something breaks".
 
+<!-- if worker -->
+### Change what the worker does
+
+1. `runTask()` in `server/worker/task.ts` is the work, and `EVERY` how
+   long it waits between runs. It gets the database; anything it throws
+   is saved as the `error` of the run.
+2. What it returns is `RunResult` (`shared/worker.ts`). Change it there
+   and `tsc` shows who reads it: `runText()` in
+   `server/worker/extra.ts` (for `status` and `doctor`) and
+   `web/src/worker/page.tsx`.
+3. Its texts are in `web/src/worker/i18n/locales/`, in every language.
+4. Cover it in `tests/worker.test.ts`, which has its own database.
+
+Work that takes long belongs here and not in a route: the route saves
+what was asked and the task picks it up.
+
+<!-- end -->
 ### Add a setting
 
 In the environment: the variable in `server/env.ts` and in
@@ -149,6 +214,15 @@ Anything else belongs in the database.
 - The Node version is written in three places that a test keeps equal:
   `engines`, `bin/{{PROJECT_SLUG}}.cjs` and `NODE` in
   `server/console/checks.ts`.
+- `server/extras.ts`, `web/src/pages/extras.ts` and
+  `web/src/i18n/extras.ts` list what `umpordez add` brought, and it
+  writes them: leave them, and the `...extras()` that ends each
+  language file.
+<!-- if worker -->
+- The worker listens only on `127.0.0.1`, like the site. Only one runs
+  per database: don't work around the lock, make the task do more.
+- A run never overlaps another: `Runner` joins the one that is going.
+<!-- end -->
 - What the UI imports goes in `devDependencies`: Vite bundles it. Only
   what `cli.ts` and `server/` import goes in `dependencies`.
 

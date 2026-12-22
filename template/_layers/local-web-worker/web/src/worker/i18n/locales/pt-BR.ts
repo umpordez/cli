@@ -1,0 +1,20 @@
+export default {
+    title: 'Worker',
+    about: 'O que roda sozinho, em um processo ao lado deste site.',
+    task: 'Itens atrasados',
+    taskAbout: 'A tarefa de exemplo: conta os itens com o prazo vencido. Coloque a sua em server/worker/task.ts.',
+    state: 'Agora',
+    up: 'Ligado',
+    off: 'Desligado',
+    running: 'Rodando',
+    offHint: 'Ele inicia junto com o app.',
+    lastRun: 'Última execução',
+    never: 'Ainda não',
+    failed: 'Falhou: {{error}}',
+    next: 'A próxima {{when}}',
+    found: 'Encontrou',
+    overdue: '{{count}} atrasados',
+    overdue_one: '{{count}} atrasado',
+    runNow: 'Rodar agora',
+    asked: 'Pedido feito. Roda em instantes.'
+};

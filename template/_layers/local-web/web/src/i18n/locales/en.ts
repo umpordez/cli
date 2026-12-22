@@ -1,3 +1,5 @@
+import { extras } from '../extras';
+
 export default {
     common: {
         save: 'Save',
@@ -15,7 +17,8 @@ export default {
         language: 'Language',
         close: 'Close',
         broke: 'This page broke.',
-        retry: 'Try again'
+        retry: 'Try again',
+        loadFailed: 'Could not load this.'
     },
     nav: {
         items: 'Items'
@@ -49,5 +52,6 @@ export default {
         forbidden: 'Access denied.',
         internal: 'Something went wrong. Try again.',
         network: 'No connection to the server. Is it running?'
-    }
+    },
+    ...extras('en')
 };

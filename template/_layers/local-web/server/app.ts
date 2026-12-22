@@ -2,6 +2,7 @@ import http from 'node:http';
 import path from 'node:path';
 import express, { type Express } from 'express';
 import type { Knex } from 'knex';
+import { EXTRAS } from './extras.js';
 import { handleError, listen, makeApp, notFound } from './http.js';
 import { ROOT, VERSION } from './root.js';
 import { itemRoutes } from './routes/items.js';
@@ -17,6 +18,9 @@ export function makeApi(db: Knex): Express {
         res.json({ ok: true, app: APP, version: VERSION });
     });
     app.use('/api/items', itemRoutes(db));
+    for (const extra of EXTRAS) {
+        app.use(`/api/${extra.name}`, extra.routes(db));
+    }
 
     app.use('/api', notFound);
     app.use('/api', handleError('api'));

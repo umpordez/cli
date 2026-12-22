@@ -1,0 +1,20 @@
+export default {
+    title: 'Worker',
+    about: 'What runs on its own, in a process next to this site.',
+    task: 'Overdue items',
+    taskAbout: 'The example task: it counts the items past their due date. Put your own in server/worker/task.ts.',
+    state: 'Now',
+    up: 'On',
+    off: 'Off',
+    running: 'Running',
+    offHint: 'It starts together with the app.',
+    lastRun: 'Last run',
+    never: 'Not yet',
+    failed: 'It failed: {{error}}',
+    next: 'The next one {{when}}',
+    found: 'Found',
+    overdue: '{{count}} overdue',
+    overdue_one: '{{count}} overdue',
+    runNow: 'Run now',
+    asked: 'Asked. It runs in a moment.'
+};

@@ -37,8 +37,12 @@ const show = value => [value].flat().join(',');
 
 // What resolveDetails() would fill in for these details.
 function defaults(details) {
-    const { name, slug, domain, components, mobileStarter } = details;
-    return resolveDetails({ name, slug, domain, components, mobileStarter });
+    const {
+        name, slug, domain, components, mobileStarter, webPort
+    } = details;
+    return resolveDetails({
+        name, slug, domain, components, mobileStarter, webPort
+    });
 }
 
 /**

@@ -5,6 +5,7 @@ import pg from 'pg';
 import { APP } from '../app.js';
 import { fileFor, readConfig } from '../config.js';
 import { connectionTo } from '../db.js';
+import { EXTRAS } from '../extras.js';
 import { PACKAGE, ROOT, VERSION } from '../root.js';
 import { isRefused } from './database-setup.js';
 import { count, dim, mark, type State } from './terminal.js';
@@ -155,6 +156,9 @@ function configCheck(given?: string): Check & { url?: string } {
     }
 }
 
+const extraChecks = (db: Knex | null): Promise<Check[]> =>
+    Promise.all(EXTRAS.map(extra => extra.check(db)));
+
 /**
  * Every check, in the order a run needs them. The ones that need the
  * database are left out when it cannot be opened.
@@ -208,16 +212,18 @@ export async function examine({ given, port, isOffline }: {
                 fix: 'Run "{{PROJECT_SLUG}} setup" in a terminal: it '
                     + 'helps to start or install one'
             });
-        return [...checks, await siteCheck(port)];
+        return [
+            ...checks, await siteCheck(port), ...await extraChecks(null)
+        ];
     }
 
     const db = knex({ client: 'pg', connection: connectionTo(url) });
     try {
-        checks.push(await migrationsCheck(db));
+        checks.push(await migrationsCheck(db), await siteCheck(port));
+        return [...checks, ...await extraChecks(db)];
     } finally {
         await db.destroy();
     }
-    return [...checks, await siteCheck(port)];
 }
 
 /** The checks as lines, each fix under what it fixes. */

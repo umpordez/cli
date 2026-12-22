@@ -43,18 +43,22 @@ export async function readStatus(db: Knex, port: number): Promise<Status> {
     };
 }
 
+/** One line of `status`: what it is about, and how it stands. */
+export const statusLine = (name: string, text: string): string =>
+    `  ${dim(name.padEnd(9))}${text}`;
+
 export function statusLines({ items, changed, up }: Status): string[] {
-    const line = (name: string, text: string): string =>
-        `  ${dim(name.padEnd(9))}${text}`;
     const some = STATUSES.filter(status => items[status])
         .map(status => `${items[status].toLocaleString('en-US')} `
             + NAMES[status]);
     const total = Object.values(items).reduce((sum, n) => sum + n, 0);
     return [
-        line('Items', some.length
+        statusLine('Items', some.length
             ? `${count(total, 'item')}: ${some.join(', ')}`
             : 'none yet'),
-        ...changed ? [line('Changed', ago(changed))] : [],
-        line('Site', up ? 'open' : 'closed. To open it: {{PROJECT_SLUG}}')
+        ...changed ? [statusLine('Changed', ago(changed))] : [],
+        statusLine(
+            'Site', up ? 'open' : 'closed. To open it: {{PROJECT_SLUG}}'
+        )
     ];
 }

@@ -1,0 +1,25 @@
+# {{PROJECT_SLUG}}: the site and its API
+#
+# With only this service, the site starts the worker and takes it along
+# when it stops. With {{PROJECT_SLUG}}-worker.service too, each one
+# restarts without the other.
+#
+# Setup, with "npm install -g {{PROJECT_SLUG}}" done and the .env of
+# .env.sample saved as ~/.config/{{PROJECT_SLUG}}/env:
+#   1. Copy to ~/.config/systemd/user/{{PROJECT_SLUG}}.service
+#   2. systemctl --user daemon-reload
+#   3. systemctl --user enable --now {{PROJECT_SLUG}}
+#
+# Logs: journalctl --user -u {{PROJECT_SLUG}} -f
+
+[Unit]
+Description={{PROJECT_SLUG}}: the site and its API
+
+[Service]
+EnvironmentFile=-%h/.config/{{PROJECT_SLUG}}/env
+ExecStart=/usr/bin/env {{PROJECT_SLUG}} --no-open
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

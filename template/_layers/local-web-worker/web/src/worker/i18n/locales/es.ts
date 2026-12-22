@@ -1,0 +1,20 @@
+export default {
+    title: 'Worker',
+    about: 'Lo que corre solo, en un proceso al lado de este sitio.',
+    task: 'Elementos atrasados',
+    taskAbout: 'La tarea de ejemplo: cuenta los elementos con la fecha límite vencida. Pon la tuya en server/worker/task.ts.',
+    state: 'Ahora',
+    up: 'Encendido',
+    off: 'Apagado',
+    running: 'En curso',
+    offHint: 'Se inicia junto con la app.',
+    lastRun: 'Última ejecución',
+    never: 'Todavía no',
+    failed: 'Falló: {{error}}',
+    next: 'La próxima {{when}}',
+    found: 'Encontró',
+    overdue: '{{count}} atrasados',
+    overdue_one: '{{count}} atrasado',
+    runNow: 'Ejecutar ahora',
+    asked: 'Pedido hecho. Corre en un momento.'
+};

@@ -10,7 +10,7 @@ import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { presetName, resolveDetails } from './details.mjs';
 import { LANGUAGES } from './languages.mjs';
-import { isLocalApp, isLocalWeb } from './layers.mjs';
+import { hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
 import {
     detailsFromManifest,
     readManifest,
@@ -55,6 +55,11 @@ export const PIECES = {
         label: 'store launch kit (listing, screenshots, releases)',
         has: d => !d.components.mobile || d.storeKit !== false,
         change: () => ({ storeKit: true })
+    },
+    worker: {
+        label: 'background worker (local web app only)',
+        has: hasWorker,
+        change: () => ({ worker: true })
     },
     // One piece per language: `umpordez add es`.
     ...Object.fromEntries(Object.entries(LANGUAGES).map(
@@ -101,10 +106,16 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         process.exitCode = 1;
         return;
     }
-    if (isLocalWeb(current) && !Object.hasOwn(LANGUAGES, piece)) {
+    if (piece === 'worker' && !isLocalWeb(current)) {
+        console.log(red('The worker is a piece of a local web app.'));
+        process.exitCode = 1;
+        return;
+    }
+    if (isLocalWeb(current) && piece !== 'worker'
+        && !Object.hasOwn(LANGUAGES, piece)) {
         console.log(red(
-            'A local web app is a single package: only languages can be '
-            + 'added.'
+            'A local web app is a single package: only languages and '
+            + 'the worker can be added.'
         ));
         process.exitCode = 1;
         return;
