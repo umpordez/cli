@@ -3,7 +3,6 @@ import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
-import { buildReplacements } from './template-variables.mjs';
 import {
     PRESETS,
     VALIDATORS,
@@ -183,9 +182,7 @@ const GROUPS = {
         questions: d => [
             ask(d, 'dbName', 'Database name:'),
             ask(d, 'dbUser', 'PostgreSQL user:'),
-            ask(d, 'dbPassword', 'PostgreSQL password:'),
             ask(d, 'adminEmail', 'Admin email:'),
-            ask(d, 'adminPassword', 'Admin password:'),
         ],
     },
     localWeb: {
@@ -519,10 +516,6 @@ function showSummary(details) {
 export async function scaffoldProject(resolved) {
     const details = { ...resolved };
     const projectDir = path.resolve(details.outputDir);
-
-    const replacements = buildReplacements(details);
-    details.contentSecret = replacements['{{CONTENT_SECRET}}'];
-    details.jwtTokenSecret = replacements['{{JWT_TOKEN_SECRET}}'];
 
     console.log('');
     const files = await renderTemplate(details);

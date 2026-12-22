@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ConfigError, parseConfig } from '#core/config.js';
+import dirname from '#root/dirname.js';
 
 const SECRET = 'a3f1'.repeat(16);
 const production = {
@@ -73,4 +76,20 @@ test('production warns about optional pieces left as samples', () => {
     });
     assert.equal(warnings.length, 2);
     assert.match(warnings[0], /EMAIL_PASSWORD/);
+});
+
+test('production refuses the secrets of .env.sample', () => {
+    const sample = fs.readFileSync(path.join(dirname, '.env.sample'), 'utf8');
+    const env = Object.fromEntries(
+        [...sample.matchAll(/^([A-Z_0-9]+)=(.*)$/gm)]
+            .map(([, name, value]) => [name, value])
+    );
+    assert.equal(env.JWT_TOKEN_SECRET, 'change-me');
+    assert.doesNotMatch(sample, /^[A-Z_]*(SECRET|TOKEN)[A-Z_]*=[0-9a-f]{16,}/m);
+
+    const message = problems({ ...env, NODE_ENV: 'production' });
+    assert.match(message, /JWT_TOKEN_SECRET needs 32\+ characters/);
+    assert.match(message, /DB_PASSWORD still has the sample value/);
+
+    assert.equal(parseConfig(env).isProduction, false);
 });

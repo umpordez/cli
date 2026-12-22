@@ -277,9 +277,12 @@ generated. On update:
 - Generated assets (icons, splash, favicon) regenerate from the
   manifest's stored primary color when missing
 
-Random secrets (JWT, content HMAC) are persisted in the manifest
-so updates don't mint fresh ones and break sessions / signed URLs
-already issued by the running app.
+The manifest holds no secret, password or absolute path: it is meant
+to be committed. `server/.env.sample` has `change-me` where a secret
+goes; `./install.sh` writes a random `JWT_TOKEN_SECRET` into
+`server/.env`, and `./seed.sh` prints the admin password it made (or
+takes `ADMIN_PASSWORD`). An older manifest loses those fields on the
+next `update`, `add` or `set`.
 
 ### Generate icons
 

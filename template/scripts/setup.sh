@@ -188,7 +188,6 @@ else
         -e "s|^BASE_API_URL=.*|BASE_API_URL=https://api.$DOMAIN|" \
         -e "s|^BASE_SITE_API_URL=.*|BASE_SITE_API_URL=https://api-site.$DOMAIN|" \
         -e "s|^GOOGLE_REDIRECT_URI=.*|GOOGLE_REDIRECT_URI=https://api.$DOMAIN/api/auth/google/callback|" \
-        -e "s|^COOKIE_DOMAIN=.*|COOKIE_DOMAIN=.$DOMAIN|" \
         -e "s|^TRUST_PROXY=.*|TRUST_PROXY=1|" \
         -e "s|^DB_PASSWORD=.*|DB_PASSWORD=|" \
         -e "s|^JWT_TOKEN_SECRET=.*|JWT_TOKEN_SECRET=$(openssl rand -hex 32)|" \

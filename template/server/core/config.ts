@@ -26,6 +26,8 @@ export class ConfigError extends Error {
     }
 }
 
+const SAMPLE_PASSWORDS = ['postgres', 'change-me'];
+
 function isOrigin(value: string): boolean {
     return URL.canParse(value) && new URL(value).origin === value;
 }
@@ -62,6 +64,10 @@ function schema(isProduction: boolean) {
         DOMAIN: origins.default(['http://localhost:{{ADMIN_UI_PORT}}']),
         SITE_DOMAIN: origins.default(['http://localhost:{{SITE_PORT}}']),
         DB_NAME: z.string('is not set').min(1, 'is not set'),
+        DB_PASSWORD: z.string().optional().refine(
+            value => !isProduction || !SAMPLE_PASSWORDS.includes(value ?? ''),
+            { error: 'still has the sample value' }
+        ),
         JWT_TOKEN_SECRET: secret(isProduction)
     });
 }

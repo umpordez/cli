@@ -199,12 +199,6 @@ export function mobileTones(hex) {
     };
 }
 
-function randomSecret(bytes = 32) {
-    const a = new Uint8Array(bytes);
-    globalThis.crypto.getRandomValues(a);
-    return Array.from(a).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
 export function generateThemeFromColor(hex) {
     const { h, s } = hexToHsl(hex);
 
@@ -324,9 +318,7 @@ export function buildReplacements(details) {
         '{{DOMAIN}}': details.domain,
         '{{DB_NAME}}': details.dbName,
         '{{DB_USER}}': details.dbUser ?? 'postgres',
-        '{{DB_PASSWORD}}': details.dbPassword ?? 'postgres',
         '{{ADMIN_EMAIL}}': details.adminEmail,
-        '{{ADMIN_PASSWORD}}': details.adminPassword,
         '{{API_PORT}}': details.apiPort,
         '{{SITE_API_PORT}}': details.siteApiPort,
         '{{ADMIN_UI_PORT}}': details.adminUiPort,
@@ -368,8 +360,6 @@ export function buildReplacements(details) {
         '{{IOS_BUNDLE_ID}}': details.iosBundleId,
         '{{ANDROID_PACKAGE}}': details.androidPackage,
         '{{MOBILE_SCHEME}}': details.mobileScheme,
-        '{{CONTENT_SECRET}}': details.contentSecret ?? randomSecret(),
-        '{{JWT_TOKEN_SECRET}}': details.jwtTokenSecret ?? randomSecret(),
         '{{SPLASH_ANIMATED}}':
             details.splashStyle === 'animated' ? 'true' : 'false',
         '{{AUTH_GOOGLE_ENABLED}}':

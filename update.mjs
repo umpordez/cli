@@ -5,7 +5,6 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import {
     STORE_DOC,
-    buildReplacements,
     componentsForPreset,
     wantsAppLanding
 } from './template-variables.mjs';
@@ -36,7 +35,7 @@ export function detailsFromManifest(manifest) {
         prodSitePort: '',
         prodApiPort: '',
         prodSiteApiPort: '',
-        ...details,
+        ...withoutSecrets(details),
         locales: details.locales ?? DEFAULT_LOCALES,
         components: details.components ?? componentsForPreset(preset),
         appLanding: wantsAppLanding(details, preset)
@@ -137,22 +136,25 @@ export function readManifest(projectDir) {
     }
 }
 
-function withoutUnusedSecrets(details) {
-    const c = details?.components ?? {};
-    const appUsesThem = !!c.mobile && details.mobileStarter !== 'local';
-    if (c.server || appUsesThem) {
-        return details;
-    }
-    const { contentSecret, jwtTokenSecret, ...rest } = details ?? {};
-    void contentSecret;
-    void jwtTokenSecret;
-    return rest;
+const NEVER_SAVED = [
+    'jwtTokenSecret',
+    'contentSecret',
+    'dbPassword',
+    'adminPassword',
+    'outputDir'
+];
+
+function withoutSecrets(details) {
+    return Object.fromEntries(
+        Object.entries(details ?? {})
+            .filter(([key]) => !NEVER_SAVED.includes(key))
+    );
 }
 
 async function writeManifest(projectDir, manifest) {
     manifest = {
         ...manifest,
-        details: withoutUnusedSecrets(manifest.details)
+        details: withoutSecrets(manifest.details)
     };
     const dir = path.join(projectDir, '.umpordez');
     if (!fs.existsSync(dir)) {
@@ -269,9 +271,6 @@ export async function updateProject(projectDirArg, opts = {}) {
     ));
     console.log('');
 
-    const minted = buildReplacements(details);
-    details.contentSecret ??= minted['{{CONTENT_SECRET}}'];
-    details.jwtTokenSecret ??= minted['{{JWT_TOKEN_SECRET}}'];
     const template = await renderTemplate(details);
     const newHashes = {};
     const moved = await applyMoves(

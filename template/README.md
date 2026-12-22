@@ -37,8 +37,11 @@ Check the database user and password in `server/.env` before
 | API | http://localhost:{{API_PORT}}/api |
 | Public API | http://localhost:{{SITE_API_PORT}}/site |
 
-First login: `{{ADMIN_EMAIL}}`, with the password in `seed.sh`. Change
-it before going live.
+First login: `{{ADMIN_EMAIL}}`, with the password `./seed.sh` printed
+(it makes a random one, once; `ADMIN_PASSWORD=… ./seed.sh` chooses
+it). `./install.sh` wrote a `JWT_TOKEN_SECRET` of its own in
+`server/.env`: `.env.sample` only has `change-me`, which production
+refuses.
 <!-- end -->
 <!-- if !server -->
 
@@ -682,7 +685,7 @@ nano /apps/{{PROJECT_SLUG}}/builds/server/.env    # DB_*, EMAIL_*, AWS_*, S3_BUC
 <!-- end -->
 <!-- if deploy server -->
 cd /apps/{{PROJECT_SLUG}}/builds/server
-node console/index.js --task=seed-admin --email=<you> --password=<a real one>
+node console/index.js --task=seed-admin --email=<you>    # prints the password once
 <!-- end -->
 <!-- if deploy -->
 ```
@@ -694,8 +697,9 @@ asking for the certificate and puts the previous nginx file back when
 <!-- if deploy server -->
 It writes `builds/server/.env` (mode 600) from `.env.sample` with the
 production addresses (`https://app.`, `api.`, `api-site.{{DOMAIN}}`),
-`TRUST_PROXY=1`, `COOKIE_DOMAIN=.{{DOMAIN}}` and a new
-`JWT_TOKEN_SECRET`; the rest is yours. No build touches a `.env`: a new
+`TRUST_PROXY=1` and a new `JWT_TOKEN_SECRET`; the rest is yours. In
+production the server refuses to start with a sample secret, and with
+an admin whose password is a known default (`admin123`…). No build touches a `.env`: a new
 key in `.env.sample` is added on the server before the deploy.
 <!-- end -->
 <!-- if deploy server fullApp -->

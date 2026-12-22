@@ -64,8 +64,12 @@ echo "Setting up environment files..."
 echo ""
 
 if [ -d server ] && [ ! -f server/.env ]; then
-    cp server/.env.sample server/.env
-    echo "Created server/.env"
+    (
+        umask 077
+        sed "s|^JWT_TOKEN_SECRET=.*|JWT_TOKEN_SECRET=$(openssl rand -hex 32)|" \
+            server/.env.sample > server/.env
+    )
+    echo "Created server/.env, with a JWT_TOKEN_SECRET of its own"
 elif [ -d server ]; then
     echo "server/.env already exists"
 fi
@@ -84,7 +88,8 @@ echo ""
 echo "Next steps:"
 if [ -d server ]; then
     echo "  1. Edit server/.env with your database credentials"
-    echo "  2. ./seed.sh       (create db + migrate + seed admin)"
+    echo "  2. ./seed.sh       (create db + migrate + seed admin; prints"
+    echo "                     the admin password once)"
     echo "  3. ./dev.sh        (start all services)"
 fi
 if [ -d "mobile/{{PROJECT_SLUG}}" ]; then

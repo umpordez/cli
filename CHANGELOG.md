@@ -42,6 +42,19 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   `S3_BUCKET` has no default. The app's backup import refuses a
   column name that is not an identifier.
 
+- **No secret in a committed file.** `.umpordez/manifest.json` no
+  longer stores `jwtTokenSecret`, `contentSecret`, `dbPassword`,
+  `adminPassword` or the absolute `outputDir`; an older manifest
+  loses them on the next `update`, `add` or `set`.
+  `server/.env.sample` has `JWT_TOKEN_SECRET=change-me`, which
+  production refuses, and `./install.sh` writes a random one in
+  `server/.env` (mode 600). The default admin password `admin123` is
+  gone, and so are `--admin-password` and `--db-password`:
+  `./seed.sh` makes a random password and prints it once, or takes
+  `ADMIN_PASSWORD` from the environment, never from the command line.
+  In production the server exits when the seed admin has a known
+  default password, and refuses `DB_PASSWORD=postgres`.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

@@ -437,23 +437,54 @@ describe('deploy kit: add and update', () => {
             assert.match(p.read('scripts/deploy.sh'), /SITE_PORT:-9020/);
         });
 
-    it('the manifest holds the secrets only when something uses them',
+    it('the manifest holds no secret, password or absolute path',
         async () => {
-            const p = await scaffold('local', 'kit-secrets');
-            const details = () => JSON.parse(
-                p.read('.umpordez/manifest.json')
-            ).details;
-            assert.equal(details().jwtTokenSecret, undefined);
-            assert.equal(details().contentSecret, undefined);
-            await addToProject('site', p.dir, { yes: true });
-            assert.equal(details().jwtTokenSecret, undefined);
+            const p = await scaffold('saas', 'kit-secrets', {
+                jwtTokenSecret: 'f00d'.repeat(16),
+                adminPassword: 'admin123'
+            });
+            const file = '.umpordez/manifest.json';
+            const forbidden = /secret|password|outputDir/i;
+            const keys = () => Object.keys(JSON.parse(p.read(file)).details);
 
-            await addToProject('server', p.dir, { yes: true });
-            const minted = details().jwtTokenSecret;
-            assert.match(minted, /^[0-9a-f]{32,}$/);
-            assert.ok(p.read('server/.env.sample').includes(minted));
+            assert.deepEqual(keys().filter(key => forbidden.test(key)), []);
+            assert.ok(!p.read(file).includes(p.dir));
+            assert.ok(!p.read(file).includes('f00d'.repeat(16)));
+
+            const sample = p.read('server/.env.sample');
+            assert.match(sample, /^JWT_TOKEN_SECRET=change-me$/m);
+            assert.doesNotMatch(sample, /=[0-9a-f]{32,}$/m);
+            assert.doesNotMatch(p.read('seed.sh'), /--password|admin123/);
+            assert.match(
+                p.read('install.sh'),
+                /JWT_TOKEN_SECRET=\$\(openssl rand -hex 32\)/
+            );
+        });
+
+    it('an older manifest loses its secrets, and the files stay',
+        async () => {
+            const p = await scaffold('saas', 'kit-old-secrets');
+            const file = '.umpordez/manifest.json';
+            const old = JSON.parse(p.read(file));
+            Object.assign(old.details, {
+                jwtTokenSecret: 'f00d'.repeat(16),
+                contentSecret: 'beef'.repeat(16),
+                dbPassword: 'postgres',
+                adminPassword: 'admin123',
+                outputDir: p.dir
+            });
+            p.write(file, JSON.stringify(old, null, 2));
+            const before = p.read('server/.env.sample');
+
             await updateProject(p.dir, { yes: true });
-            assert.equal(details().jwtTokenSecret, minted);
+
+            const { details } = JSON.parse(p.read(file));
+            for (const key of ['jwtTokenSecret', 'contentSecret',
+                'dbPassword', 'adminPassword', 'outputDir']) {
+                assert.equal(details[key], undefined, key);
+            }
+            assert.equal(p.read('server/.env.sample'), before);
+            assert.doesNotMatch(p.read('seed.sh'), /admin123/);
         });
 
     async function asBefore(p, files) {
@@ -863,7 +894,7 @@ describe('setup.sh, on a fake server', () => {
         const env = envSample(box.read(file));
         assert.equal(env.NODE_ENV, 'production');
         assert.equal(env.BASE_API_URL, `https://api.${DOMAIN}`);
-        assert.equal(env.COOKIE_DOMAIN, `.${DOMAIN}`);
+        assert.equal(env.COOKIE_DOMAIN, undefined);
         assert.equal(env.DB_PASSWORD, '');
         assert.equal(env.JWT_TOKEN_SECRET, '0123abcd');
         assert.equal(fs.statSync(box.at(file)).mode & 0o777, 0o600);

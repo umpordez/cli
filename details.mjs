@@ -83,9 +83,7 @@ export function resolveDetails(answers) {
         description: '',
         dbName: slug.replace(/-/g, '_').replace(/^(?=\d)/, 'db_'),
         dbUser: 'postgres',
-        dbPassword: 'postgres',
         adminEmail: 'admin@localhost.com',
-        adminPassword: 'admin123',
         apiPort: '4000',
         siteApiPort: '4001',
         adminUiPort: '5173',
@@ -131,9 +129,7 @@ export const FLAGS = {
     scheme: 'mobileScheme',
     'db-name': 'dbName',
     'db-user': 'dbUser',
-    'db-password': 'dbPassword',
     'admin-email': 'adminEmail',
-    'admin-password': 'adminPassword',
     'api-port': 'apiPort',
     'site-api-port': 'siteApiPort',
     'admin-port': 'adminUiPort',
@@ -198,11 +194,7 @@ export const VALIDATORS = {
         'Database name must be lowercase with underscores'
     ),
     dbUser: matches(/^[\w.-]+$/, 'Must be a PostgreSQL role name'),
-    dbPassword: plainText,
     adminEmail: matches(/^[^\s@'"]+@[^\s@'"]+$/, 'Must be a valid email'),
-    adminPassword: v => v.length >= 6
-        ? plainText(v)
-        : 'Password must be at least 6 characters',
     apiPort: port,
     siteApiPort: port,
     adminUiPort: port,
