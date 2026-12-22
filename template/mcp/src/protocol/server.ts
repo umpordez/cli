@@ -1,16 +1,6 @@
 import { z, ZodError } from 'zod';
-import { VERSION } from '../root.js';
-import { takes, type Tool } from '../tools.js';
-import type { Starter } from './prompts.js';
+import { gives, takes, type Tool } from './tool.js';
 
-// The Model Context Protocol, as much of it as this app uses: JSON-RPC
-// 2.0 messages in, answers out, whatever carries them (stdio.ts,
-// http.ts). It is written by hand because the official SDK brings
-// CORS, OAuth and two web frameworks along, for an app whose rule is
-// 127.0.0.1 and no login; what is left to do without it is this file.
-// https://modelcontextprotocol.io/specification
-
-/** The newest first: an unknown one is answered with it. */
 export const VERSIONS = [
     '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'
 ];
@@ -20,15 +10,40 @@ const INVALID_REQUEST = -32600;
 const NO_METHOD = -32601;
 const INVALID_PARAMS = -32602;
 const INTERNAL = -32603;
+const NO_RESOURCE = -32002;
 
 type Id = string | number;
 
-/** What goes back for a request. A notification gets nothing. */
 export interface Reply {
     jsonrpc: '2.0';
     id: Id | null;
     result?: object;
     error?: { code: number; message: string };
+}
+
+export interface Resource {
+    uri: string;
+    name: string;
+    about: string;
+    mimeType: string;
+    read(): Promise<string>;
+}
+
+export interface Starter {
+    name: string;
+    about: string;
+    takes: Record<string, string>;
+    text(given: Record<string, string>): string;
+}
+
+export interface McpParts {
+    name: string;
+    version: string;
+    guide: string;
+    tools: Tool[];
+    resources?: Resource[];
+    starters?: Starter[];
+    explain(err: unknown): string;
 }
 
 class RpcError extends Error {
@@ -37,13 +52,11 @@ class RpcError extends Error {
     }
 }
 
-/** The call was cancelled: who asked no longer waits for an answer. */
 class Cancelled extends Error {}
 
 const incoming = z.object({
     jsonrpc: z.literal('2.0'),
     id: z.union([z.string(), z.number()]).optional(),
-    // An answer has none, and nothing here asks the other side.
     method: z.string().optional(),
     params: z.record(z.string(), z.unknown()).optional()
 });
@@ -57,7 +70,9 @@ const pick = z.object({
     name: z.string(),
     arguments: z.record(z.string(), z.string()).default({})
 });
+const read = z.object({ uri: z.string() });
 const cancelled = z.object({ requestId: z.union([z.string(), z.number()]) });
+const structured = z.record(z.string(), z.unknown());
 
 const fail = (id: Id | null, code: number, message: string): Reply =>
     ({ jsonrpc: '2.0', id, error: { code, message } });
@@ -65,28 +80,31 @@ const fail = (id: Id | null, code: number, message: string): Reply =>
 export const parseError = (): Reply =>
     fail(null, PARSE_ERROR, 'This is not JSON');
 
-/**
- * One MCP server. It only takes lists: a tool added to ../tools.ts is
- * here with no other change.
- */
+function told(tool: Tool, result: unknown): object {
+    if (!tool.output) {
+        const text = typeof result === 'string'
+            ? result
+            : JSON.stringify(result);
+        return { content: [{ type: 'text', text }], isError: false };
+    }
+    const shaped = structured.safeParse(tool.output.safeParse(result).data);
+    if (!shaped.success) {
+        throw new Error(`${tool.name} answered outside its output shape`);
+    }
+    const structuredContent = shaped.data;
+    return {
+        content: [{ type: 'text', text: JSON.stringify(structuredContent) }],
+        structuredContent,
+        isError: false
+    };
+}
+
 export class Mcp {
     private readonly running = new Map<string, AbortController>();
     private turn: Promise<unknown> = Promise.resolve();
 
-    constructor(private readonly has: {
-        tools: Tool[];
-        starters: Starter[];
-        /** What the AI app is told when it connects. */
-        guide: string;
-        /** A failure as one line the AI can act on. */
-        explain(err: unknown): string;
-    }) {}
+    constructor(private readonly has: McpParts) {}
 
-    /**
-     * One message in, its answer out, or null when it wants none. It
-     * never throws. `client` tells apart who asks, where many can: two
-     * of them number their requests the same.
-     */
     async receive(message: unknown, client = ''): Promise<Reply | null> {
         const parsed = incoming.safeParse(message);
         if (!parsed.success) {
@@ -132,10 +150,21 @@ export class Mcp {
         }
     }
 
+    private capabilities(): object {
+        const { resources = [], starters = [] } = this.has;
+        return {
+            tools: {},
+            ...(resources.length > 0 && { resources: {} }),
+            ...(starters.length > 0 && { prompts: {} })
+        };
+    }
+
     private async answer(
         method: string, params: Record<string, unknown>, key: string
     ): Promise<object> {
-        const { tools, starters, guide } = this.has;
+        const {
+            name, version, guide, tools, resources = [], starters = []
+        } = this.has;
         switch (method) {
             case 'initialize': {
                 const { protocolVersion: asked } = hello.parse(params);
@@ -143,8 +172,8 @@ export class Mcp {
                     protocolVersion: VERSIONS.includes(asked)
                         ? asked
                         : VERSIONS[0],
-                    capabilities: { tools: {}, prompts: {} },
-                    serverInfo: { name: '{{PROJECT_SLUG}}', version: VERSION },
+                    capabilities: this.capabilities(),
+                    serverInfo: { name, version },
                     instructions: guide
                 };
             }
@@ -156,17 +185,43 @@ export class Mcp {
                         name: tool.name,
                         description: tool.about,
                         inputSchema: takes(tool),
+                        ...(tool.output && { outputSchema: gives(tool) }),
                         annotations: { readOnlyHint: !tool.changes }
                     }))
                 };
             case 'tools/call':
                 return this.call(call.parse(params), key);
+            case 'resources/list':
+                return {
+                    resources: resources.map(one => ({
+                        uri: one.uri,
+                        name: one.name,
+                        description: one.about,
+                        mimeType: one.mimeType
+                    }))
+                };
+            case 'resources/templates/list':
+                return { resourceTemplates: [] };
+            case 'resources/read': {
+                const { uri } = read.parse(params);
+                const resource = resources.find(one => one.uri === uri);
+                if (!resource) {
+                    throw new RpcError(NO_RESOURCE, `There is no "${uri}"`);
+                }
+                return {
+                    contents: [{
+                        uri,
+                        mimeType: resource.mimeType,
+                        text: await resource.read()
+                    }]
+                };
+            }
             case 'prompts/list':
                 return {
-                    prompts: starters.map(({ name, about, takes: needs }) => ({
-                        name,
-                        description: about,
-                        arguments: Object.entries(needs).map(
+                    prompts: starters.map(starter => ({
+                        name: starter.name,
+                        description: starter.about,
+                        arguments: Object.entries(starter.takes).map(
                             ([argument, description]) => ({
                                 name: argument, description, required: true
                             })
@@ -174,14 +229,14 @@ export class Mcp {
                     }))
                 };
             case 'prompts/get': {
-                const { name, arguments: given } = pick.parse(params);
-                const starter = starters.find(one => one.name === name);
+                const { name: wanted, arguments: given } = pick.parse(params);
+                const starter = starters.find(one => one.name === wanted);
                 const missing = Object.keys(starter?.takes ?? {})
                     .find(argument => !given[argument]);
                 if (!starter || missing) {
                     throw new RpcError(INVALID_PARAMS, starter
-                        ? `"${name}" needs "${missing}"`
-                        : `There is no prompt "${name}"`);
+                        ? `"${wanted}" needs "${missing}"`
+                        : `There is no prompt "${wanted}"`);
                 }
                 return {
                     description: starter.about,
@@ -196,10 +251,6 @@ export class Mcp {
         }
     }
 
-    /**
-     * A tool that fails still answers: the AI reads why and tries
-     * another way, as the assistant of the app does.
-     */
     private async call(
         { name, arguments: input }: z.infer<typeof call>, key: string
     ): Promise<object> {
@@ -213,30 +264,23 @@ export class Mcp {
             abort.signal.throwIfAborted();
             return tool.run(input, abort.signal);
         };
-        let text: string;
-        let isError = false;
         try {
-            // One change after the other: two to the same item would
-            // race. What only reads does not wait.
             const result = await (tool.changes ? this.inTurn(run) : run());
-            text = JSON.stringify(result);
+            return told(tool, result);
         } catch (err) {
             if (abort.signal.aborted) {
                 throw new Cancelled();
             }
-            isError = true;
-            text = this.has.explain(err);
+            const text = this.has.explain(err);
             console.error(`[mcp] ${name}: ${text}`);
+            return { content: [{ type: 'text', text }], isError: true };
         } finally {
             this.running.delete(key);
         }
-        return { content: [{ type: 'text', text }], isError };
     }
 
     private inTurn<T>(work: () => Promise<T>): Promise<T> {
         const mine = this.turn.then(work);
-        // The next one goes on whatever came of this one, which is
-        // told to who asked for it.
         this.turn = mine.catch(() => {});
         return mine;
     }

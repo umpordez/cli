@@ -3,6 +3,7 @@ import { prettifyError, z, ZodError } from 'zod';
 import type { ErrorCode } from '../shared/errors.js';
 import { STATUSES } from '../shared/items.js';
 import { HttpError } from './errors.js';
+import { tool, type Tool } from './mcp/protocol/tool.js';
 import { ItemModel } from './models/items.js';
 import { itemInput } from './routes/items.js';
 
@@ -10,32 +11,6 @@ import { itemInput } from './routes/items.js';
 // this list, and the page of the app shows it: a tool added here is in
 // both. There is no tool that deletes: what an AI changed by mistake is
 // changed back, and what is gone is not.
-
-/** One thing an AI can do, with the shape of what it takes. */
-export interface Tool {
-    name: string;
-    /**
-     * For the AI, which may have never seen this app: what it does,
-     * when to use it, what comes back and what usually comes next.
-     */
-    about: string;
-    input: z.ZodType;
-    /** It changes something. The others only read. */
-    changes: boolean;
-    run(input: unknown, signal: AbortSignal): Promise<unknown>;
-}
-
-/**
- * The shape a tool takes, as JSON Schema. As it goes in: what has a
- * default is not required of who calls.
- */
-export function takes(tool: Tool): object {
-    // Some AI apps refuse a schema that names its own draft.
-    const { $schema: _draft, ...rest } = z.toJSONSchema(
-        tool.input, { io: 'input' }
-    );
-    return rest;
-}
 
 // What to do about a failure, for an AI that reads only this line.
 const NEXT: Partial<Record<ErrorCode, string>> = {
@@ -53,21 +28,6 @@ export function failure(err: unknown): string {
             .filter(Boolean).join(' ');
     }
     return `internal: ${err instanceof Error ? err.message : String(err)}`;
-}
-
-/** A tool that gets its input already checked, in the shape it asked. */
-export function tool<T>(
-    one: Omit<Tool, 'input' | 'run' | 'changes'> & {
-        input: z.ZodType<T>;
-        changes?: boolean;
-        run: (input: T, signal: AbortSignal) => Promise<unknown>;
-    }
-): Tool {
-    return {
-        ...one,
-        changes: !!one.changes,
-        run: (input, signal) => one.run(one.input.parse(input), signal)
-    };
 }
 
 const id = z.uuid().describe('of an item, as find_items gives it');

@@ -34,10 +34,10 @@ server/worker/            the second process: task.ts is what it does,
 <!-- end -->
 <!-- if mcp -->
 server/tools.ts           what an AI can do here: one entry per tool
-server/mcp/               the app for the person's AI app: server.ts is
-                          the protocol, stdio.ts and http.ts carry it,
-                          prompts.ts what the AI is told, extra.ts what
-                          the command gets from it
+server/mcp/               the app for the person's AI app: protocol/ is
+                          MCP itself (server.ts, and stdio.ts and
+                          http.ts that carry it), prompts.ts what the
+                          AI is told, extra.ts what the command gets
 <!-- end -->
 server/routes/<name>.ts   validates with zod, calls the model
 server/models/<name>.ts   the only place with queries (Knex)
@@ -151,9 +151,11 @@ what `GUIDE` tells it and the `STARTERS`, the ways to start it offers
 - It is up whatever the state of the database, which it never creates
   or migrates: a tool that fails answers with why and what to do next
   (`failure()`), and the AI tries another way.
-- The protocol is written by hand in `server/mcp/server.ts`, which only
-  takes lists. The official SDK would bring CORS, OAuth and two web
-  frameworks to an app whose rule is 127.0.0.1 and no login.
+- The protocol is written by hand in `server/mcp/protocol/`, which only
+  takes lists and imports nothing of this app. The official SDK would
+  bring CORS, OAuth and two web frameworks to an app whose rule is
+  127.0.0.1 and no login. A tool with an `output` schema also answers
+  with `structuredContent`.
 - A tool that changes runs after the one before it ended. A call that
   the AI app cancels gets its `signal` aborted.
 <!-- end -->

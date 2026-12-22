@@ -48,6 +48,10 @@ export function hasMcp(details) {
     return isLocalWeb(details) && !!details.mcp;
 }
 
+export function hasMcpServer(details) {
+    return !isLocalWeb(details) && !!details.components.mcp;
+}
+
 /**
  * Something of the project runs on a server: an API, the admin's
  * static files or the site. Those get the deploy kit (`misc/`,
@@ -70,6 +74,10 @@ export function docFlags(details) {
         localWeb: isLocalWeb(details),
         worker: hasWorker(details),
         mcp: hasMcp(details),
+        mcpServer: hasMcpServer(details),
+        mcpOnly: hasMcpServer(details) && !c.server && !c.adminUi
+            && !c.site && !c.mobile,
+        mcpApi: hasMcpServer(details) && !!c.server,
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
@@ -108,6 +116,10 @@ const MOBILE_SCRIPTS = fs
     .readdirSync(new URL('./template/scripts', import.meta.url))
     .filter(name => !DEPLOY_SCRIPTS.includes(name))
     .map(name => `scripts/${name}`);
+
+const MCP_PROTOCOL = fs
+    .readdirSync(new URL('./template/mcp/src/protocol', import.meta.url))
+    .filter(name => name.endsWith('.ts'));
 
 export const LAYERS = [
     {
@@ -166,13 +178,22 @@ export const LAYERS = [
     {
         // The same, for the MCP server.
         name: 'local-web-mcp',
-        when: hasMcp
+        when: hasMcp,
+        reuse: {
+            from: 'mcp/src/protocol',
+            to: 'server/mcp/protocol',
+            paths: MCP_PROTOCOL
+        }
     },
     {
         // A layer replaces whole files: the three lists and .env.sample
         // of a project with both pieces are here.
         name: 'local-web-worker-mcp',
         when: d => hasWorker(d) && hasMcp(d)
+    },
+    {
+        name: 'mcp-api',
+        when: d => hasMcpServer(d) && !!d.components.server
     },
     {
         // App-store landing (store buttons, pricing) over the SaaS one.

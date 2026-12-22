@@ -3,12 +3,14 @@ import type { Readable, Writable } from 'node:stream';
 import { ZodError } from 'zod';
 import { HttpError } from '../errors.js';
 import { listen } from '../http.js';
-import { failure, type Tool } from '../tools.js';
+import { VERSION } from '../root.js';
+import { failure } from '../tools.js';
 import { PORT_ENV } from './env.js';
 import { makeMcpHttp } from './http.js';
 import { GUIDE, STARTERS } from './prompts.js';
-import { Mcp } from './server.js';
-import { serveStdio } from './stdio.js';
+import { Mcp } from './protocol/server.js';
+import { serveStdio } from './protocol/stdio.js';
+import type { Tool } from './protocol/tool.js';
 
 /**
  * The server over a list of tools. `explain`: what to do about an error
@@ -18,6 +20,8 @@ export function makeMcp(
     tools: Tool[], explain: (err: unknown) => string = failure
 ): Mcp {
     return new Mcp({
+        name: '{{PROJECT_SLUG}}',
+        version: VERSION,
         tools,
         starters: STARTERS,
         guide: GUIDE,

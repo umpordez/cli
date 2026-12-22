@@ -11,10 +11,11 @@ import { HttpError } from '../server/errors.js';
 import { listen } from '../server/http.js';
 import { makeMcp } from '../server/mcp/app.js';
 import { isMcpUp, makeMcpHttp } from '../server/mcp/http.js';
-import { VERSIONS, type Reply } from '../server/mcp/server.js';
-import { serveStdio } from '../server/mcp/stdio.js';
+import { VERSIONS, type Reply } from '../server/mcp/protocol/server.js';
+import { serveStdio } from '../server/mcp/protocol/stdio.js';
+import { tool } from '../server/mcp/protocol/tool.js';
 import { ROOT, VERSION } from '../server/root.js';
-import { makeTools, tool } from '../server/tools.js';
+import { makeTools } from '../server/tools.js';
 import { LOCALES, resources } from '../web/src/i18n/locales/index.js';
 
 // Only the test of the real tools opens a database: the others list

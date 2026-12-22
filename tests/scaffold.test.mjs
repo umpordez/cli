@@ -494,7 +494,7 @@ describe('add', () => {
         assert.ok(p.has('server/worker/task.ts'));
         assert.ok(p.has('web/src/worker/i18n/locales/es.ts'));
         await addToProject('mcp', p.dir, { yes: true });
-        assert.ok(p.has('server/mcp/server.ts'));
+        assert.ok(p.has('server/mcp/protocol/server.ts'));
         assert.ok(p.has('web/src/mcp/i18n/locales/es.ts'));
     });
 
