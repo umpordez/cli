@@ -400,6 +400,47 @@ umpordez --version                check version
 to change the template, add a language or a question. `npm test` before
 sending a change.
 
+## What's new in 1.14.1
+
+Brought back from putting sayk's site on a real server, where the
+hand-written nginx, unit and scripts failed in three ways.
+
+- **A deploy kit for every project that serves something**, not only
+  the ones with a server: `misc/` (nginx, systemd, logrotate),
+  `scripts/setup.sh`, `scripts/deploy.sh` and `docs/deploy.md`. An app
+  with a landing page gets the site's part; `umpordez add site` and
+  `add server` bring theirs.
+- **nginx in two files** — `misc/nginx-http.conf` goes in first, the
+  certificate is asked with `certbot certonly`, and only then
+  `misc/nginx.conf`. Installed before its certificate, the old single
+  file made `nginx -t` fail for every site of the server. Site files
+  are named after the domain, upstreams after the project, there is
+  no `www.` unless you add it, and no location of its own for
+  `/robots.txt` or `/sitemap.xml`.
+- **Units with no placeholder** — the user and the path of node are
+  details (`--server-user`, `--node-path`, `umpordez set`), so a unit
+  copied by hand no longer ends in `status=217/USER`.
+- **Units carry the production values** — `NODE_ENV`, `PORT` and
+  `SITE_URL`: a site with no `.env` no longer comes up on the
+  development port. They also log to `/apps/<slug>/log/`, restart
+  always and have memory limits for a small shared server.
+- **`scripts/setup.sh`** can run again, checks DNS before asking for
+  a certificate, adds a host to it when the project grows, keeps a
+  copy of what it replaces and never leaves nginx unable to reload.
+- **`scripts/deploy.sh`** pulls the builds, installs dependencies
+  only when a lockfile changed, runs the compiled migrations,
+  restarts and fetches every address, on the port and through nginx.
+  `--build <n>` goes back to a build. It is what `umpordez build` now
+  points at; `build-deps` stays for servers set up by hand.
+- **`--builds-repo`** saves the git URL of the builds repository in
+  the project, for `setup.sh` to clone.
+
+Run `umpordez update` in existing projects. A `misc/` file or a
+script the project wrote by hand is kept (`--yes`) or asked about:
+delete it before the update to take the new one. On a server set up
+with the old `misc/nginx.conf`, `./scripts/setup.sh` renames the site
+file after the domain and installs the rest.
+
 ## What's new in 1.14
 
 Brought back from shipping sayk to the stores and from pitjob.
