@@ -1,9 +1,9 @@
 <%- include('../partials/header') %>
 
-<main>
+<main id="main">
     <!-- Hero -->
     <section class="relative overflow-hidden bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white">
-        <div class="absolute inset-0 opacity-10">
+        <div class="absolute inset-0 opacity-10" aria-hidden="true">
             <div class="absolute top-0 left-0 w-96 h-96 bg-blue-500 rounded-full filter blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
             <div class="absolute bottom-0 right-0 w-96 h-96 bg-violet-500 rounded-full filter blur-3xl translate-x-1/2 translate-y-1/2"></div>
         </div>
@@ -11,7 +11,7 @@
         <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-36">
             <div class="max-w-3xl mx-auto text-center">
                 <div class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-xs border border-white/20 rounded-full px-4 py-2 mb-8">
-                    <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
+                    <span class="w-2 h-2 bg-emerald-400 rounded-full motion-safe:animate-pulse"></span>
                     <span class="text-sm font-medium text-white/90"><%= t('hero.badge') %></span>
                 </div>
 
@@ -25,9 +25,9 @@
 
                 <div class="flex flex-col sm:flex-row gap-4 justify-center mb-12">
                     <a href="<%= baseAdminUrl %>/signup"
-                       class="inline-flex items-center justify-center gap-2 bg-white text-gray-900 px-8 py-3.5 rounded-xl hover:bg-gray-100 transition-all font-semibold text-sm shadow-lg hover:shadow-xl hover:-translate-y-0.5">
+                       class="inline-flex items-center justify-center gap-2 bg-white text-gray-900 px-8 py-3.5 rounded-xl hover:bg-gray-100 transition-all font-semibold text-sm shadow-lg hover:shadow-xl motion-safe:hover:-translate-y-0.5">
                         <%= t('hero.ctaPrimary') %>
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                         </svg>
                     </a>
@@ -39,19 +39,19 @@
 
                 <div class="flex flex-wrap gap-8 justify-center text-sm text-white/60">
                     <div class="flex items-center gap-2">
-                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                         </svg>
                         <span><%= t('hero.trust.secure') %></span>
                     </div>
                     <div class="flex items-center gap-2">
-                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
                         </svg>
                         <span><%= t('hero.trust.cloud') %></span>
                     </div>
                     <div class="flex items-center gap-2">
-                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                         </svg>
                         <span><%= t('hero.trust.fast') %></span>
@@ -61,7 +61,7 @@
         </div>
 
         <div class="absolute bottom-0 left-0 right-0">
-            <svg viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg aria-hidden="true" viewBox="0 0 1440 120" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M0 120L60 105C120 90 240 60 360 45C480 30 600 30 720 37.5C840 45 960 60 1080 67.5C1200 75 1320 75 1380 75L1440 75V120H1380C1320 120 1200 120 1080 120C960 120 840 120 720 120C600 120 480 120 360 120C240 120 120 120 60 120H0Z" fill="white"/>
             </svg>
         </div>
@@ -104,7 +104,7 @@
                        const a = featureAccents[i] || featureAccents[0]; %>
                 <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-xs hover:shadow-lg transition-all group">
                     <div class="w-14 h-14 <%= a.bg %> <%= a.bgHover %> rounded-xl flex items-center justify-center mb-6 transition-colors">
-                        <svg class="w-7 h-7 <%= a.fg %>" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-7 h-7 <%= a.fg %>" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="<%= a.path %>"/>
                         </svg>
                     </div>
@@ -155,46 +155,46 @@
             <div class="flex flex-wrap justify-center gap-8 md:gap-16">
                 <div class="flex items-center gap-3 text-gray-600">
                     <div class="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                         </svg>
                     </div>
                     <div>
                         <p class="font-semibold text-gray-900"><%= t('trust.ssl.title') %></p>
-                        <p class="text-sm text-gray-400"><%= t('trust.ssl.sub') %></p>
+                        <p class="text-sm text-gray-600"><%= t('trust.ssl.sub') %></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3 text-gray-600">
                     <div class="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                         </svg>
                     </div>
                     <div>
                         <p class="font-semibold text-gray-900"><%= t('trust.lgpd.title') %></p>
-                        <p class="text-sm text-gray-400"><%= t('trust.lgpd.sub') %></p>
+                        <p class="text-sm text-gray-600"><%= t('trust.lgpd.sub') %></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3 text-gray-600">
                     <div class="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
                         </svg>
                     </div>
                     <div>
                         <p class="font-semibold text-gray-900"><%= t('trust.cloud.title') %></p>
-                        <p class="text-sm text-gray-400"><%= t('trust.cloud.sub') %></p>
+                        <p class="text-sm text-gray-600"><%= t('trust.cloud.sub') %></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3 text-gray-600">
                     <div class="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                         </svg>
                     </div>
                     <div>
                         <p class="font-semibold text-gray-900"><%= t('trust.backup.title') %></p>
-                        <p class="text-sm text-gray-400"><%= t('trust.backup.sub') %></p>
+                        <p class="text-sm text-gray-600"><%= t('trust.backup.sub') %></p>
                     </div>
                 </div>
             </div>
@@ -203,7 +203,7 @@
 
     <!-- CTA -->
     <section id="contact" class="py-20 lg:py-28 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white relative overflow-hidden">
-        <div class="absolute inset-0 opacity-10">
+        <div class="absolute inset-0 opacity-10" aria-hidden="true">
             <div class="absolute top-0 right-0 w-96 h-96 bg-blue-500 rounded-full filter blur-3xl translate-x-1/2 -translate-y-1/2"></div>
             <div class="absolute bottom-0 left-0 w-96 h-96 bg-violet-500 rounded-full filter blur-3xl -translate-x-1/2 translate-y-1/2"></div>
         </div>
@@ -217,9 +217,9 @@
             </p>
             <div class="flex flex-col sm:flex-row gap-4 justify-center">
                 <a href="<%= baseAdminUrl %>/signup"
-                   class="inline-flex items-center justify-center gap-2 bg-white text-gray-900 px-8 py-3.5 rounded-xl hover:bg-gray-100 transition-all font-semibold text-sm shadow-lg hover:shadow-xl hover:-translate-y-0.5">
+                   class="inline-flex items-center justify-center gap-2 bg-white text-gray-900 px-8 py-3.5 rounded-xl hover:bg-gray-100 transition-all font-semibold text-sm shadow-lg hover:shadow-xl motion-safe:hover:-translate-y-0.5">
                     <%= t('cta.primary') %>
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                     </svg>
                 </a>
@@ -234,14 +234,3 @@
 
 <%- include('../partials/footer') %>
 
-<script>
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function (e) {
-            e.preventDefault();
-            const target = document.querySelector(this.getAttribute('href'));
-            if (target) {
-                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        });
-    });
-</script>

@@ -1,0 +1,86 @@
+<%# Everything inside <head>, the same in every page. The route may
+    pass `title`, `description` and `noindex`; the header passes
+    `themeColor` and `ld`, a list of schema.org objects. %>
+<% const pageTitle = locals.title || t('meta.siteTitle'); %>
+<% const pageDescription = locals.description || t('meta.siteDescription'); %>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><%= pageTitle %></title>
+<% if (pageDescription) { %>
+<meta name="description" content="<%= pageDescription %>">
+<% } %>
+<meta name="theme-color" content="<%= themeColor %>">
+<% if (locals.noindex) { %>
+<meta name="robots" content="noindex, follow">
+<% } else { %>
+<meta name="robots" content="index, follow">
+
+<%# One address per page, and where each translation of it lives.
+    x-default is what a visitor in any other language gets. %>
+<link rel="canonical" href="<%= canonicalUrl %>">
+<% alternates.forEach(function (alt) { %>
+<link rel="alternate" hreflang="<%= alt.locale %>" href="<%= alt.url %>">
+<% }); %>
+<link rel="alternate" hreflang="x-default" href="<%= urlForLocale(defaultLocale) %>">
+<% (locals.ld || []).forEach(function (item) { %>
+<script type="application/ld+json"><%- jsonLd(item) %></script>
+<% }); %>
+<% } %>
+
+<%# Smart App Banner: Safari on the iPhone offers the app at the top
+    of the page. Only once APP_STORE_ID is set in .env. %>
+<% if (appStoreId) { %>
+<meta name="apple-itunes-app" content="app-id=<%= appStoreId %>">
+<% } %>
+
+<%# What a shared link shows. The image has to be an absolute URL
+    and a PNG or JPEG of 1200×630: replace public/img/og.png. %>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{PROJECT_NAME}}">
+<meta property="og:title" content="<%= pageTitle %>">
+<% if (pageDescription) { %>
+<meta property="og:description" content="<%= pageDescription %>">
+<% } %>
+<meta property="og:url" content="<%= canonicalUrl %>">
+<meta property="og:locale" content="<%= ogLocale %>">
+<% ogLocaleAlternates.forEach(function (alt) { %>
+<meta property="og:locale:alternate" content="<%= alt %>">
+<% }); %>
+<meta property="og:image" content="<%= siteUrl %>/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{PROJECT_NAME}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="<%= pageTitle %>">
+<% if (pageDescription) { %>
+<meta name="twitter:description" content="<%= pageDescription %>">
+<% } %>
+<meta name="twitter:image" content="<%= siteUrl %>/img/og.png">
+
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/output.css?v=<%= assetVersion %>">
+
+<script>
+    // The <details> menus work without this: it only closes them on
+    // Escape, on a click outside and after one of their links.
+    function closeMenus(clicked) {
+        document.querySelectorAll('details[data-menu][open]')
+            .forEach(function (menu) {
+                if (
+                    !clicked
+                    || !menu.contains(clicked)
+                    || clicked.closest('a')
+                ) {
+                    menu.open = false;
+                }
+            });
+    }
+    document.addEventListener('click', function (e) {
+        closeMenus(e.target);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeMenus();
+        }
+    });
+</script>

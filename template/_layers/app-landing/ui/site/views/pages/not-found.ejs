@@ -1,18 +1,18 @@
 <%- include('../partials/header') %>
 
-<main class="min-h-[60vh] flex items-center justify-center px-4">
+<main id="main" class="min-h-[60vh] flex items-center justify-center px-4">
     <div class="text-center max-w-md">
-        <p class="text-sm font-bold text-primary tracking-widest mb-4">404</p>
+        <p class="text-sm font-bold text-primary-bright tracking-widest mb-4">404</p>
         <h1 class="text-3xl md:text-4xl font-bold text-zinc-100 mb-4">
             <%= t('notFound.title') %>
         </h1>
         <p class="text-zinc-400 mb-8">
             <%= t('notFound.body') %>
         </p>
-        <a href="<%= urlForLocale(locale) %>"
+        <a href="<%= hrefFor('/') %>"
            class="inline-flex items-center gap-2 bg-zinc-100 text-zinc-900 px-6 py-3 rounded-xl hover:bg-white transition-colors text-sm font-semibold">
             <%= t('notFound.cta') %>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
             </svg>
         </a>

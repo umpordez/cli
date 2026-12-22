@@ -2,42 +2,42 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
             <div class="grid grid-cols-2 md:grid-cols-4 gap-10">
                 <div class="col-span-2">
-                    <a href="<%= urlForLocale(locale) %>" class="flex items-center gap-2.5 mb-4">
-                        <span class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center font-black text-zinc-950 text-lg leading-none">
+                    <a href="<%= hrefFor('/') %>" class="inline-flex items-center gap-2.5 mb-4">
+                        <span aria-hidden="true" class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center font-black text-on-primary text-lg leading-none">
                             {{PROJECT_NAME_INITIAL}}
                         </span>
                         <span class="text-lg font-bold tracking-tight text-zinc-100">{{PROJECT_NAME}}</span>
                     </a>
-                    <p class="text-sm text-zinc-500 max-w-xs leading-relaxed">
+                    <p class="text-sm text-zinc-400 max-w-xs leading-relaxed">
                         <%= t('footer.tagline') %>
                     </p>
                 </div>
 
-                <div>
-                    <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4"><%= t('footer.product') %></h4>
+                <nav aria-label="<%= t('footer.product') %>">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-4"><%= t('footer.product') %></h2>
                     <ul class="space-y-3 text-sm text-zinc-400">
-                        <li><a href="<%= urlForLocale(locale) %>#features" class="hover:text-zinc-100 transition-colors"><%= t('nav.features') %></a></li>
-                        <li><a href="<%= urlForLocale(locale) %>#how-it-works" class="hover:text-zinc-100 transition-colors"><%= t('nav.howItWorks') %></a></li>
-                        <li><a href="<%= urlForLocale(locale) %>#pricing" class="hover:text-zinc-100 transition-colors"><%= t('nav.pricing') %></a></li>
+                        <li><a href="<%= hrefFor('/#features') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.features') %></a></li>
+                        <li><a href="<%= hrefFor('/#how-it-works') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.howItWorks') %></a></li>
+                        <li><a href="<%= hrefFor('/#pricing') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.pricing') %></a></li>
                     </ul>
-                </div>
+                </nav>
 
-                <div>
-                    <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4"><%= t('footer.support') %></h4>
+                <nav aria-label="<%= t('footer.support') %>">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-4"><%= t('footer.support') %></h2>
                     <ul class="space-y-3 text-sm text-zinc-400">
                         <li><a href="mailto:contato@{{DOMAIN}}" class="hover:text-zinc-100 transition-colors"><%= t('footer.contact') %></a></li>
-                        <li><a href="<%= urlForLocale(locale) %>#download" class="hover:text-zinc-100 transition-colors"><%= t('nav.download') %></a></li>
+                        <li><a href="<%= hrefFor('/#download') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.download') %></a></li>
                     </ul>
-                </div>
+                </nav>
             </div>
 
             <div class="border-t border-zinc-800 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-                <p class="text-sm text-zinc-500">
+                <p class="text-sm text-zinc-400">
                     &copy; <%= currentYear %> {{PROJECT_NAME}}. <%= t('footer.rights') %>
                 </p>
-                <div class="flex gap-6 text-sm text-zinc-500">
-                    <a href="<%= urlForLocale(locale) %>/termos" class="hover:text-zinc-300 transition-colors"><%= t('footer.terms') %></a>
-                    <a href="<%= urlForLocale(locale) %>/privacidade" class="hover:text-zinc-300 transition-colors"><%= t('footer.privacy') %></a>
+                <div class="flex gap-6 text-sm text-zinc-400">
+                    <a href="<%= hrefFor('/terms') %>" class="hover:text-zinc-100 transition-colors"><%= t('footer.terms') %></a>
+                    <a href="<%= hrefFor('/privacy') %>" class="hover:text-zinc-100 transition-colors"><%= t('footer.privacy') %></a>
                 </div>
             </div>
         </div>

@@ -1,0 +1,27 @@
+<%# A store button only exists once its listing does: APP_STORE_ID
+    and PLAY_STORE_ID in .env. Until then nothing here pretends to be
+    a link. `center` centers the row. %>
+<% if (appStoreUrl || playStoreUrl) { %>
+<div class="flex flex-col sm:flex-row gap-3 <%= locals.center ? 'justify-center' : '' %>">
+    <% if (appStoreUrl) { %>
+    <a href="<%= appStoreUrl %>" rel="noopener" class="inline-flex items-center justify-center gap-2.5 bg-zinc-100 text-zinc-900 px-7 py-3.5 rounded-2xl hover:bg-white transition-colors font-semibold text-sm">
+        <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+        </svg>
+        <%= t('hero.ctaIos') %>
+    </a>
+    <% } %>
+    <% if (playStoreUrl) { %>
+    <a href="<%= playStoreUrl %>" rel="noopener" class="inline-flex items-center justify-center gap-2.5 border border-zinc-600 text-zinc-100 px-7 py-3.5 rounded-2xl hover:border-zinc-400 transition-colors font-semibold text-sm">
+        <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3.61 1.81c-.36.38-.57.97-.57 1.73v16.92c0 .76.21 1.35.57 1.73l.09.08L13.18 12.8v-.22L3.7 1.72l-.09.09zm12.75 7.62l-3.18 3.15v.22l3.18 3.16.07-.04 3.77-2.12c1.08-.6 1.08-1.6 0-2.21l-3.77-2.12-.07-.04zm-.07 6.53L13.18 12.7 3.61 22.19c.36.36.94.4 1.6.03l11.08-6.26zM3.61 1.81l9.57 9.48 3.11-3.09L5.21 1.94c-.66-.37-1.24-.32-1.6.03v-.16z"/>
+        </svg>
+        <%= t('hero.ctaAndroid') %>
+    </a>
+    <% } %>
+</div>
+<% } else { %>
+<p class="inline-block rounded-2xl border border-zinc-700 px-5 py-3.5 text-sm text-zinc-300">
+    <%= t('hero.notYet') %>
+</p>
+<% } %>

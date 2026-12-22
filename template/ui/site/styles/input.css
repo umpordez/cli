@@ -3,9 +3,52 @@
 @source "../views/**/*.ejs";
 
 @theme {
-    /* Brand accent, injected from the project's primary color at
-       scaffold time. Used by the app-marketing landing
-       (bg-primary / text-primary); harmless for the SaaS landing,
-       which sticks to Tailwind's stock palette. */
+    /* Brand colors, all from the project's primary color, so any
+       color reads. `on-primary` is the text over it: white on a
+       dark color, near black on a light one. `primary-bright` is
+       the same hue, never darker than what reads on a dark page:
+       use it for text and icons there. */
     --color-primary: {{PRIMARY_COLOR}};
+    --color-on-primary: oklch(
+        from {{PRIMARY_COLOR}} clamp(0.15, (0.62 - l) * 999, 1) 0 0
+    );
+    --color-primary-bright: oklch(from {{PRIMARY_COLOR}} max(l, 0.74) c h);
+}
+
+@layer base {
+    /* The header is sticky: a section reached by its #id must not
+       end up under it. */
+    [id] {
+        scroll-margin-top: 5.5rem;
+    }
+
+    :focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+    }
+
+    summary {
+        cursor: pointer;
+        list-style: none;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        html {
+            scroll-behavior: smooth;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
 }

@@ -5,12 +5,13 @@ Port {{SITE_PORT}}.
 
 ```
 ui/site/
-├── app.ts                routes, sitemap.xml, robots.txt
+├── app.ts                routes, redirects, sitemap.xml, robots.txt
 ├── i18n/index.ts         language from the URL, what views receive
 ├── i18n/locales/         the texts, one file per language
-├── views/partials/       header (SEO tags, menu) and footer
+├── views/partials/       head (SEO tags), header (menu) and footer
 ├── views/pages/          one file per page
-├── styles/input.css      Tailwind and theme colors
+├── views/icon.ejs        /favicon.svg: the color and first letter
+├── styles/input.css      Tailwind, theme colors, focus and motion
 └── public/               static files; css/output.css is generated
 ```
 
@@ -28,14 +29,25 @@ Languages: {{LOCALE_LIST}}. The default one has no prefix (`/about`);
 the others use theirs (`/en/about`). `localeMiddleware` removes the
 prefix, so **a route is written once** and works in every language.
 
+Each page has one address: `/about/`, `/EN/about` and the default
+language with its prefix answer with a 301 to it.
+
 Every view receives:
 
 | Name | What it is |
 |---|---|
 | `t('hero.title')` | Text in the current language |
-| `urlForLocale(locale)` | This page in that language |
+| `hrefFor('/about')` | Another page in the current language; takes `'/#features'` too |
+| `urlForLocale(locale)` | THIS page in that language, absolute. Never the base of a link |
+| `localeOptions` | The language menu: `locale`, `name`, `href`, `active` |
 | `locale`, `defaultLocale` | Language codes |
-| `canonicalUrl`, `alternates`, `ogLocale`, `ogLocaleAlternates` | Already used by `header.ejs` for the SEO tags |
+| `siteUrl` | `SITE_URL`, for absolute URLs |
+| `jsonLd(data)` | Safe JSON for a `<script type="application/ld+json">` |
+| `canonicalUrl`, `alternates`, `ogLocale`, `ogLocaleAlternates` | Already used by `head.ejs` for the SEO tags |
+| `appStoreId`, `appStoreUrl`, `playStoreUrl` | Store listings of the app; empty until set in `.env` |
+
+A route can pass `title`, `description` and `noindex` to `res.render`;
+`head.ejs` uses them in place of the site's.
 
 ## Add a page
 
@@ -47,10 +59,34 @@ Every view receives:
    ```ts
    app.get('/about', (_req, res) => res.render('pages/about'));
    ```
+4. Link to it with `hrefFor('/about')`.
+
+## Before going live
+
+- **Privacy and terms** (`/privacy`, `/terms`) ship with a starter
+  text, not legal advice. Review `privacy` and `terms` in every file of
+  `i18n/locales/` against what the product really does, then change
+  `LEGAL_UPDATED_ON` in `app.ts`. `/privacy` is the address to give the
+  app stores.
+- **`public/img/og.png`** is what a shared link shows, and it is a
+  neutral placeholder: replace it with a 1200×630 PNG of the product.
+- **Icon**: `/favicon.svg` is drawn by `views/icon.ejs`. With a logo,
+  put the files in `public/` and remove the two routes from `app.ts`.
+- **Store buttons**: set `APP_STORE_ID` and `PLAY_STORE_ID` in `.env`
+  when the app is live. Until then no page links to a store.
+
+## Accessibility
+
+Every page keeps: the skip link and `<main id="main">`, one `<h1>`,
+`aria-hidden="true"` on decorative SVGs, menus as `<details>` (they
+open without JavaScript). On a dark background use
+`text-primary-bright`, not `text-primary`, and `text-on-primary` over
+`bg-primary`: the project's color can be too dark or too light to
+read. Animations go behind `motion-safe:`.
 
 ## Rules
 
 - No fixed text in a template: always `t()`.
-- Never write `/en` by hand, in a route or a link.
-- Set `SITE_URL` in production (`https://{{DOMAIN}}`): canonical links
-  and the sitemap are built from it.
+- Never write `/en` by hand, in a route or a link: `hrefFor()`.
+- Set `SITE_URL` in production (`https://{{DOMAIN}}`): canonical links,
+  the sitemap and the image of shared links are built from it.
