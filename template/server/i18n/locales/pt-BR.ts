@@ -3,6 +3,8 @@ export default {
         internal: 'Erro interno do servidor',
         unauthorized: 'Faça login para continuar',
         forbidden: 'Acesso negado',
+        originNotAllowed:
+            'Requisições desta origem não são permitidas',
         notFound: 'Recurso não encontrado',
         adminRequired: 'Acesso restrito a administradores',
         accountIdRequired: 'Informe a conta',
@@ -10,6 +12,8 @@ export default {
 
         fieldInvalid: 'Valor inválido: {{field}}',
         nameRequired: 'Nome é obrigatório',
+        nameTooLong: 'O nome é longo demais',
+        idInvalid: 'Id inválido',
         emailRequired: 'Email é obrigatório',
         emailInvalid: 'Email inválido',
         emailInUse: 'Este email já está em uso',

@@ -55,6 +55,17 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   In production the server exits when the seed admin has a known
   default password, and refuses `DB_PASSWORD=postgres`.
 
+- **Borders of the API.** JSON bodies stop at 100 kB (it was 10 MB,
+  before any login); `health/sync` takes 1 MB after the login, and
+  nginx allows 12 MB on the API and 1 MB on the public one (50 MB
+  before). `express.urlencoded` is gone, and a write that carries an
+  `Origin` outside the allowed ones is a 403, whatever its cookies.
+  Every query and route parameter goes through zod (`pageQuery`,
+  `uuidParam`, `tokenParam` in `apps/shared/schemas.ts`): a repeated
+  `?search=` or an id that is not a UUID is a 400 where it was a 500.
+  Names and emails stop at 255 characters. `GET /site/info`, which
+  listed the names and ids of the tenants, left the starter.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

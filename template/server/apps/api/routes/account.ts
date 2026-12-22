@@ -7,7 +7,12 @@ import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import demandAccountAccessMiddleware
     from '#shared/middlewares/demand-account-access.js';
 import demandAccountRole from '#shared/middlewares/demand-account-role.js';
-import { emailField, nameField } from '#shared/schemas.js';
+import {
+    emailField,
+    nameField,
+    pageQuery,
+    uuidParam
+} from '#shared/schemas.js';
 import { accountOf, buildHandler, signedIn } from '#shared/utils.js';
 
 const router = express.Router();
@@ -64,13 +69,9 @@ async function handleDeleteAccount(req: Request, res: Response): Promise<void> {
 }
 
 async function handleListMembers(req: Request, res: Response): Promise<void> {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-
     const result = await req.context.account.listMembers(
         accountOf(req).id,
-        { page, limit, search }
+        pageQuery.parse(req.query)
     );
     res.json({ ok: true, ...result });
 }
@@ -93,7 +94,7 @@ async function handleUpdateMemberRole(
     const { role } = updateMemberRoleSchema.parse(req.body);
     await req.context.account.updateMemberRole(
         accountOf(req).id,
-        req.params.userId as string,
+        uuidParam(req, 'userId'),
         role,
         accountOf(req).role
     );
@@ -103,7 +104,7 @@ async function handleUpdateMemberRole(
 async function handleRemoveMember(req: Request, res: Response): Promise<void> {
     await req.context.account.removeMember(
         accountOf(req).id,
-        req.params.userId as string
+        uuidParam(req, 'userId')
     );
     res.json({ ok: true });
 }

@@ -9,9 +9,11 @@ import demandAdminUserMiddleware
 import {
     emailField,
     nameField,
-    passwordField
+    pageQuery,
+    passwordField,
+    uuidParam
 } from '#shared/schemas.js';
-import { buildHandler } from '#shared/utils.js';
+import { buildHandler, signedIn } from '#shared/utils.js';
 
 const router = express.Router();
 
@@ -35,20 +37,14 @@ async function handleGetDashboard(req: Request, res: Response): Promise<void> {
 }
 
 async function handleGetAccounts(req: Request, res: Response): Promise<void> {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-
-    const result = await req.context.account.list({ page, limit, search });
+    const result = await req.context.account.list(
+        pageQuery.parse(req.query)
+    );
     res.json({ ok: true, ...result });
 }
 
 async function handleGetUsers(req: Request, res: Response): Promise<void> {
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 20;
-    const search = (req.query.search as string) || '';
-
-    const result = await req.context.user.list({ page, limit, search });
+    const result = await req.context.user.list(pageQuery.parse(req.query));
     res.json({ ok: true, ...result });
 }
 
@@ -61,14 +57,14 @@ async function handleCreateUser(req: Request, res: Response): Promise<void> {
 async function handleUpdateUser(req: Request, res: Response): Promise<void> {
     const data = updateUserSchema.parse(req.body);
     const user = await req.context.user.adminUpdate(
-        req.params.id as string,
+        uuidParam(req, 'id'),
         data
     );
     res.json({ ok: true, user });
 }
 
 async function handleDeleteUser(req: Request, res: Response): Promise<void> {
-    await req.context.user.delete((req.params.id as string), req.user!.id);
+    await req.context.user.delete(uuidParam(req, 'id'), signedIn(req).id);
     res.json({ ok: true });
 }
 

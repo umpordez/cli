@@ -4,6 +4,7 @@ import {
     UnauthorizedError,
     ValidationError
 } from '#core/errors.js';
+import { uuidField } from '../schemas.js';
 
 export default async function demandAccountAccess(
     req: Request,
@@ -14,10 +15,13 @@ export default async function demandAccountAccess(
         throw new UnauthorizedError();
     }
 
-    const accountId = req.params.accountId || req.query.accountId;
-    if (typeof accountId !== 'string' || !accountId) {
+    const id = uuidField.safeParse(
+        req.params.accountId ?? req.query.accountId
+    );
+    if (!id.success) {
         throw new ValidationError('accountIdRequired');
     }
+    const accountId = id.data;
 
     const userAccount = req.user.role === 'admin'
         ? { role: 'admin' }

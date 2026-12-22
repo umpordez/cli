@@ -150,7 +150,7 @@ users ── user_in_accounts (role) ── accounts ── your tables (account
 | `manager` | `user_in_accounts.role` | Settings and members, except owners |
 | `user` | `user_in_accounts.role` | Use the account |
 
-A request goes: security headers and CORS, context, log, body, rate
+A request goes: security headers and CORS, context, log, origin, body, rate
 limit (public routes), the middlewares below, handler, model. Anything
 thrown reaches the error handler, which logs, translates and answers.
 
@@ -251,6 +251,12 @@ is missing or left over.
   `Retry-After` header; 503 is the database not answering.
 - **Lists** take `?page=1&limit=20&search=` (`limit` up to 100) and
   answer `rows`, `total`, `page`, `limit` and `totalPages`.
+- **Bodies** are JSON up to 100 kB (`health/sync` takes 1 MB, after
+  the login). A query, a parameter or a body that does not parse is a
+  400: ids are UUIDs, a repeated `?search=` is refused.
+- **Origin:** a request that is not a `GET` and carries an `Origin`
+  outside `DOMAIN` (`SITE_DOMAIN` on the public API) is a 403
+  `originNotAllowed`. Apps send no `Origin`.
 
 | Endpoint | Access | Send | Get |
 |---|---|---|---|
@@ -302,7 +308,6 @@ is missing or left over.
 | `POST /api/iap/simulate` | user | `active` (boolean) | `is_premium`, `user`; refused in production |
 | `POST /api/health/sync` | user | `events: { kind, occurredAt, durationMs?, payload? }[]` (up to 500) | `accepted`; only logs for now |
 | `GET /site/health` | public | | `message`; 503 when the database does not answer |
-| `GET /site/info` | public | | `accounts: { id, name }[]`, up to 10. An example: remove it if your customers are private |
 
 - Files: save the `key`. A file belongs to the account it was sent
   to, and only its members read it. The extension and the content

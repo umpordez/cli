@@ -4,8 +4,11 @@ import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { buildHandler } from '#shared/utils.js';
+import { LARGE_BODY_LIMIT } from '#shared/http.js';
+import { buildHandler, signedIn } from '#shared/utils.js';
 import logger from '#core/logger.js';
+
+export const HEALTH_SYNC_PATH = '/api/health/sync';
 
 const router = express.Router();
 
@@ -28,7 +31,7 @@ async function handleSync(
 
     logger.info(
         `{health} received ${events.length} events `
-        + `from user_id=${req.user!.id}`
+        + `from user_id=${signedIn(req).id}`
     );
 
     res.json({ ok: true, accepted: events.length });
@@ -38,6 +41,7 @@ router.post(
     '/health/sync',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
+    express.json({ limit: LARGE_BODY_LIMIT }),
     buildHandler(handleSync)
 );
 

@@ -20,7 +20,9 @@ import {
 import {
     emailField,
     nameField,
-    passwordField
+    passwordField,
+    tokenParam,
+    uuidField
 } from '#shared/schemas.js';
 import { buildHandler, signedIn } from '#shared/utils.js';
 import {
@@ -114,8 +116,10 @@ const signupSchema = z.object({
     email: emailField,
     password: passwordField,
     name: nameField,
-    account_name: z.string().optional()
+    account_name: nameField.optional()
 });
+
+const accountQuery = z.object({ account: uuidField.optional() });
 
 const forgotPasswordSchema = z.object({
     email: emailField
@@ -444,17 +448,14 @@ async function handleValidateResetToken(
     res: Response
 ): Promise<void> {
     const valid = await req.context.auth.validateResetToken(
-        req.params.token as string
+        tokenParam(req)
     );
     res.json({ ok: valid });
 }
 
 async function handleResetPassword(req: Request, res: Response): Promise<void> {
     const { password } = resetPasswordSchema.parse(req.body);
-    await req.context.auth.resetPassword(
-        req.params.token as string,
-        password
-    );
+    await req.context.auth.resetPassword(tokenParam(req), password);
     res.json({
         ok: true,
         message: req.context.t('messages.passwordChanged')
@@ -462,7 +463,7 @@ async function handleResetPassword(req: Request, res: Response): Promise<void> {
 }
 
 async function handleVerifyEmail(req: Request, res: Response): Promise<void> {
-    await req.context.auth.verifyEmail(req.params.token as string);
+    await req.context.auth.verifyEmail(tokenParam(req));
     res.json({
         ok: true,
         message: req.context.t('messages.emailVerified')
@@ -473,7 +474,7 @@ async function handleAuth(req: Request, res: Response): Promise<void> {
     const rawUser = signedIn(req);
     const fullUser = await req.context.user.findById(rawUser.id);
     const user = await userWithAvatar(fullUser);
-    const accountId = req.query.account as string | undefined;
+    const { account: accountId } = accountQuery.parse(req.query);
 
     if (!accountId) {
         res.json({ ok: true, user });

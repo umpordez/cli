@@ -4,7 +4,7 @@ import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { buildHandler } from '#shared/utils.js';
+import { buildHandler, signedIn } from '#shared/utils.js';
 import { ValidationError, ForbiddenError } from '#core/errors.js';
 import {
     verifyAppleTransaction,
@@ -62,7 +62,7 @@ async function handleValidate(
         throw new ValidationError('purchaseInactive');
     }
 
-    const updated = await req.context.user.setPremium(req.user!.id, {
+    const updated = await req.context.user.setPremium(signedIn(req).id, {
         active: true,
         until: verified.until,
         provider: body.platform === 'ios' ? 'apple' : 'google',
@@ -80,14 +80,14 @@ async function handleStatus(
     req: Request,
     res: Response
 ): Promise<void> {
-    const row = await req.context.user.getPremiumStatus(req.user!.id);
+    const row = await req.context.user.getPremiumStatus(signedIn(req).id);
 
     if (
         row.is_premium
         && row.premium_until
         && new Date(row.premium_until) < new Date()
     ) {
-        await req.context.user.setPremium(req.user!.id, {
+        await req.context.user.setPremium(signedIn(req).id, {
             active: false,
             until: null,
             provider: null,
@@ -116,7 +116,7 @@ async function handleSimulate(
         throw new ForbiddenError('simulationDisabled');
     }
     const { active } = simulateSchema.parse(req.body);
-    const user = await req.context.user.setPremium(req.user!.id, {
+    const user = await req.context.user.setPremium(signedIn(req).id, {
         active,
         until: null,
         provider: null,

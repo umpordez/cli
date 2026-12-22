@@ -80,13 +80,6 @@ class AccountModel extends BaseModel {
         };
     }
 
-    async listPublic() {
-        return this.accounts()
-            .select('id', 'name')
-            .where({ status: 'active' })
-            .limit(10);
-    }
-
     async findById(id: string) {
         const account = await this.accounts().where({ id }).first();
 

@@ -7,6 +7,7 @@ import contextMiddleware, {
     contextWith,
     type CreateContext
 } from './middlewares/context.js';
+import demandKnownOrigin from './middlewares/demand-known-origin.js';
 import securityHeaders from './middlewares/security-headers.js';
 import requestLoggerMiddleware from './middlewares/request-logger.js';
 import errorHandler from './middlewares/error-handler.js';
@@ -18,7 +19,11 @@ export interface AppOptions {
 interface BuildOptions extends AppOptions {
     origins: string[];
     routes: (app: Express) => void;
+    largeBodies?: string[];
 }
+
+export const BODY_LIMIT = '100kb';
+export const LARGE_BODY_LIMIT = '1mb';
 
 export function buildApp(options: BuildOptions): Express {
     const app = express();
@@ -34,9 +39,17 @@ export function buildApp(options: BuildOptions): Express {
         ? contextWith(options.createContext)
         : contextMiddleware);
     app.use(requestLoggerMiddleware);
+    app.use(demandKnownOrigin(options.origins));
     app.use(cookieParser());
-    app.use(express.json({ limit: '10mb' }));
-    app.use(express.urlencoded({ extended: true }));
+
+    const json = express.json({ limit: BODY_LIMIT });
+    app.use((req, res, next) => {
+        if (options.largeBodies?.includes(req.path)) {
+            next();
+            return;
+        }
+        json(req, res, next);
+    });
 
     options.routes(app);
 

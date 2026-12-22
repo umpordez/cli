@@ -3,6 +3,8 @@ export default {
         internal: 'Internal server error',
         unauthorized: 'Sign in to continue',
         forbidden: 'Access denied',
+        originNotAllowed:
+            'Requests from this origin are not allowed',
         notFound: 'Resource not found',
         adminRequired: 'Admin access required',
         accountIdRequired: 'Account is required',
@@ -10,6 +12,8 @@ export default {
 
         fieldInvalid: 'Invalid value: {{field}}',
         nameRequired: 'Name is required',
+        nameTooLong: 'The name is too long',
+        idInvalid: 'Invalid id',
         emailRequired: 'Email is required',
         emailInvalid: 'Invalid email',
         emailInUse: 'This email is already in use',
