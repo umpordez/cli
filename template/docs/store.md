@@ -98,11 +98,34 @@ the next person (or the next app) does not have to work it out again.
 | Play Console | Data safety | |
 | Play Console | Target audience and content | _18 and over keeps the Families policy away_ |
 | Play Console | Ads: yes or no | |
-| Play Console | App access: does a reviewer need a login? | |
+| Play Console | Sign in details (was "App access"): does a reviewer need a login? | |
+| Play Console | Advertising ID | _No, unless an ads or analytics SDK brings the `AD_ID` permission_ |
+| Play Console | Government apps, Financial features, Health apps | _No / none / none for most apps_ |
+| Play Console | Trader status and Terms of Service | _the company's own declaration_ |
 | Play Console | Price, countries | |
 
-Play shows these under Policy → App content, and blocks the first
-production release until every one is answered.
+Play shows these under Policy → App content (eleven declarations for
+a new app), and blocks the first release until every one is answered.
+What to know before starting:
+
+- The privacy policy URL has to answer 200 first: deploy the site
+  before the console (`docs/deploy.md`).
+- Answer Content rating before Target audience: until the
+  questionnaire is saved Play assumes a "teen" rating and says so on
+  the audience screen.
+- Content rating asks for a contact e-mail, a category (Game, Social
+  or Communication, All Other App Types) and agreement to the IARC
+  Terms of Use; the questions only appear one section at a time, as
+  each is answered. "Primarily a news or educational product" is
+  the question that gives an educational app its lowest rating.
+- Data safety has "Export to CSV" and "Import from CSV": once
+  answered for one app, export it and keep the file next to this
+  document for the next one.
+- Every save lands in Publishing overview; nothing reaches Google
+  until it is sent for review from there, with the release.
+- `eas metadata:push` cannot set Apple's age rating (it fails on
+  `socialMedia`): that one error is expected, the rest of the push
+  goes through.
 
 ---
 
