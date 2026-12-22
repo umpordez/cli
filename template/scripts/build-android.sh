@@ -2,6 +2,34 @@
 
 set -euo pipefail
 
+usage() {
+    cat <<'HELP'
+
+build-android — build the Android app locally with EAS, on this
+machine (no EAS build queue, no cloud minutes).
+
+Default is the store artifact: a production AAB. The APK profiles
+put a real build on a real phone without going through Play.
+
+Usage:
+  ./scripts/build-android.sh              # production .aab (store)
+  ./scripts/build-android.sh --apk        # preview .apk (sideload)
+  ./scripts/build-android.sh --apk --install
+                                          # ...and adb install it
+  ./scripts/build-android.sh --profile development
+  ./scripts/build-android.sh --clean      # wipe android/ build dirs
+
+Pre-requisites:
+  - eas-cli logged in (`npx eas login`): the signing keystore lives
+    on EAS, not in the repo
+  - a JDK and the Android SDK (ANDROID_HOME) for the local Gradle run
+
+The artifact is left in mobile/{{PROJECT_SLUG}}/ as
+build-<timestamp>.aab|apk. If ARTIFACT_OUT is set, its file name is
+written there (that is how release-android.sh picks it up).
+HELP
+}
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
 
@@ -33,8 +61,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h|--help)
-            awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
-                 NR > 1 { exit }' "$0"
+            usage
             exit 0
             ;;
         *)

@@ -2,6 +2,36 @@
 
 set -u
 
+usage() {
+    cat <<'HELP'
+release-preflight — local checks before a store build. Reads only:
+never builds, uploads or changes a file of the project.
+
+Usage (from anywhere):
+  ./scripts/release-preflight.sh            # everything
+  ./scripts/release-preflight.sh --quick    # skip 1 and 2 (slow)
+
+Checks, in order:
+  1. typecheck, lint and tests of the app
+  2. `expo install --check`: native packages match the Expo SDK
+  3. the same version and build number in package.json, app.json,
+     store.config.json (apple.version) and, once they exist,
+     android/ and ios/ (pbxproj, Info.plist)
+  4. CHANGELOG.md has a dated `## [<version>] - YYYY-MM-DD` section
+  5. store listings: check-store.mjs (limits, languages, screenshots
+     the config lists are on disk), Play release notes for this
+     versionCode in every locale, the Play service account key
+     eas.json names is there (only that it exists)
+  6. no TODO placeholder left in app.json, eas.json,
+     store.config.json and the Play listing
+  7. info: git working tree clean
+
+PASS, FAIL, WARN or SKIP per check, each SKIP with its reason (no
+ios/ before the first prebuild, for example).
+Exit code: 0 when nothing FAILed, 1 otherwise.
+HELP
+}
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP="mobile/{{PROJECT_SLUG}}"
@@ -15,8 +45,7 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         -h|--help)
-            awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
-                 NR > 1 { exit }' "$0"
+            usage
             exit 0
             ;;
         *)

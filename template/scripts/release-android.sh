@@ -2,6 +2,44 @@
 
 set -euo pipefail
 
+usage() {
+    cat <<'HELP'
+
+release-android — build a production AAB locally with EAS, submit it
+to Google Play (internal track), then delete the AAB on success.
+
+The build itself is build-android.sh; this script is the "and ship
+it" half.
+
+Usage:
+  ./scripts/release-android.sh              # build, then submit
+  ./scripts/release-android.sh --path build-1234.aab
+                                            # submit an existing AAB
+
+The Play track is not a flag: it is eas.json's
+submit.production.android.track (internal). Promote from internal to
+production in the Play Console, where the staged rollout lives.
+
+After the upload it writes the release notes of this versionCode
+(fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt)
+on that release, with play-listing.mjs --notes.
+
+Two things Play never takes:
+  - the first release of a new app through the API: upload that
+    .aab by hand (Play Console → Testing → Internal testing);
+  - a version code twice. To replace an uploaded build, bump the
+    build number: ./scripts/bump-version.sh <version> <build + 1>.
+
+Pre-requisites:
+  - eas-cli installed and logged in (`npx eas login`)
+  - google-play-key.json in mobile/{{PROJECT_SLUG}}/: the Play
+    service account (Google Play Developer API enabled, and the
+    account invited to the app in the Play Console). It is
+    git-ignored. With GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in
+    server/.env the file is written from there on every run.
+HELP
+}
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
 SERVER_ENV="$SCRIPT_DIR/../server/.env"
@@ -20,8 +58,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h|--help)
-            awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
-                 NR > 1 { exit }' "$0"
+            usage
             exit 0
             ;;
         *)

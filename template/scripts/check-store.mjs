@@ -2,16 +2,40 @@
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
     APP, APP_PATH, PLAY_LISTING, STORE_CONFIG, appLocales, count,
     language, playLocales, readJson
 } from './store/lib.mjs';
 
+const HELP = `check-store: checks the store listings before they go out.
+
+Reads {{PROJECT_SLUG}}'s store.config.json (App Store, sent by
+\`eas metadata:push\`) and fastlane/metadata/android/<locale>/
+(Google Play, sent by play-listing.mjs), both in
+mobile/{{PROJECT_SLUG}}/, and checks:
+
+- every field against the store's length limit;
+- App Store keywords: 100 characters and 100 bytes, no space next
+  to a comma, none twice, none already in the name or subtitle
+  (Apple indexes those anyway);
+- URLs are https;
+- every language of the app has a listing in both stores;
+- \`apple.version\` is the app's version: without it the push sends
+  an empty version and Apple refuses it;
+- every screenshot the config lists is on disk (eas skips a missing
+  one with a warning, and the set goes out short);
+- Play title and short description carry no ranking, price or
+  promo word ("best", "#1", "free"…), which Google's metadata
+  policy rejects, and the title no emoji.
+
+Usage: node scripts/check-store.mjs     exits 1 on any error
+       node scripts/check-store.mjs --help
+
+No dependency. Lengths count characters as the stores do (Unicode
+code points), so "ê" is one character.`;
+
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
-    const self = readFileSync(fileURLToPath(import.meta.url), 'utf8');
-    const doc = self.match(/\/\*([\s\S]*?)\*\//)?.[1] ?? '';
-    console.log(doc.replace(/^ ?\* ?/gm, '').trim());
+    console.log(HELP);
     process.exit(0);
 }
 

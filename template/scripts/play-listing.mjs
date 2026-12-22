@@ -3,7 +3,6 @@
 import { createSign } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
     APP, APP_PATH, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG, appLocales,
     count, images, language, matchLocale, playLocales, readJson
@@ -13,10 +12,42 @@ const args = process.argv.slice(2);
 const has = flag => args.includes(flag);
 const value = flag => has(flag) ? args[args.indexOf(flag) + 1] : undefined;
 
+const HELP = `play-listing: the Google Play listing through the Play Developer
+API, every language in one edit. No fastlane, no dependency: the
+service account key signs its own token.
+
+  node scripts/play-listing.mjs             send the listing
+  node scripts/play-listing.mjs --dry       say what would be sent
+  node scripts/play-listing.mjs --check     print what Play has now
+  node scripts/play-listing.mjs --notes 12  release notes of the
+                                            build with versionCode 12
+
+What goes, from mobile/{{PROJECT_SLUG}}/:
+
+- texts: fastlane/metadata/android/<locale>/title.txt,
+  short_description.txt and full_description.txt;
+- images: screenshots/store/android/<language>/ (phone),
+  androidtablet/<language>/ (7" and 10" tablet) and
+  feature-graphic/<language>.png, all made by ./scripts/shots.sh,
+  and assets/icon.png at 512 px. A kind with no file here is left
+  as Play has it; one with files is replaced, so a second run sends
+  the same set;
+- contact e-mail and website: what store.config.json gives Apple
+  (apple.review.email, marketingUrl); default language: the app's.
+
+--check sends nothing: it prints the texts, image counts, contact
+and the version codes on each track as Play has them, next to what
+is here. --notes writes changelogs/<versionCode>.txt of every locale
+on the release that carries that build (release-android.sh calls it
+after the upload; --track picks another track than eas.json's).
+
+The key is the file eas.json names in
+submit.production.android.serviceAccountKeyPath. Only the console
+can do the rest: category, privacy policy URL, content rating, data
+safety, target audience, ads, app access (docs/store.md).`;
+
 if (has('--help') || has('-h')) {
-    const self = readFileSync(fileURLToPath(import.meta.url), 'utf8');
-    const doc = self.match(/\/\*([\s\S]*?)\*\//)?.[1] ?? '';
-    console.log(doc.replace(/^ ?\* ?/gm, '').trim());
+    console.log(HELP);
     process.exit(0);
 }
 

@@ -2,6 +2,29 @@
 
 set -u
 
+usage() {
+    cat <<'HELP'
+release — the one command of a store release: runs the preflight,
+then says what comes next for each store, with this version's
+numbers. It sends nothing unless a flag asks for it.
+
+Usage (from anywhere):
+  ./scripts/release.sh             # preflight, then the next steps
+  ./scripts/release.sh --quick     # the preflight without its slow
+                                   # checks (typecheck, lint, tests)
+  ./scripts/release.sh --listing   # then send texts and images to
+                                   # both stores: `eas metadata:push`
+                                   # and play-listing.mjs
+  ./scripts/release.sh --android   # then build the .aab and send it
+                                   # to the Play internal track
+                                   # (release-android.sh)
+
+A failed preflight stops everything. Never done from here: the iOS
+archive and its upload (Xcode), sending a version for review, and
+promoting a Play release to production. Those are yours.
+HELP
+}
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP="mobile/{{PROJECT_SLUG}}"
 M="$(cd "$SCRIPT_DIR/.." && pwd)/$APP"
@@ -15,8 +38,7 @@ while [ $# -gt 0 ]; do
         --listing) LISTING=1 ;;
         --android) ANDROID=1 ;;
         -h|--help)
-            awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
-                 NR > 1 { exit }' "$0"
+            usage
             exit 0
             ;;
         *)
