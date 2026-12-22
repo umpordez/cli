@@ -229,9 +229,9 @@ not_listening() {
 
 #: if server
 API_PORT="$(port_of {{PROJECT_SLUG}}-api PORT)"
-API_PORT="${API_PORT:-{{API_PORT}}}"
+API_PORT="${API_PORT:-{{PROD_API_PORT}}}"
 SITE_API_PORT="$(port_of {{PROJECT_SLUG}}-site-api SITE_API_PORT)"
-SITE_API_PORT="${SITE_API_PORT:-{{SITE_API_PORT}}}"
+SITE_API_PORT="${SITE_API_PORT:-{{PROD_SITE_API_PORT}}}"
 API="http://127.0.0.1:$API_PORT"
 SITE_API="http://127.0.0.1:$SITE_API_PORT"
 
@@ -248,7 +248,7 @@ check "$SITE_API/site/health"
 #: end
 #: if site
 SITE_PORT="$(port_of {{PROJECT_SLUG}}-site PORT)"
-SITE_PORT="${SITE_PORT:-{{SITE_PORT}}}"
+SITE_PORT="${SITE_PORT:-{{PROD_SITE_PORT}}}"
 SITE="http://127.0.0.1:$SITE_PORT"
 
 echo "==> Checking the site (port $SITE_PORT)"

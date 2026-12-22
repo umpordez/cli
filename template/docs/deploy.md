@@ -30,14 +30,14 @@ files are never committed to it.
 | Host | Serves | Unit |
 |---|---|---|
 <!-- if site -->
-| `{{DOMAIN}}` | `ui/site`, port {{SITE_PORT}} | `{{PROJECT_SLUG}}-site` |
+| `{{DOMAIN}}` | `ui/site`, port {{PROD_SITE_PORT}} | `{{PROJECT_SLUG}}-site` |
 <!-- end -->
 <!-- if admin -->
 | `app.{{DOMAIN}}` | the admin webapp, static files nginx reads from the builds | none |
 <!-- end -->
 <!-- if server -->
-| `api.{{DOMAIN}}` | `server/apps/api`, port {{API_PORT}} | `{{PROJECT_SLUG}}-api` |
-| `api-site.{{DOMAIN}}` | `server/apps/site-api`, port {{SITE_API_PORT}} | `{{PROJECT_SLUG}}-site-api` |
+| `api.{{DOMAIN}}` | `server/apps/api`, port {{PROD_API_PORT}} | `{{PROJECT_SLUG}}-api` |
+| `api-site.{{DOMAIN}}` | `server/apps/site-api`, port {{PROD_SITE_API_PORT}} | `{{PROJECT_SLUG}}-site-api` |
 <!-- end -->
 
 | What | Where |
@@ -82,6 +82,9 @@ umpordez set                            # lists every detail
 umpordez set server-user <user>         # whoami, on the server
 umpordez set node-path <path>           # command -v node, on the server
 umpordez set builds-repo <git url>      # so setup.sh can clone it
+umpordez set prod-site-port <port>      # a shared server: a port of
+                                        # its own (also prod-api-port,
+                                        # prod-site-api-port)
 ```
 
 ## First deploy
@@ -183,7 +186,7 @@ with no `.env` at all:
 | In `{{PROJECT_SLUG}}-site.service` | Value |
 |---|---|
 | `NODE_ENV` | `production` |
-| `PORT` | `{{SITE_PORT}}`, the same as the upstream in `misc/nginx.conf` |
+| `PORT` | `{{PROD_SITE_PORT}}`, the same as the upstream in `misc/nginx.conf` |
 | `SITE_URL` | `https://{{DOMAIN}}`: canonical links, the sitemap, `robots.txt` |
 <!-- end -->
 <!-- if site admin -->
@@ -417,7 +420,7 @@ but `deploy.sh` and this page only know the names in `misc/systemd/`.
 another address. The process came up on the wrong port: the last
 `Site running on http://localhost:<port>` of
 `/apps/{{PROJECT_SLUG}}/log/site.log` says which, and nginx expects
-{{SITE_PORT}}. The unit that is installed is not the one in
+{{PROD_SITE_PORT}}. The unit that is installed is not the one in
 `misc/systemd/` (an older copy, with no `Environment=PORT`), and with
 no `.env` in the builds the app fell back to its development values.
 Compare and install again:

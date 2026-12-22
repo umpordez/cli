@@ -1,4 +1,4 @@
-# {{PROJECT_NAME}}: the public site (ui/site), on port {{SITE_PORT}}
+# {{PROJECT_NAME}}: the public site (ui/site), on port {{PROD_SITE_PORT}}
 #
 # Valid as it is: copy it and start it.
 #   sudo cp misc/systemd/{{PROJECT_SLUG}}-site.service /etc/systemd/system/
@@ -42,7 +42,7 @@ User={{SERVER_USER}}
 Group={{SERVER_USER}}
 WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/ui/site
 Environment=NODE_ENV=production
-Environment=PORT={{SITE_PORT}}
+Environment=PORT={{PROD_SITE_PORT}}
 Environment=SITE_URL=https://{{DOMAIN}}
 #: if admin
 Environment=BASE_ADMIN_URL=https://app.{{DOMAIN}}

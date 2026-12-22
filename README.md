@@ -434,6 +434,13 @@ hand-written nginx, unit and scripts failed in three ways.
   points at; `build-deps` stays for servers set up by hand.
 - **`--builds-repo`** saves the git URL of the builds repository in
   the project, for `setup.sh` to clone.
+- **`--prod-site-port`, `--prod-api-port`, `--prod-site-api-port`**
+  give production its own ports, for a server shared with other
+  projects (3000 and 4000 are everyone's). Empty, the default, means
+  the development port. Development files do not change.
+- **The manifest** no longer keeps the two generated secrets in a
+  project with no server, where nothing uses them; `add server`
+  mints them then.
 
 Run `umpordez update` in existing projects. A `misc/` file or a
 script the project wrote by hand is kept (`--yes`) or asked about:

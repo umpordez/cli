@@ -518,6 +518,11 @@ export function buildReplacements(details) {
         '{{MCP_PORT}}': details.mcpPort
             ?? String(+details.webPort + 2),
         // Older manifests never recorded these three.
+        // Production ports: the development ones unless set.
+        '{{PROD_SITE_PORT}}': details.prodSitePort || details.sitePort,
+        '{{PROD_API_PORT}}': details.prodApiPort || details.apiPort,
+        '{{PROD_SITE_API_PORT}}':
+            details.prodSiteApiPort || details.siteApiPort,
         '{{SERVER_USER}}': details.serverUser ?? 'ubuntu',
         '{{NODE_PATH}}': details.nodePath ?? '/usr/bin/node',
         '{{BUILDS_REPO}}': details.buildsRepo ?? '',

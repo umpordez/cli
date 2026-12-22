@@ -245,6 +245,15 @@ const GROUPS = {
             ask(d, 'nodePath', 'Path of node on the server:'),
             ask(d, 'buildsRepo',
                 'Builds repository, git URL (empty = decide later):'),
+            ...(d.components.site ? [ask(d, 'prodSitePort',
+                'Site port in production (empty = the development one):'
+            )] : []),
+            ...(d.components.server ? [
+                ask(d, 'prodApiPort',
+                    'API port in production (empty = the same):'),
+                ask(d, 'prodSiteApiPort',
+                    'Site API port in production (empty = the same):'),
+            ] : []),
         ],
     },
 };

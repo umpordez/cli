@@ -435,6 +435,24 @@ describe('deploy kit: add and update', () => {
             assert.match(p.read('docs/deploy.md'), /knex\.sh/);
         });
 
+    it('a production port changes the kit and leaves development alone',
+        async () => {
+            const p = await scaffold('local', 'kit-prod-port');
+            await addToProject('site', p.dir, { yes: true });
+            const before = p.read('ui/site/.env.sample');
+            await setInProject('prod-site-port', '9020', p.dir, { yes: true });
+            assert.equal(p.read('ui/site/.env.sample'), before);
+            assert.match(
+                p.read('misc/systemd/meu-app-site.service'),
+                /^Environment=PORT=9020$/m
+            );
+            assert.match(p.read('misc/nginx.conf'), /127\.0\.0\.1:9020;/);
+            assert.match(
+                p.read('misc/nginx-http.conf'), /127\.0\.0\.1:9020;/
+            );
+            assert.match(p.read('scripts/deploy.sh'), /SITE_PORT:-9020/);
+        });
+
     it('the manifest holds the secrets only when something uses them',
         async () => {
             const p = await scaffold('local', 'kit-secrets');

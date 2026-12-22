@@ -120,6 +120,12 @@ export function resolveDetails(answers) {
         serverUser: 'ubuntu',
         nodePath: '/usr/bin/node',
         buildsRepo: '',
+        // The ports the services listen on in production. Empty: the
+        // development one. A shared box wants its own (3000 and 4000
+        // are every other project's too).
+        prodSitePort: '',
+        prodApiPort: '',
+        prodSiteApiPort: '',
         outputDir: `./${slug}`,
         defaultTheme: 'light',
         iosBundleId: `${appId}.app`,
@@ -170,6 +176,9 @@ export const FLAGS = {
     'server-user': 'serverUser',
     'node-path': 'nodePath',
     'builds-repo': 'buildsRepo',
+    'prod-site-port': 'prodSitePort',
+    'prod-api-port': 'prodApiPort',
+    'prod-site-api-port': 'prodSiteApiPort',
 };
 
 /** Label stored in the manifest (informational for new projects). */
@@ -236,6 +245,9 @@ export const VALIDATORS = {
     webPort: port,
     workerPort: port,
     mcpPort: port,
+    prodSitePort: v => v === '' ? true : port(v),
+    prodApiPort: v => v === '' ? true : port(v),
+    prodSiteApiPort: v => v === '' ? true : port(v),
     serverUser: matches(
         /^[a-z_][a-z0-9_-]*$/, 'Must be a Linux user name (e.g. ubuntu)'
     ),
