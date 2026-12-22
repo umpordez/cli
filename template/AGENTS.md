@@ -35,7 +35,9 @@ changing it.
 <!-- if server -->
 | [docs/api.md](./docs/api.md) | Calling or changing an endpoint |
 | [docs/architecture.md](./docs/architecture.md) | Adding a feature: patterns with examples |
-| [docs/deploy.md](./docs/deploy.md) | Anything that changes how it runs in production: env keys, migrations, services |
+<!-- end -->
+<!-- if deploy -->
+| [docs/deploy.md](./docs/deploy.md) | Anything that changes how it runs in production: env keys, ports, hosts, services. `misc/` and `scripts/setup.sh`, `scripts/deploy.sh` follow its three rules |
 <!-- end -->
 <!-- if mobile -->
 | [docs/mobile.md](./docs/mobile.md) | Running the app, native code, sign-in and store setup |

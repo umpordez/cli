@@ -114,6 +114,12 @@ export function resolveDetails(answers) {
         workerPort: String(+webPort + (+webPort < 65535 ? 1 : -1)),
         // After the worker's, on the same side of the port.
         mcpPort: String(+webPort + (+webPort < 65535 ? 2 : -2)),
+        // Production: who runs the services, with which node, and
+        // where the builds are pulled from. They go into the systemd
+        // units and scripts/setup.sh as they are.
+        serverUser: 'ubuntu',
+        nodePath: '/usr/bin/node',
+        buildsRepo: '',
         outputDir: `./${slug}`,
         defaultTheme: 'light',
         iosBundleId: `${appId}.app`,
@@ -161,6 +167,9 @@ export const FLAGS = {
     port: 'webPort',
     'worker-port': 'workerPort',
     'mcp-port': 'mcpPort',
+    'server-user': 'serverUser',
+    'node-path': 'nodePath',
+    'builds-repo': 'buildsRepo',
 };
 
 /** Label stored in the manifest (informational for new projects). */
@@ -227,6 +236,17 @@ export const VALIDATORS = {
     webPort: port,
     workerPort: port,
     mcpPort: port,
+    serverUser: matches(
+        /^[a-z_][a-z0-9_-]*$/, 'Must be a Linux user name (e.g. ubuntu)'
+    ),
+    nodePath: matches(
+        /^\/[\w.\/-]*\/node$/,
+        'Must be the full path of node (e.g. /usr/bin/node)'
+    ),
+    buildsRepo: matches(
+        /^[\w.@:\/~+-]*$/,
+        'Must be a git URL (e.g. git@github.com:me/app-builds.git)'
+    ),
     iosBundleId: matches(
         /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/i,
         'Must be reverse-DNS (e.g. com.brand.app)'

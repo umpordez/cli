@@ -1,30 +1,64 @@
-# {{PROJECT_NAME}} — Public Site Service
+# {{PROJECT_NAME}}: the public site (ui/site), on port {{SITE_PORT}}
 #
-# Setup:
-#   1. Copy to /etc/systemd/system/{{PROJECT_SLUG}}-site.service
-#   2. sudo systemctl daemon-reload
-#   3. sudo systemctl enable {{PROJECT_SLUG}}-site
-#   4. sudo systemctl start {{PROJECT_SLUG}}-site
+# Valid as it is: copy it and start it.
+#   sudo cp misc/systemd/{{PROJECT_SLUG}}-site.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now {{PROJECT_SLUG}}-site
+# scripts/setup.sh does the same, and puts the user and the path of
+# node of the server in the place of the ones below when they differ.
 #
-# Logs:
-#   journalctl -u {{PROJECT_SLUG}}-site -f
+# User and node are details of the project (umpordez set server-user,
+# umpordez set node-path). When they are not the ones of the server,
+# the unit does not start: journalctl -u {{PROJECT_SLUG}}-site shows
+# status=217/USER for the user and status=203/EXEC for node.
+#
+# The production values are here, so the site comes up right with no
+# .env at all: without them it would listen on the development port
+# and nginx would answer 502. A value set here wins over the .env
+# (dotenv never replaces what is already set). The .env next to
+# app.js, /apps/{{PROJECT_SLUG}}/builds/ui/site/.env, is for what
+# changes without a new unit: ui/site/.env.sample lists the keys.
+#
+# The port is in two places that have to agree: here and the upstream
+# of misc/nginx.conf. `umpordez set site-port` moves both.
+#
+# Memory: sized for a small server shared with other sites (1 GB or
+# less). The site rests around 80 MB; V8's heap is capped at 96 MB,
+# the unit is slowed down at 150 MB and killed (then restarted) at
+# 200 MB, so a leak here never takes the others down. On a server of
+# its own, raise the three numbers together or remove them.
+#
+#   systemctl status {{PROJECT_SLUG}}-site
 #   tail -f /apps/{{PROJECT_SLUG}}/log/site.log
 
 [Unit]
-Description={{PROJECT_NAME}} Public Site
+Description={{PROJECT_NAME}} public site
 After=network.target
+Wants=network-online.target
 
 [Service]
 Type=simple
-User=ubuntu
-Group=ubuntu
+User={{SERVER_USER}}
+Group={{SERVER_USER}}
 WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/ui/site
-ExecStart=/usr/bin/node app.js
+Environment=NODE_ENV=production
+Environment=PORT={{SITE_PORT}}
+Environment=SITE_URL=https://{{DOMAIN}}
+#: if admin
+Environment=BASE_ADMIN_URL=https://app.{{DOMAIN}}
+#: end
+Environment=NODE_OPTIONS=--max-old-space-size=96
+ExecStart={{NODE_PATH}} app.js
 Restart=always
 RestartSec=5
+MemoryAccounting=yes
+MemoryHigh=150M
+MemoryMax=200M
 StandardOutput=append:/apps/{{PROJECT_SLUG}}/log/site.log
 StandardError=append:/apps/{{PROJECT_SLUG}}/log/site.log
-Environment=NODE_ENV=production
+SyslogIdentifier={{PROJECT_SLUG}}-site
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

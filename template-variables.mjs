@@ -28,6 +28,16 @@ import { LANGUAGES } from './languages.mjs';
 // {{WEB_PORT}}             — Local web app port (default 5858)
 // {{WORKER_PORT}}          — Port of its worker (default 5859)
 // {{MCP_PORT}}             — Port of `mcp --http` (default 5860)
+// {{SERVER_USER}}          — User the services run as in production
+//                            (default "ubuntu")
+// {{NODE_PATH}}            — Path of node on the server
+//                            (default "/usr/bin/node")
+// {{BUILDS_REPO}}          — Git URL of the builds repository, when
+//                            the project knows it (default "")
+// {{HOSTS}}                — Every host the project serves, with a
+//                            space between ("x.com api.x.com")
+// {{UNITS}}                — Its systemd units ("x-api x-site-api x-site")
+// {{CERTBOT_NAMES}}        — The same for certbot ("-d x.com -d …")
 // {{ENV_PREFIX}}           — Slug for env vars ("minha-empresa" →
 //                            MINHA_EMPRESA)
 // {{LIGHT_THEME_CSS}}     — Generated CSS variables for light mode
@@ -153,8 +163,12 @@ export function includesForComponents(c) {
         return [];
     }
     const includes = ['docs'];
+    // The `deploy-kit` layer keeps what each piece needs of these two.
+    if (c.server || c.adminUi || c.site) {
+        includes.push('misc', 'scripts');
+    }
     if (c.server) {
-        includes.push('server', 'misc');
+        includes.push('server');
     }
     if (c.adminUi) {
         includes.push('ui/admin');
@@ -163,7 +177,10 @@ export function includesForComponents(c) {
         includes.push('ui/site');
     }
     if (c.mobile) {
-        includes.push('mobile', 'scripts');
+        includes.push('mobile');
+        if (!includes.includes('scripts')) {
+            includes.push('scripts');
+        }
     }
     return includes;
 }
@@ -445,7 +462,31 @@ function themeToCSS(vars, indent = '        ') {
  * @param {string} details.defaultTheme - "light", "dark", or "system"
  * @returns {Record<string, string>} Placeholder → value mapping
  */
+/**
+ * The hosts a project answers on in production, by piece. nginx, the
+ * certificate and the checks after a deploy all go through this list.
+ */
+export function hostsFor(details) {
+    const c = details.components;
+    const { domain } = details;
+    return [
+        ...(c.site ? [domain] : []),
+        ...(c.adminUi ? [`app.${domain}`] : []),
+        ...(c.server ? [`api.${domain}`, `api-site.${domain}`] : [])
+    ];
+}
+
+/** The systemd units of a project, by piece: misc/systemd/. */
+export function unitsFor(details) {
+    const c = details.components;
+    return [
+        ...(c.server ? ['api', 'site-api'] : []),
+        ...(c.site ? ['site'] : [])
+    ].map(name => `${details.slug}-${name}`);
+}
+
 export function buildReplacements(details) {
+    const hosts = hostsFor(details);
     const theme = generateThemeFromColor(details.primaryColor);
     const tones = mobileTones(details.primaryColor);
 
@@ -476,6 +517,13 @@ export function buildReplacements(details) {
             ?? String(+details.webPort + 1),
         '{{MCP_PORT}}': details.mcpPort
             ?? String(+details.webPort + 2),
+        // Older manifests never recorded these three.
+        '{{SERVER_USER}}': details.serverUser ?? 'ubuntu',
+        '{{NODE_PATH}}': details.nodePath ?? '/usr/bin/node',
+        '{{BUILDS_REPO}}': details.buildsRepo ?? '',
+        '{{HOSTS}}': hosts.join(' '),
+        '{{CERTBOT_NAMES}}': hosts.map(host => `-d ${host}`).join(' '),
+        '{{UNITS}}': unitsFor(details).join(' '),
         '{{ENV_PREFIX}}': details.slug.toUpperCase()
             .replace(/-/g, '_').replace(/^(?=\d)/, '_'),
         '{{LIGHT_THEME_CSS}}': themeToCSS(theme.light),

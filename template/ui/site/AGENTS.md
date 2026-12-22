@@ -91,5 +91,7 @@ read. Animations go behind `motion-safe:`.
 
 - No fixed text in a template: always `t()`.
 - Never write `/en` by hand, in a route or a link: `hrefFor()`.
-- Set `SITE_URL` in production (`https://{{DOMAIN}}`): canonical links,
-  the sitemap and the image of shared links are built from it.
+- `SITE_URL` in production is `https://{{DOMAIN}}`: canonical links,
+  the sitemap and the image of shared links are built from it. The
+  systemd unit sets it, with the port (`misc/systemd/`), and what the
+  unit sets wins over `.env`.

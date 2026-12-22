@@ -10,7 +10,9 @@ import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { presetName, resolveDetails } from './details.mjs';
 import { LANGUAGES } from './languages.mjs';
-import { hasMcp, hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
+import {
+    hasDeploy, hasMcp, hasWorker, isLocalApp, isLocalWeb
+} from './layers.mjs';
 import {
     detailsFromManifest,
     readManifest,
@@ -191,5 +193,11 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         }
     }
     console.log(`  ${green('>')} ./dev.sh`);
+    if (hasDeploy(details) && !hasDeploy(current)) {
+        console.log(dim(
+            '  Production: docs/deploy.md (misc/, scripts/setup.sh and '
+            + 'scripts/deploy.sh came with it)'
+        ));
+    }
     console.log('');
 }

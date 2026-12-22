@@ -15,7 +15,9 @@ import {
     LANGUAGES,
     parseLocales
 } from './languages.mjs';
-import { hasMcp, hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
+import {
+    hasDeploy, hasMcp, hasWorker, isLocalApp, isLocalWeb
+} from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import {
     SITE_IMAGE_DIR,
@@ -233,6 +235,16 @@ const GROUPS = {
             ...(!d.components.site ? [] : [
                 ask(d, 'sitePort', 'Public site port:'),
             ]),
+        ],
+    },
+    production: {
+        label: 'Production server (user, node path, builds repository)',
+        when: hasDeploy,
+        questions: d => [
+            ask(d, 'serverUser', 'User the services run as:'),
+            ask(d, 'nodePath', 'Path of node on the server:'),
+            ask(d, 'buildsRepo',
+                'Builds repository, git URL (empty = decide later):'),
         ],
     },
 };
@@ -678,6 +690,9 @@ function showNextSteps({
         [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
         [c.mobile && storeKit, 'First release',
             'docs/releases/0.1.0.md, a checklist up to the stores'],
+        [c.server || c.adminUi || c.site, 'Production',
+            'docs/deploy.md: nginx and systemd in misc/, then '
+            + 'scripts/setup.sh and deploy.sh on the server'],
         [true, 'Docs', c.localWeb
             ? 'README.md, and AGENTS.md for coding agents'
             : 'README.md, docs/ (start at docs/product.md), and '

@@ -30,8 +30,8 @@ folder. Next to the code there is only each app's `AGENTS.md` and
 
 | Doc | What is in it |
 |---|---|
-<!-- if server -->
-| [deploy.md](./deploy.md) | First deploy and every one after: build, server setup, checks, rollback |
+<!-- if deploy -->
+| [deploy.md](./deploy.md) | First deploy and every one after: `setup.sh`, `deploy.sh`, going back to a build, and what to do when it does not come up |
 <!-- end -->
 <!-- if storeKit -->
 | [store.md](./store.md) | Store listings: where the texts are, how they go to each store, pricing, category, ASO, what only the consoles do |

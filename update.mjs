@@ -71,6 +71,10 @@ const MANIFEST_PATH = '.umpordez/manifest.json';
 export function detailsFromManifest(manifest) {
     const { details, preset } = manifest;
     return {
+        // 1.14.1: who runs the services in production, and with what.
+        serverUser: 'ubuntu',
+        nodePath: '/usr/bin/node',
+        buildsRepo: '',
         ...details,
         locales: details.locales ?? DEFAULT_LOCALES,
         components: details.components ?? componentsForPreset(preset),

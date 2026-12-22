@@ -1,0 +1,1056 @@
+// The deploy kit: misc/ (nginx, systemd, logrotate), scripts/setup.sh,
+// scripts/deploy.sh and docs/deploy.md, for every project with
+// something to serve. The two scripts run here against a fake server:
+// a folder in place of / and commands that only write down what they
+// were asked.
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { scaffoldProject } from '../create.mjs';
+import { PRESETS, resolveDetails } from '../details.mjs';
+import { addToProject } from '../add.mjs';
+import { change, setInProject } from '../set.mjs';
+import { updateProject } from '../update.mjs';
+
+const log = console.log;
+let root;
+
+before(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-deploy-'));
+    console.log = () => {};
+});
+
+after(() => {
+    console.log = log;
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+const DOMAIN = 'meuapp.com.br';
+const withSite = preset => ({
+    components: { ...PRESETS[preset].details.components, site: true }
+});
+
+async function scaffold(preset, id, answers = {}) {
+    const dir = path.join(root, id);
+    await scaffoldProject(resolveDetails({
+        ...PRESETS[preset].details,
+        name: 'Meu App',
+        domain: DOMAIN,
+        outputDir: dir,
+        ...answers
+    }));
+    const at = rel => path.join(dir, rel);
+    return {
+        dir,
+        has: rel => fs.existsSync(at(rel)),
+        read: rel => fs.readFileSync(at(rel), 'utf8'),
+        write: (rel, text) => {
+            fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
+            fs.writeFileSync(at(rel), text);
+        },
+        list: rel => fs.existsSync(at(rel))
+            ? fs.readdirSync(at(rel), { recursive: true })
+                .filter(name => fs.statSync(at(`${rel}/${name}`)).isFile())
+                .map(name => `${rel}/${name}`).sort()
+            : []
+    };
+}
+
+const available = command =>
+    spawnSync('sh', ['-c', `command -v ${command}`]).status === 0;
+
+// What each kind of project gets. `hosts` in the order of hostsFor().
+const SITE = 'misc/systemd/meu-app-site.service';
+const API = 'misc/systemd/meu-app-api.service';
+const SITE_API = 'misc/systemd/meu-app-site-api.service';
+const KINDS = {
+    'site only': {
+        make: id => scaffold('local', id, withSite('local')),
+        units: [SITE],
+        hosts: [DOMAIN]
+    },
+    'server only': {
+        make: id => scaffold('mobile-api', id),
+        units: [API, SITE_API],
+        hosts: [`api.${DOMAIN}`, `api-site.${DOMAIN}`]
+    },
+    'server and site': {
+        make: id => scaffold('mobile-api', id, withSite('mobile-api')),
+        units: [API, SITE_API, SITE],
+        hosts: [DOMAIN, `api.${DOMAIN}`, `api-site.${DOMAIN}`]
+    },
+    'server, admin and site': {
+        make: id => scaffold('web', id),
+        units: [API, SITE_API, SITE],
+        hosts: [DOMAIN, `app.${DOMAIN}`, `api.${DOMAIN}`,
+            `api-site.${DOMAIN}`]
+    },
+    everything: {
+        make: id => scaffold('saas', id),
+        units: [API, SITE_API, SITE],
+        hosts: [DOMAIN, `app.${DOMAIN}`, `api.${DOMAIN}`,
+            `api-site.${DOMAIN}`]
+    }
+};
+const SHARED = ['misc/logrotate.conf', 'misc/nginx-http.conf',
+    'misc/nginx.conf'];
+const SCRIPTS = ['scripts/deploy.sh', 'scripts/setup.sh'];
+
+// key=value lines of a unit's [Service], repeated keys as a list.
+function service(text) {
+    const out = {};
+    const [, body] = text.match(/\[Service\]\n([^]*?)\n\[/);
+    for (const line of body.split('\n').filter(Boolean)) {
+        assert.match(line, /^[A-Za-z]+=.+$/, line);
+        const [key, ...value] = line.split('=');
+        (out[key] ??= []).push(value.join('='));
+    }
+    return out;
+}
+
+const environment = unit => Object.fromEntries(
+    service(unit).Environment.map(pair => pair.split(/=(.*)/).slice(0, 2))
+);
+
+const envSample = text => Object.fromEntries(
+    [...text.matchAll(/^([A-Z_]+)=(.*)$/gm)].map(m => [m[1], m[2]])
+);
+
+// nginx -t over one file of misc/, with the certificate folder moved
+// to `certs` (which may not exist: that is the point of two files).
+function nginxTest(file, certs, work) {
+    fs.mkdirSync(work, { recursive: true });
+    const site = path.join(work, 'site.conf');
+    fs.writeFileSync(site, fs.readFileSync(file, 'utf8')
+        .replaceAll('/etc/letsencrypt', certs));
+    const main = path.join(work, 'nginx.conf');
+    fs.writeFileSync(main, `pid ${work}/nginx.pid;\n`
+        + `error_log ${work}/error.log;\nevents {}\n`
+        + `http { access_log off; include ${site}; }\n`);
+    return spawnSync('nginx', ['-t', '-p', work, '-c', main], {
+        encoding: 'utf8'
+    });
+}
+
+function fakeCertificate(dir, name) {
+    const live = path.join(dir, 'live', name);
+    fs.mkdirSync(live, { recursive: true });
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048',
+        '-nodes', '-days', '2', '-subj', `/CN=${name}`,
+        '-keyout', path.join(live, 'privkey.pem'),
+        '-out', path.join(live, 'fullchain.pem')], { stdio: 'ignore' });
+    fs.writeFileSync(path.join(dir, 'options-ssl-nginx.conf'), '');
+    execFileSync('openssl', ['dhparam', '-dsaparam', '-out',
+        path.join(dir, 'ssl-dhparams.pem'), '2048'], { stdio: 'ignore' });
+}
+
+describe('deploy kit', () => {
+    for (const [kind, { make, units, hosts }] of Object.entries(KINDS)) {
+        const id = `kit-${kind.replaceAll(/[ ,]+/g, '-')}`;
+
+        it(`${kind}: the right files, nothing left to fill in`,
+            async () => {
+                const p = await make(id);
+                assert.deepEqual(
+                    p.list('misc'), [...SHARED, ...units].sort()
+                );
+                for (const rel of [...SCRIPTS, 'docs/deploy.md']) {
+                    assert.ok(p.has(rel), rel);
+                }
+                // The app's scripts only come with an app.
+                assert.equal(
+                    p.has('scripts/bump-version.sh'), p.has('mobile')
+                );
+                if (!p.has('mobile')) {
+                    assert.deepEqual(p.list('scripts'), SCRIPTS);
+                }
+
+                for (const rel of [...p.list('misc'), ...SCRIPTS,
+                    'docs/deploy.md']) {
+                    const text = p.read(rel);
+                    assert.doesNotMatch(text, /\{\{|\}\}/, rel);
+                    assert.doesNotMatch(text, /__[A-Z]+__/, rel);
+                    assert.doesNotMatch(text, /^\s*#: /m, rel);
+                    assert.doesNotMatch(text, /<!-- (if|end)/, rel);
+                    assert.doesNotMatch(text, /\n{3,}/, rel);
+                }
+                for (const rel of SCRIPTS) {
+                    execFileSync('bash', ['-n', path.join(p.dir, rel)]);
+                    assert.ok(fs.statSync(path.join(p.dir, rel)).mode
+                        & 0o100, `${rel} runs`);
+                    assert.match(execFileSync(
+                        'bash', [path.join(p.dir, rel), '--help'],
+                        { encoding: 'utf8' }
+                    ), /ON THE SERVER/, rel);
+                }
+            });
+
+        it(`${kind}: every unit is valid as it is`, async () => {
+            const p = await make(id);
+            for (const rel of units) {
+                const s = service(p.read(rel));
+                assert.match(s.User[0], /^[a-z_][a-z0-9_-]*$/, rel);
+                assert.equal(s.Group[0], s.User[0], rel);
+                assert.match(s.ExecStart[0], /^\/[\w./-]+\/node \S+\.js$/);
+                assert.match(s.WorkingDirectory[0],
+                    /^\/apps\/meu-app\/builds\/[\w/]+$/);
+                assert.deepEqual(s.Restart, ['always']);
+                assert.match(s.RestartSec[0], /^\d+$/);
+                assert.match(s.MemoryMax[0], /^\d+M$/);
+                assert.match(s.StandardOutput[0],
+                    /^append:\/apps\/meu-app\/log\/[\w-]+\.log$/);
+                const env = environment(p.read(rel));
+                assert.equal(env.NODE_ENV, 'production', rel);
+                // No secret in a file every user of the server reads.
+                assert.doesNotMatch(Object.keys(env).join(' '),
+                    /SECRET|PASSWORD|KEY|TOKEN/, rel);
+                if (available('systemd-analyze')) {
+                    execFileSync('systemd-analyze',
+                        ['verify', path.join(p.dir, rel)]);
+                }
+            }
+            const rotate = p.read('misc/logrotate.conf');
+            assert.match(rotate, /^\/apps\/meu-app\/log\/\*\.log \{$/m);
+            assert.match(rotate, /^ {4}copytruncate$/m);
+            assert.match(rotate, /^ {4}su ubuntu ubuntu$/m);
+        });
+
+        it(`${kind}: nginx names its hosts, before and after the `
+            + 'certificate', async () => {
+            const p = await make(id);
+            const names = text => [...text.matchAll(
+                /^\s*server_name ([^;]+);/gm
+            )].flatMap(m => m[1].split(' '));
+
+            for (const rel of ['misc/nginx.conf',
+                'misc/nginx-http.conf']) {
+                // What is said in comments is not what nginx reads.
+                const text = p.read(rel).replace(/^\s*#.*$/gm, '');
+                assert.equal(
+                    text.split('{').length, text.split('}').length, rel
+                );
+                assert.deepEqual(
+                    [...new Set(names(text))].sort(), [...hosts].sort(),
+                    rel
+                );
+                // The certificate is named after the domain, whatever
+                // the hosts.
+                for (const [, name] of text
+                    .replaceAll(`/etc/letsencrypt/live/${DOMAIN}/`, '')
+                    .matchAll(/([\w.-]+\.com\.br)/g)) {
+                    assert.ok(hosts.includes(name), `${rel}: ${name}`);
+                }
+            }
+            const full = p.read('misc/nginx.conf');
+            const http = p.read('misc/nginx-http.conf');
+            assert.match(full, new RegExp(
+                `ssl_certificate /etc/letsencrypt/live/${DOMAIN}/`
+            ));
+            assert.doesNotMatch(http, /^[^#\n]*(ssl|443|letsencrypt)/m);
+            assert.doesNotMatch(full, /includeSubDomains;/);
+            // One per HTTPS server, plus the port 80 one.
+            assert.equal(names(full).length, hosts.length * 2);
+            // Upstreams are global to a server: named after the project.
+            for (const [, name] of full.matchAll(/^upstream (\S+) /gm)) {
+                assert.match(name, /^meu_app_/);
+            }
+            // A site answered 502 on these two with a location of
+            // their own.
+            assert.doesNotMatch(full, /location[^{]*(robots|sitemap)/);
+
+            // The command of the docs asks for exactly these names.
+            const docs = p.read('docs/deploy.md');
+            assert.ok(docs.includes(
+                `certbot certonly --nginx --cert-name ${DOMAIN} `
+                + hosts.map(host => `-d ${host}`).join(' ') + '\n'
+            ));
+            assert.doesNotMatch(docs + full + http, /-d www\./);
+            assert.ok(p.read('scripts/setup.sh')
+                .includes(`HOSTS="${hosts.join(' ')}"`));
+
+            if (!available('nginx') || !available('openssl')) {
+                return;
+            }
+            const work = path.join(root, `${id}-nginx`);
+            const certs = path.join(work, 'letsencrypt');
+            const run = (file, name) => nginxTest(
+                path.join(p.dir, 'misc', file), certs,
+                path.join(work, name)
+            );
+            // No certificate yet: the real file is refused, and the
+            // port 80 one is what keeps the server reloading.
+            assert.notEqual(run('nginx.conf', 'early').status, 0);
+            assert.equal(run('nginx-http.conf', 'http').status, 0);
+            fakeCertificate(certs, DOMAIN);
+            const result = run('nginx.conf', 'full');
+            assert.equal(result.status, 0, result.stderr);
+        });
+
+        it(`${kind}: the port is the same in the unit, nginx and `
+            + '.env.sample', async () => {
+            const p = await make(id);
+            const full = p.read('misc/nginx.conf');
+            const http = p.read('misc/nginx-http.conf');
+            const deploy = p.read('scripts/deploy.sh');
+            const same = (unit, key, upstream, sample, fallback) => {
+                const port = environment(p.read(unit))[key];
+                assert.match(port, /^\d+$/, unit);
+                assert.equal(envSample(p.read(sample))[key], port, sample);
+                assert.match(full, new RegExp(
+                    `upstream ${upstream} \\{\\n`
+                    + ` {4}server 127\\.0\\.0\\.1:${port};`
+                ), upstream);
+                assert.ok(http.includes(
+                    `proxy_pass http://127.0.0.1:${port};`
+                ), `http ${port}`);
+                assert.ok(deploy.includes(`${fallback}:-${port}}`), port);
+            };
+            if (units.includes(SITE)) {
+                same(SITE, 'PORT', 'meu_app_site',
+                    'ui/site/.env.sample', 'SITE_PORT');
+                assert.equal(environment(p.read(SITE)).SITE_URL,
+                    `https://${DOMAIN}`);
+            }
+            if (units.includes(API)) {
+                same(API, 'PORT', 'meu_app_api',
+                    'server/.env.sample', 'API_PORT');
+                same(SITE_API, 'SITE_API_PORT', 'meu_app_site_api',
+                    'server/.env.sample', 'SITE_API_PORT');
+            }
+            assert.equal(
+                [...full.matchAll(/^upstream /gm)].length, units.length
+            );
+        });
+    }
+
+    it('a project with nothing to serve has no kit', async () => {
+        for (const [preset, answers] of [
+            ['local', {}], ['local-web', {}], ['local-web', { worker: true }]
+        ]) {
+            const p = await scaffold(
+                preset, `no-kit-${preset}-${Object.keys(answers)}`, answers
+            );
+            for (const rel of [...SHARED, ...SCRIPTS, 'docs/deploy.md']) {
+                assert.ok(!p.has(rel), `${preset}: ${rel}`);
+            }
+            // The local tool's units are the user's own: no User=, the
+            // command found in PATH, the environment in a file.
+            for (const rel of p.list('misc')) {
+                const text = p.read(rel);
+                assert.doesNotMatch(text, /\{\{|__[A-Z]+__/, rel);
+                const s = service(text);
+                assert.equal(s.User, undefined, rel);
+                assert.match(s.ExecStart[0], /^\/usr\/bin\/env meu-app /);
+                assert.deepEqual(s.Restart, ['always']);
+            }
+        }
+    });
+});
+
+describe('deploy kit: details', () => {
+    it('user, node and builds repository go where they are used',
+        async () => {
+            const p = await scaffold('web', 'kit-details', {
+                serverUser: 'ligeiro',
+                nodePath: '/usr/local/bin/node',
+                buildsRepo: 'git@github.com:me/meu-app-builds.git'
+            });
+            for (const rel of [API, SITE_API, SITE]) {
+                const s = service(p.read(rel));
+                assert.deepEqual(s.User, ['ligeiro']);
+                assert.match(s.ExecStart[0], /^\/usr\/local\/bin\/node /);
+            }
+            assert.match(p.read('misc/logrotate.conf'),
+                /su ligeiro ligeiro/);
+            const setup = p.read('scripts/setup.sh');
+            assert.ok(setup.includes('UNIT_USER="ligeiro"'));
+            assert.ok(setup.includes('UNIT_NODE="/usr/local/bin/node"'));
+            assert.ok(setup.includes(
+                'BUILDS_REPO="${BUILDS_REPO:-git@github.com:me/'
+                + 'meu-app-builds.git}"'
+            ));
+        });
+
+    it('set moves a port, the user and the domain in every file',
+        async () => {
+            const p = await scaffold('web', 'kit-set');
+            for (const [key, value] of [['site-port', '9020'],
+                ['server-user', 'deploy'],
+                ['node-path', '/opt/node/bin/node'],
+                ['domain', 'outro.com.br']]) {
+                await setInProject(key, value, p.dir, { yes: true });
+            }
+            assert.equal(environment(p.read(SITE)).PORT, '9020');
+            assert.equal(environment(p.read(SITE)).SITE_URL,
+                'https://outro.com.br');
+            assert.equal(
+                envSample(p.read('ui/site/.env.sample')).PORT, '9020'
+            );
+            assert.match(p.read('misc/nginx.conf'),
+                /server 127\.0\.0\.1:9020;/);
+            assert.match(p.read('misc/nginx-http.conf'),
+                /proxy_pass http:\/\/127\.0\.0\.1:9020;/);
+            assert.deepEqual(service(p.read(API)).User, ['deploy']);
+            assert.match(service(p.read(API)).ExecStart[0],
+                /^\/opt\/node\/bin\/node /);
+            assert.doesNotMatch(
+                p.list('misc').map(p.read).join(''), /meuapp\.com\.br/
+            );
+        });
+
+    it('refuses a user or a path that would break a unit', () => {
+        const details = resolveDetails({
+            ...PRESETS.web.details, name: 'Meu App'
+        });
+        for (const [key, value] of [['server-user', 'Deploy User'],
+            ['server-user', ''], ['node-path', 'node'],
+            ['node-path', '/usr/bin/nodejs'],
+            ['builds-repo', 'git@x.com:a b.git']]) {
+            assert.ok(change(details, key, value).error, `${key}=${value}`);
+        }
+        assert.equal(change(details, 'builds-repo', '').buildsRepo, '');
+    });
+});
+
+describe('deploy kit: add and update', () => {
+    it('add site brings it to an app, add server completes it',
+        async () => {
+            const p = await scaffold('local', 'kit-add');
+            assert.ok(!p.has('misc'));
+            await addToProject('site', p.dir, { yes: true });
+            assert.deepEqual(p.list('misc'), [...SHARED, SITE].sort());
+            assert.ok(p.has('scripts/setup.sh') && p.has('docs/deploy.md'));
+            assert.doesNotMatch(p.read('docs/deploy.md'), /knex|PostgreSQL/);
+
+            await addToProject('server', p.dir, { yes: true });
+            assert.deepEqual(
+                p.list('misc'), [...SHARED, API, SITE_API, SITE].sort()
+            );
+            assert.match(p.read('misc/nginx.conf'), /api\.meuapp\.com\.br/);
+            assert.match(p.read('scripts/deploy.sh'), /knex\.sh/);
+            assert.match(p.read('docs/deploy.md'), /knex\.sh/);
+        });
+
+    // A project of 1.14.0: a server's misc/ as it was then, no detail
+    // of the kit in the manifest.
+    async function asBefore(p, files) {
+        const file = '.umpordez/manifest.json';
+        const manifest = JSON.parse(p.read(file));
+        for (const key of ['serverUser', 'nodePath', 'buildsRepo']) {
+            delete manifest.details[key];
+        }
+        for (const rel of Object.keys(manifest.files)) {
+            if (/^(misc\/|scripts\/(setup|deploy)\.sh$|docs\/deploy\.md$)/
+                .test(rel)) {
+                fs.rmSync(path.join(p.dir, rel));
+                delete manifest.files[rel];
+            }
+        }
+        for (const [rel, text] of Object.entries(files)) {
+            p.write(rel, text);
+        }
+        p.write(file, JSON.stringify(manifest));
+    }
+
+    it('update brings the kit to a project that had none', async () => {
+        const p = await scaffold('local', 'kit-update', withSite('local'));
+        const fresh = Object.fromEntries(
+            [...p.list('misc'), ...SCRIPTS, 'docs/deploy.md']
+                .map(rel => [rel, p.read(rel)])
+        );
+        await asBefore(p, {});
+        await updateProject(p.dir, { yes: true });
+        for (const [rel, text] of Object.entries(fresh)) {
+            assert.equal(p.read(rel), text, rel);
+        }
+        assert.ok(fs.statSync(path.join(p.dir, 'scripts/setup.sh')).mode
+            & 0o100);
+    });
+
+    it('update keeps the files someone wrote by hand in their place',
+        async () => {
+            const p = await scaffold('local', 'kit-mine', withSite('local'));
+            const mine = {
+                'misc/nginx.conf': '# mine\n',
+                [SITE]: '[Service]\nUser=ligeiro\n',
+                'scripts/setup.sh': '#!/bin/bash\n# mine\n',
+                'docs/deploy.md': '# mine\n'
+            };
+            await asBefore(p, mine);
+            // --yes takes the template for files it once wrote, never
+            // for a file it did not create.
+            const { kept } = await updateProject(p.dir, { yes: true });
+            assert.deepEqual(kept.sort(), Object.keys(mine).sort());
+            for (const [rel, text] of Object.entries(mine)) {
+                assert.equal(p.read(rel), text, rel);
+            }
+            // What was missing arrives next to them.
+            for (const rel of ['misc/nginx-http.conf',
+                'misc/logrotate.conf', 'scripts/deploy.sh']) {
+                assert.ok(p.has(rel), rel);
+            }
+            // Asked once: the next update leaves them in peace.
+            const again = await updateProject(p.dir, { yes: true });
+            assert.deepEqual(again.kept, []);
+            assert.equal(p.read('misc/nginx.conf'), '# mine\n');
+        });
+
+    it('update replaces the untouched files of an older template',
+        async () => {
+            const p = await scaffold('web', 'kit-older');
+            const file = '.umpordez/manifest.json';
+            const manifest = JSON.parse(p.read(file));
+            const old = '# as 1.14.0 wrote it\nUser=ubuntu\n';
+            p.write(API, old);
+            manifest.files[API] = crypto.createHash('sha256')
+                .update(old).digest('hex');
+            // 1.14.0 had this one, which 1.14.1 does not ship.
+            const www = 'misc/old.conf';
+            p.write(www, old);
+            manifest.files[www] = manifest.files[API];
+            p.write(file, JSON.stringify(manifest));
+
+            await updateProject(p.dir, { yes: true });
+            assert.match(p.read(API), /Environment=PORT=4000/);
+            assert.ok(!p.has(www));
+        });
+});
+
+// ─── The scripts, on a fake server ───────────────────────────────────
+// `/etc` and `/apps` become folders of a sandbox, and sudo, nginx,
+// certbot, systemctl, getent, curl and npm are small scripts that do
+// the one thing the test needs and write down how they were called.
+
+const FAKES = {
+    sudo: `
+        if [ "$1" = "-u" ]; then shift 2; fi
+        exec "$@"`,
+    // -t passes unless an enabled site names a certificate that is
+    // not there, which is what the real one does.
+    nginx: `
+        echo "nginx $*" >> "$SANDBOX/calls"
+        for site in "$SANDBOX"/etc/nginx/sites-enabled/*; do
+            [ -e "$site" ] || continue
+            if grep -q "REFUSED" "$site"; then
+                echo "nginx: [emerg] unknown directive" >&2; exit 1
+            fi
+            for cert in $(grep -o '/etc/letsencrypt/[^;]*' "$site"); do
+                if [ ! -f "$SANDBOX$cert" ]; then
+                    echo "nginx: [emerg] cannot load $SANDBOX$cert" >&2
+                    exit 1
+                fi
+            done
+        done`,
+    // Writes what the nginx plugin writes, and what the site file was
+    // at that moment.
+    certbot: `
+        echo "certbot $*" >> "$SANDBOX/calls"
+        cp "$SANDBOX/etc/nginx/sites-enabled/"* "$SANDBOX/site-at-certbot"
+        if [ -n "$CERTBOT_FAILS" ]; then exit 1; fi
+        le="$SANDBOX/etc/letsencrypt"; names=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --cert-name) name="$2"; shift ;;
+                -d) names="$names DNS:$2,"; shift ;;
+            esac
+            shift
+        done
+        mkdir -p "$le/live/$name"
+        echo "$names" > "$le/live/$name/fullchain.pem"
+        touch "$le/live/$name/privkey.pem" \\
+            "$le/options-ssl-nginx.conf" "$le/ssl-dhparams.pem"`,
+    // Only \`x509 -text\` of the fake certificate, and \`rand\`.
+    openssl: `
+        if [ "$1" = "x509" ]; then cat "$3"; else echo 0123abcd; fi`,
+    getent: `
+        case " $NO_DNS " in *" $2 "*) exit 2 ;; esac`,
+    systemctl: `
+        echo "systemctl $*" >> "$SANDBOX/calls"`,
+    npm: `
+        echo "npm $* in $(basename "$PWD")" >> "$SANDBOX/calls"
+        mkdir -p node_modules`,
+    // 200 for everything but what $DOWN names; the sitemap of $SITEMAP.
+    curl: `
+        url=""; code=""
+        for arg in "$@"; do
+            case "$arg" in http*) url="$arg" ;; %*) code=1 ;; esac
+        done
+        echo "curl $url" >> "$SANDBOX/calls"
+        status=200
+        case "$url" in *"$DOWN"*) [ -n "$DOWN" ] && status=502 ;; esac
+        if [ -n "$code" ]; then printf '%s' "$status"; exit 0; fi
+        case "$url" in */sitemap.xml)
+            echo "<loc>$SITEMAP/</loc>" ;;
+        esac`
+};
+
+// A generated project whose scripts see `sandbox` as the machine.
+function server(p, name) {
+    const sandbox = path.join(root, name);
+    const bin = path.join(sandbox, 'bin');
+    for (const dir of ['bin', 'etc/nginx/sites-available',
+        'etc/nginx/sites-enabled', 'etc/systemd/system', 'etc/logrotate.d',
+        'apps']) {
+        fs.mkdirSync(path.join(sandbox, dir), { recursive: true });
+    }
+    for (const [command, body] of Object.entries(FAKES)) {
+        fs.writeFileSync(path.join(bin, command),
+            `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    }
+    const repo = path.join(sandbox, 'project');
+    fs.cpSync(p.dir, repo, { recursive: true });
+    for (const script of SCRIPTS) {
+        const file = path.join(repo, script);
+        fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
+            .replaceAll(/(["' =])\/(etc|apps)\//g, `$1${sandbox}/$2/`));
+    }
+    const at = rel => path.join(sandbox, rel);
+    return {
+        sandbox,
+        at,
+        read: rel => fs.readFileSync(at(rel), 'utf8'),
+        has: rel => fs.existsSync(at(rel)),
+        calls: () => fs.existsSync(at('calls'))
+            ? fs.readFileSync(at('calls'), 'utf8').split('\n')
+                .filter(Boolean)
+            : [],
+        forget: () => fs.rmSync(at('calls'), { force: true }),
+        run: (script, args = [], env = {}) => spawnSync(
+            'bash', [path.join(repo, 'scripts', script), ...args], {
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    PATH: `${bin}:${path.dirname(process.execPath)}:`
+                        + process.env.PATH,
+                    SANDBOX: sandbox,
+                    SITEMAP: `https://${DOMAIN}`,
+                    ...env
+                }
+            }
+        )
+    };
+}
+
+// A builds repository with the builds `from`..`to` of a site, each
+// with its tag. From 1, it starts the repository.
+function builds(dir, to, { server: withServer = false, from = 1 } = {}) {
+    const git = (...args) => execFileSync('git', args, {
+        cwd: dir, stdio: 'ignore'
+    });
+    if (from === 1) {
+        fs.mkdirSync(path.join(dir, 'ui/site'), { recursive: true });
+        git('init', '-q', '-b', 'main');
+        git('config', 'user.email', 'test@example.com');
+        git('config', 'user.name', 'Test');
+        fs.writeFileSync(path.join(dir, '.gitignore'),
+            '.env\nnode_modules\n.deployed-lock-sha\n');
+    }
+    for (let n = from; n <= to; n++) {
+        fs.writeFileSync(path.join(dir, 'build-number'), String(n));
+        fs.writeFileSync(path.join(dir, 'ui/site/app.js'), `// ${n}`);
+        // The second build changes a dependency.
+        fs.writeFileSync(path.join(dir, 'ui/site/package-lock.json'),
+            n >= 2 ? '{"v":2}' : '{"v":1}');
+        if (withServer) {
+            const api = path.join(dir, 'server/apps/api');
+            fs.mkdirSync(api, { recursive: true });
+            fs.writeFileSync(path.join(api, 'app.js'), `// ${n}`);
+            fs.writeFileSync(path.join(dir, 'server/package-lock.json'),
+                '{}');
+            fs.writeFileSync(path.join(dir, 'server/knex.sh'),
+                '#!/bin/bash\necho "knex $*" >> "$SANDBOX/calls"\n'
+                + '[ -z "$MIGRATION_FAILS" ]\n', { mode: 0o755 });
+        }
+        git('add', '-A');
+        git('commit', '-q', '-m', `build: #${n}`);
+        git('tag', String(n));
+    }
+    return dir;
+}
+
+const SITE_FILE = `etc/nginx/sites-available/${DOMAIN}`;
+const SITE_LINK = `etc/nginx/sites-enabled/${DOMAIN}`;
+const UNIT_FILE = 'etc/systemd/system/meu-app-site.service';
+const isHttpOnly = text => !/ssl_certificate/.test(text);
+
+describe('setup.sh, on a fake server', () => {
+    let p;
+    let origin;
+    before(async () => {
+        p = await scaffold('local', 'setup-project', withSite('local'));
+        origin = builds(path.join(root, 'setup-origin'), 1);
+    });
+    const fresh = name => server(p, name);
+    const setup = (box, env = {}) => box.run('setup.sh', [], {
+        BUILDS_REPO: origin, ...env
+    });
+
+    it('goes port 80, certificate, three files, real site', () => {
+        const box = fresh('box-first');
+        const result = setup(box);
+        assert.equal(result.status, 0, result.stderr + result.stdout);
+
+        // certbot ran behind the port 80 site, for this host only.
+        assert.ok(isHttpOnly(box.read('site-at-certbot')));
+        const calls = box.calls();
+        const certbot = calls.filter(call => call.startsWith('certbot'));
+        assert.deepEqual(certbot, [
+            `certbot certonly --nginx --cert-name ${DOMAIN} --expand `
+            + `-d ${DOMAIN}`
+        ]);
+        // nginx -t before the first change and before every reload.
+        assert.equal(calls[0], 'nginx -t');
+        calls.forEach((call, i) => {
+            if (call === 'systemctl reload nginx') {
+                assert.equal(calls[i - 1], 'nginx -t', `reload ${i}`);
+            }
+        });
+        assert.equal(
+            calls.filter(call => call === 'systemctl reload nginx').length,
+            2
+        );
+
+        assert.equal(box.read(SITE_FILE), p.read('misc/nginx.conf'));
+        assert.equal(fs.readlinkSync(box.at(SITE_LINK)), box.at(SITE_FILE));
+        assert.ok(box.has('apps/meu-app/builds/build-number'));
+        assert.ok(box.has('apps/meu-app/log'));
+        assert.ok(box.has('etc/logrotate.d/meu-app'));
+        assert.ok(calls.includes('systemctl enable meu-app-site'));
+        // Enabled, not started: there may be no build yet.
+        assert.ok(!calls.some(call => / (re)?start /.test(call)));
+    });
+
+    it('writes this server\'s user and node only where the unit '
+        + 'has others', () => {
+        const box = fresh('box-unit');
+        const me = os.userInfo().username;
+        assert.equal(setup(box).status, 0);
+        // No `ubuntu` on the machine of the test: the unit gets the
+        // user who ran it, and the node that is in PATH.
+        const unit = box.read(UNIT_FILE);
+        const source = p.read(SITE);
+        assert.deepEqual(service(unit).User, [me]);
+        assert.match(service(unit).ExecStart[0], new RegExp(
+            `^${process.execPath.replaceAll('.', '\\.')} app\\.js$`
+        ));
+        const differ = unit.split('\n').filter(
+            (line, i) => line !== source.split('\n')[i]
+        );
+        assert.deepEqual(differ.map(line => line.split('=')[0]),
+            ['User', 'Group', 'ExecStart']);
+        assert.match(box.read('etc/logrotate.d/meu-app'),
+            new RegExp(`^ {4}su ${me} `, 'm'));
+
+        // With the unit's own user and node, it is copied as it is.
+        const same = fresh('box-unit-same');
+        const group = execFileSync('id', ['-gn'], { encoding: 'utf8' })
+            .trim();
+        const repoUnit = path.join(same.sandbox, 'project', SITE);
+        fs.writeFileSync(repoUnit, source
+            .replace('User=ubuntu', `User=${me}`)
+            .replace('Group=ubuntu', `Group=${group}`)
+            .replace('/usr/bin/node', process.execPath));
+        fs.writeFileSync(
+            path.join(same.sandbox, 'project/scripts/setup.sh'),
+            fs.readFileSync(path.join(same.sandbox,
+                'project/scripts/setup.sh'), 'utf8')
+                .replace('UNIT_USER="ubuntu"', `UNIT_USER="${me}"`)
+                .replace('UNIT_NODE="/usr/bin/node"',
+                    `UNIT_NODE="${process.execPath}"`)
+        );
+        const result = setup(same);
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stdout, /installed as it is in misc\/systemd/);
+        assert.equal(same.read(UNIT_FILE),
+            fs.readFileSync(repoUnit, 'utf8'));
+    });
+
+    it('run again, it changes nothing and asks for no certificate',
+        () => {
+            const box = fresh('box-again');
+            assert.equal(setup(box).status, 0);
+            const files = [SITE_FILE, UNIT_FILE, 'etc/logrotate.d/meu-app']
+                .map(box.read);
+            box.forget();
+            // The repository is not asked for again either.
+            const result = setup(box, { BUILDS_REPO: '' });
+            assert.equal(result.status, 0, result.stderr);
+            assert.deepEqual(
+                [SITE_FILE, UNIT_FILE, 'etc/logrotate.d/meu-app']
+                    .map(box.read), files
+            );
+            assert.ok(!box.calls().some(call => /certbot|reload nginx/.test(call)));
+            assert.match(result.stdout, /nginx\.conf: unchanged/);
+            assert.match(result.stdout, /meu-app-site: unchanged/);
+
+            // A unit that changed (here: edited on the server) is
+            // installed again, and the running service restarted.
+            fs.appendFileSync(box.at(UNIT_FILE), '# edited\n');
+            box.forget();
+            assert.equal(setup(box).status, 0);
+            assert.equal(box.read(UNIT_FILE), files[1]);
+            assert.ok(box.calls().includes(
+                'systemctl restart meu-app-site'
+            ));
+            assert.ok(fs.readdirSync(box.at('apps/meu-app/backup'))
+                .some(name => name.startsWith('meu-app-site.service.')));
+        });
+
+    it('a certbot that fails leaves the port 80 site, and nginx '
+        + 'reloading', () => {
+        const box = fresh('box-certbot');
+        const result = setup(box, { CERTBOT_FAILS: '1' });
+        assert.notEqual(result.status, 0);
+        assert.ok(isHttpOnly(box.read(SITE_FILE)));
+        assert.equal(spawnSync(path.join(box.sandbox, 'bin/nginx'), ['-t'], {
+            env: { ...process.env, SANDBOX: box.sandbox }
+        }).status, 0);
+        // And the next run finishes the job.
+        assert.equal(setup(box).status, 0);
+        assert.equal(box.read(SITE_FILE), p.read('misc/nginx.conf'));
+    });
+
+    it('a real site nginx refuses gives the place back', () => {
+        const box = fresh('box-refused');
+        assert.equal(setup(box).status, 0);
+        const good = box.read(SITE_FILE);
+        fs.appendFileSync(
+            path.join(box.sandbox, 'project/misc/nginx.conf'), '# REFUSED\n'
+        );
+        box.forget();
+        const result = setup(box);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /What was there before is back/);
+        assert.equal(box.read(SITE_FILE), good);
+        assert.ok(!box.calls().includes('systemctl reload nginx'));
+        // What it replaced is also kept aside.
+        assert.ok(fs.readdirSync(box.at('apps/meu-app/backup'))
+            .some(name => name.startsWith(DOMAIN)));
+
+        // The same on a server with no site yet: nothing is left.
+        const empty = fresh('box-refused-first');
+        fs.appendFileSync(path.join(empty.sandbox,
+            'project/misc/nginx-http.conf'), '# REFUSED\n');
+        assert.notEqual(setup(empty).status, 0);
+        assert.ok(!empty.has(SITE_FILE) && !empty.has(SITE_LINK));
+    });
+
+    it('stops before touching nginx when it already fails, or a name '
+        + 'has no DNS', () => {
+        // The real file copied by hand before the certificate: the
+        // failure this kit exists for.
+        const broken = fresh('box-broken');
+        fs.copyFileSync(path.join(p.dir, 'misc/nginx.conf'),
+            broken.at(SITE_FILE));
+        fs.symlinkSync(broken.at(SITE_FILE), broken.at(SITE_LINK));
+        const result = setup(broken);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /went in before it/);
+        assert.match(result.stderr, /sudo rm .*sites-enabled/);
+        assert.ok(!broken.has('apps/meu-app'));
+        // Doing what it says is enough.
+        fs.rmSync(broken.at(SITE_LINK));
+        assert.equal(setup(broken).status, 0);
+
+        const noDns = fresh('box-dns');
+        const refused = setup(noDns, { NO_DNS: DOMAIN });
+        assert.notEqual(refused.status, 0);
+        assert.match(refused.stderr, /has no DNS record yet/);
+        assert.ok(!noDns.has(SITE_FILE));
+        assert.ok(!noDns.calls().some(call => call.startsWith('certbot')));
+    });
+
+    it('asks which builds repository when the project has none', () => {
+        const box = fresh('box-no-repo');
+        const result = setup(box, { BUILDS_REPO: '' });
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /umpordez set builds-repo/);
+    });
+
+    it('a server gets its .env once, and a host added later joins the '
+        + 'certificate', async () => {
+        const app = await scaffold('mobile-api', 'setup-server');
+        const box = server(app, 'box-server');
+        const first = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(first.status, 0, first.stderr);
+        const file = 'apps/meu-app/builds/server/.env';
+        const env = envSample(box.read(file));
+        assert.equal(env.NODE_ENV, 'production');
+        assert.equal(env.BASE_API_URL, `https://api.${DOMAIN}`);
+        assert.equal(env.COOKIE_DOMAIN, `.${DOMAIN}`);
+        assert.equal(env.DB_PASSWORD, '');
+        // A new secret, never the one of .env.sample.
+        assert.equal(env.JWT_TOKEN_SECRET, '0123abcd');
+        assert.equal(fs.statSync(box.at(file)).mode & 0o777, 0o600);
+        assert.match(first.stdout, /Fill in .*server\/\.env/);
+        for (const key of ['DOMAIN', 'SITE_DOMAIN', 'BASE_UI_URL',
+            'BASE_API_URL', 'BASE_SITE_API_URL', 'GOOGLE_REDIRECT_URI']) {
+            assert.match(env[key], /^https:\/\//, key);
+        }
+
+        // The project gains a site: one more host, the same .env.
+        fs.appendFileSync(box.at(file), 'MINE=1\n');
+        await addToProject('site', app.dir, { yes: true });
+        const grown = server(app, 'box-server-grown');
+        fs.cpSync(path.join(grown.sandbox, 'project'),
+            path.join(box.sandbox, 'project'), { recursive: true });
+        for (const script of SCRIPTS) {
+            const target = path.join(box.sandbox, 'project', script);
+            fs.writeFileSync(target, fs.readFileSync(target, 'utf8')
+                .replaceAll(grown.sandbox, box.sandbox));
+        }
+        box.forget();
+        const second = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(second.status, 0, second.stderr);
+        assert.match(box.read(file), /MINE=1/);
+        assert.deepEqual(
+            box.calls().filter(call => call.startsWith('certbot')),
+            [`certbot certonly --nginx --cert-name ${DOMAIN} --expand `
+                + `-d ${DOMAIN} -d api.${DOMAIN} -d api-site.${DOMAIN}`]
+        );
+        // The certificate was asked behind the site that was working.
+        assert.ok(!isHttpOnly(box.read('site-at-certbot')));
+        assert.match(box.read(SITE_FILE), /upstream meu_app_site /);
+    });
+});
+
+describe('deploy.sh, on a fake server', () => {
+    // A server after setup.sh, with `count` builds to pull.
+    async function ready(name, preset, count) {
+        const withServer = preset !== 'local';
+        const p = await scaffold(preset, `${name}-project`,
+            withSite(preset));
+        const origin = builds(path.join(root, `${name}-origin`), count, {
+            server: withServer
+        });
+        const box = server(p, name);
+        const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(setup.status, 0, setup.stderr);
+        box.forget();
+        return { box, origin };
+    }
+    const count = (box, pattern) =>
+        box.calls().filter(call => pattern.test(call)).length;
+
+    it('site: installs when the lockfile moved, restarts, checks both '
+        + 'ways', async () => {
+        const { box, origin } = await ready('deploy-site', 'local', 1);
+        const first = box.run('deploy.sh');
+        assert.equal(first.status, 0, first.stderr + first.stdout);
+        assert.match(first.stdout, /Deploy complete \(build #1\)/);
+        assert.equal(count(box, /^npm ci --omit=dev/), 1);
+        assert.ok(box.calls().includes('systemctl restart meu-app-site'));
+        // Each page on the port, then through the public address.
+        for (const page of ['/robots.txt', '/sitemap.xml', '/privacy']) {
+            for (const base of ['http://127.0.0.1:3000',
+                `https://${DOMAIN}`]) {
+                assert.ok(box.calls().includes(`curl ${base}${page}`),
+                    base + page);
+            }
+        }
+
+        // Same build again: nothing to install.
+        box.forget();
+        assert.equal(box.run('deploy.sh').status, 0);
+        assert.equal(count(box, /^npm/), 0);
+
+        // A build with another lockfile: installed again.
+        builds(origin, 2, { from: 2 });
+        box.forget();
+        const second = box.run('deploy.sh');
+        assert.match(second.stdout, /Deploy complete \(build #2\)/);
+        assert.equal(count(box, /^npm ci/), 1);
+
+        // Going back takes the tag, and its dependencies with it.
+        box.forget();
+        const back = box.run('deploy.sh', ['--build', '1']);
+        assert.equal(back.status, 0, back.stderr);
+        assert.match(back.stdout, /Deploy complete \(build #1\)/);
+        assert.equal(box.read('apps/meu-app/builds/ui/site/app.js'), '// 1');
+        assert.equal(count(box, /^npm ci/), 1);
+        // And forward again, from no branch.
+        const forward = box.run('deploy.sh');
+        assert.match(forward.stdout, /Deploy complete \(build #2\)/);
+        assert.notEqual(box.run('deploy.sh', ['--build', '9']).status, 0);
+    });
+
+    it('site: fails loudly on a 502, a wrong address or no setup',
+        async () => {
+            const { box } = await ready('deploy-fails', 'local', 1);
+            const down = box.run('deploy.sh', [], {
+                DOWN: `${DOMAIN}/sitemap.xml`
+            });
+            assert.notEqual(down.status, 0);
+            assert.match(down.stderr, /public addresses do not/);
+            // --local stops before that half.
+            assert.equal(box.run('deploy.sh', ['--local'], {
+                DOWN: `${DOMAIN}/sitemap.xml`
+            }).status, 0);
+
+            // The site came up without its address.
+            const wrong = box.run('deploy.sh', [], {
+                SITEMAP: 'http://localhost:3000'
+            });
+            assert.notEqual(wrong.status, 0);
+            assert.match(wrong.stderr, /SITE_URL comes from the unit/);
+
+            // The port is the one of the installed unit.
+            const unit = box.at(UNIT_FILE);
+            fs.writeFileSync(unit, fs.readFileSync(unit, 'utf8')
+                .replace('PORT=3000', 'PORT=9020'));
+            box.forget();
+            assert.equal(box.run('deploy.sh').status, 0);
+            assert.ok(box.calls().includes(
+                'curl http://127.0.0.1:9020/robots.txt'
+            ));
+
+            fs.rmSync(unit);
+            const none = box.run('deploy.sh');
+            assert.notEqual(none.status, 0);
+            assert.match(none.stderr, /Run scripts\/setup\.sh/);
+        });
+
+    it('server: migrates before the restart, and not when going back',
+        async () => {
+            const { box } = await ready('deploy-server', 'mobile-api', 2);
+            const first = box.run('deploy.sh');
+            assert.equal(first.status, 0, first.stderr + first.stdout);
+            const calls = box.calls();
+            const at = pattern => calls.findIndex(call => pattern.test(call));
+            assert.ok(at(/^npm ci .* in server$/) >= 0);
+            assert.ok(at(/^npm ci .* in site$/) >= 0);
+            assert.ok(at(/^knex migrate:latest/) > at(/^npm ci .* in server/));
+            assert.ok(at(/^systemctl restart meu-app-api meu-app-site-api/)
+                > at(/^knex/));
+            for (const url of ['http://127.0.0.1:4000/api/status',
+                'http://127.0.0.1:4001/site/health',
+                `https://api.${DOMAIN}/api/status`,
+                `https://api-site.${DOMAIN}/site/health`,
+                `https://${DOMAIN}/robots.txt`]) {
+                assert.ok(calls.includes(`curl ${url}`), url);
+            }
+
+            box.forget();
+            assert.equal(box.run('deploy.sh', ['--build', '1']).status, 0);
+            assert.equal(count(box, /^knex/), 0);
+
+            // A migration that fails restarts nothing.
+            box.forget();
+            const failed = box.run('deploy.sh', [], {
+                MIGRATION_FAILS: '1'
+            });
+            assert.notEqual(failed.status, 0);
+            assert.match(failed.stderr, /Nothing was restarted/);
+            assert.equal(count(box, /^systemctl restart/), 0);
+
+            // No .env, no deploy: the server would not start.
+            fs.rmSync(box.at('apps/meu-app/builds/server/.env'));
+            const noEnv = box.run('deploy.sh');
+            assert.notEqual(noEnv.status, 0);
+            assert.match(noEnv.stderr, /\.env is missing/);
+        });
+});

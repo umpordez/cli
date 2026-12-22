@@ -78,8 +78,11 @@ npm run ios        # or: npm run android
 <!-- if mobile -->
 | `scripts/` | Run on a device, icons, version bump, open the database | [docs/scripts.md](./docs/scripts.md) |
 <!-- end -->
-<!-- if server -->
-| `misc/` | nginx and systemd, for production | below |
+<!-- if deploy !mobile -->
+| `scripts/` | `setup.sh` and `deploy.sh`, for the production server | [docs/deploy.md](./docs/deploy.md) |
+<!-- end -->
+<!-- if deploy -->
+| `misc/` | nginx, systemd and log rotation, for production | [docs/deploy.md](./docs/deploy.md) |
 <!-- end -->
 
 Languages: {{LOCALE_LIST}}, in every app.
@@ -96,6 +99,8 @@ index. The ones you will open first:
   organized and how to add a feature, step by step.
 - **[docs/api.md](./docs/api.md)**: every endpoint, with request and
   response.
+<!-- end -->
+<!-- if deploy -->
 - **[docs/deploy.md](./docs/deploy.md)**: the first deploy and every
   one after.
 <!-- end -->
@@ -143,15 +148,17 @@ are kept:
 umpordez add server|admin|site|mobile|store
 umpordez update .     # get fixes from newer template versions
 ```
-<!-- if server -->
+<!-- if deploy -->
 
 ## Production
 
 ```bash
-umpordez build . ../builds      # compile, on your machine
-umpordez build-deps ../builds   # dependencies, on the server
+umpordez build . ../builds      # compile and push, on your machine
+./scripts/setup.sh              # on the server, once: nginx, certificate, units
+./scripts/deploy.sh             # on the server: pull, install, restart, check
 ```
 
-Server setup, production values, checks after a deploy and how to go
-back: [docs/deploy.md](./docs/deploy.md).
+The first deploy step by step, production values, going back to a
+build and what to do when it does not come up:
+[docs/deploy.md](./docs/deploy.md).
 <!-- end -->

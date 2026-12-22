@@ -61,6 +61,18 @@ These live at the project root:
 | `dev.sh` | Start every service that exists (server, admin UI, site UI). Mobile Metro starts by default; pass `--no-mobile` to skip it. |
 
 <!-- end -->
+<!-- if deploy -->
+## Production
+
+Both run on the server, from a clone of this repository. The steps
+around them are in [deploy.md](./deploy.md).
+
+| Script | What it does |
+|---|---|
+| `setup.sh` | First setup of a server, and again whenever `misc/` changes: folders, the builds repository, the systemd units (with the server's user and path of node when they are not the project's), log rotation, the certificate behind a port 80 site, then the real nginx site. Runs `nginx -t` before and after, and puts the previous file back when it fails. |
+| `deploy.sh` | Every deploy: pulls the builds, installs production dependencies when a lockfile changed, runs migrations when there is a server, restarts the units and fetches every address, from the process and through nginx. `--build <n>` goes back to a build, `--local` skips the public checks. Exits 1 when anything is not a 200. |
+
+<!-- end -->
 ## Conventions
 
 - Every script has a comment block at the top explaining what it does

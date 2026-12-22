@@ -85,20 +85,35 @@ function applyPlaceholders(content, replacements) {
     return out;
 }
 
+// Blocks by component. Markdown has them everywhere; nginx, systemd
+// and shell files have them as comments of their own.
+const BLOCKS = [
+    [/\.md$/, /^[ ]*<!-- if (.+?) -->\n([^]*?)^[ ]*<!-- end -->\n/gm],
+    [/\.(conf|service|sh)$/, /^[ ]*#: if (.+)\n([^]*?)^[ ]*#: end\n/gm]
+];
+
 /**
- * Markdown only talks about what the project has:
+ * A file only talks about what the project has:
  *
  *   <!-- if server !admin -->   every flag must hold (docFlags)
  *   ...
  *   <!-- end -->
+ *
+ * In `.conf`, `.service` and `.sh` the two lines are `#: if server
+ * !admin` and `#: end`. Blocks don't nest.
  */
-function applyConditions(markdown, flags) {
-    return markdown.replace(
-        /^[ ]*<!-- if (.+?) -->\n([^]*?)^[ ]*<!-- end -->\n/gm,
-        (_, condition, body) => condition.split(' ').every(word => {
+function applyConditions(rel, text, flags) {
+    const [, block] = BLOCKS.find(([files]) => files.test(rel)) ?? [];
+    if (!block || !block.test(text)) {
+        return text;
+    }
+    block.lastIndex = 0;
+    return text.replace(
+        block,
+        (_, condition, body) => condition.trim().split(' ').every(word => {
             const name = word.replace('!', '');
             if (!Object.hasOwn(flags, name)) {
-                throw new Error(`Unknown flag in a doc: ${name}`);
+                throw new Error(`Unknown flag in ${rel}: ${name}`);
             }
             return flags[name] !== word.startsWith('!');
         }) ? body : ''
@@ -163,9 +178,7 @@ export async function renderTemplate(details) {
         let content = await fs.promises.readFile(abs);
         if (!isBinary(abs)) {
             let text = content.toString('utf8');
-            if (rel.endsWith('.md')) {
-                text = applyConditions(text, flags);
-            }
+            text = applyConditions(rel, text, flags);
             text = applyPlaceholders(text, replacements);
             for (const [target, patch] of patches) {
                 if (target === rel) {

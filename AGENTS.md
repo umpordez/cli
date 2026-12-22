@@ -14,7 +14,7 @@ render.mjs               project details → files. The only renderer
 details.mjs              presets, defaults and validation of the answers
 layers.mjs               variations of the template, flags for the docs
 languages.mjs            languages that ship, i18n/locales/index.ts
-template-variables.mjs   {{PLACEHOLDERS}}, theme colors
+template-variables.mjs   {{PLACEHOLDERS}}, theme colors, hosts and units
 build.mjs, icons.mjs     production build, app icons
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
@@ -72,6 +72,24 @@ Only for projects with a server and no admin webapp.
 Blocks don't nest. Each app has one `AGENTS.md`, and its `CLAUDE.md`
 only imports it.
 
+**Change the deploy kit.** `template/misc/` (nginx before and after
+the certificate, systemd units, logrotate), `template/scripts/setup.sh`
+and `deploy.sh`, and `template/docs/deploy.md`; the `deploy-kit` layer
+ships what each piece needs to every project with something to serve
+(`hasDeploy()`). `.conf`, `.service` and `.sh` files take the same
+blocks as the docs, written `#: if site !server` and `#: end`. Hosts
+and units come from one list each (`hostsFor()`, `unitsFor()` in
+`template-variables.mjs`): nginx, certbot and the checks of
+`deploy.sh` must name the same ones. Three rules hold, and
+`tests/deploy.test.mjs` keeps them: `misc/nginx.conf` never goes in
+before its certificate, and `setup.sh` leaves `nginx -t` passing
+whatever fails; a unit has no placeholder (user and node are the
+`serverUser` and `nodePath` details) and `setup.sh` only writes the
+server's own over them; the unit carries `NODE_ENV`, the port and the
+public address, never a secret. The tests run both scripts on a fake
+server (a folder for `/`, small scripts for sudo, nginx, certbot,
+systemctl, curl): a new step needs its fake there.
+
 **Move a template file.** Add it to `MOVED` in `update.mjs`, so
 `update` carries the project's copy along, edited or not.
 
@@ -119,8 +137,9 @@ screens need it.
 ## Check
 
 `npm test` scaffolds every preset and checks: no placeholder left,
-`update` changes nothing, languages, doc links and API reference. It
-doesn't compile the result. After changing template code, generate and
+`update` changes nothing, languages, doc links, API reference and the
+deploy kit (with `nginx -t` and `systemd-analyze verify` when the
+machine has them). It doesn't compile the result. After changing template code, generate and
 check the app you changed:
 
 ```bash

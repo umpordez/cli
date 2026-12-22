@@ -99,7 +99,7 @@ const COMMANDS = {
     },
     set: {
         args: '<key> <value> [path] [--yes]',
-        about: 'Change a detail: domain, name, color, bundle-id...',
+        about: 'Change a detail: domain, name, color, ports, server-user...',
         more: () => [
             `keys: ${Object.keys(SETTABLE).join(', ')}`,
             'Derived values follow: a new domain moves the bundle ids,',
@@ -137,7 +137,11 @@ const COMMANDS = {
     'build-deps': {
         args: '<builds>',
         about: 'Install deps in a build',
-        more: () => ['e.g. umpordez build-deps ../builds']
+        more: () => [
+            'For a server with no clone of the project: a project\'s',
+            'scripts/deploy.sh installs them itself, then restarts.',
+            'e.g. umpordez build-deps ../builds'
+        ]
     },
     icons: {
         args: '[--from logo.png]',

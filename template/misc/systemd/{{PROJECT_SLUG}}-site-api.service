@@ -1,31 +1,61 @@
-# {{PROJECT_NAME}} — Site API Service
+# {{PROJECT_NAME}}: the site API (server/apps/site-api), on port {{SITE_API_PORT}}
 #
-# Setup:
-#   1. Copy to /etc/systemd/system/{{PROJECT_SLUG}}-site-api.service
-#   2. sudo systemctl daemon-reload
-#   3. sudo systemctl enable {{PROJECT_SLUG}}-site-api
-#   4. sudo systemctl start {{PROJECT_SLUG}}-site-api
+# Valid as it is: copy it and start it.
+#   sudo cp misc/systemd/{{PROJECT_SLUG}}-site-api.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now {{PROJECT_SLUG}}-site-api
+# scripts/setup.sh does the same, and puts the user and the path of
+# node of the server in the place of the ones below when they differ.
 #
-# Logs:
-#   journalctl -u {{PROJECT_SLUG}}-site-api -f
+# User and node are details of the project (umpordez set server-user,
+# umpordez set node-path). When they are not the ones of the server,
+# the unit does not start: journalctl -u {{PROJECT_SLUG}}-site-api shows
+# status=217/USER for the user and status=203/EXEC for node.
+#
+# What nginx depends on is here: production mode and the port, which
+# is also the upstream of misc/nginx.conf (`umpordez set site-api-port`
+# moves both). A value set here wins over the .env (dotenv never
+# replaces what is already set).
+#
+# No secret is here: a unit is readable by every user of the server.
+# The database, the JWT secret, the URLs, e-mail and S3 are in
+# /apps/{{PROJECT_SLUG}}/builds/server/.env (mode 600), which the
+# server reads whatever the folder it starts in. With a required one
+# missing or wrong it does not start: it says which in the log below
+# and ends, and systemd tries again every 5 seconds.
+#
+# Memory: sized for a small server shared with other sites (1 GB or
+# less). V8's heap is capped at 256 MB, the unit is slowed down at
+# 400 MB and killed (then restarted) at 512 MB. On a server of its
+# own, raise the three numbers together or remove them.
+#
+#   systemctl status {{PROJECT_SLUG}}-site-api
 #   tail -f /apps/{{PROJECT_SLUG}}/log/site-api.log
 
 [Unit]
-Description={{PROJECT_NAME}} Site API
+Description={{PROJECT_NAME}} site API
 After=network.target postgresql.service
-Wants=postgresql.service
+Wants=network-online.target postgresql.service
 
 [Service]
 Type=simple
-User=ubuntu
-Group=ubuntu
+User={{SERVER_USER}}
+Group={{SERVER_USER}}
 WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/server
-ExecStart=/usr/bin/node apps/site-api/app.js
+Environment=NODE_ENV=production
+Environment=SITE_API_PORT={{SITE_API_PORT}}
+Environment=NODE_OPTIONS=--max-old-space-size=256
+ExecStart={{NODE_PATH}} apps/site-api/app.js
 Restart=always
 RestartSec=5
+MemoryAccounting=yes
+MemoryHigh=400M
+MemoryMax=512M
 StandardOutput=append:/apps/{{PROJECT_SLUG}}/log/site-api.log
 StandardError=append:/apps/{{PROJECT_SLUG}}/log/site-api.log
-Environment=NODE_ENV=production
+SyslogIdentifier={{PROJECT_SLUG}}-site-api
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

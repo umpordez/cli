@@ -21,6 +21,7 @@
  * raw template names (`{{PROJECT_SLUG}}` included).
  */
 
+import fs from 'node:fs';
 import { LANGUAGES } from './languages.mjs';
 
 const MOBILE = 'mobile/{{PROJECT_SLUG}}';
@@ -47,7 +48,17 @@ export function hasMcp(details) {
     return isLocalWeb(details) && !!details.mcp;
 }
 
-/** What `<!-- if … -->` blocks in the template's Markdown can test. */
+/**
+ * Something of the project runs on a server: an API, the admin's
+ * static files or the site. Those get the deploy kit (`misc/`,
+ * `scripts/setup.sh`, `scripts/deploy.sh`, `docs/deploy.md`).
+ */
+export function hasDeploy(details) {
+    const c = details.components;
+    return !isLocalWeb(details) && !!(c.server || c.adminUi || c.site);
+}
+
+/** What `<!-- if … -->` and `#: if …` blocks of the template can test. */
 export function docFlags(details) {
     const c = details.components;
     return {
@@ -55,6 +66,7 @@ export function docFlags(details) {
         admin: !!c.adminUi,
         site: !!c.site,
         mobile: !!c.mobile,
+        deploy: hasDeploy(details),
         localWeb: isLocalWeb(details),
         worker: hasWorker(details),
         mcp: hasMcp(details),
@@ -73,11 +85,7 @@ function hasStoreKit(details) {
 
 // docs/ at the project root holds the docs of every app; each file
 // ships with the piece it is about. The index and product.md always do.
-const SERVER_DOCS = [
-    'docs/api.md',
-    'docs/architecture.md',
-    'docs/deploy.md'
-];
+const SERVER_DOCS = ['docs/api.md', 'docs/architecture.md'];
 const MOBILE_DOCS = ['docs/mobile.md', 'docs/scripts.md'];
 const STORE_DOCS = [
     'docs/store.md',
@@ -86,7 +94,32 @@ const STORE_DOCS = [
     'docs/releases'
 ];
 
+// The deploy kit: what goes with which piece. `scripts/` also holds
+// the mobile app's scripts, which a project with no app doesn't get.
+const UNITS = 'misc/systemd/{{PROJECT_SLUG}}';
+const DEPLOY_SCRIPTS = ['setup.sh', 'deploy.sh'];
+const DEPLOY_KIT = [
+    'misc', 'docs/deploy.md',
+    ...DEPLOY_SCRIPTS.map(name => `scripts/${name}`)
+];
+const SERVER_UNITS = [`${UNITS}-api.service`, `${UNITS}-site-api.service`];
+const SITE_UNITS = [`${UNITS}-site.service`];
+const MOBILE_SCRIPTS = fs
+    .readdirSync(new URL('./template/scripts', import.meta.url))
+    .filter(name => !DEPLOY_SCRIPTS.includes(name))
+    .map(name => `scripts/${name}`);
+
 export const LAYERS = [
+    {
+        name: 'deploy-kit',
+        when: () => true,
+        exclude: details => [
+            ...(hasDeploy(details) ? [] : DEPLOY_KIT),
+            ...(details.components.server ? [] : SERVER_UNITS),
+            ...(details.components.site ? [] : SITE_UNITS),
+            ...(details.components.mobile ? [] : MOBILE_SCRIPTS)
+        ]
+    },
     {
         name: 'docs',
         when: () => true,

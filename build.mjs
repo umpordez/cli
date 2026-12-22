@@ -13,8 +13,9 @@ function runSilent(cmd, cwd) {
 }
 
 // `git add .` runs in the builds repo, on the server too, where the
-// real .env lives: it must never be committed. Nor what a Mac leaves.
-const IGNORED = ['.env', '.DS_Store'];
+// real .env lives: it must never be committed. Nor what a Mac leaves,
+// nor the note scripts/deploy.sh keeps of the lockfile it installed.
+const IGNORED = ['.env', '.DS_Store', '.deployed-lock-sha'];
 
 function ignoreEnvFiles(buildDir) {
     const file = path.join(buildDir, '.gitignore');
@@ -93,8 +94,10 @@ commit and one tag per build. Nobody edits this by hand.
 
 - \`umpordez build <app> <builds>\` on your machine writes a build
   here, commits it as \`build: #<n>\`, tags it \`<n>\` and pushes.
-- \`umpordez build-deps <builds>\` on the server pulls it and
-  installs the production dependencies.
+- \`./scripts/deploy.sh\` of the project, on the server, pulls it,
+  installs the production dependencies when they changed, restarts
+  the services and checks them. (\`umpordez build-deps <builds>\`
+  only installs them, for a server with no clone of the project.)
 - \`build-number\` is the last build. To go back, check out its tag.
 - \`.env\` files live on the server only and are ignored here.
 `;
@@ -499,8 +502,15 @@ export async function buildProject(appDir, buildDir) {
             + cyan(path.join(buildDir, dir)));
     }
     console.log('');
+    // A project with the deploy kit installs them in its deploy.sh.
+    const kit = fs.existsSync(path.join(appDir, 'scripts', 'deploy.sh'));
     if (depsChanged.length) {
         console.log(red(`  Dependencies changed in: ${depsChanged.join(', ')}`));
+    }
+    if (kit) {
+        console.log(dim('  Next, on the server: ./scripts/deploy.sh'
+            + (depsChanged.length ? ' (it installs them)' : '')));
+    } else if (depsChanged.length) {
         console.log(dim('  Run umpordez build-deps on the server BEFORE the'));
         console.log(dim('  restart, or it starts with the old node_modules.'));
     } else {
@@ -616,6 +626,7 @@ export async function buildDeps(buildDir) {
     console.log('');
     console.log(green.bold('=== Dependencies ready ==='));
     console.log('');
-    console.log(dim('  Add .env and start the services.'));
+    console.log(dim('  Restart the services. A project with scripts/deploy.sh'));
+    console.log(dim('  does this and the restart in one step.'));
     console.log('');
 }

@@ -41,8 +41,12 @@ change it, own it.
 │                              with auth, offline SQLite, content
 │                              sync, IAP, push (custom-native),
 │                              Apple Health + Health Connect
-├── scripts/                  All helpers in one place (mobile, deploy,
-│                              version bumping, icon generation)
+├── scripts/                  All helpers in one place (mobile, version
+│                              bumping, icon generation; setup.sh and
+│                              deploy.sh for the production server)
+├── misc/                     nginx (before and after the certificate),
+│                              systemd units and log rotation, for
+│                              every project with something to serve
 ├── docs/                     Every doc of the project, one folder:
 │                              README.md (index), product.md,
 │                              architecture.md, api.md (checked by a
@@ -231,6 +235,8 @@ umpordez set domain spik.umpordez.com      # also moves the bundle ids
 umpordez set bundle-id com.umpordez.spik
 umpordez set color '#6D4AFF'               # theme, splash and icons
 umpordez set languages pt-BR,en,es
+umpordez set server-user deploy            # the systemd units, logrotate, setup.sh
+umpordez set site-port 9020                # the unit, nginx and .env.sample together
 umpordez set                               # every key, current value
 ```
 
@@ -280,19 +286,56 @@ umpordez icons --from logo.png --primary '#02e027' --out ./assets
 Outputs: `icon.png`, `adaptive-icon.png`, `splash-icon.png`,
 `favicon.png`, `appstore.png`, `playstore.png`.
 
-### Build for production
+### Build and deploy
 
-The build system is split in two on purpose: compilation is
-expensive and should run locally; dependency installation needs to
-happen on the target machine (native bindings, OS-specific stuff).
+Compilation is expensive and runs on your machine; the server only
+pulls the result, installs production dependencies (native bindings
+are built there) and restarts. Every project with something to serve
+(a site, an API, the admin webapp) gets the kit for it:
 
 ```bash
-# Step 1: compile locally, push artifacts to builds repo
-umpordez build ../app ../builds
+# Your machine: compile, number the build, commit, tag, push
+umpordez build . ../builds
 
-# Step 2: on prod/staging, install production deps
-umpordez build-deps ../builds
+# The server, once: folders, systemd units, log rotation, certificate, nginx
+./scripts/setup.sh
+
+# The server, every time: pull, install when a lockfile changed,
+# migrate, restart, check each address on the port and through nginx
+./scripts/deploy.sh
+./scripts/deploy.sh --build 12     # go back to build 12
 ```
+
+| In the project | What it is |
+|---|---|
+| `misc/nginx-http.conf` | Port 80 only, for before the certificate exists |
+| `misc/nginx.conf` | The real site: one server per host the project has (site, `app.`, `api.`, `api-site.`) |
+| `misc/systemd/<slug>-*.service` | Valid as they are: a real user and path of node, production mode, the port and the public address |
+| `misc/logrotate.conf` | `/apps/<slug>/log/*.log`, `copytruncate` |
+| `scripts/setup.sh`, `scripts/deploy.sh` | The two commands above; `--help` on each |
+| `docs/deploy.md` | First deploy, every deploy after, going back, and what to do when it does not come up |
+
+Three rules are built in, each from a deploy that went wrong:
+
+- **The certificate comes before the file that names it.** nginx
+  refuses a site whose certificate does not exist, and then no site of
+  that server reloads. So there are two files, `certbot certonly` asks
+  for one `-d` per host of the project (never a `www.` on its own),
+  and `setup.sh` runs `nginx -t` before and after every change and
+  puts the previous file back when it fails.
+- **A unit is valid as it is.** No placeholder for a script to fill:
+  `--server-user` (default `ubuntu`) and `--node-path` (default
+  `/usr/bin/node`) are details of the project, so a unit copied by
+  hand starts. `setup.sh` writes the server's own only when they
+  differ.
+- **What must be right for a service to come up is in its unit**:
+  `NODE_ENV`, the port nginx points at and, for the site, `SITE_URL`.
+  They win over `.env`. Secrets stay in the server's `.env` (mode
+  600), and the API refuses to start, saying why, when one is
+  missing.
+
+`umpordez build-deps <builds>` still installs the dependencies of a
+build, for a server with no clone of the project.
 
 ### Mobile release
 
@@ -331,7 +374,7 @@ umpordez add <piece> [path]       grow a project (server, admin, site, mobile, s
 umpordez set <key> <value> [path] change a detail (domain, name, color, bundle-id...)
 umpordez builds <builds> [url]    start the builds repository (git, remote, first commit)
 umpordez build <app> <builds>     compile for production
-umpordez build-deps <builds>      install prod deps on target machine
+umpordez build-deps <builds>      install prod deps, for a server without the project's deploy.sh
 umpordez icons [--from logo.png]  generate the mobile icon set
 umpordez update <path> [--yes]    pull template changes into a project
 umpordez --help                   show this help

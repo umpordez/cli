@@ -403,6 +403,14 @@ describe('docs', () => {
 
     const cases = [
         ...Object.keys(PRESETS).map(preset => [preset, preset, {}]),
+        // An app and its landing page: the deploy doc with no server.
+        ...['local', 'mobile-api'].map(preset => [
+            `${preset} with a site`, preset, {
+                components: {
+                    ...PRESETS[preset].details.components, site: true
+                }
+            }
+        ]),
         ['local-web with a worker', 'local-web', { worker: true }],
         ['local-web with mcp', 'local-web', { mcp: true }],
         ['local-web with both', 'local-web', { worker: true, mcp: true }]
