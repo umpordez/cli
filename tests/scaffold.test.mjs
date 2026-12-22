@@ -534,6 +534,24 @@ function hslHex(h, s, l) {
 describe('set', () => {
     const APP_JSON = `${APP}/app.json`;
 
+    it('draws the site images again, unless they were replaced',
+        async () => {
+            const og = 'ui/site/public/img/og.png';
+            const touch = 'ui/site/public/img/apple-touch-icon.png';
+            const p = await scaffold('web', 'set-images');
+            const before = snapshot(p.dir);
+            p.write(touch, 'my own icon');
+
+            await setInProject('color', '#0f766e', p.dir, { yes: true });
+            const after = snapshot(p.dir);
+            assert.notEqual(after[og], before[og]);
+            assert.equal(p.read(touch), 'my own icon');
+
+            fs.rmSync(path.join(p.dir, og));
+            await updateProject(p.dir, { yes: true });
+            assert.equal(snapshot(p.dir)[og], after[og]);
+        });
+
     it('moves the derived ids along and matches a fresh create',
         async () => {
             const p = await scaffold('local', 'set-domain');

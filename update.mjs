@@ -52,7 +52,13 @@ import {
     isBinary
 } from './render.mjs';
 import { DEFAULT_LOCALES } from './languages.mjs';
-import { generateIcons, ICON_TARGETS } from './icons.mjs';
+import {
+    ICON_TARGETS,
+    SITE_IMAGES,
+    SITE_IMAGE_DIR,
+    generateIcons,
+    generateSiteImages
+} from './icons.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -90,6 +96,9 @@ const NEVER_OVERWRITE = new Set([
 // delete them. List as predicates instead of paths because the
 // project slug is part of the path.
 function isGeneratedAsset(rel) {
+    if (SITE_IMAGES.some(name => rel === `${SITE_IMAGE_DIR}/${name}`)) {
+        return true;
+    }
     if (!rel.startsWith('mobile/')) {
         return false;
     }
@@ -486,6 +495,28 @@ export async function updateProject(projectDirArg, opts = {}) {
                     await fs.promises.readFile(abs)
                 );
             }
+        }
+    }
+
+    // Same for the site's share image and home screen icon.
+    const siteImages = path.join(projectDir, SITE_IMAGE_DIR);
+    const missingImages = SITE_IMAGES.filter(name =>
+        !fs.existsSync(path.join(siteImages, name)));
+    if (details.components.site && missingImages.length) {
+        console.log(
+            green('  ↺') + ' drawing the site images '
+            + dim(`(missing from ${SITE_IMAGE_DIR}/)`)
+        );
+        const images = await generateSiteImages({
+            outDir: siteImages,
+            primaryColor: details.primaryColor,
+            name: details.name,
+            only: missingImages
+        });
+        for (const abs of images) {
+            newHashes[path.relative(projectDir, abs)] = sha256(
+                await fs.promises.readFile(abs)
+            );
         }
     }
 

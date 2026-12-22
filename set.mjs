@@ -12,7 +12,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { FLAGS, VALIDATORS, resolveDetails } from './details.mjs';
-import { ICON_TARGETS } from './icons.mjs';
+import {
+    ICON_TARGETS,
+    SITE_IMAGES,
+    SITE_IMAGE_DIR
+} from './icons.mjs';
 import {
     detailsFromManifest,
     readManifest,
@@ -62,11 +66,14 @@ export function change(details, key, value) {
     return next;
 }
 
-// Icons the CLI drew from the name and color, untouched since: update
+// Images the CLI drew from the name and color, untouched since: update
 // draws them again when they're missing.
 function dropGeneratedIcons(projectDir, manifest, slug) {
-    for (const { name } of ICON_TARGETS) {
-        const rel = `mobile/${slug}/assets/${name}`;
+    const drawn = [
+        ...ICON_TARGETS.map(t => `mobile/${slug}/assets/${t.name}`),
+        ...SITE_IMAGES.map(name => `${SITE_IMAGE_DIR}/${name}`)
+    ];
+    for (const rel of drawn) {
         const abs = path.join(projectDir, rel);
         if (!fs.existsSync(abs)) {
             continue;

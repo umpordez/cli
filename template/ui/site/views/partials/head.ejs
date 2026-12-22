@@ -34,7 +34,8 @@
 <% } %>
 
 <%# What a shared link shows. The image has to be an absolute URL
-    and a PNG or JPEG of 1200×630: replace public/img/og.png. %>
+    and a PNG or JPEG of 1200×630. public/img/og.png was drawn from
+    the project's name and color: replace it with your own. %>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{PROJECT_NAME}}">
 <meta property="og:title" content="<%= pageTitle %>">
@@ -58,6 +59,7 @@
 <meta name="twitter:image" content="<%= siteUrl %>/img/og.png">
 
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/output.css?v=<%= assetVersion %>">
 
 <script>

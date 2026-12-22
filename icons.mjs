@@ -255,3 +255,86 @@ export async function generateIcons({
 }
 
 export const ICON_TARGETS = TARGETS;
+
+// ─── Site images ─────────────────────────────────────────────────
+
+const escapeXml = text => text.replace(
+    /[<>&"']/g, c => `&#${c.charCodeAt(0)};`
+);
+
+const SANS = "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', "
+    + 'Arial, sans-serif';
+
+// What a shared link shows: the name on the project color, with the
+// initial as a watermark.
+function buildOgSvg({ name, primaryColor, letter }) {
+    const fg = pickForeground(primaryColor);
+    // Long names shrink so they end before the watermark.
+    const fontSize = Math.round(
+        Math.max(44, Math.min(132, 1430 / Math.max(name.length, 1)))
+    );
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
+     viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="${primaryColor}" />
+  <text x="1020" y="470" text-anchor="middle" font-family="${SANS}"
+        font-weight="700" font-size="420" fill="${fg}"
+        fill-opacity="0.08">${escapeXml(letter)}</text>
+  <text x="80" y="345" font-family="${SANS}" font-weight="700"
+        font-size="${fontSize}" fill="${fg}">${escapeXml(name)}</text>
+</svg>`;
+}
+
+/** Images of the public site that carry the project's name and color. */
+export const SITE_IMAGE_DIR = 'ui/site/public/img';
+export const SITE_IMAGES = ['og.png', 'apple-touch-icon.png'];
+
+/**
+ * Draw the site's share image (1200×630) and home screen icon (180).
+ *
+ * @param {object} args
+ * @param {string} args.outDir       the site's public/img
+ * @param {string} args.primaryColor hex color (#xxxxxx)
+ * @param {string} args.name         project name
+ * @param {string[]} [args.only]     which of SITE_IMAGES to draw
+ */
+export async function generateSiteImages({
+    outDir,
+    primaryColor,
+    name,
+    only = SITE_IMAGES
+}) {
+    await fs.promises.mkdir(outDir, { recursive: true });
+    const letter = name.charAt(0).toUpperCase();
+
+    if (only.includes('og.png')) {
+        await drawOg({ outDir, primaryColor, name, letter });
+    }
+    if (only.includes('apple-touch-icon.png')) {
+        await drawTouchIcon({ outDir, primaryColor, letter });
+    }
+    return only.map(file => path.join(outDir, file));
+}
+
+async function drawOg({ outDir, primaryColor, name, letter }) {
+    await sharp(Buffer.from(buildOgSvg({ name, primaryColor, letter })))
+        .png()
+        .toFile(path.join(outDir, 'og.png'));
+}
+
+async function drawTouchIcon({ outDir, primaryColor, letter }) {
+    // iOS rounds the corners itself: a full square.
+    const size = 180;
+    const glyph = await trimmedGlyph({
+        canvasSize: size,
+        fg: pickForeground(primaryColor),
+        letter,
+        glyphScale: 0.58
+    });
+    await sharp(Buffer.from(
+        buildBackgroundSvg({ size, bg: primaryColor, cornerRadius: 0 })
+    ))
+        .composite([{ input: glyph, gravity: 'center' }])
+        .png()
+        .toFile(path.join(outDir, 'apple-touch-icon.png'));
+}

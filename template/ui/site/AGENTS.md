@@ -68,8 +68,11 @@ A route can pass `title`, `description` and `noindex` to `res.render`;
   `i18n/locales/` against what the product really does, then change
   `LEGAL_UPDATED_ON` in `app.ts`. `/privacy` is the address to give the
   app stores.
-- **`public/img/og.png`** is what a shared link shows, and it is a
-  neutral placeholder: replace it with a 1200×630 PNG of the product.
+- **`public/img/og.png`** is what a shared link shows. It was drawn
+  from the project's name and color (`umpordez set name` or `color`
+  draws it again while you haven't replaced it): put a 1200×630 PNG of
+  the product there. `apple-touch-icon.png` next to it is the same,
+  180×180.
 - **Icon**: `/favicon.svg` is drawn by `views/icon.ejs`. With a logo,
   put the files in `public/` and remove the two routes from `app.ts`.
 - **Store buttons**: set `APP_STORE_ID` and `PLAY_STORE_ID` in `.env`

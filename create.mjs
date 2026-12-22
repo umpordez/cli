@@ -17,7 +17,11 @@ import {
 } from './languages.mjs';
 import { isLocalApp, isLocalWeb } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
-import { generateIcons } from './icons.mjs';
+import {
+    SITE_IMAGE_DIR,
+    generateIcons,
+    generateSiteImages
+} from './icons.mjs';
 import { writeInitialManifest } from './update.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
@@ -524,6 +528,14 @@ export async function scaffoldProject(resolved) {
         console.log(green('[2/3]') + ' Branded icons...');
     } else {
         console.log(green('[2/3]') + dim(' Skipping icons (no mobile)'));
+    }
+    if (details.components.site) {
+        const images = await generateSiteImages({
+            outDir: path.join(projectDir, SITE_IMAGE_DIR),
+            primaryColor: details.primaryColor,
+            name: details.name
+        });
+        written.push(...images.map(p => path.relative(projectDir, p)));
     }
 
     // `umpordez update` / `add` read the manifest to know which files
