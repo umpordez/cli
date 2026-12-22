@@ -59,6 +59,10 @@ security headers, CORS → context (language, models) → log
 
 - **Routes are thin:** parse the body with zod, call a model, answer
   `{ ok: true, … }`. No `knex` in a route: write a model method.
+- **Imports go one way:** `apps/` imports `core/`, never the reverse;
+  the two APIs share only `apps/shared/`; nothing comes from another
+  package. Lint refuses the rest
+  ([code.md](../code.md#structure)).
 - **Wrap handlers with `buildHandler()`.** No try/catch to format
   errors; throw and the error handler does the rest.
 - **Throw errors by key**, not by text:

@@ -1,6 +1,14 @@
 import tseslint from 'typescript-eslint';
 import stylistic from '@stylistic/eslint-plugin';
 
+// Import bans: the two sides never import each other, not even a
+// type. What both need lives in shared/, which imports neither.
+const side = (name, message) => ({
+    'no-restricted-imports': ['error', {
+        patterns: [{ regex: `^(\\.\\./)+(${name})/`, message }]
+    }]
+});
+
 export default [
     { ignores: ['dist'] },
     ...tseslint.configs.recommended,
@@ -31,6 +39,20 @@ export default [
                 ignorePattern: "className=|class=|`|'[^']{40,}'"
             }]
         }
+    },
+    {
+        files: ['server/**/*.ts', 'cli.ts'],
+        rules: side('web', 'The UI: what both sides need goes in shared/.')
+    },
+    {
+        files: ['web/**/*.{ts,tsx}'],
+        rules: side(
+            'server', 'The server: what both sides need goes in shared/.'
+        )
+    },
+    {
+        files: ['shared/**/*.ts'],
+        rules: side('server|web', 'shared/ imports neither side.')
     },
     {
         // shadcn/ui components keep their original formatting.

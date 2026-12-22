@@ -294,8 +294,27 @@ Anything else belongs in the database.
   per database: don't work around the lock, make the task do more.
 - A run never overlaps another: `Runner` joins the one that is going.
 <!-- end -->
+- New code follows the five structure rules of
+  [code.md](./code.md#structure). `server/` and `web/` never import
+  each other, not even a type: what both need goes in `shared/`, and
+  `npm run lint` refuses the rest.
 - What the UI imports goes in `devDependencies`: Vite bundles it. Only
   what `cli.ts` and `server/` import goes in `dependencies`.
+
+## Commits
+
+The first line is short and lowercase: the area, a colon, what changed.
+Then a blank line, and a body in plain sentences that tells it well:
+what was wrong or wanted, what changed, what was left out. The story
+goes in the body, never in a longer first line.
+
+```
+items: a name is trimmed before it is saved
+
+A name pasted with a space at the end was saved with it, and the
+search by name missed the item. The model now trims it on create and
+on update. Names already saved are not touched.
+```
 
 ## Template updates
 

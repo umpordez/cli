@@ -111,6 +111,11 @@ key, a cascade) gets a case in `services/db/migrations.test.ts`.
 - **Migrations run by position.** Never edit, reorder or remove one
   that already ran.
 - **Bind values** with `?`, never glue them into the SQL.
+- **A feature that grows gets a folder**, `src/pages/<feature>/`,
+  with the components, hooks and tests only it uses; what two
+  features need moves to `components/`, `hooks/` or `services/`.
+  Lint refuses a screen imported from those and another feature's
+  folder ([code.md](../../code.md#structure)).
 - **Every text goes through `t()`**, colors come from `useTheme()`.
   Prefer `components/ui` over new styles: `<T variant="h3">`,
   `<Card>`, `<Button>`; add a component there only once two screens

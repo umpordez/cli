@@ -80,5 +80,10 @@ npm run lint && npm run build     # before finishing
 - **No fixed text in JSX**, placeholders and `title` included: `t()`.
   For plurals the base key is the plural and `_one` the singular.
 - **Hiding a button is not security.** The API checks the role too.
+- **Only `router.tsx` imports a page.** What two pages need moves to
+  `components/`, `hooks/` or `lib/`; nothing comes from another
+  package, the API's types included: they are declared in
+  `lib/types.ts`. Lint refuses the rest
+  ([code.md](../../code.md#structure)).
 - Imports use `@/`. Styles are Tailwind classes with theme colors
   (`bg-primary`, `text-muted-foreground`), defined in `index.css`.

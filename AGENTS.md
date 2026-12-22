@@ -158,8 +158,40 @@ the `local` and the `saas` presets, their screens and data differ.
 | `web` | server + admin + site |
 | `saas` | everything |
 
+**Change an import ban.** The borders of a generated project are the
+`no-restricted-imports` entries of each package's `eslint.config`
+(and of `_layers/local-web/`), described in the Structure section of
+`template/code.md`. The suite installs nothing, so `import bans` in
+`tests/scaffold.test.mjs` reads the imports of the generated files
+instead: a new ban goes in the config, in that test and in the table
+of `code.md`, and only when the template already passes it. A group
+is a gitignore pattern: an alias that starts with `#` is written
+`\\#api/**`.
+
 ## Style
 
-The template's [code.md](./template/code.md) applies here too. The CLI
-is plain ESM JavaScript, with no build step. Mobile dependencies follow
-the Expo SDK: check with `npx expo install --check` in a generated app.
+The template's [code.md](./template/code.md) applies here too, its
+five structure rules included. The CLI is plain ESM JavaScript, with
+no build step. Mobile dependencies follow the Expo SDK: check with
+`npx expo install --check` in a generated app.
+
+Here the feature folders are in `template/`: a piece is its folder
+there, or a layer in `template/_layers/<name>/`. The CLI itself is one
+file per command (`create.mjs`, `add.mjs`, `set.mjs`, `update.mjs`)
+over shared ones (`render.mjs`, `details.mjs`, `layers.mjs`); what
+two commands need is an export of one of those, or of `update.mjs`,
+which owns the manifest. The two sides are the CLI and `template/`: the CLI reads
+the template as files and never imports its code; the template never
+imports the CLI. Names that carry a rule: `tests/*.test.mjs` (run by
+`npm test`), `template/_layers/<name>/` (replaces or adds files when
+its `when()` holds) and `{{PLACEHOLDER}}` in a path (renamed when
+the project is written).
+
+## Commits
+
+The first line is short and lowercase: the area, a colon, what changed
+(`manifest: the generated secrets are kept only when used`). Then a
+blank line, and a body in plain sentences that tells it well: what
+was wrong or wanted, what changed, what was left out. The story goes
+in the body, never in a longer first line. A release is `<version>:`
+and what it brings.

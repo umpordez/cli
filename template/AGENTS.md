@@ -86,6 +86,10 @@ Before finishing a change, run in each package you touched:
 - No `any`. No silent `catch`: log the error or let it propagate.
 - Code, comments and logs in English. Everything a person reads goes
   through `t()`.
+- New code follows the five structure rules of
+  [code.md](./code.md#structure): one folder per feature, import
+  borders kept by lint, code that says what it does, packages that
+  never import each other, names that carry a file's constraints.
 <!-- if server -->
 - Routes call models; only models touch the database.
 - Every query on account data filters by `account_id`.
@@ -97,6 +101,21 @@ Before finishing a change, run in each package you touched:
   never a manual bump. Never a bare `expo prebuild`: it recreates
   `ios/` and `android/`. Use `./scripts/prebuild.sh`.
 <!-- end -->
+
+## Commits
+
+The first line is short and lowercase: the area, a colon, what changed.
+Then a blank line, and a body in plain sentences that tells it well:
+what was wrong or wanted, what changed, what was left out. The story
+goes in the body, never in a longer first line.
+
+```
+login: the code expires in ten minutes
+
+It was valid for a day, so a code read over a shoulder still worked
+that night. It now expires ten minutes after it is sent, and asking
+for a new one cancels the old. Codes already sent keep their day.
+```
 
 ## Languages
 

@@ -441,6 +441,17 @@ hand-written nginx, unit and scripts failed in three ways.
 - **The manifest** no longer keeps the two generated secrets in a
   project with no server, where nothing uses them; `add server`
   mints them then.
+- **Five structure rules** in `code.md`, for new code: one folder
+  per feature, import borders kept by lint, code that says what it
+  does, sides that never import each other, names that carry a
+  file's constraints. Each package's `eslint.config` now has
+  `no-restricted-imports`: nothing from another package, no screen
+  or page imported by shared code, `core/` never from `apps/`, no
+  `knex` in a route; in a local web app, `server/` and `web/` meet
+  only in `shared/`. The starter already passes them.
+- **Commits** — `AGENTS.md` says how: a short lowercase first line,
+  a blank line, a body that tells what was wrong, what changed and
+  what was left out.
 
 Run `umpordez update` in existing projects. A `misc/` file or a
 script the project wrote by hand is kept (`--yes`) or asked about:

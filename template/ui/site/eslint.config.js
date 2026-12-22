@@ -18,7 +18,15 @@ export default [
                 "argsIgnorePattern": "^_",
                 "varsIgnorePattern": "^_"
             }],
-            "curly": ["error", "all"]
+            "curly": ["error", "all"],
+            // The packages of the project never import each other.
+            "no-restricted-imports": ["error", {
+                "patterns": [{
+                    "regex": "^(\\.\\./)+(server|mobile|admin)/",
+                    "message": "Another package of the project: "
+                        + "nothing is imported across packages."
+                }]
+            }]
         }
     }
 ];

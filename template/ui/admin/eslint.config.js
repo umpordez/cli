@@ -1,6 +1,37 @@
 import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 
+// Import bans. The rule is given whole to each group of files, so
+// every list below starts with the one before it.
+
+// The packages of the project never import each other: the admin
+// knows the server by its API (docs/api.md), not by its files.
+const OTHER_PACKAGES = {
+    regex: "^(\\.\\./)+(server|mobile|site)/",
+    message: "Another package of the project: nothing is imported "
+        + "across packages."
+};
+
+// Pages are reached only by src/router.tsx; inside its own folder a
+// page imports with `./`.
+const PAGES = {
+    group: ["@/pages/**"],
+    message: "Only the router imports a page: move what two pages "
+        + "need to components/, hooks/ or lib/."
+};
+
+// From src/pages/<area>/x.tsx, `../` followed by a name is another
+// area's folder.
+const OTHER_AREAS = {
+    regex: "^\\.\\./(?!\\.\\./)",
+    message: "Another folder of pages: what two of them need lives "
+        + "in components/, hooks/ or lib/."
+};
+
+const bans = (...patterns) => ({
+    "no-restricted-imports": ["error", { patterns }]
+});
+
 export default [
     ...tseslint.configs.recommended,
     {
@@ -28,8 +59,17 @@ export default [
                 "argsIgnorePattern": "^_",
                 "varsIgnorePattern": "^_"
             }],
-            "curly": ["error", "all"]
+            "curly": ["error", "all"],
+            ...bans(OTHER_PACKAGES, PAGES)
         }
+    },
+    {
+        files: ["src/router.tsx"],
+        rules: bans(OTHER_PACKAGES)
+    },
+    {
+        files: ["src/pages/*/*.{ts,tsx}"],
+        rules: bans(OTHER_PACKAGES, PAGES, OTHER_AREAS)
     },
     {
         // Vendored shadcn/ui primitives keep upstream formatting

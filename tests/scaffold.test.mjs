@@ -1074,3 +1074,90 @@ describe('site', () => {
             });
     }
 });
+
+// What `no-restricted-imports` forbids in each package, read from the
+// files: the suite installs nothing, so eslint itself runs only in a
+// generated project (`npm run lint`).
+describe('import bans', () => {
+    const SIDES = {
+        saas: ['server', 'ui/admin', 'ui/site', APP],
+        local: [APP],
+        'local-web': ['server', 'web', 'shared']
+    };
+    // Shared code never imports a screen; these are who may.
+    const KNOWS_SCREENS = /\/(pages|routes)\/|\/(router|app)\.tsx$/;
+
+    function importsOf(p, dir) {
+        const out = [];
+        for (const rel of Object.keys(snapshot(p.dir))) {
+            if (!rel.startsWith(`${dir}/`) || !/\.tsx?$/.test(rel)) {
+                continue;
+            }
+            const found = p.read(rel).matchAll(
+                /(?:from|import\()\s*['"]([^'"]+)['"]/g
+            );
+            for (const [, spec] of found) {
+                out.push({
+                    rel,
+                    spec,
+                    target: spec.startsWith('.')
+                        ? path.join(path.dirname(rel), spec)
+                        : spec
+                });
+            }
+        }
+        return out;
+    }
+
+    for (const [preset, sides] of Object.entries(SIDES)) {
+        it(`${preset}: no side imports another, nor shared a screen`,
+            async () => {
+                const p = await scaffold(preset, `${preset}-imports`, {
+                    worker: preset === 'local-web',
+                    mcp: preset === 'local-web'
+                });
+                for (const side of sides) {
+                    const config = ['js', 'mjs']
+                        .map(ext => `${side}/eslint.config.${ext}`)
+                        .find(p.has) ?? 'eslint.config.js';
+                    assert.match(
+                        p.read(config), /no-restricted-imports/, config
+                    );
+                    const others = sides.filter(other => other !== side
+                        && !(preset === 'local-web' && other === 'shared'));
+                    const imports = importsOf(p, side);
+                    assert.ok(imports.length || side === 'shared', side);
+
+                    for (const { rel, spec, target } of imports) {
+                        const where = `${rel}: ${spec}`;
+                        for (const other of others) {
+                            assert.ok(
+                                !target.startsWith(`${other}/`), where
+                            );
+                        }
+                        assert.ok(
+                            KNOWS_SCREENS.test(`/${rel}`)
+                            || !/(^|\/)pages\//.test(target),
+                            where
+                        );
+                    }
+                }
+            });
+    }
+
+    it('server: core knows no HTTP, a route has no knex', async () => {
+        const p = await scaffold('web', 'server-imports');
+        for (const { rel, spec } of importsOf(p, 'server/core')) {
+            assert.doesNotMatch(spec, /^#(api|shared)\/|apps\//, rel);
+        }
+        const apps = importsOf(p, 'server/apps');
+        assert.ok(apps.length);
+        for (const { rel, spec } of apps) {
+            assert.notEqual(spec, 'knex', rel);
+            assert.ok(
+                !/site-api/.test(rel) || !/^#api\/|apps\/api\//.test(spec),
+                `${rel}: ${spec}`
+            );
+        }
+    });
+});

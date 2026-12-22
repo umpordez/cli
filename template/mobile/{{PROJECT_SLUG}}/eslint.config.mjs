@@ -1,6 +1,36 @@
 import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 
+// Import bans. The rule is given whole to each group of files, so
+// every list below starts with the one before it.
+
+// The packages of the project never import each other: what the app
+// and the server both know travels over the API.
+const OTHER_PACKAGES = {
+    regex: "^(\\.\\./)+(server|ui/admin|ui/site)/",
+    message: "Another package of the project: nothing is imported "
+        + "across packages."
+};
+
+// Screens are reached only by src/routes.
+const SCREENS = {
+    group: ["**/pages/**", "@/pages/**"],
+    message: "Shared code does not import a screen: move what it "
+        + "needs to components/, hooks/ or services/."
+};
+
+// From src/pages/<feature>/X.tsx, `../` followed by a name is another
+// feature's folder.
+const OTHER_FEATURES = {
+    regex: "^\\.\\./(?!\\.\\./)",
+    message: "Another feature's folder: what two features need lives "
+        + "in components/, hooks/ or services/."
+};
+
+const bans = (...patterns) => ({
+    "no-restricted-imports": ["error", { patterns }]
+});
+
 export default [
     ...tseslint.configs.recommended,
     {
@@ -23,7 +53,18 @@ export default [
                 "argsIgnorePattern": "^_",
                 "varsIgnorePattern": "^_"
             }],
-            "curly": ["error", "all"]
+            "curly": ["error", "all"],
+            ...bans(OTHER_PACKAGES)
         }
+    },
+    {
+        files: [
+            "src/{components,contexts,hooks,i18n,services,theme,utils}/**"
+        ],
+        rules: bans(OTHER_PACKAGES, SCREENS)
+    },
+    {
+        files: ["src/pages/*/*.{ts,tsx}"],
+        rules: bans(OTHER_PACKAGES, SCREENS, OTHER_FEATURES)
     }
 ];

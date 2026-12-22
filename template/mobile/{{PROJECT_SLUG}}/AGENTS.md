@@ -141,6 +141,11 @@ key, a cascade) gets a case in `services/db/migrations.test.ts`.
   stops them during a logout.
 - **One refresh at a time.** Refresh tokens work once; keep the shared
   promise in `AuthContext`, or people get signed out at random.
+- **A feature that grows gets a folder**, `src/pages/<feature>/`,
+  with the components, hooks and tests only it uses; what two
+  features need moves to `components/`, `hooks/` or `services/`.
+  Lint refuses a screen imported from those, another feature's folder
+  and another package ([code.md](../../code.md#structure)).
 - **Every text goes through `t()`**, colors come from `useTheme()`.
   New screens are built from `components/ui` (`<T>`, `<Card>`,
   `<Button>`, `<Screen>`).
