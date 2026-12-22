@@ -4,7 +4,7 @@
 #: if server
 #: end
 
-set -e
+set -euo pipefail
 
 usage() {
     cat <<'HELP'
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --local) PUBLIC=0 ;;
         --build)
-            BUILD="$2"
+            BUILD="${2:-}"
             if [ -z "$BUILD" ]; then
                 echo "--build needs a build number" >&2
                 exit 1
@@ -106,7 +106,7 @@ else
     BRANCH="$(git symbolic-ref --quiet --short HEAD || true)"
     if [ -z "$BRANCH" ]; then
         BRANCH="$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null \
-            | sed 's|^origin/||')"
+            | sed 's|^origin/||' || true)"
         git checkout --quiet "${BRANCH:-main}"
     fi
     git pull --ff-only
@@ -187,8 +187,8 @@ echo "==> Restarting: $UNITS"
 sudo systemctl restart $UNITS
 
 port_of() {
-    grep -oE "^Environment=$2=[0-9]+" "/etc/systemd/system/$1.service" \
-        | tail -n 1 | cut -d= -f3
+    sed -n "s|^Environment=$2=\([0-9][0-9]*\).*|\1|p" \
+        "/etc/systemd/system/$1.service" | tail -n 1
 }
 
 wait_for() {
@@ -252,7 +252,8 @@ for page in / /privacy /terms /robots.txt /sitemap.xml /css/output.css; do
     check "$SITE$page"
 done
 
-if ! curl -s "$SITE/sitemap.xml" | grep -q "<loc>https://$DOMAIN/"; then
+SITEMAP="$(curl -s "$SITE/sitemap.xml" || true)"
+if ! grep -q "<loc>https://$DOMAIN/" <<<"$SITEMAP"; then
     echo "    sitemap.xml does not list https://$DOMAIN/" >&2
     echo "    SITE_URL comes from the unit; a line in" >&2
     echo "    $SITE_DIR/.env only counts when the unit has none." >&2

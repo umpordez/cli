@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e
+set -euo pipefail
 
 usage() {
     cat <<'HELP'
@@ -81,6 +81,9 @@ done
 
 UNIT_USER="{{SERVER_USER}}"
 UNIT_NODE="{{NODE_PATH}}"
+SERVICE_USER="${SERVICE_USER:-}"
+NODE_BIN="${NODE_BIN:-}"
+ENV_IS_NEW=0
 if [ -z "$SERVICE_USER" ]; then
     if id -u "$UNIT_USER" >/dev/null 2>&1; then
         SERVICE_USER="$UNIT_USER"
@@ -126,7 +129,9 @@ NGINX_SITE="/etc/nginx/sites-available/$DOMAIN"
 NGINX_LINK="/etc/nginx/sites-enabled/$DOMAIN"
 CERT_DIR="/etc/letsencrypt/live/$DOMAIN"
 if ! sudo nginx -t >/dev/null 2>&1; then
-    if sudo nginx -t 2>&1 | tee /dev/stderr | grep -q "$CERT_DIR/"; then
+    NGINX_SAID="$(sudo nginx -t 2>&1 || true)"
+    echo "$NGINX_SAID" >&2
+    if grep -q "$CERT_DIR/" <<<"$NGINX_SAID"; then
         fail "nginx -t fails on this project's certificate, which is" \
             "not there yet: misc/nginx.conf went in before it." \
             "Take the site out and run this again (it puts the port" \
@@ -192,12 +197,20 @@ else
         -e "s|^DB_PASSWORD=.*|DB_PASSWORD=|" \
         -e "s|^JWT_TOKEN_SECRET=.*|JWT_TOKEN_SECRET=$(openssl rand -hex 32)|" \
         "$REPO_DIR/server/.env.sample" \
-        | as_user tee "$ENV_FILE" >/dev/null
+        | (umask 077 && as_user tee "$ENV_FILE" >/dev/null)
     sudo chmod 600 "$ENV_FILE"
     ENV_IS_NEW=1
 fi
 
 #: end
+echo "==> Log files, readable only by $SERVICE_USER"
+for unit in $UNITS; do
+    log_name="$(sed -n 's|^StandardOutput=append:.*/||p' \
+        "$MISC_DIR/systemd/$unit.service")"
+    as_user touch "$APP_DIR/log/$log_name"
+    as_user chmod 640 "$APP_DIR/log/$log_name"
+done
+
 echo "==> Installing the systemd units"
 CHANGED=""
 for unit in $UNITS; do
@@ -284,8 +297,9 @@ covered() {
 
 MISSING=""
 if sudo test -f "$CERT_DIR/fullchain.pem"; then
+    COVERED="$(covered || true)"
     for host in $HOSTS; do
-        if ! covered | grep -qxF "$host"; then
+        if ! grep -qxF "$host" <<<"$COVERED"; then
             MISSING="$MISSING $host"
         fi
     done

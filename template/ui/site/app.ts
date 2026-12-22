@@ -5,7 +5,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { RequestHandler } from 'express';
+import type { ErrorRequestHandler, RequestHandler } from 'express';
 import {
     localeMiddleware,
     localeOptions,
@@ -41,8 +41,6 @@ app.use(express.static(publicDir, {
         }
     }
 }));
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
 
 app.get('/favicon.svg', (_req, res) => {
     res.type('image/svg+xml')
@@ -51,6 +49,22 @@ app.get('/favicon.svg', (_req, res) => {
 });
 app.get('/favicon.ico', (_req, res) => {
     res.redirect(301, '/favicon.svg');
+});
+
+const CONTENT_SECURITY_POLICY = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'"
+].join('; ');
+
+app.use((_req, res, next) => {
+    res.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    next();
 });
 
 app.use(localeMiddleware);
@@ -150,6 +164,13 @@ app.use((_req, res) => {
         localeOptions: localeOptions('/', res.locals.locale)
     });
 });
+
+const onError: ErrorRequestHandler = (err, req, res, _next) => {
+    console.error(`[site] ${req.method} ${req.path} failed`, err);
+    res.status(500).type('text/plain').send('Internal Server Error');
+};
+
+app.use(onError);
 
 app.listen(port, () => {
     console.log(`Site running on http://localhost:${port}`);

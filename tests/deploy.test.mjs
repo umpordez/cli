@@ -98,7 +98,7 @@ function service(text) {
     const out = {};
     const [, body] = text.match(/\[Service\]\n([^]*?)\n\[/);
     for (const line of body.split('\n').filter(Boolean)) {
-        assert.match(line, /^[A-Za-z]+=.+$/, line);
+        assert.match(line, /^([A-Za-z]+=.+|CapabilityBoundingSet=)$/, line);
         const [key, ...value] = line.split('=');
         (out[key] ??= []).push(value.join('='));
     }
@@ -196,6 +196,19 @@ describe('deploy kit', () => {
                 assert.match(s.MemoryMax[0], /^\d+M$/);
                 assert.match(s.StandardOutput[0],
                     /^append:\/apps\/meu-app\/log\/[\w-]+\.log$/);
+                assert.deepEqual(s.ProtectSystem, ['strict'], rel);
+                assert.deepEqual(s.ReadWritePaths, ['/apps/meu-app/log']);
+                assert.deepEqual(s.ProtectHome, ['read-only'], rel);
+                assert.deepEqual(s.CapabilityBoundingSet, [''], rel);
+                assert.deepEqual(s.UMask, ['0077'], rel);
+                for (const key of ['NoNewPrivileges', 'PrivateTmp',
+                    'PrivateDevices', 'ProtectKernelTunables',
+                    'ProtectKernelModules', 'ProtectControlGroups',
+                    'RestrictSUIDSGID', 'LockPersonality']) {
+                    assert.deepEqual(s[key], ['true'], `${rel} ${key}`);
+                }
+                assert.deepEqual(s.RestrictAddressFamilies,
+                    ['AF_INET AF_INET6 AF_UNIX'], rel);
                 const env = environment(p.read(rel));
                 assert.equal(env.NODE_ENV, 'production', rel);
                 assert.doesNotMatch(Object.keys(env).join(' '),
@@ -209,6 +222,40 @@ describe('deploy kit', () => {
             assert.match(rotate, /^\/apps\/meu-app\/log\/\*\.log \{$/m);
             assert.match(rotate, /^ {4}copytruncate$/m);
             assert.match(rotate, /^ {4}su ubuntu ubuntu$/m);
+        });
+
+        it(`${kind}: nginx hides dotfiles, keeps no socket open and `
+            + 'sends a policy with the pages', async () => {
+            const p = await make(id);
+            const full = p.read('misc/nginx.conf');
+            const servers = full.split(/^server \{$/m).slice(1)
+                .filter(block => /listen 443/.test(block));
+            assert.ok(servers.length > 0);
+            for (const block of servers) {
+                assert.match(block, /location ~ \/\\\.\(\?!well-known\/\) \{/);
+            }
+            assert.doesNotMatch(full, /Upgrade|86400/);
+            if (p.has('ui/admin/index.html')) {
+                assert.match(full, /add_header Content-Security-Policy /);
+                assert.match(full,
+                    /\(recover\|verify\)\/ \{\n\s+access_log off;/);
+                assert.doesNotMatch(p.read('ui/admin/index.html'),
+                    /<script>/);
+            }
+            if (p.has('server/package.json')) {
+                assert.match(full, /^limit_req_zone /m);
+                assert.match(full, /limit_req zone=meu_app_auth /);
+                assert.match(full,
+                    /reset-password\|verify-email\)\/ \{\n\s+access_log off;/);
+            }
+            if (p.has('ui/site/app.ts')) {
+                assert.match(p.read('ui/site/app.ts'),
+                    /Content-Security-Policy/);
+                assert.doesNotMatch(
+                    p.read('ui/site/views/partials/head.ejs'), /<script>/
+                );
+                assert.ok(p.has('ui/site/public/js/menus.js'));
+            }
         });
 
         it(`${kind}: nginx names its hosts, before and after the `
@@ -744,6 +791,10 @@ describe('setup.sh, on a fake server', () => {
         assert.equal(fs.readlinkSync(box.at(SITE_LINK)), box.at(SITE_FILE));
         assert.ok(box.has('apps/meu-app/builds/build-number'));
         assert.ok(box.has('apps/meu-app/log'));
+        assert.equal(
+            fs.statSync(box.at('apps/meu-app/log/site.log')).mode & 0o777,
+            0o640
+        );
         assert.ok(box.has('etc/logrotate.d/meu-app'));
         assert.ok(calls.includes('systemctl enable meu-app-site'));
         assert.ok(!calls.some(call => / (re)?start /.test(call)));

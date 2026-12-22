@@ -22,6 +22,18 @@ StandardError=append:/apps/{{PROJECT_SLUG}}/log/api.log
 SyslogIdentifier={{PROJECT_SLUG}}-api
 NoNewPrivileges=true
 PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/apps/{{PROJECT_SLUG}}/log
+ProtectHome=read-only
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

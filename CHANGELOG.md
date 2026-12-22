@@ -79,6 +79,21 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   moved from AsyncStorage on the first run) and Android backups are
   off for the full app.
 
+- **Deploy kit.** The units run with `ProtectSystem=strict` (only
+  `log/` is writable), `ProtectHome=read-only`, no capability, no
+  device, three address families and `UMask=0077`; `setup.sh` creates
+  the log files as the service user with mode 640 and writes `.env`
+  under `umask 077`. `setup.sh` and `deploy.sh` run with
+  `set -euo pipefail`. nginx answers 404 to dotfiles (not
+  `/.well-known/`), limits the login routes per address, keeps reset
+  and verify links out of the access log and no longer holds API
+  connections open for a websocket that is not there. The site and
+  the admin webapp send a `Content-Security-Policy`; their inline
+  scripts moved to files (`public/js/menus.js`, `public/theme.js`).
+  The site lost two body parsers nothing used and has an error
+  handler. Run `./scripts/setup.sh` again on the server after
+  `umpordez update`.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

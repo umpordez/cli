@@ -771,6 +771,16 @@ shared with other sites, so each one has a memory cap
 restarts that process and never takes the others down. nginx does TLS,
 the redirect to HTTPS and HSTS, and passes every path to the apps
 (`/robots.txt` and `/sitemap.xml` are routes, not files).
+
+A unit sees the disk read-only except `log/` (`ProtectSystem=strict`),
+has no capability and no device, and its log files are readable only
+by its user: a process that has to write somewhere else needs a
+`ReadWritePaths=` line. nginx answers 404 to every dotfile, limits the
+login routes per address and keeps addresses that carry a reset or
+verify token out of its access log. Every page comes with a
+`Content-Security-Policy` that allows scripts only from files of the
+same host: an inline `<script>` or a script of another host does not
+run until the policy names it.
 <!-- end -->
 <!-- if mobile -->
 
