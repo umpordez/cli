@@ -12,6 +12,20 @@ function runSilent(cmd, cwd) {
     execSync(cmd, { cwd, stdio: 'ignore' });
 }
 
+// `git add .` runs in the builds repo, on the server too, where the
+// real .env lives: it must never be committed.
+function ignoreEnvFiles(buildDir) {
+    const file = path.join(buildDir, '.gitignore');
+    const lines = fs.existsSync(file)
+        ? fs.readFileSync(file, 'utf-8').split('\n')
+        : [];
+    if (lines.some(line => line.trim() === '.env')) {
+        return;
+    }
+    const kept = lines.join('\n').trimEnd();
+    fs.writeFileSync(file, `${kept ? `${kept}\n` : ''}.env\n`);
+}
+
 // ─── build ───────────────────────────────────────────────────────────────────
 // Run locally. Compiles TypeScript + Vite, moves artifacts to builds repo.
 // Does NOT install node_modules — that's build-deps on the target machine.
@@ -43,6 +57,8 @@ export async function buildProject(appDir, buildDir) {
         console.log(dim('  Pulling builds repo...'));
         runSilent('git pull', buildDir);
     }
+
+    ignoreEnvFiles(buildDir);
 
     // Bump build number
     const buildNumberFile = path.join(buildDir, 'build-number');
@@ -310,6 +326,7 @@ export async function buildDeps(buildDir) {
         console.log(dim('  Pulling builds repo...'));
         runSilent('git pull', buildDir);
     }
+    ignoreEnvFiles(buildDir);
 
     let step = 1;
     const parts = [];

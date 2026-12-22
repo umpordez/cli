@@ -1,14 +1,14 @@
-# scripts/
+# Scripts
 
-Top-level helper scripts. Anything mobile-related is in here too — the
-mobile sub-project never has its own `scripts/` folder, by design, so
-you find every command in one place.
+Every helper script is in `scripts/`, at the project root. The mobile
+app has no `scripts/` folder of its own, so every command is in one
+place.
 
 ## Mobile
 
 | Script | What it does |
 |---|---|
-| `prebuild.sh` | Safe `expo prebuild` (refuses `--clean` to protect committed native code). Run this before any iOS/Android build. |
+| `prebuild.sh` | Safe `expo prebuild`: always additive (`--no-clean`), so native code you wrote stays. `--recreate` starts over. Run this before any iOS/Android build. |
 <!-- if fullApp -->
 | `install-native.sh` | After prebuild, copy `native/{ios,android}/*` into the generated project dirs and print the manual AppDelegate/MainActivity patches. |
 <!-- end -->
@@ -38,15 +38,15 @@ you find every command in one place.
 | `shots/check.mjs` | Lists every store image and checks it against the App Store and Play rules. |
 | `appstore-resize.sh` | Re-encode any iPhone PNG to the App Store JPEG sizes, no alpha. |
 
-See [`docs/screenshots.md`](../docs/screenshots.md) for the workflow,
-[`docs/store.md`](../docs/store.md) for the listing and
-[`docs/releases`](../docs/releases/README.md) for the release copy.
+See [screenshots.md](./screenshots.md) for the workflow,
+[store.md](./store.md) for the listing and
+[releases/](./releases/README.md) for the release copy.
 
 <!-- end -->
 <!-- if server -->
 ## Server / web stack
 
-These live at the project root (one level up from this dir):
+These live at the project root:
 
 | Script | What it does |
 |---|---|

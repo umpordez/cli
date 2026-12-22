@@ -623,10 +623,12 @@ function showNextSteps({
         [c.site, 'Site', url(sitePort)],
         [c.localWeb, 'App', url(webPort)],
         [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
-        [c.mobile && storeKit, 'Store kit', 'docs/store.md, docs/releases/'],
-        [true, 'Docs', c.server || (c.mobile && storeKit)
-            ? 'README.md, docs/, and AGENTS.md for coding agents'
-            : 'README.md, and AGENTS.md for coding agents'],
+        [c.mobile && storeKit, 'First release',
+            'docs/releases/0.1.0.md, a checklist up to the stores'],
+        [true, 'Docs', c.localWeb
+            ? 'README.md, and AGENTS.md for coding agents'
+            : 'README.md, docs/ (start at docs/product.md), and '
+                + 'AGENTS.md for coding agents'],
         [!c.server && !c.localWeb, 'Grow later', cyan('umpordez add server')]
     ]) {
         if (shows) {

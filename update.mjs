@@ -107,7 +107,9 @@ const MOVED = {
     'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'docs/store.md',
     'mobile/{{PROJECT_SLUG}}/docs/store-copy.md': 'docs/store-copy.md',
     'mobile/{{PROJECT_SLUG}}/docs/screenshots.md': 'docs/screenshots.md',
-    'mobile/{{PROJECT_SLUG}}/docs/releases.md': 'docs/releases/README.md'
+    'mobile/{{PROJECT_SLUG}}/docs/releases.md': 'docs/releases/README.md',
+    // 1.13.0: the scripts reference joins the other docs.
+    'scripts/README.md': 'docs/scripts.md'
 };
 
 /**

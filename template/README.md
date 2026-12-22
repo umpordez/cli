@@ -76,7 +76,7 @@ npm run ios        # or: npm run android
 | `mobile/{{PROJECT_SLUG}}/` | Expo app that works offline, data in SQLite on the device | [README.md](./mobile/{{PROJECT_SLUG}}/README.md) |
 <!-- end -->
 <!-- if mobile -->
-| `scripts/` | Run on a device, icons, version bump, open the database | [README.md](./scripts/README.md) |
+| `scripts/` | Run on a device, icons, version bump, open the database | [docs/scripts.md](./docs/scripts.md) |
 <!-- end -->
 <!-- if server -->
 | `misc/` | nginx and systemd, for production | below |
@@ -86,23 +86,31 @@ Languages: {{LOCALE_LIST}}, in every app.
 
 ## Documentation
 
+Everything is in **[docs/](./docs/README.md)**, and that page is the
+index. The ones you will open first:
+
+- **[docs/product.md](./docs/product.md)**: what this is and who it is
+  for. Fill it in before the first feature.
 <!-- if server -->
-- **[docs/api.md](./docs/api.md)**: every endpoint, with request and
-  response.
 - **[docs/architecture.md](./docs/architecture.md)**: how the code is
   organized and how to add a feature, step by step.
+- **[docs/api.md](./docs/api.md)**: every endpoint, with request and
+  response.
+- **[docs/deploy.md](./docs/deploy.md)**: the first deploy and every
+  one after.
+<!-- end -->
+<!-- if mobile -->
+- **[docs/mobile.md](./docs/mobile.md)**: the app, from the first build
+  to a release.
+<!-- end -->
+<!-- if storeKit -->
+- **[docs/store.md](./docs/store.md)** and
+  **[docs/releases/](./docs/releases/README.md)**: the store listing,
+  and a go/no-go checklist for the first release.
 <!-- end -->
 - **[code.md](./code.md)**: code standards.
 - **[AGENTS.md](./AGENTS.md)**: the guide for Claude and other coding
   agents. Each app has its own next to the code.
-<!-- if storeKit -->
-- **[docs/store.md](./docs/store.md)**: store listing, pricing and ASO;
-  the texts per language in [docs/store-copy.md](./docs/store-copy.md).
-- **[docs/screenshots.md](./docs/screenshots.md)**: store screenshots in
-  every language, one command.
-- **[docs/releases/](./docs/releases/README.md)**: store texts for each
-  release, and one `<version>.md` per release with its go/no-go.
-<!-- end -->
 
 ## Make it yours
 
@@ -144,21 +152,6 @@ umpordez build . ../builds      # compile, on your machine
 umpordez build-deps ../builds   # dependencies, on the server
 ```
 
-`builds/` goes to `/apps/{{PROJECT_SLUG}}/` on the server:
-
-| Host | Serves |
-|---|---|
-| `api.{{DOMAIN}}` | `server/apps/api` |
-| `api-site.{{DOMAIN}}` | `server/apps/site-api` |
-<!-- end -->
-<!-- if server admin -->
-| `app.{{DOMAIN}}` | `ui/admin`, static files |
-<!-- end -->
-<!-- if server site -->
-| `{{DOMAIN}}` | `ui/site` |
-<!-- end -->
-<!-- if server -->
-
-`misc/nginx.conf` and `misc/systemd/` are ready to copy.
-Set real values in `builds/server/.env`.
+Server setup, production values, checks after a deploy and how to go
+back: [docs/deploy.md](./docs/deploy.md).
 <!-- end -->

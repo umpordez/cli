@@ -25,26 +25,31 @@ changing it.
 <!-- end -->
 <!-- if mobile -->
 | `mobile/{{PROJECT_SLUG}}/` | Mobile app (Expo) | [AGENTS.md](./mobile/{{PROJECT_SLUG}}/AGENTS.md) |
-| `scripts/` | Build, run, icons, versions, database | [scripts/README.md](./scripts/README.md) |
+| `scripts/` | Build, run, icons, versions, database | [docs/scripts.md](./docs/scripts.md) |
 <!-- end -->
 
 | Read | When |
 |---|---|
 | [code.md](./code.md) | Before writing any code: style rules |
+| [docs/product.md](./docs/product.md) | Deciding what to build, or how something should read |
 <!-- if server -->
 | [docs/api.md](./docs/api.md) | Calling or changing an endpoint |
 | [docs/architecture.md](./docs/architecture.md) | Adding a feature: patterns with examples |
+| [docs/deploy.md](./docs/deploy.md) | Anything that changes how it runs in production: env keys, migrations, services |
+<!-- end -->
+<!-- if mobile -->
+| [docs/mobile.md](./docs/mobile.md) | Running the app, native code, sign-in and store setup |
 <!-- end -->
 <!-- if storeKit -->
 | [docs/store.md](./docs/store.md) | Store listing, pricing, ASO; texts per language in [store-copy.md](./docs/store-copy.md) |
 | [docs/screenshots.md](./docs/screenshots.md) | Capturing and framing the store screenshots |
 | [docs/releases/](./docs/releases/README.md) | Cutting a release: store texts, then `docs/releases/<version>.md` |
 <!-- end -->
-<!-- if docs -->
 
-Every doc of the project lives in `docs/`, for every app; next to the
-code there is only each app's `AGENTS.md` and `README.md`.
-<!-- end -->
+Every doc of the project lives in `docs/`, for every app, indexed in
+[docs/README.md](./docs/README.md); next to the code there is only each
+app's `AGENTS.md` and `README.md`. A new doc goes there, linked from
+the index.
 
 ## Commands
 
@@ -70,7 +75,7 @@ Before finishing a change, run in each package you touched:
 | `ui/site/` | `npx tsc --noEmit && npm run lint` |
 <!-- end -->
 <!-- if mobile -->
-| `mobile/{{PROJECT_SLUG}}/` | `npm run typecheck && npm run lint` |
+| `mobile/{{PROJECT_SLUG}}/` | `npm run typecheck && npm run lint && npm test` |
 <!-- end -->
 
 ## Rules that apply everywhere
@@ -87,7 +92,8 @@ Before finishing a change, run in each package you touched:
 <!-- end -->
 <!-- if mobile -->
 - Expo decides the native dependency versions: `npx expo install <pkg>`,
-  never a manual bump. Never `expo prebuild --clean`.
+  never a manual bump. Never a bare `expo prebuild`: it recreates
+  `ios/` and `android/`. Use `./scripts/prebuild.sh`.
 <!-- end -->
 
 ## Languages

@@ -94,7 +94,7 @@ manual:
 - ⬜ Paste the metadata for each language from [`store-copy.md`](./store-copy.md)
 - ⬜ Set the category on both stores
 - ⬜ Upload icon + screenshots (see [`screenshots.md`](./screenshots.md))
-- ⬜ Privacy policy URL live (e.g. `https://{{DOMAIN}}/privacidade`)
+- ⬜ Privacy policy URL live (`https://{{DOMAIN}}/privacy`)
 - ⬜ Data safety / privacy nutrition label filled in honestly
 - ⬜ First build submitted via `./scripts/release-android.sh` (Play)
   and EAS / Xcode (App Store)

@@ -23,8 +23,8 @@ Write each store's description separately — never reuse one verbatim, since
 "App Store" reads wrong on Play and vice-versa.
 
 > ⚠️ **Confirm before submit**: support email and privacy-policy URL are
-> live (e.g. `contato@{{DOMAIN}}`, `https://{{DOMAIN}}/privacidade` and
-> `/privacy`).
+> live (e.g. `contato@{{DOMAIN}}` and
+> `https://{{DOMAIN}}/privacy`).
 
 ---
 
