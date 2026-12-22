@@ -7,6 +7,7 @@ import { buildReplacements } from './template-variables.mjs';
 import {
     PRESETS,
     VALIDATORS,
+    isMcpOnly,
     presetName,
     resolveDetails
 } from './details.mjs';
@@ -336,7 +337,7 @@ async function promptProjectDetails(given) {
         }]);
         answers = { ...answers, name: name.trim() };
     }
-    if (!answers.locales) {
+    if (!answers.locales && !isMcpOnly(answers.components)) {
         answers = { ...answers, locales: await promptLocales() };
     }
     if (answers.components.localWeb) {

@@ -120,8 +120,7 @@ async function readJson(
 }
 
 async function answerMcp(
-    mcp: Mcp, access: HttpAccess, req: IncomingMessage, res: ServerResponse,
-    cors: Record<string, string>
+    mcp: Mcp, access: HttpAccess, req: IncomingMessage, res: ServerResponse
 ): Promise<void> {
     if (req.method !== 'POST') {
         throw new Refused(405, 'invalid', 'Only POST', { Allow: 'POST' });
@@ -136,7 +135,7 @@ async function answerMcp(
         message = await readJson(req, access.maxBodyBytes ?? MAX_BODY_BYTES);
     } catch (err) {
         if (err instanceof SyntaxError) {
-            send(res, 400, parseError(), cors);
+            send(res, 400, parseError());
             return;
         }
         throw err;
@@ -149,12 +148,10 @@ async function answerMcp(
         : typeof session === 'string' ? session : '';
     const reply = await mcp.receive(message, client);
     if (!reply) {
-        send(res, 202, undefined, cors);
+        send(res, 202);
         return;
     }
-    send(res, 200, reply, {
-        ...cors, ...(isFirst && { 'Mcp-Session-Id': client })
-    });
+    send(res, 200, reply, isFirst ? { 'Mcp-Session-Id': client } : {});
 }
 
 async function answer(
@@ -162,18 +159,21 @@ async function answer(
 ): Promise<void> {
     checkHost(req, access.hosts ?? LOOPBACK);
     const cors = corsFor(req, access.origins ?? []);
+    for (const [header, value] of Object.entries(cors)) {
+        res.setHeader(header, value);
+    }
     const { pathname } = new URL(req.url ?? '/', 'http://here');
 
     if (req.method === 'OPTIONS' && cors.Vary) {
-        send(res, 204, undefined, cors);
+        send(res, 204);
         return;
     }
     if (pathname === '/health' && req.method === 'GET') {
-        send(res, 200, { ok: true, app: access.name }, cors);
+        send(res, 200, { ok: true, app: access.name });
         return;
     }
     if (pathname === '/mcp') {
-        await answerMcp(mcp, access, req, res, cors);
+        await answerMcp(mcp, access, req, res);
         return;
     }
     throw new Refused(404, 'notFound', 'There is only /mcp and /health');

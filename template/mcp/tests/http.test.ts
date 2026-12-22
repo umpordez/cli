@@ -121,6 +121,9 @@ test('http: a page of another site is refused, a listed one gets CORS',
         assert.equal(listed.status, 200);
         assert.equal(listed.headers.get('access-control-allow-origin'), SITE);
         assert.equal(listed.headers.get('vary'), 'Origin');
+        const refused = await ask({ method: 'GET', headers: { Origin: SITE } });
+        assert.equal(refused.status, 405);
+        assert.equal(refused.headers.get('access-control-allow-origin'), SITE);
         const preflight = await ask({
             method: 'OPTIONS', headers: { Origin: SITE }
         });
