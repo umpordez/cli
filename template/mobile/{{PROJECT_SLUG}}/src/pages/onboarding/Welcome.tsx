@@ -130,7 +130,9 @@ export default function WelcomeScreen({ navigation }: Props) {
                     testID="onboarding-start"
                     activeOpacity={0.87}
                 >
-                    <Text style={s.btnText}>
+                    <Text
+                        style={[s.btnText, { color: colors.onPrimary }]}
+                    >
                         {t('onboarding.welcome.cta')}
                     </Text>
                 </TouchableOpacity>
@@ -216,7 +218,6 @@ const s = StyleSheet.create({
         shadowOffset: { width: 0, height: 6 }
     },
     btnText: {
-        color: '#0B0D0F',
         fontSize: 16,
         fontWeight: '700',
         letterSpacing: 0.3

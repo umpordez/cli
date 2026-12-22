@@ -7,9 +7,18 @@ import {
     TextInput,
     View
 } from 'react-native';
-import { Check, Plus, Trash2 } from 'lucide-react-native';
+import { Check, ListChecks, Plus, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Card, IconButton, Screen, T } from '../components/ui';
+import { showUndo } from '../components/ToastConfig';
+import {
+    Card,
+    EmptyState,
+    IconBadge,
+    IconButton,
+    ProgressBar,
+    Screen,
+    T
+} from '../components/ui';
 import { useTheme } from '../contexts/ThemeContext';
 import { useQuery } from '../hooks/useQuery';
 import {
@@ -17,6 +26,7 @@ import {
     deleteItem,
     Item,
     listItems,
+    restoreItem,
     setItemDone
 } from '../services/items';
 
@@ -25,6 +35,9 @@ export default function HomeScreen() {
     const { t } = useTranslation();
     const { data: items, mutate } = useQuery(listItems);
     const [title, setTitle] = useState<string>('');
+
+    const total = items?.length ?? 0;
+    const done = items?.filter(item => item.done).length ?? 0;
 
     async function handleAdd() {
         const value = title.trim();
@@ -35,6 +48,15 @@ export default function HomeScreen() {
         }
         if (await mutate(() => createItem(value))) {
             setTitle('');
+        }
+    }
+
+    // It can come back, so no "are you sure?": delete, then offer undo.
+    async function handleDelete(item: Item) {
+        if (await mutate(() => deleteItem(item.id))) {
+            showUndo(t('home.deleted'), () => {
+                void mutate(() => restoreItem(item));
+            });
         }
     }
 
@@ -53,22 +75,28 @@ export default function HomeScreen() {
                     <View
                         style={[
                             s.check,
-                            { borderColor: colors.primary },
-                            item.done && { backgroundColor: colors.primary }
+                            { borderColor: colors.borderStrong },
+                            item.done && {
+                                borderColor: colors.primary,
+                                backgroundColor: colors.primary
+                            }
                         ]}
                     >
                         {item.done && (
                             <Check size={14} color={colors.onPrimary} />
                         )}
                     </View>
-                    <T style={[s.rowText, item.done && s.rowTextDone]}>
+                    <T
+                        tone={item.done ? 'textMuted' : 'text'}
+                        style={[s.rowText, item.done && s.rowTextDone]}
+                    >
                         {item.title}
                     </T>
                 </Pressable>
                 <IconButton
                     icon={<Trash2 size={18} color={colors.textSec} />}
                     onPress={() => {
-                        void mutate(() => deleteItem(item.id));
+                        void handleDelete(item);
                     }}
                     label={t('home.delete')}
                     background="transparent"
@@ -79,14 +107,22 @@ export default function HomeScreen() {
     }
 
     return (
-        <Screen title={'{{PROJECT_NAME}}'} scroll={false}>
+        <Screen
+            title={'{{PROJECT_NAME}}'}
+            subtitle={total > 0
+                ? t('home.progress', { done, total })
+                : undefined}
+            scroll={false}
+            contentStyle={s.content}
+        >
+            {total > 0 && <ProgressBar value={done / total} />}
             <View style={s.form}>
                 <TextInput
                     style={[
                         s.input,
                         {
                             backgroundColor: colors.card,
-                            borderColor: colors.border,
+                            borderColor: colors.borderStrong,
                             color: colors.text
                         }
                     ]}
@@ -96,7 +132,7 @@ export default function HomeScreen() {
                     submitBehavior="submit"
                     returnKeyType="done"
                     placeholder={t('home.placeholder')}
-                    placeholderTextColor={colors.textSec}
+                    placeholderTextColor={colors.textMuted}
                 />
                 <IconButton
                     icon={<Plus size={22} color={colors.onPrimary} />}
@@ -114,10 +150,24 @@ export default function HomeScreen() {
                 contentContainerStyle={s.list}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
+                // Only once loaded: no flash of "nothing here" at boot.
                 ListEmptyComponent={items ? (
-                    <T tone="textSec" center style={s.empty}>
-                        {t('home.empty')}
-                    </T>
+                    <EmptyState
+                        icon={(
+                            <IconBadge
+                                background={colors.primaryLight}
+                                size={56}
+                            >
+                                <ListChecks
+                                    size={26}
+                                    color={colors.primary}
+                                />
+                            </IconBadge>
+                        )}
+                        title={t('home.emptyTitle')}
+                        text={t('home.empty')}
+                    />
                 ) : undefined}
             />
         </Screen>
@@ -125,6 +175,7 @@ export default function HomeScreen() {
 }
 
 const s = StyleSheet.create({
+    content: { gap: 14, paddingBottom: 0 },
     form: { flexDirection: 'row', gap: 10 },
     input: {
         flex: 1,
@@ -148,7 +199,7 @@ const s = StyleSheet.create({
         gap: 12
     },
     rowText: { flex: 1 },
-    rowTextDone: { textDecorationLine: 'line-through', opacity: 0.5 },
+    rowTextDone: { textDecorationLine: 'line-through' },
     check: {
         width: 22,
         height: 22,
@@ -156,6 +207,5 @@ const s = StyleSheet.create({
         borderWidth: 2,
         alignItems: 'center',
         justifyContent: 'center'
-    },
-    empty: { marginTop: 48 }
+    }
 });

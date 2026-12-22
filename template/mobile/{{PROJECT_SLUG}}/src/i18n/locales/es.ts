@@ -5,6 +5,9 @@ export default {
         skip: 'omitir',
         ok: 'ok',
         cancel: 'cancelar',
+        close: 'cerrar',
+        confirm: 'confirmar',
+        undo: 'deshacer',
         loading: 'cargando',
         save: 'guardar',
         done: 'listo',
@@ -174,7 +177,6 @@ export default {
             + 'contenido, iap, push y health ya vienen conectados.'
     },
     explore: {
-        eyebrow: 'EXPLORAR',
         title: 'contenido',
         sub: 'todo aquí es libre para cualquier persona.',
         cards: [
@@ -201,7 +203,6 @@ export default {
         cta: 'empezar'
     },
     library: {
-        eyebrow: 'BIBLIOTECA',
         title: 'tu colección',
         sub: 'elementos libres + algunas funciones premium.',
         sectionFree: 'LIBRE',
@@ -232,7 +233,6 @@ export default {
         system: 'sistema'
     },
     profile: {
-        eyebrow: 'CUENTA',
         title: 'perfil',
         signInCard: {
             title: 'crea tu cuenta',

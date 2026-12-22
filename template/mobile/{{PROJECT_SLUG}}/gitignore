@@ -13,6 +13,11 @@ android/app/build/
 android/.gradle/
 android/local.properties
 
+# What `eas build --local` leaves at the app's root
+build-*.aab
+build-*.apk
+build-*.ipa
+
 # Local env / signing keys (keep generated builds out of git)
 .env
 .env.local

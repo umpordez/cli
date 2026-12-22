@@ -101,9 +101,11 @@ these are auto-installed** — copy out what you need:
   in sync; if you add a new extension target, no extra config needed
   — it just works.
 
-- **`expo prebuild --clean` will silently delete your native code.**
-  `scripts/prebuild.sh` refuses `--clean`. To genuinely reset, move
-  customizations into config plugins under `./plugins/` first.
+- **A bare `expo prebuild` deletes your native code.** Since SDK 57
+  it recreates `ios/` and `android/` unless given `--no-clean`.
+  `scripts/prebuild.sh` always passes it. To genuinely reset, move
+  customizations into config plugins under `./plugins/` first, then
+  `./scripts/prebuild.sh --recreate`.
 
 - **Native modules + Expo Go = crash on import.** Anything whose
   native side isn't in Expo Go (e.g. expo-iap) needs to be

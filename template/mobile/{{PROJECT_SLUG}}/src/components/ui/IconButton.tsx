@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Pressable } from 'react-native';
-import { useTheme } from '../../contexts/ThemeContext';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface Props {
     icon: ReactNode;
@@ -9,6 +9,8 @@ interface Props {
     label: string;
     background?: string;
     size?: number;
+    disabled?: boolean;
+    testID?: string;
 }
 
 /** A round icon-only button with a 44pt touch target. */
@@ -17,15 +19,20 @@ export default function IconButton({
     onPress,
     label,
     background,
-    size = 40
+    size = 40,
+    disabled,
+    testID
 }: Props) {
     const { colors } = useTheme();
+    const slop = Math.max(0, (44 - size) / 2);
     return (
         <Pressable
             onPress={onPress}
+            testID={testID}
+            disabled={disabled}
             accessibilityRole="button"
             accessibilityLabel={label}
-            hitSlop={Math.max(0, (44 - size) / 2)}
+            hitSlop={slop}
             style={({ pressed }) => ({
                 width: size,
                 height: size,
@@ -33,7 +40,7 @@ export default function IconButton({
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: background ?? colors.cardAlt,
-                opacity: pressed ? 0.7 : 1
+                opacity: disabled ? 0.4 : pressed ? 0.7 : 1
             })}
         >
             {icon}

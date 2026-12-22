@@ -1,134 +1,45 @@
-import { useMemo } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    StatusBar,
-    ScrollView,
-    TouchableOpacity
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { Compass, Layers, LockOpen } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { Card, IconBadge, Screen, T } from '../../components/ui';
 import { useTheme } from '../../contexts/ThemeContext';
 
-const ACCENTS = ['#6EE7B7', '#60A5FA', '#8B5CF6'];
+// One look per card, the same in every language.
+const LOOKS = [
+    { Icon: Compass, tone: 'primary' },
+    { Icon: Layers, tone: 'accent' },
+    { Icon: LockOpen, tone: 'success' }
+] as const;
 
 export default function ExploreScreen() {
     const { colors } = useTheme();
     const { t } = useTranslation();
 
-    // Cards from i18n; accent colors stay constant across locales so
-    // the visual identity doesn't shift. returnObjects gets the array
-    // as JS instead of a stringified blob.
-    const cards = useMemo(() => {
-        const list = t('explore.cards', { returnObjects: true }) as
-            unknown as Array<{ title: string; body: string }>;
-        return list.map((c, i) => ({
-            ...c,
-            accent: ACCENTS[i % ACCENTS.length]
-        }));
-    }, [t]);
+    // returnObjects gives the array itself, not a string.
+    const cards = t('explore.cards', { returnObjects: true }) as
+        unknown as Array<{ title: string; body: string }>;
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            <StatusBar barStyle={colors.statusBar} />
-            <ScrollView contentContainerStyle={s.content}>
-                <Text
-                    style={[s.eyebrow, { color: colors.textMuted }]}
-                >
-                    {t('explore.eyebrow')}
-                </Text>
-                <Text style={[s.title, { color: colors.text }]}>
-                    {t('explore.title')}
-                </Text>
-                <Text style={[s.sub, { color: colors.textSec }]}>
-                    {t('explore.sub')}
-                </Text>
-
-                <View style={s.grid}>
-                    {cards.map(c => (
-                        <TouchableOpacity
-                            key={c.title}
-                            style={[
-                                s.card,
-                                {
-                                    backgroundColor: colors.card,
-                                    borderColor: colors.border
-                                }
-                            ]}
-                            activeOpacity={0.85}
-                        >
-                            <View
-                                style={[
-                                    s.dot,
-                                    { backgroundColor: c.accent }
-                                ]}
-                            />
-                            <Text
-                                style={[
-                                    s.cardTitle,
-                                    { color: colors.text }
-                                ]}
-                            >
-                                {c.title}
-                            </Text>
-                            <Text
-                                style={[
-                                    s.cardBody,
-                                    { color: colors.textSec }
-                                ]}
-                            >
-                                {c.body}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            </ScrollView>
-        </SafeAreaView>
+        <Screen title={t('explore.title')} subtitle={t('explore.sub')}>
+            {cards.map((card, i) => {
+                const { Icon, tone } = LOOKS[i % LOOKS.length];
+                return (
+                    <Card
+                        key={card.title}
+                        style={{ flexDirection: 'row', gap: 14 }}
+                    >
+                        <IconBadge background={colors[`${tone}Light`]}>
+                            <Icon size={20} color={colors[tone]} />
+                        </IconBadge>
+                        <View style={{ flex: 1, gap: 2 }}>
+                            <T variant="bodyStrong">{card.title}</T>
+                            <T variant="small" tone="textSec">
+                                {card.body}
+                            </T>
+                        </View>
+                    </Card>
+                );
+            })}
+        </Screen>
     );
 }
-
-const s = StyleSheet.create({
-    content: {
-        paddingHorizontal: 28,
-        paddingTop: 24,
-        paddingBottom: 48
-    },
-    eyebrow: {
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 2,
-        marginBottom: 12
-    },
-    title: {
-        fontSize: 32,
-        fontWeight: '300',
-        marginBottom: 8
-    },
-    sub: {
-        fontSize: 15,
-        lineHeight: 22,
-        marginBottom: 32
-    },
-    grid: { gap: 12 },
-    card: {
-        borderWidth: 1,
-        borderRadius: 16,
-        padding: 20,
-        gap: 8
-    },
-    dot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        marginBottom: 4
-    },
-    cardTitle: {
-        fontSize: 17,
-        fontWeight: '500'
-    },
-    cardBody: {
-        fontSize: 14,
-        lineHeight: 20
-    }
-});

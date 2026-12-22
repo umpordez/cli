@@ -6,15 +6,19 @@ device is the only data store.
 ```
 App.tsx                  opens the database, then renders the routes
 src/
-├── routes/              tabs and stack, typed params
+├── routes/              tabs and stack, typed params; navigation.ts
+│                        opens a screen from outside one
 ├── pages/               Home (example CRUD), Settings
 ├── services/db/         SQLite connection + migrations
 ├── services/items.ts    SQL of the `items` table
+├── services/prefs.ts    small JSON values: getJsonPref / setJsonPref
 ├── hooks/useQuery.ts    read from a service, re-read after a write
-├── components/ui/       T, Card, Button, Screen…: build screens from these
-├── components/          ThemePicker, LanguagePicker, ToastConfig
-├── contexts/            ThemeContext (skin + light / dark / system)
-├── theme/colors.ts      the skins; the first one is the project color
+├── components/ui/       T, Screen, Card, Row, Button, EmptyState…
+├── components/          Sheet, ToastConfig, ThemePicker, LanguagePicker
+├── contexts/            ThemeContext (skin + mode), DialogContext
+├── theme/               colors.ts: the skins, the first one is the
+│                        project color; contrast.ts and its test
+├── utils/               date.ts (local days), async.ts (timeouts)
 └── i18n/locales/        texts, one file per language
 ```
 
@@ -23,7 +27,7 @@ src/
 ```bash
 npm run ios                             # first run builds the app
 npm run start                           # then this is enough
-npm run typecheck && npm run lint       # before finishing
+npm run typecheck && npm run lint && npm test   # before finishing
 ../../scripts/db.sh "SELECT …"          # query the simulator's database
 ```
 
@@ -35,10 +39,61 @@ npm run typecheck && npm run lint       # before finishing
 
 ## Add a screen
 
-1. `src/pages/Thing.tsx`; copy `Home.tsx`.
+1. `src/pages/Thing.tsx`; copy `Home.tsx`. `<Screen title back>` gives
+   the header; lists are `<RowGroup>` of `<Row>`, and an empty one is
+   an `<EmptyState>`.
 2. Its params in `src/routes/types.ts`, its entry in
    `src/routes/index.tsx`.
 3. Its texts in every file of `src/i18n/locales/`.
+
+## Where a new feature goes
+
+A feature is a screen in the stack, opened from a row or a tile of an
+existing tab. It gets its own tab only when people open it every
+session: a tab bar holds five at most. Its data is one table and one
+service; whatever the person creates can be deleted where it is
+listed.
+
+## Colors and contrast
+
+Skins live in `src/theme/colors.ts`, each with a light and a dark
+palette; screens read `useTheme().colors`. `npm test` runs
+`src/theme/colors.test.ts`, which checks every skin and mode against
+WCAG 2.2 (the pairs are in `palettePairs()`, `src/theme/contrast.ts`):
+4.5:1 for every text tone on every surface and tint, 3:1 for
+`borderStrong`, a visible step between surfaces. When a check fails,
+change lightness or saturation, never the hue.
+
+- Ink on a solid `primary` / `success` / `danger` fill is `onPrimary`.
+- Ink on the gradient (hero cards, `gradient` buttons) is `onHero`,
+  captions `onHeroSoft`, never `onPrimary`: that one is dark in dark
+  mode. Translucent white there is `heroGlass`.
+- A white pill on a hero card is `<Button variant="light">`.
+- Inputs and unchecked boxes are outlined with `borderStrong`;
+  `border` is for dividers and card outlines.
+- Surfaces are a ladder: `bg`, `cardAlt` (soft cards, chips, icon
+  buttons), `bgSoft` (tracks, inputs), with `card` above in light
+  mode. A chip inside a soft card takes `background={colors.bgSoft}`.
+- No color literal in `pages/` or `components/`. A one-off alpha is
+  `tint(colors.primary, 0.4)`; the dim behind a sheet is `scrim`.
+
+## Asking and telling
+
+- A confirmation is `useDialog()` (`contexts/DialogContext`), never
+  `Alert.alert`. Its buttons are verbs ("Delete list"), not "OK".
+- What can be undone is not asked: do it, then
+  `showUndo(message, restore)`. `showToast('success' | 'error', …)`
+  for the rest (`components/ToastConfig`).
+- More room than a dialog: `components/Sheet`.
+
+## Tests
+
+`npm test` runs every `src/**/*.test.ts` with `node --test`: the
+skins' contrast, the languages (same keys and `{{placeholders}}` in
+every file of `i18n/locales/`) and the migrations on a fresh SQLite.
+Code under test stays pure (no React or Expo imports) and uses
+relative imports. A new migration with a rule worth keeping (a unique
+key, a cascade) gets a case in `services/db/migrations.test.ts`.
 
 ## Rules
 
@@ -49,7 +104,8 @@ npm run typecheck && npm run lint       # before finishing
 - **Bind values** with `?`, never glue them into the SQL.
 - **Every text goes through `t()`**, colors come from `useTheme()`.
   Prefer `components/ui` over new styles: `<T variant="h3">`,
-  `<Card>`, `<Button>`.
+  `<Card>`, `<Button>`; add a component there only once two screens
+  need it.
 - **Expo decides the native versions.** `npx expo install <pkg>` to add,
   `npx expo install --check` to verify.
 - **Not an Expo Go app.** Run `npm run ios` / `npm run android` again

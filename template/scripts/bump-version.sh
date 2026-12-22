@@ -75,7 +75,8 @@ echo "  package.json -> $VERSION"
 # app.json
 "${SED_INPLACE[@]}" "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" "$APP_DIR/app.json"
 "${SED_INPLACE[@]}" "s/\"versionCode\": [0-9]*/\"versionCode\": $BUILD/" "$APP_DIR/app.json"
-echo "  app.json -> $VERSION (versionCode $BUILD)"
+"${SED_INPLACE[@]}" "s/\"buildNumber\": \"[^\"]*\"/\"buildNumber\": \"$BUILD\"/" "$APP_DIR/app.json"
+echo "  app.json -> $VERSION (versionCode and ios.buildNumber $BUILD)"
 
 # android/app/build.gradle (only after expo prebuild has run)
 if [ -f "$APP_DIR/android/app/build.gradle" ]; then

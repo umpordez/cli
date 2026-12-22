@@ -13,5 +13,12 @@ export const MIGRATIONS: string[] = [
             created_at  TEXT NOT NULL
                 DEFAULT (datetime('now', 'localtime'))
         );
+    `,
+    // 2 — small settings and drafts, as JSON (see ../prefs.ts)
+    `
+        CREATE TABLE prefs (
+            key    TEXT PRIMARY KEY,
+            value  TEXT NOT NULL
+        );
     `
 ];

@@ -175,7 +175,11 @@ export default function LoginScreen({ navigation }: Props) {
                             />
                         </View>
 
-                        {!!error && <Text style={s.error}>{error}</Text>}
+                        {!!error && (
+                            <Text style={[s.error, { color: colors.danger }]}>
+                                {error}
+                            </Text>
+                        )}
 
                         <TouchableOpacity
                             style={[
@@ -188,9 +192,14 @@ export default function LoginScreen({ navigation }: Props) {
                             disabled={loading}
                         >
                             {loading
-                                ? <ActivityIndicator color="#0B0D0F" />
+                                ? <ActivityIndicator color={colors.onPrimary} />
                                 : (
-                                    <Text style={s.btnText}>
+                                    <Text
+                                        style={[
+                                            s.btnText,
+                                            { color: colors.onPrimary }
+                                        ]}
+                                    >
                                         {t('auth.login.cta')}
                                     </Text>
                                 )
@@ -253,7 +262,6 @@ const s = StyleSheet.create({
     },
     error: {
         fontSize: 13,
-        color: '#F87171',
         marginTop: -4
     },
     btn: {
@@ -264,7 +272,6 @@ const s = StyleSheet.create({
     },
     btnDisabled: { opacity: 0.6 },
     btnText: {
-        color: '#0B0D0F',
         fontSize: 16,
         fontWeight: '700'
     }

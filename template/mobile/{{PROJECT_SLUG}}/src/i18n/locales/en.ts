@@ -5,6 +5,9 @@ export default {
         skip: 'skip',
         ok: 'ok',
         cancel: 'cancel',
+        close: 'close',
+        confirm: 'confirm',
+        undo: 'undo',
         loading: 'loading',
         save: 'save',
         done: 'done',
@@ -174,7 +177,6 @@ export default {
             + 'iap, push, and health all ship pre-wired.'
     },
     explore: {
-        eyebrow: 'EXPLORE',
         title: 'content',
         sub: 'everything here is free for everyone.',
         cards: [
@@ -201,7 +203,6 @@ export default {
         cta: 'start'
     },
     library: {
-        eyebrow: 'LIBRARY',
         title: 'your collection',
         sub: 'free items + a few premium features.',
         sectionFree: 'FREE',
@@ -234,7 +235,6 @@ export default {
         system: 'system'
     },
     profile: {
-        eyebrow: 'ACCOUNT',
         title: 'profile',
         signInCard: {
             title: 'create your account',

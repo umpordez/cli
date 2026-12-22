@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { useTheme } from '../../contexts/ThemeContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import T from './Text';
 
 interface Props<V extends string> {
@@ -10,7 +10,6 @@ interface Props<V extends string> {
     testID?: string;
 }
 
-/** One choice out of a few, side by side. */
 export default function Segmented<V extends string>({
     options,
     value,
@@ -38,7 +37,10 @@ export default function Segmented<V extends string>({
                         accessibilityState={{ selected: on }}
                         style={{
                             flex: 1,
+                            minHeight: 36,
+                            justifyContent: 'center',
                             paddingVertical: 8,
+                            paddingHorizontal: 4,
                             borderRadius: 10,
                             alignItems: 'center',
                             backgroundColor: on ? colors.card : 'transparent'
@@ -48,6 +50,9 @@ export default function Segmented<V extends string>({
                             variant="small"
                             tone={on ? 'text' : 'textSec'}
                             style={{ fontWeight: on ? '700' : '500' }}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.8}
                         >
                             {o.label}
                         </T>

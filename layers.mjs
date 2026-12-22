@@ -6,6 +6,8 @@
  *
  *   exclude  paths (files or whole dirs) that don't ship, or a
  *            function of the details that returns them
+ *   include  files of the template that ship after all (inside a dir
+ *            this or an earlier layer excluded)
  *   reuse    { from, to, paths } — ships files of another app in a
  *            different place, so they exist once in the template
  *   files    everything under `template/_layers/<name>/`, mirrored
@@ -46,8 +48,7 @@ export function docFlags(details) {
         apple: details.authApple !== false,
         google: details.authGoogle !== false,
         iap: details.iap !== false,
-        storeKit: hasStoreKit(details),
-        docs: !!c.server || hasStoreKit(details)
+        storeKit: hasStoreKit(details)
     };
 }
 
@@ -56,8 +57,13 @@ function hasStoreKit(details) {
 }
 
 // docs/ at the project root holds the docs of every app; each file
-// ships with the piece it is about.
-const SERVER_DOCS = ['docs/api.md', 'docs/architecture.md'];
+// ships with the piece it is about. The index and product.md always do.
+const SERVER_DOCS = [
+    'docs/api.md',
+    'docs/architecture.md',
+    'docs/deploy.md'
+];
+const MOBILE_DOCS = ['docs/mobile.md', 'docs/scripts.md'];
 const STORE_DOCS = [
     'docs/store.md',
     'docs/store-copy.md',
@@ -71,6 +77,7 @@ export const LAYERS = [
         when: () => true,
         exclude: details => [
             ...(details.components.server ? [] : SERVER_DOCS),
+            ...(details.components.mobile ? [] : MOBILE_DOCS),
             ...(hasStoreKit(details) ? [] : STORE_DOCS)
         ]
     },
@@ -93,7 +100,6 @@ export const LAYERS = [
                 'src/components/data-table.tsx',
                 'src/components/field.tsx',
                 'src/components/language-menu.tsx',
-                'src/components/page.tsx',
                 'src/components/theme-provider.tsx',
                 'src/components/theme-toggle.tsx',
                 ...[
@@ -125,6 +131,8 @@ export const LAYERS = [
         ].map(p => `${MOBILE}/${p}`).concat([
             'scripts/install-native.sh'
         ]),
+        // The one service both starters share.
+        include: [`${MOBILE}/src/services/splash.ts`],
         patch: {
             [`${MOBILE}/package.json`]: json => {
                 for (const dep of [
@@ -139,6 +147,18 @@ export const LAYERS = [
             [`${MOBILE}/app.json`]: json => {
                 json.expo.plugins = json.expo.plugins
                     .filter(p => p !== 'expo-web-browser');
+                // Without expo-file-system nothing reads the free
+                // disk space, and file dates only for the reason
+                // React Native and AsyncStorage give.
+                const privacy = json.expo.ios.privacyManifests;
+                const type = api => api.NSPrivacyAccessedAPIType
+                    .replace('NSPrivacyAccessedAPICategory', '');
+                privacy.NSPrivacyAccessedAPITypes =
+                    privacy.NSPrivacyAccessedAPITypes
+                        .filter(api => type(api) !== 'DiskSpace');
+                privacy.NSPrivacyAccessedAPITypes
+                    .find(api => type(api) === 'FileTimestamp')
+                    .NSPrivacyAccessedAPITypeReasons = ['C617.1'];
             }
         }
     },

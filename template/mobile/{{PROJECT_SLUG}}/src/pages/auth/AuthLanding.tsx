@@ -248,8 +248,18 @@ export default function AuthLandingScreen({ navigation }: Props) {
 
             <Animated.View style={[s.footer, { opacity: fade }]}>
                 {!!error && (
-                    <View style={s.errorBox}>
-                        <Text style={s.errorTxt}>{error}</Text>
+                    <View
+                        style={[
+                            s.errorBox,
+                            {
+                                backgroundColor: colors.dangerLight,
+                                borderColor: colors.danger
+                            }
+                        ]}
+                    >
+                        <Text style={[s.errorTxt, { color: colors.danger }]}>
+                            {error}
+                        </Text>
                     </View>
                 )}
 
@@ -462,15 +472,12 @@ const s = StyleSheet.create({
         gap: 10
     },
     errorBox: {
-        backgroundColor: 'rgba(248,113,113,0.1)',
         borderWidth: 1,
-        borderColor: 'rgba(248,113,113,0.3)',
         borderRadius: 12,
         paddingHorizontal: 14,
         paddingVertical: 10
     },
     errorTxt: {
-        color: '#F87171',
         fontSize: 13,
         textAlign: 'center'
     },

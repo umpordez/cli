@@ -26,3 +26,5 @@ With the app open in the iOS simulator, from the project root:
 
 Structure, and how to add a table or a screen:
 [AGENTS.md](./AGENTS.md).
+The look, native code and releases:
+[docs/mobile.md](../../docs/mobile.md).

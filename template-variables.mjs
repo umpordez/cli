@@ -36,12 +36,13 @@ import { LANGUAGES } from './languages.mjs';
 // {{DATE_FNS_NAMES}}      — date-fns locales to import ("ptBR, enUS")
 // {{DATE_FNS_ENTRIES}}    — "'pt-BR': ptBR, en: enUS" object entries
 // {{PRIMARY_COLOR}}        — Hex primary color (#xxxxxx)
+// {{BRAND_PRIMARY}}        — The primary, as deep as text on a light
+//                            surface needs (mobile brand skin)
 // {{PRIMARY_COLOR_DARK}}   — Lifted variant for dark mode
-// {{ON_PRIMARY}}           — Text on the primary color (light mode)
-// {{ON_PRIMARY_DARK}}      — Text on the lifted primary (dark mode)
 // {{ACCENT_COLOR}}         — Second brand color, the mobile brand skin
 // {{ACCENT_COLOR_DARK}}    — Accent for dark mode
-// {{GRADIENT_END}}         — Where the mobile brand gradient ends
+// {{GRADIENT_START}}       — The mobile brand gradient: two deep stops
+// {{GRADIENT_END}}           that carry white text
 // {{IOS_BUNDLE_ID}}        — iOS bundle identifier (com.brand.app)
 // {{ANDROID_PACKAGE}}      — Android package (br.com.brand)
 // {{MOBILE_SCHEME}}        — App URL scheme for deep links
@@ -146,9 +147,12 @@ export function presetNameForComponents(c) {
 
 /** Top-level template dirs a component combo ships. */
 export function includesForComponents(c) {
-    const includes = [];
+    if (c.localWeb) {
+        return [];
+    }
+    const includes = ['docs'];
     if (c.server) {
-        includes.push('server', 'misc', 'docs');
+        includes.push('server', 'misc');
     }
     if (c.adminUi) {
         includes.push('ui/admin');
@@ -157,7 +161,7 @@ export function includesForComponents(c) {
         includes.push('ui/site');
     }
     if (c.mobile) {
-        includes.push('mobile', 'scripts', 'docs');
+        includes.push('mobile', 'scripts');
     }
     return includes;
 }
@@ -224,18 +228,6 @@ function hsl(h, s, l) {
     return `${h} ${s}% ${l}%`;
 }
 
-// Lift a hex color toward white by `pct` (0..1) — used to derive the
-// dark-mode primary so it stays legible against a near-black background.
-function liftHex(hex, pct) {
-    const clean = hex.replace(/^#/, '');
-    const r = parseInt(clean.substring(0, 2), 16);
-    const g = parseInt(clean.substring(2, 4), 16);
-    const b = parseInt(clean.substring(4, 6), 16);
-    const lift = (c) => Math.round(c + (255 - c) * pct);
-    const toHex = (n) => n.toString(16).padStart(2, '0');
-    return `#${toHex(lift(r))}${toHex(lift(g))}${toHex(lift(b))}`;
-}
-
 function hslToHex(h, s, l) {
     const a = s / 100 * Math.min(l / 100, 1 - l / 100);
     const channel = n => {
@@ -246,34 +238,97 @@ function hslToHex(h, s, l) {
     return `#${channel(0)}${channel(8)}${channel(4)}`.toUpperCase();
 }
 
-// Whichever of dark text or white has more contrast (WCAG).
-function textOn(hex) {
+// WCAG relative luminance of an opaque '#RRGGBB'.
+function luminance(hex) {
     const [r, g, b] = [1, 3, 5].map(i => {
         const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-        return c <= 0.04 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
-    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return luminance > 0.18 ? '#0B0D0F' : '#FFFFFF';
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+// `top` at `alpha` painted over `under`, both '#RRGGBB'.
+function over(top, alpha, under) {
+    return '#' + [1, 3, 5].map(i => {
+        const t = parseInt(top.slice(i, i + 2), 16);
+        const u = parseInt(under.slice(i, i + 2), 16);
+        return Math.round(t * alpha + u * (1 - alpha))
+            .toString(16).padStart(2, '0');
+    }).join('');
+}
+
+// What the brand skin of the mobile app draws its tones on (the
+// surfaces of BRAND in the app's src/theme/colors.ts, and the alpha of
+// a tint in each mode). tests/scaffold.test.mjs runs the app's own
+// contrast check over many colors, so a drift between the two fails.
+const BRAND_LIGHT = {
+    surfaces: ['#FFFFFF', '#F5F6F8', '#EBEDF0', '#E0E3E7'],
+    ink: '#FFFFFF',
+    tint: 0.1
+};
+const BRAND_DARK = {
+    surfaces: ['#0C0E11', '#15181C', '#1C2026', '#22272E'],
+    ink: '#0B0D0F',
+    tint: 0.16
+};
+// A hair over WCAG AA, so rounding a channel never lands below it.
+const AA = 4.6;
+
+// Text in this tone reads on every surface and on its own tint, and
+// the ink reads on it when it is a solid fill.
+function readsAsTone(hex, mode) {
+    return contrast(mode.ink, hex) >= AA
+        && mode.surfaces.every(s => contrast(hex, s) >= AA
+            && contrast(hex, over(hex, mode.tint, s)) >= AA);
+}
+
+// White text reads on a gradient stop: plain, at 85% (captions) and
+// inside a heroGlass tile (white at 16% over the stop).
+function readsAsHero(hex) {
+    return contrast(over('#FFFFFF', 0.85, hex), hex) >= AA
+        && contrast('#FFFFFF', over('#FFFFFF', 0.16, hex)) >= AA;
+}
+
+// Same hue and saturation, lightness moved by `step` until it reads.
+function fit(h, s, from, step, reads) {
+    let l = from;
+    while (l > 0 && l < 100 && !reads(hslToHex(h, s, l))) {
+        l += step;
+    }
+    return hslToHex(h, s, Math.max(0, Math.min(100, l)));
 }
 
 /**
- * The tones of the mobile app's first skin. The rest of each palette
- * (surfaces, success / warning / danger) is the same in every skin and
- * lives in the app's src/theme/colors.ts.
+ * The tones of the mobile app's first skin, for any project color:
+ * the hue is kept, the lightness moves until each tone passes the
+ * app's contrast test (src/theme/colors.test.ts). The rest of each
+ * palette (surfaces, success / warning / danger) lives in the app's
+ * src/theme/colors.ts.
  */
 export function mobileTones(hex) {
-    const { h, s } = hexToHsl(hex);
-    const dark = liftHex(hex, 0.35);
+    const { h, s, l } = hexToHsl(hex);
+    const light = c => readsAsTone(c, BRAND_LIGHT);
+    const dark = c => readsAsTone(c, BRAND_DARK);
     // A neighbour on the wheel: contrast without clashing.
     const accentHue = (h + 310) % 360;
+    const vivid = Math.max(s, 60);
+    // A grey brand keeps a grey gradient.
+    const endSat = s < 10 ? s : vivid;
     return {
-        primary: hex,
-        primaryDark: dark,
-        onPrimary: textOn(hex),
-        onPrimaryDark: textOn(dark),
-        accent: hslToHex(accentHue, Math.max(s, 60), 38),
-        accentDark: hslToHex(accentHue, Math.max(s, 60), 62),
-        gradientEnd: hslToHex((h + 25) % 360, Math.max(s, 60), 55)
+        // The color itself when it already reads on the light surfaces.
+        primary: light(hex.toUpperCase())
+            ? hex.toUpperCase()
+            : fit(h, s, Math.min(l, 60), -1, light),
+        primaryDark: fit(h, s, Math.max(l, 62), 1, dark),
+        accent: fit(accentHue, vivid, 45, -1, light),
+        accentDark: fit(accentHue, vivid, 62, 1, dark),
+        gradientStart: fit(h, s, Math.min(l, 45), -1, readsAsHero),
+        gradientEnd: fit((h + 25) % 360, endSat, 45, -1, readsAsHero)
     };
 }
 
@@ -427,11 +482,11 @@ export function buildReplacements(details) {
         '{{DATE_FNS_ENTRIES}}': details.locales
             .map(c => `'${c}': ${LANGUAGES[c].dateFns}`).join(',\n    '),
         '{{PRIMARY_COLOR}}': details.primaryColor,
+        '{{BRAND_PRIMARY}}': tones.primary,
         '{{PRIMARY_COLOR_DARK}}': tones.primaryDark,
-        '{{ON_PRIMARY}}': tones.onPrimary,
-        '{{ON_PRIMARY_DARK}}': tones.onPrimaryDark,
         '{{ACCENT_COLOR}}': tones.accent,
         '{{ACCENT_COLOR_DARK}}': tones.accentDark,
+        '{{GRADIENT_START}}': tones.gradientStart,
         '{{GRADIENT_END}}': tones.gradientEnd,
         '{{IOS_BUNDLE_ID}}': details.iosBundleId,
         '{{ANDROID_PACKAGE}}': details.androidPackage,

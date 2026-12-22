@@ -1,4 +1,14 @@
 export default {
+    // Used by components/ui, Sheet, the dialogs and the toasts.
+    common: {
+        back: 'Voltar',
+        close: 'Fechar',
+        loading: 'Carregando',
+        ok: 'OK',
+        cancel: 'Cancelar',
+        confirm: 'Confirmar',
+        undo: 'Desfazer'
+    },
     tabs: {
         home: 'Início',
         settings: 'Ajustes'
@@ -7,7 +17,10 @@ export default {
         placeholder: 'Novo item',
         add: 'Adicionar',
         delete: 'Excluir',
-        empty: 'Nada por aqui ainda. Adicione o primeiro item.'
+        deleted: 'Item excluído',
+        progress: '{{done}} de {{total}} concluídos',
+        emptyTitle: 'Nada por aqui ainda',
+        empty: 'Adicione o primeiro item acima.'
     },
     settings: {
         title: 'Ajustes',

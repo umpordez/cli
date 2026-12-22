@@ -1,15 +1,11 @@
 import { useState } from 'react';
-import { View } from 'react-native';
-import { ChevronRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import LanguagePicker from '../components/LanguagePicker';
 import ThemePicker from '../components/ThemePicker';
-import { Card, Screen, Section, T } from '../components/ui';
-import { useTheme } from '../contexts/ThemeContext';
+import { Row, RowGroup, Screen, Section, T } from '../components/ui';
 import { getCurrentLocale, LANGUAGES } from '../i18n';
 
 export default function SettingsScreen() {
-    const { colors } = useTheme();
     // useTranslation re-renders on locale change, so reading the
     // locale directly always yields the current one.
     const { t } = useTranslation();
@@ -23,23 +19,14 @@ export default function SettingsScreen() {
             </Section>
 
             <Section title={t('settings.language')}>
-                <Card
-                    onPress={() => setLanguageOpen(true)}
-                    accessibilityLabel={t('settings.language')}
-                    testID="language-row"
-                >
-                    <View
-                        style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 10
-                        }}
-                    >
-                        <T variant="h3">{LANGUAGES[locale].flag}</T>
-                        <T style={{ flex: 1 }}>{LANGUAGES[locale].name}</T>
-                        <ChevronRight size={18} color={colors.textSec} />
-                    </View>
-                </Card>
+                <RowGroup>
+                    <Row
+                        left={<T variant="h2">{LANGUAGES[locale].flag}</T>}
+                        title={LANGUAGES[locale].name}
+                        onPress={() => setLanguageOpen(true)}
+                        testID="language-row"
+                    />
+                </RowGroup>
             </Section>
 
             <LanguagePicker

@@ -7,13 +7,17 @@ account; signing in adds sync and premium.
 App.tsx                      providers, fonts, splash, content sync
 src/
 ├── config.ts                API address and what is on (logins, purchases)
-├── routes/                  navigation (index.tsx) and its types
+├── routes/                  navigation (index.tsx), its types, and
+│                            navigation.ts to open a screen from outside
 ├── pages/onboarding|auth|main/
 ├── contexts/AuthContext     login, tokens, anonymous use, premium
 ├── contexts/ThemeContext    skin + light / dark / system
-├── theme/colors.ts          the skins; the first is the project color
-├── components/ui/           T, Card, Button, Screen…: the UI kit
-├── components/              ThemePicker, PremiumGate, LanguagePicker…
+├── contexts/DialogContext   confirm / alert / choose, in the app's look
+├── theme/                   colors.ts: the skins, the first is the
+│                            project color; contrast.ts and its test
+├── components/ui/           T, Screen, Card, Row, Button…: the UI kit
+├── components/              Sheet, ToastConfig, PremiumGate, pickers…
+├── utils/                   date.ts (local days), async.ts (timeouts)
 ├── i18n/locales/            texts, one file per language
 └── services/
     ├── api.ts, fetch-api.ts every call to the server
@@ -32,11 +36,12 @@ plugins/                     Expo config plugins
 ```bash
 npm run ios                             # first run builds the app
 npm run start                           # then this is enough
-npm run typecheck && npm run lint       # before finishing
+npm run typecheck && npm run lint && npm test   # before finishing
 ```
 
 Helpers for devices, icons and versions are in
-[`../../scripts`](../../scripts/README.md).
+`scripts/`, at the project root:
+[docs/scripts.md](../../docs/scripts.md).
 
 ## Navigation
 
@@ -49,10 +54,19 @@ afterwards  →  tabs: Home, Explore, Action, Library, Profile
 ## Add a screen
 
 1. `src/pages/main/Thing.tsx`, typed with
-   `NativeStackScreenProps<ParamList, 'Thing'>`.
+   `NativeStackScreenProps<ParamList, 'Thing'>` and built from
+   `components/ui`: `<Screen title back>` gives the header, lists are
+   `<RowGroup>` of `<Row>`, an empty one is an `<EmptyState>`.
 2. Its params in `src/routes/types.ts`, its entry in
    `src/routes/index.tsx`.
 3. Its texts in every file of `src/i18n/locales/`.
+
+## Where a new feature goes
+
+A feature is a screen in the stack, opened from a row or a tile of an
+existing tab; the center tab is the one main action. It gets its own
+tab only when people open it every session: the bar holds five. Free
+by default: wrap only the premium part in `<PremiumGate>`.
 
 ## Add data
 
@@ -64,6 +78,51 @@ afterwards  →  tabs: Home, Explore, Action, Library, Profile
 <!-- if server -->
    Endpoints: [`docs/api.md`](../../docs/api.md).
 <!-- end -->
+
+## Colors and contrast
+
+Skins live in `src/theme/colors.ts`, each with a light and a dark
+palette; screens read `useTheme().colors`. `npm test` runs
+`src/theme/colors.test.ts`, which checks every skin and mode against
+WCAG 2.2 (the pairs are in `palettePairs()`, `src/theme/contrast.ts`):
+4.5:1 for every text tone on every surface and tint, 3:1 for
+`borderStrong`, a visible step between surfaces. When a check fails,
+change lightness or saturation, never the hue.
+
+- Ink on a solid `primary` / `success` / `danger` fill is `onPrimary`.
+- Ink on the gradient (hero cards, `gradient` buttons) is `onHero`,
+  captions `onHeroSoft`, never `onPrimary`: that one is dark in dark
+  mode. Translucent white there is `heroGlass`.
+- A white pill on a hero card is `<Button variant="light">`.
+- Inputs and unchecked boxes are outlined with `borderStrong`;
+  `border` is for dividers and card outlines.
+- Surfaces are a ladder: `bg`, `cardAlt` (soft cards, chips, icon
+  buttons), `bgSoft` (tracks, inputs), with `card` above in light
+  mode. A chip inside a soft card takes `background={colors.bgSoft}`.
+- No color literal in `pages/` or `components/`. A one-off alpha is
+  `tint(colors.primary, 0.4)`; the dim behind a sheet is `scrim`.
+
+The onboarding and login screens are older than the kit and still
+carry a few literals (the Apple and Google buttons, the option dots);
+new screens don't.
+
+## Asking and telling
+
+- A confirmation is `useDialog()` (`contexts/DialogContext`), never
+  `Alert.alert`. Its buttons are verbs ("Delete list"), not "OK".
+- What can be undone is not asked: do it, then
+  `showUndo(message, restore)`. `showToast('success' | 'error', …)`
+  for the rest (`components/ToastConfig`).
+- More room than a dialog: `components/Sheet`.
+
+## Tests
+
+`npm test` runs every `src/**/*.test.ts` with `node --test`: the
+skins' contrast, the languages (same keys and `{{placeholders}}` in
+every file of `i18n/locales/`) and the migrations on a fresh SQLite.
+Code under test stays pure (no React or Expo imports) and uses
+relative imports. A new migration with a rule worth keeping (a unique
+key, a cascade) gets a case in `services/db/migrations.test.ts`.
 
 ## Rules
 

@@ -11,6 +11,7 @@ import { addToProject } from '../add.mjs';
 import { setInProject } from '../set.mjs';
 import { LANGUAGES } from '../languages.mjs';
 import { updateProject } from '../update.mjs';
+import { buildReplacements, mobileTones } from '../template-variables.mjs';
 
 const APP = 'mobile/meu-app';
 const ROUTES = `${APP}/src/routes/index.tsx`;
@@ -77,7 +78,8 @@ describe('create', () => {
 
     it('local has no trace of login, API or store kit', async () => {
         const p = await scaffold('local', 'lean');
-        for (const rel of ['server', 'ui', 'docs', `${APP}/native`,
+        for (const rel of ['server', 'ui', 'docs/api.md',
+            'docs/deploy.md', 'docs/store.md', `${APP}/native`,
             `${APP}/docs`, `${APP}/src/pages/auth`,
             `${APP}/src/services/fetch-api.ts`]) {
             assert.ok(!p.has(rel), rel);
@@ -104,6 +106,41 @@ describe('create', () => {
             Object.entries(versions(p.read('package.json')))) {
             for (const app of known) {
                 assert.equal(app[dep] ?? range, range, dep);
+            }
+        }
+    });
+
+    it('local-web is a command that says what it needs', async () => {
+        const p = await scaffold('local-web', 'command', {
+            locales: Object.keys(LANGUAGES)
+        });
+        const { bin, files, engines } = JSON.parse(p.read('package.json'));
+        assert.deepEqual(bin, { 'meu-app': 'bin/meu-app.cjs' });
+        assert.ok(files.includes('bin'));
+        // An old Node gets a sentence, with the version of `engines`.
+        const [, major, minor] = engines.node.match(/^>=(\d+)\.(\d+)\.0$/);
+        const oldest = `[${major}, ${minor}];`;
+        assert.ok(p.read('bin/meu-app.cjs').includes(`NODE = ${oldest}`));
+        assert.ok(p.read('server/console/checks.ts')
+            .includes(`NODE = ${oldest}`));
+
+        // Every variable of env.ts is in .env.sample.
+        const sample = p.read('.env.sample');
+        const variables = p.read('server/env.ts')
+            .matchAll(/^ {4}(MEU_APP_\w+|DEBUG): text/gm);
+        for (const [, name] of variables) {
+            assert.match(sample, new RegExp(`^${name}=`, 'm'), name);
+        }
+        assert.match(sample, /^MEU_APP_DATABASE_URL=/m);
+
+        // Every error the API answers has a text in every language.
+        const [, codes] = p.read('shared/errors.ts')
+            .match(/ERROR_CODES = \[([^\]]+)\]/);
+        for (const code of Object.keys(LANGUAGES)) {
+            const [, errors] = p.read(`web/src/i18n/locales/${code}.ts`)
+                .match(/ {4}errors: \{([^}]+)\}/);
+            for (const [, name] of codes.matchAll(/'(\w+)'/g)) {
+                assert.match(errors, new RegExp(`\\b${name}: `), name);
             }
         }
     });
@@ -328,7 +365,9 @@ describe('update', () => {
         [`${APP}/docs/store-listing.md`]: 'docs/store.md',
         [`${APP}/docs/store-copy.md`]: 'docs/store-copy.md',
         [`${APP}/docs/screenshots.md`]: 'docs/screenshots.md',
-        [`${APP}/docs/releases.md`]: 'docs/releases/README.md'
+        [`${APP}/docs/releases.md`]: 'docs/releases/README.md',
+        // 1.13
+        'scripts/README.md': 'docs/scripts.md'
     };
 
     function splitDocs(p) {
@@ -344,6 +383,12 @@ describe('update', () => {
             delete manifest.files[to];
             manifest.files[from] = crypto.createHash('sha256')
                 .update(text).digest('hex');
+        }
+        // The docs that came later were never in that project.
+        for (const rel of Object.keys(manifest.files)) {
+            if (rel.startsWith('docs/')) {
+                delete manifest.files[rel];
+            }
         }
         fs.rmSync(path.join(p.dir, 'docs'), { recursive: true });
         p.write(file, JSON.stringify(manifest));
@@ -403,7 +448,10 @@ describe('mobile theme', () => {
                 const src = `${APP}/src`;
                 const colors = p.read(`${src}/theme/colors.ts`);
                 assert.match(colors, /name: 'Meu App'/);
-                assert.match(colors, /primary: '#16a34a'/);
+                // Fitted for contrast: deeper than the color itself.
+                assert.ok(colors.includes(
+                    `primary: '${mobileTones('#16a34a').primary}'`
+                ));
                 assert.match(
                     p.read(`${src}/contexts/ThemeContext.tsx`),
                     /DEFAULT_MODE: ThemeMode = 'system'/
@@ -418,7 +466,70 @@ describe('mobile theme', () => {
                 }
             });
     }
+
+    // The app's own check (src/theme/colors.test.ts), run here for
+    // colors a person may pick: a new project can't fail its own test.
+    it('any project color gives a readable first skin', async () => {
+        const theme = 'template/mobile/{{PROJECT_SLUG}}/src/theme';
+        const dir = path.join(root, 'tones');
+        fs.mkdirSync(dir);
+        fs.copyFileSync(`${theme}/contrast.ts`, `${dir}/contrast.ts`);
+        const { contrast, palettePairs } =
+            await import(`${dir}/contrast.ts`);
+        const source = fs.readFileSync(`${theme}/colors.ts`, 'utf8');
+
+        const picked = [
+            '#2563eb', '#16a34a', '#f5e663', '#fffbe0', '#0a1030',
+            '#000000', '#ffffff', '#808080', '#ff0000', '#00ff00',
+            '#0000ff', '#ff00ff', '#00ffff', '#ffa500', '#7c3aed'
+        ];
+        // Every 15° of hue, from very dark to very light, pale and vivid.
+        for (let h = 0; h < 360; h += 15) {
+            for (const l of [8, 30, 50, 70, 94]) {
+                for (const s of [15, 60, 100]) {
+                    picked.push(hslHex(h, s, l));
+                }
+            }
+        }
+        for (const [i, primaryColor] of picked.entries()) {
+            const replacements = buildReplacements(resolveDetails({
+                ...PRESETS.local.details, name: 'Meu App', primaryColor
+            }));
+            let text = source;
+            for (const [key, value] of Object.entries(replacements)) {
+                text = text.replaceAll(key, value);
+            }
+            const file = `${dir}/colors-${i}.ts`;
+            fs.writeFileSync(file, text);
+            const { SKINS } = await import(file);
+            // Only the first skin changes with the color.
+            for (const skin of i ? [SKINS[0]] : SKINS) {
+                for (const mode of ['light', 'dark']) {
+                    const failures = palettePairs(skin[mode])
+                        .map(pair => ({
+                            ...pair,
+                            ratio: contrast(pair.fg, pair.bg, pair.base)
+                        }))
+                        .filter(pair => pair.ratio < pair.min)
+                        .map(pair => `${pair.name}: `
+                            + `${pair.ratio.toFixed(2)} < ${pair.min}`);
+                    assert.deepEqual(
+                        failures, [], `${primaryColor} ${skin.id} ${mode}`
+                    );
+                }
+            }
+        }
+    });
 });
+
+function hslHex(h, s, l) {
+    const a = s / 100 * Math.min(l / 100, 1 - l / 100);
+    return '#' + [0, 8, 4].map(n => {
+        const k = (n + h / 30) % 12;
+        const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(c * 255).toString(16).padStart(2, '0');
+    }).join('');
+}
 
 describe('set', () => {
     const APP_JSON = `${APP}/app.json`;
@@ -458,9 +569,9 @@ describe('set', () => {
         assert.equal(p.read(ROUTES), '// mine');
 
         await setInProject('color', '6d4aff', p.dir, { yes: true });
-        assert.match(
-            p.read(`${APP}/src/theme/colors.ts`), /primary: '#6d4aff'/
-        );
+        assert.ok(p.read(`${APP}/src/theme/colors.ts`).includes(
+            `primary: '${mobileTones('#6d4aff').primary}'`
+        ));
         assert.match(p.read(APP_JSON), /"#6d4aff"/);
     });
 
@@ -475,4 +586,91 @@ describe('set', () => {
         }
         assert.deepEqual(snapshot(p.dir), before);
     });
+});
+
+describe('site', () => {
+    const SITE = 'ui/site';
+    // The store-buttons landing replaces the SaaS one in a project
+    // with an app and no admin webapp.
+    const LANDINGS = {
+        saas: ['web', {}],
+        app: ['mobile-api', {
+            components: {
+                ...PRESETS['mobile-api'].details.components,
+                site: true
+            }
+        }]
+    };
+
+    for (const [name, [preset, answers]] of Object.entries(LANDINGS)) {
+        it(`${name} landing: links reach a route, texts exist`,
+            async () => {
+                const p = await scaffold(preset, `site-${name}`, {
+                    ...answers,
+                    locales: Object.keys(LANGUAGES)
+                });
+                assert.equal(
+                    p.has(`${SITE}/views/partials/store-buttons.ejs`),
+                    name === 'app'
+                );
+                const app = p.read(`${SITE}/app.ts`);
+                const routes = [...app.matchAll(/app\.get\('([^']+)'/g)]
+                    .map(m => m[1]);
+                const views = Object.keys(snapshot(p.dir))
+                    .filter(rel => rel.startsWith(`${SITE}/views/`))
+                    .map(rel => p.read(rel))
+                    .join('\n');
+                const ids = [...views.matchAll(/\bid="([\w-]+)"/g)]
+                    .map(m => m[1]);
+
+                // urlForLocale() is the page being read: a link built
+                // on it only works on the home page.
+                assert.ok(
+                    !/urlForLocale\([^)]*\)\s*(%>\s*)?[#/+]/.test(views),
+                    'a link built on urlForLocale()'
+                );
+                assert.ok(!/href="#?"/.test(views), 'an empty link');
+
+                const targets = [
+                    ...views.matchAll(/hrefFor\('([^']*)'\)/g),
+                    ...views.matchAll(/href="([#/][^"<]*)"/g)
+                ].map(m => m[1]);
+                assert.ok(targets.length > 10);
+                for (const target of targets) {
+                    const [page, hash] = target.split('#');
+                    assert.ok(
+                        !page
+                        || routes.includes(page)
+                        || p.has(`${SITE}/public${page}`),
+                        target
+                    );
+                    assert.ok(!hash || ids.includes(hash), target);
+                }
+
+                const [, sitemap] = app.match(/PUBLIC_PATHS = \[(.+?)\]/);
+                for (const [, page] of sitemap.matchAll(/'([^']+)'/g)) {
+                    assert.ok(routes.includes(page), page);
+                    assert.ok(
+                        page === '/' || targets.includes(page), page
+                    );
+                }
+                assert.ok(p.has(`${SITE}/public/img/og.png`));
+
+                const keys = [...views.matchAll(/\bt\('([\w.]+)'/g)]
+                    .map(m => m[1]);
+                for (const code of Object.keys(LANGUAGES)) {
+                    const { default: texts } = await import(path.join(
+                        p.dir, SITE, 'i18n/locales', `${code}.ts`
+                    ));
+                    for (const key of keys) {
+                        const text = key.split('.')
+                            .reduce((at, part) => at?.[part], texts);
+                        assert.ok(text !== undefined, `${code}: ${key}`);
+                    }
+                    for (const doc of ['privacy', 'terms']) {
+                        assert.ok(texts[doc].sections.length, doc);
+                    }
+                }
+            });
+    }
 });

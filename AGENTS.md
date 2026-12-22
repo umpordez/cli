@@ -41,7 +41,8 @@ that keeps old manifests working (`detailsFromManifest`).
 vary are placeholders (`{{PROJECT_SLUG}}`), also in paths.
 
 **Make a file or dependency optional.** A layer in `layers.mjs`:
-`exclude`, `patch` (edits a JSON), `reuse` (files of another app in a
+`exclude`, `include` (a file inside an excluded folder that ships
+after all), `patch` (edits a JSON), `reuse` (files of another app in a
 different place) and files in `template/_layers/`.
 
 **Write a doc.** Every doc of a project lives in `template/docs/`,
@@ -79,9 +80,12 @@ still equals that default.
 
 **Change the mobile theme.** Skins are in the app's
 `src/theme/colors.ts`; the first one takes its tones from
-`mobileTones()` (`template-variables.mjs`). Screens are built from
-`src/components/ui`; add a component there only once two screens
-need it.
+`mobileTones()` (`template-variables.mjs`), which fits them to that
+skin's surfaces. Every skin passes the app's `colors.test.ts` (WCAG
+AA), and `npm test` here runs it for many project colors: change a
+surface of the first skin and `mobileTones()` together. Screens are
+built from `src/components/ui`; add a component there only once two
+screens need it.
 
 ## Check
 
@@ -94,6 +98,9 @@ check the app you changed:
 node cli.mjs create --preset saas --name "Test" --out /tmp/test --yes
 cd /tmp/test/server && npm i && npx tsc --noEmit && npm run lint
 ```
+
+The mobile app has tests of its own (`npm test` in it): run them for
+the `local` and the `saas` presets, their screens and data differ.
 
 | Preset | Has |
 |---|---|

@@ -43,3 +43,13 @@ export async function deleteItem(id: number): Promise<void> {
     const db = await getDb();
     await db.runAsync('DELETE FROM items WHERE id = ?', [id]);
 }
+
+/** Puts a deleted item back as it was (the undo of deleteItem). */
+export async function restoreItem(item: Item): Promise<void> {
+    const db = await getDb();
+    await db.runAsync(
+        `INSERT INTO items (id, title, done, created_at)
+         VALUES (?, ?, ?, ?)`,
+        [item.id, item.title, item.done ? 1 : 0, item.created_at]
+    );
+}

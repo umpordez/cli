@@ -1,18 +1,19 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import Toast from 'react-native-toast-message';
+import { showToast } from '../components/ToastConfig';
 import i18n from '../i18n';
 
 function reportError(err: unknown): void {
     console.error('[db] error:', err);
-    Toast.show({ type: 'error', text1: i18n.t('errors.generic') });
+    showToast('error', i18n.t('errors.generic'));
 }
 
 /**
  * Read from a service and keep the screen in sync with the database.
  *
- *   const { data, mutate } = useQuery(listItems);
+ *   const { data, mutate, reload } = useQuery(listItems);
  *   mutate(() => createItem('x'));   // write, then re-read
+ *   reload();                        // something else wrote
  *
  * Re-reads whenever the screen gains focus. `load` must be stable: a
  * service function, or wrapped in useCallback. `mutate` resolves to
@@ -46,5 +47,5 @@ export function useQuery<T>(load: () => Promise<T>) {
         return true;
     }, [reload]);
 
-    return { data, mutate };
+    return { data, mutate, reload };
 }

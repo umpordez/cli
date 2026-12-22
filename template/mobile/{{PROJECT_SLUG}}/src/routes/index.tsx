@@ -26,6 +26,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { backupToCloud } from '../services/backup';
+import { hideSplash } from '../services/splash';
+import { flushPendingTarget, navigationRef } from './navigation';
 import {
     AuthStackParamList,
     AppStackParamList,
@@ -53,13 +55,22 @@ const AuthStackNav = createNativeStackNavigator<AuthStackParamList>();
 const AppStackNav  = createNativeStackNavigator<AppStackParamList>();
 const TabsNav      = createBottomTabNavigator<MainTabsParamList>();
 
+// iOS: each native screen owns the status bar, and its default
+// follows the system, not the app's theme: dark text on the dark skin.
+function useStatusBarStyle(): 'light' | 'dark' {
+    const { colors } = useTheme();
+    return colors.statusBar === 'light-content' ? 'light' : 'dark';
+}
+
 // ── Stacks ────────────────────────────────────────────────────────────
 
 function OnboardingStack() {
+    const statusBarStyle = useStatusBarStyle();
     return (
         <OnboardingNav.Navigator
             screenOptions={{
                 headerShown: false,
+                statusBarStyle,
                 animation: 'slide_from_right'
             }}
         >
@@ -82,10 +93,12 @@ function OnboardingStack() {
 }
 
 function AuthStack() {
+    const statusBarStyle = useStatusBarStyle();
     return (
         <AuthStackNav.Navigator
             screenOptions={{
                 headerShown: false,
+                statusBarStyle,
                 animation: 'slide_from_right'
             }}
         >
@@ -126,7 +139,11 @@ function CenterButton() {
                 }
             ]}
         >
-            <Sparkles size={22} color="#0B0D0F" strokeWidth={1.8} />
+            <Sparkles
+                size={22}
+                color={colors.onPrimary}
+                strokeWidth={1.8}
+            />
         </View>
     );
 }
@@ -145,7 +162,6 @@ function TabIcon({
             size={22}
             color={color}
             strokeWidth={focused ? 2 : 1.6}
-            opacity={focused ? 1 : 0.55}
         />
     );
 }
@@ -256,10 +272,12 @@ const tabStyles = StyleSheet.create({
 // presents the auth flow without unmounting the tab tree.
 function AppStack() {
     const { colors } = useTheme();
+    const statusBarStyle = useStatusBarStyle();
     return (
         <AppStackNav.Navigator
             screenOptions={{
                 headerShown: false,
+                statusBarStyle,
                 contentStyle: { backgroundColor: colors.bg }
             }}
         >
@@ -295,7 +313,9 @@ function PremiumStatusRefresher() {
         }
         const sub = AppState.addEventListener('change', state => {
             if (state === 'active') {
-                ref.current().catch(() => { /* swallow — silent */ });
+                ref.current().catch(err => {
+                    console.warn('[premium] refresh error:', err);
+                });
             }
         });
         return () => sub.remove();
@@ -400,7 +420,16 @@ export default function Routes() {
     return (
         <>
             <StatusBar barStyle={colors.statusBar} />
-            <NavigationContainer theme={navTheme}>
+            <NavigationContainer
+                ref={navigationRef}
+                onReady={() => {
+                    // The first screen is mounted: fade the splash
+                    // into it (a no-op after the AnimatedSplash).
+                    hideSplash();
+                    flushPendingTarget();
+                }}
+                theme={navTheme}
+            >
                 {hasCompletedOnboarding ? <AppStack /> : <OnboardingStack />}
             </NavigationContainer>
             <PremiumStatusRefresher />

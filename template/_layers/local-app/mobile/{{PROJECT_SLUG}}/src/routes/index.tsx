@@ -9,8 +9,10 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Home, Settings } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
+import { hideSplash } from '../services/splash';
 import HomeScreen from '../pages/Home';
 import SettingsScreen from '../pages/Settings';
+import { flushPendingTarget, navigationRef } from './navigation';
 import { AppStackParamList, TabsParamList } from './types';
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
@@ -27,7 +29,7 @@ function Tabs() {
                 // Stable ids for e2e and screenshot flows (any language).
                 tabBarButtonTestID: `tab-${route.name}`,
                 tabBarActiveTintColor: colors.primary,
-                tabBarInactiveTintColor: colors.textSec,
+                tabBarInactiveTintColor: colors.textMuted,
                 tabBarStyle: {
                     backgroundColor: colors.tabBg,
                     borderTopColor: colors.tabBorder
@@ -69,6 +71,12 @@ export default function Routes() {
 
     return (
         <NavigationContainer
+            ref={navigationRef}
+            onReady={() => {
+                // The first screen is mounted: fade the splash into it.
+                hideSplash();
+                flushPendingTarget();
+            }}
             theme={{
                 ...base,
                 colors: {
@@ -82,7 +90,17 @@ export default function Routes() {
             }}
         >
             <StatusBar barStyle={colors.statusBar} />
-            <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Navigator
+                screenOptions={{
+                    headerShown: false,
+                    // iOS: each native screen owns the status bar, and
+                    // its default follows the system, not the app's
+                    // theme: dark text on the dark skin.
+                    statusBarStyle: colors.statusBar === 'light-content'
+                        ? 'light'
+                        : 'dark'
+                }}
+            >
                 <Stack.Screen name="Tabs" component={Tabs} />
             </Stack.Navigator>
         </NavigationContainer>

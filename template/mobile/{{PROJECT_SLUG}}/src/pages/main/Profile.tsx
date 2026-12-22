@@ -1,29 +1,25 @@
-import {
-    View,
-    Text,
-    StyleSheet,
-    StatusBar,
-    TouchableOpacity,
-    ScrollView,
-    Alert
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
-import {
-    ChevronRight,
-    LogIn,
-    LogOut,
-    Sparkles
-} from 'lucide-react-native';
+import { LogIn, LogOut, Sparkles } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import { useTheme } from '../../contexts/ThemeContext';
-import { useAuth } from '../../contexts/AuthContext';
-import { getCurrentLocale, LANGUAGES } from '../../i18n';
 import LanguagePicker from '../../components/LanguagePicker';
 import ThemePicker from '../../components/ThemePicker';
-import { Button, Section } from '../../components/ui';
+import {
+    Button,
+    Card,
+    Chip,
+    IconBadge,
+    Row,
+    RowGroup,
+    Screen,
+    Section,
+    T
+} from '../../components/ui';
+import { useAuth } from '../../contexts/AuthContext';
+import { useDialog } from '../../contexts/DialogContext';
+import { useTheme } from '../../contexts/ThemeContext';
+import { getCurrentLocale, LANGUAGES } from '../../i18n';
 import { AppStackParamList } from '../../routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
@@ -32,346 +28,113 @@ export default function ProfileScreen() {
     const { colors } = useTheme();
     const { signed, user, signOut, isPremium } = useAuth();
     const { t } = useTranslation();
+    const dialog = useDialog();
     // useTranslation re-renders on locale change so reading directly
     // here always yields the current locale.
-    const currentLocale = getCurrentLocale();
+    const locale = getCurrentLocale();
     const [languageOpen, setLanguageOpen] = useState<boolean>(false);
-    // The Profile screen is a tab inside MainTabs which is itself a
-    // child of AppStack. To present the AuthStack modal, walk up to
-    // AppStack via getParent().
     const navigation = useNavigation<Nav>();
 
-    function openAuth() {
-        navigation.navigate('AuthStack');
-    }
-
-    function confirmSignOut() {
-        Alert.alert(
-            t('common.signOutConfirmTitle'),
-            t('common.signOutConfirmBody'),
-            [
-                { text: t('common.cancel'), style: 'cancel' },
-                {
-                    text: t('common.signOut'),
-                    style: 'destructive',
-                    onPress: () => {
-                        signOut().catch(err => {
-                            console.warn(
-                                '[profile] signOut error:',
-                                err
-                            );
-                        });
-                    }
-                }
-            ]
-        );
+    async function handleSignOut() {
+        const ok = await dialog.confirm({
+            title: t('common.signOutConfirmTitle'),
+            message: t('common.signOutConfirmBody'),
+            confirmLabel: t('common.signOut'),
+            destructive: true
+        });
+        if (!ok) {
+            return;
+        }
+        try {
+            await signOut();
+        } catch (err) {
+            console.warn('[profile] signOut error:', err);
+        }
     }
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-            <StatusBar barStyle={colors.statusBar} />
-            <ScrollView contentContainerStyle={s.content}>
-                <Text
-                    style={[s.eyebrow, { color: colors.textMuted }]}
-                >
-                    {t('profile.eyebrow')}
-                </Text>
-                <Text style={[s.title, { color: colors.text }]}>
-                    {t('profile.title')}
-                </Text>
+        <Screen title={t('profile.title')}>
+            {!signed && (
+                <Card variant="hero" style={{ gap: 8 }}>
+                    <IconBadge background={colors.heroGlass}>
+                        <Sparkles size={20} color={colors.onHero} />
+                    </IconBadge>
+                    <T variant="h3" tone="onHero" style={{ marginTop: 4 }}>
+                        {t('profile.signInCard.title')}
+                    </T>
+                    <T variant="small" tone="onHeroSoft">
+                        {t('profile.signInCard.body')}
+                    </T>
+                    <Button
+                        title={t('profile.signInCard.cta')}
+                        variant="light"
+                        icon={<LogIn size={16} color={colors.gradient[0]} />}
+                        onPress={() => navigation.navigate('AuthStack')}
+                        style={{ marginTop: 6 }}
+                        full
+                    />
+                </Card>
+            )}
 
-                {!signed && (
-                    <View
-                        style={[
-                            s.signInCard,
-                            {
-                                backgroundColor: colors.primary + '12',
-                                borderColor: colors.primary + '40'
-                            }
-                        ]}
-                    >
-                        <View
-                            style={[
-                                s.signInBubble,
-                                {
-                                    backgroundColor:
-                                        colors.primary + '25'
-                                }
-                            ]}
-                        >
-                            <Sparkles
-                                size={18}
-                                color={colors.primary}
-                            />
-                        </View>
-                        <Text
-                            style={[
-                                s.signInTitle,
-                                { color: colors.text }
-                            ]}
-                        >
-                            {t('profile.signInCard.title')}
-                        </Text>
-                        <Text
-                            style={[
-                                s.signInBody,
-                                { color: colors.textSec }
-                            ]}
-                        >
-                            {t('profile.signInCard.body')}
-                        </Text>
-                        <Button
-                            title={t('profile.signInCard.cta')}
-                            icon={<LogIn size={16} color={colors.onPrimary} />}
-                            onPress={openAuth}
-                            style={s.signInBtn}
-                        />
-                    </View>
-                )}
-
-                {signed && (
-                    <View
-                        style={[
-                            s.card,
-                            {
-                                backgroundColor: colors.card,
-                                borderColor: colors.border
-                            }
-                        ]}
-                    >
-                        <View style={s.row}>
-                            <Text
-                                style={[
-                                    s.label,
-                                    { color: colors.textMuted }
-                                ]}
-                            >
-                                {t('profile.nameLabel')}
-                            </Text>
-                            <Text
-                                style={[
-                                    s.value,
-                                    { color: colors.text }
-                                ]}
-                            >
-                                {user?.display_name ?? user?.name ?? '—'}
-                            </Text>
-                        </View>
-                        <View
-                            style={[
-                                s.row,
-                                s.rowDivider,
-                                { borderTopColor: colors.border }
-                            ]}
-                        >
-                            <Text
-                                style={[
-                                    s.label,
-                                    { color: colors.textMuted }
-                                ]}
-                            >
-                                {t('profile.emailLabel')}
-                            </Text>
-                            <Text
-                                style={[
-                                    s.value,
-                                    { color: colors.text }
-                                ]}
-                            >
-                                {user?.email ?? '—'}
-                            </Text>
-                        </View>
-                        <View
-                            style={[
-                                s.row,
-                                s.rowDivider,
-                                { borderTopColor: colors.border }
-                            ]}
-                        >
-                            <Text
-                                style={[
-                                    s.label,
-                                    { color: colors.textMuted }
-                                ]}
-                            >
-                                {t('profile.planLabel')}
-                            </Text>
-                            <Text
-                                style={[
-                                    s.value,
-                                    {
-                                        color: isPremium
-                                            ? colors.primary
-                                            : colors.text
-                                    }
-                                ]}
-                            >
-                                {isPremium
+            {signed && (
+                <RowGroup>
+                    <Row
+                        title={user?.display_name ?? user?.name ?? '—'}
+                        subtitle={t('profile.nameLabel')}
+                    />
+                    <Row
+                        title={user?.email ?? '—'}
+                        subtitle={t('profile.emailLabel')}
+                        titleLines={1}
+                    />
+                    <Row
+                        title={t('profile.planLabel')}
+                        right={(
+                            <Chip
+                                label={isPremium
                                     ? t('profile.planPremium')
                                     : t('profile.planFree')}
-                            </Text>
-                        </View>
-                    </View>
-                )}
-
-                <View style={s.block}>
-                    <Section title={t('profile.appearance')}>
-                        <ThemePicker />
-                    </Section>
-                </View>
-
-                <TouchableOpacity
-                    style={[
-                        s.button,
-                        {
-                            backgroundColor: colors.card,
-                            borderColor: colors.border
-                        }
-                    ]}
-                    onPress={() => setLanguageOpen(true)}
-                    testID="language-row"
-                    activeOpacity={0.85}
-                >
-                    <Text style={s.flag}>
-                        {LANGUAGES[currentLocale].flag}
-                    </Text>
-                    <Text
-                        style={[
-                            s.buttonText,
-                            { color: colors.text, flex: 1 }
-                        ]}
-                    >
-                        {t('profile.languageLabel')}
-                    </Text>
-                    <Text
-                        style={[
-                            s.buttonValue,
-                            { color: colors.textSec }
-                        ]}
-                    >
-                        {LANGUAGES[currentLocale].name}
-                    </Text>
-                    <ChevronRight
-                        size={16}
-                        color={colors.textMuted}
+                                selected={isPremium}
+                                size="sm"
+                            />
+                        )}
                     />
-                </TouchableOpacity>
+                </RowGroup>
+            )}
 
-                {signed && (
-                    <Button
-                        variant="danger"
-                        title={t('profile.signOut')}
-                        icon={<LogOut size={18} color={colors.danger} />}
-                        onPress={confirmSignOut}
+            <Section title={t('profile.appearance')}>
+                <ThemePicker />
+            </Section>
+
+            <Section title={t('profile.languageLabel')}>
+                <RowGroup>
+                    <Row
+                        left={<T variant="h2">{LANGUAGES[locale].flag}</T>}
+                        title={LANGUAGES[locale].name}
+                        onPress={() => setLanguageOpen(true)}
+                        testID="language-row"
                     />
-                )}
-            </ScrollView>
+                </RowGroup>
+            </Section>
+
+            {signed && (
+                <Button
+                    title={t('profile.signOut')}
+                    variant="ghost"
+                    icon={<LogOut size={18} color={colors.textSec} />}
+                    onPress={() => {
+                        void handleSignOut();
+                    }}
+                    style={{ marginTop: 8 }}
+                    full
+                />
+            )}
 
             <LanguagePicker
                 visible={languageOpen}
-                currentLocale={currentLocale}
+                currentLocale={locale}
                 onClose={() => setLanguageOpen(false)}
             />
-        </SafeAreaView>
+        </Screen>
     );
 }
-
-const s = StyleSheet.create({
-    content: {
-        paddingHorizontal: 28,
-        paddingTop: 24,
-        paddingBottom: 48
-    },
-    eyebrow: {
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 2,
-        marginBottom: 12
-    },
-    title: {
-        fontSize: 32,
-        fontWeight: '300',
-        // Same rhythm as Library/Home/Explore: title→content gap is
-        // 28px (those screens use `sub` with marginBottom:28; we have
-        // no sub, so the spacing lives on the title).
-        marginBottom: 28
-    },
-    signInCard: {
-        borderWidth: 1,
-        borderRadius: 16,
-        padding: 24,
-        gap: 8,
-        alignItems: 'flex-start',
-        marginBottom: 16
-    },
-    signInBubble: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: 8
-    },
-    signInTitle: {
-        fontSize: 17,
-        fontWeight: '600'
-    },
-    signInBody: {
-        fontSize: 14,
-        lineHeight: 20,
-        marginBottom: 6
-    },
-    signInBtn: {
-        marginTop: 4
-    },
-    block: {
-        marginBottom: 16
-    },
-    card: {
-        borderWidth: 1,
-        borderRadius: 16,
-        paddingHorizontal: 20,
-        paddingVertical: 8,
-        marginBottom: 16
-    },
-    row: {
-        paddingVertical: 14,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center'
-    },
-    rowDivider: {
-        borderTopWidth: StyleSheet.hairlineWidth
-    },
-    label: {
-        fontSize: 13,
-        fontWeight: '500',
-        letterSpacing: 0.3
-    },
-    value: {
-        fontSize: 14,
-        fontWeight: '500'
-    },
-    button: {
-        borderWidth: 1,
-        borderRadius: 14,
-        paddingVertical: 16,
-        paddingHorizontal: 18,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        marginBottom: 12
-    },
-    buttonText: {
-        fontSize: 15,
-        fontWeight: '500'
-    },
-    buttonValue: {
-        fontSize: 14,
-        fontWeight: '500'
-    },
-    flag: {
-        fontSize: 22,
-        lineHeight: 26
-    }
-});

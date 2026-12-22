@@ -1,4 +1,14 @@
 export default {
+    // Used by components/ui, Sheet, the dialogs and the toasts.
+    common: {
+        back: 'Back',
+        close: 'Close',
+        loading: 'Loading',
+        ok: 'OK',
+        cancel: 'Cancel',
+        confirm: 'Confirm',
+        undo: 'Undo'
+    },
     tabs: {
         home: 'Home',
         settings: 'Settings'
@@ -7,7 +17,10 @@ export default {
         placeholder: 'New item',
         add: 'Add',
         delete: 'Delete',
-        empty: 'Nothing here yet. Add your first item.'
+        deleted: 'Item deleted',
+        progress: '{{done}} of {{total}} done',
+        emptyTitle: 'Nothing here yet',
+        empty: 'Add your first item above.'
     },
     settings: {
         title: 'Settings',
