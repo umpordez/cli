@@ -66,7 +66,7 @@ const variables = z.object({
             && given.{{ENV_PREFIX}}_MCP_ALLOWED_HOSTS.length === 0),
     {
         path: [TOKEN_ENV],
-        message: 'or OAuth is required to serve more than this computer'
+        message: 'is required, or OAuth, to serve more than this computer'
     }
 );
 
