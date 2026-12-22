@@ -1,8 +1,3 @@
-/**
- * Reads and checks the environment once, at boot. A server with a
- * missing secret or a broken CORS list should not start: it says
- * what is wrong and exits.
- */
 import './env.js';
 import { z } from 'zod';
 import logger from './logger.js';
@@ -11,13 +6,9 @@ export interface Config {
     isProduction: boolean;
     port: number;
     siteApiPort: number;
-    /** Proxies in front of the server (nginx = 1), for `req.ip`. */
     trustProxy: number;
-    /** Origins allowed to call the main API from a browser: DOMAIN. */
     corsOrigins: string[];
-    /** Same, for the public API: SITE_DOMAIN. */
     siteCorsOrigins: string[];
-    /** Not fatal, but worth reading in the log. */
     warnings: string[];
 }
 
@@ -34,7 +25,6 @@ export class ConfigError extends Error {
     }
 }
 
-// Values of .env.sample that were never replaced.
 const PLACEHOLDER = /change-?me|your-|example|placeholder|\{\{/i;
 
 function isOrigin(value: string): boolean {
@@ -43,7 +33,6 @@ function isOrigin(value: string): boolean {
 
 const port = z.coerce.number('must be a port number').int().min(1).max(65535);
 
-// "https://app.x.com, https://x.com" → ['https://app.x.com', …]
 const origins = z.string()
     .transform(value => value.split(',')
         .map(origin => origin.trim().replace(/\/+$/, ''))
@@ -78,7 +67,6 @@ function schema(isProduction: boolean) {
     });
 }
 
-// Optional pieces: the server runs without them, a feature doesn't.
 const OPTIONAL = {
     EMAIL_PASSWORD: 'emails (welcome, password reset) will not be sent',
     AWS_SECRET_ACCESS_KEY: 'uploads and file links will fail'
@@ -95,10 +83,8 @@ function productionWarnings(env: NodeJS.ProcessEnv): string[] {
     return warnings;
 }
 
-/** Throws a ConfigError that lists everything wrong with `env`. */
 export function parseConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const isProduction = env.NODE_ENV === 'production';
-    // An empty "NAME=" line means "not set", like a missing one.
     const filled = Object.fromEntries(
         Object.entries(env).filter(([, value]) => value !== '')
     );
@@ -124,7 +110,6 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
 let loaded: Config | undefined;
 
-/** The checked configuration. Ends the process when it is invalid. */
 export function loadConfig(): Config {
     if (loaded) {
         return loaded;

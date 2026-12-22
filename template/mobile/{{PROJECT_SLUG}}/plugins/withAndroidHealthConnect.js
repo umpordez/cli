@@ -1,27 +1,5 @@
 const { withAndroidManifest } = require('@expo/config-plugins');
 
-/**
- * Health Connect on Android — adds the right manifest entries:
- *
- *   - `<uses-permission>` for each requested data type.
- *   - `<queries>` so the app can detect whether the Health Connect
- *     app is installed (pre-installed on Android 14+).
- *   - `<intent>` for the permissions-rationale action so users can
- *     review what the app is asking for.
- *
- * Pass an array of permission names (without the `android.permission.health.`
- * prefix). Edit `app.json` plugins entry like:
- *
- *   "plugins": [
- *     ["./plugins/withAndroidHealthConnect", {
- *       "permissions": ["READ_STEPS", "WRITE_EXERCISE"]
- *     }]
- *   ]
- *
- * Health Connect requires Android 9 (API 28)+. Combined with
- * minSdkVersion 26 in expo-build-properties, the app still installs
- * on older devices but health features no-op there.
- */
 module.exports = function withAndroidHealthConnect(config, props) {
     const requestedPermissions = (props?.permissions ?? []).map(
         p => `android.permission.health.${p}`

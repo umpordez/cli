@@ -55,9 +55,6 @@ export default function LoginScreen({ navigation }: Props) {
             position: 'top',
             visibilityTime: 2000
         });
-        // AuthStack is presented as a modal from AppStack — dismiss
-        // back to MainTabs. getParent() walks up to the AppStack
-        // navigator which owns the modal.
         navigation.getParent()?.goBack();
     }
 

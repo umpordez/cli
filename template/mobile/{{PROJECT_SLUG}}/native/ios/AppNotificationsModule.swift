@@ -1,20 +1,3 @@
-// AppNotificationsModule
-// Custom-native local notifications with cold-start tap dispatch.
-//
-// Lifecycle:
-//   1. AppDelegate registers an UNUserNotificationCenterDelegate
-//      AT BOOT (see AppDelegate.swift in this folder). That's the only
-//      reliable way to capture taps that arrive before JS is ready.
-//   2. The delegate writes the tap into UserDefaults via
-//      `notifyTap(title:body:data:)` and posts a deep link
-//      `<scheme>://notif` so the JS layer's Linking listener wakes up.
-//   3. JS calls `consumePending()` from cold-start AND from the
-//      Linking handler. Reads from UserDefaults, clears the slot,
-//      returns it.
-//
-// RCTBridgeModule conformance is in AppNotificationsModule.m via
-// RCT_EXTERN_MODULE — Swift's @objc isn't enough on its own.
-
 import UserNotifications
 
 private let kPendingTitle = "app_pending_notif_title"
@@ -24,9 +7,6 @@ private let kPendingData  = "app_pending_notif_data"
 @objc(AppNotifications)
 class AppNotificationsModule: NSObject {
 
-    // Called by AppDelegate when ANY notification is tapped. Writes
-    // into UserDefaults so consumePending() can read it whenever JS
-    // wakes up next (cold-start, foreground, or Linking).
     static func notifyTap(
         title: String,
         body: String,
@@ -37,8 +17,6 @@ class AppNotificationsModule: NSObject {
         ud.set(body,  forKey: kPendingBody)
         ud.set(data,  forKey: kPendingData)
     }
-
-    // MARK: - JS-callable
 
     @objc func requestPermission(
         _ resolve: @escaping RCTPromiseResolveBlock,
@@ -96,8 +74,6 @@ class AppNotificationsModule: NSObject {
         content.sound    = .default
         content.userInfo = data
 
-        // fireAt arrives in ms-since-epoch from JS — convert to seconds
-        // and clamp to "now" so a stale request fires immediately.
         let interval = max(0.1, (fireAt / 1000.0) - Date().timeIntervalSince1970)
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: interval,

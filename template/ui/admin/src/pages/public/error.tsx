@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 export default function ErrorPage() {
     const { t } = useTranslation();
     const error = useRouteError() as { status?: number } | null;
-    // No error, or a 404 from the router: the page doesn't exist.
     const notFound = !error || error.status === 404;
 
     return (

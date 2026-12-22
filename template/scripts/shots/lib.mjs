@@ -1,13 +1,3 @@
-/**
- * Shared bits of the store screenshot scripts (frame-shots.mjs,
- * gen-mockups.mjs, clean-ipad-corner.mjs): where things are, which
- * languages the app speaks, the texts, and PNG in / out.
- *
- * The only dependency is @resvg/resvg-js, a devDependency of the
- * mobile app. Pixels are read by letting resvg draw the PNG, and
- * written back with node:zlib, so there is no image library to keep.
- */
-
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +22,6 @@ function loadResvg() {
 
 export const Resvg = loadResvg();
 
-// Raw sets, by the device that made them (screenshots-capture.sh).
 export const RAW = {
     phone: 'raw',
     tablet: 'raw-tablet',
@@ -42,16 +31,6 @@ export const RAW = {
 
 const IPHONE_69 = [[1320, 2868], [1290, 2796], [1260, 2736]];
 
-/**
- * The canvases frame-shots.mjs draws, and what each store accepts
- * there (check.mjs). `max`: Play shows 8, Apple 10. `fallback`: Play
- * frames the iOS set until Android captures exist. `bleed`: how far
- * the screen may run off the bottom (more on 9:16 canvases).
- *
- * Apple takes exact sizes only (`sizes`). Play takes a range
- * (`sides`, long side at most `ratio` × the short one); 9:16 and
- * 1080 px or more is what it asks for to feature an app.
- */
 export const PRESETS = {
     iphone69: {
         source: 'phone', w: 1320, h: 2868, max: 10, store: 'App Store',
@@ -82,18 +61,12 @@ export const PRESETS = {
     }
 };
 
-/** Play feature graphic: exactly this size, no alpha. */
 export const FEATURE = { w: 1024, h: 500 };
 
-/** Captions and mockup copy per language: scripts/shots/texts.json. */
 export const TEXTS = JSON.parse(
     readFileSync(join(REPO, 'scripts', 'shots', 'texts.json'), 'utf8')
 );
 
-/**
- * The app's languages, the default first: src/i18n/locales/<code>.ts,
- * or a <code>/ folder when the texts are split by feature.
- */
 export function appLocales() {
     const dir = join(APP, 'src', 'i18n', 'locales');
     const index = readFileSync(join(dir, 'index.ts'), 'utf8');
@@ -107,14 +80,12 @@ export function appLocales() {
     return [first, ...codes.filter(c => c !== first)].filter(Boolean);
 }
 
-/** Bundled fonts, if any (assets/fonts/*.ttf|otf); else system sans. */
 export const FONTS = existsSync(join(APP, 'assets', 'fonts'))
     ? readdirSync(join(APP, 'assets', 'fonts'))
         .filter(f => /\.(ttf|otf)$/i.test(f))
         .map(f => join(APP, 'assets', 'fonts', f))
     : [];
 
-/** SVG → opaque PNG (stores reject alpha) at the SVG's own size. */
 export function renderPng(svg) {
     const image = new Resvg(svg, {
         font: {
@@ -126,7 +97,6 @@ export function renderPng(svg) {
     return encodeRgb(image.pixels, image.width, image.height);
 }
 
-/** Width and height straight from the PNG header. */
 export function pngSize(buf) {
     return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
 }
@@ -135,7 +105,6 @@ export function dataUri(buf) {
     return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
-/** Decoded RGBA pixels of a PNG. */
 export function readPixels(buf) {
     const { w, h } = pngSize(buf);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" `
@@ -170,7 +139,6 @@ function chunk(type, data) {
     return Buffer.concat([head, data, crc]);
 }
 
-/** RGBA pixels → 24-bit PNG, alpha dropped. */
 export function encodeRgb(rgba, w, h) {
     const rows = Buffer.alloc((w * 3 + 1) * h);
     for (let y = 0; y < h; y++) {
@@ -186,8 +154,8 @@ export function encodeRgb(rgba, w, h) {
     const ihdr = Buffer.alloc(13);
     ihdr.writeUInt32BE(w, 0);
     ihdr.writeUInt32BE(h, 4);
-    ihdr[8] = 8;   // bit depth
-    ihdr[9] = 2;   // truecolor, no alpha
+    ihdr[8] = 8;
+    ihdr[9] = 2;
     return Buffer.concat([
         Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
         chunk('IHDR', ihdr),
@@ -203,7 +171,6 @@ export function esc(s) {
         .replace(/>/g, '&gt;');
 }
 
-/** --key=value / --flag → { key: 'value', flag: true } */
 export function parseArgs(argv) {
     return Object.fromEntries(argv.map(a => {
         const [k, ...v] = a.replace(/^--/, '').split('=');

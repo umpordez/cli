@@ -4,7 +4,6 @@ import {
     DEFAULT_LOCALE, LOCALES, matchLocale, resources
 } from '../web/src/i18n/locales/index.js';
 
-/** Every text by its path: "items.title". */
 function flat(node: object, path = ''): [string, string][] {
     return Object.entries(node).flatMap(([key, value]) =>
         typeof value === 'string'
@@ -15,8 +14,6 @@ function flat(node: object, path = ''): [string, string][] {
 const names = (text: string) =>
     [...text.matchAll(/\{\{(\w+)\}\}/g)].map(([, name]) => name).sort();
 
-// That no text is missing is for tsc: see Messages. This is for what
-// goes inside them.
 const first = new Map(flat(resources[DEFAULT_LOCALE].translation));
 
 for (const locale of LOCALES) {

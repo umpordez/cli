@@ -18,9 +18,6 @@ export default function makeRoutes(app: Express): void {
     makeAdminRoute(app);
     makeFilesRoute(app);
 
-    // Mobile-paired routes — no-op for web-only projects (the mobile
-    // app is the only client that hits them). Delete the imports +
-    // calls if you don't ship a mobile app.
     makeBackupRoute(app);
     makeContentRoute(app);
     makeIapRoute(app);

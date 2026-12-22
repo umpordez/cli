@@ -1,27 +1,4 @@
 #!/usr/bin/env bash
-#
-# build-android — build the Android app locally with EAS, on this
-# machine (no EAS build queue, no cloud minutes).
-#
-# Default is the store artifact: a production AAB. The APK profiles
-# put a real build on a real phone without going through Play.
-#
-# Usage:
-#   ./scripts/build-android.sh              # production .aab (store)
-#   ./scripts/build-android.sh --apk        # preview .apk (sideload)
-#   ./scripts/build-android.sh --apk --install
-#                                           # ...and adb install it
-#   ./scripts/build-android.sh --profile development
-#   ./scripts/build-android.sh --clean      # wipe android/ build dirs
-#
-# Pre-requisites:
-#   - eas-cli logged in (`npx eas login`): the signing keystore lives
-#     on EAS, not in the repo
-#   - a JDK and the Android SDK (ANDROID_HOME) for the local Gradle run
-#
-# The artifact is left in mobile/{{PROJECT_SLUG}}/ as
-# build-<timestamp>.aab|apk. If ARTIFACT_OUT is set, its file name is
-# written there (that is how release-android.sh picks it up).
 
 set -euo pipefail
 
@@ -56,7 +33,6 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h|--help)
-            # The whole leading comment, however long it grows.
             awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
                  NR > 1 { exit }' "$0"
             exit 0
@@ -71,11 +47,6 @@ done
 
 cd "$APP_DIR"
 
-# EAS finds the Android signing keystore through the EAS project the
-# app is linked to; an unlinked app fails deep inside the build with
-# nothing useful. The first build of a project must also run once
-# without --non-interactive, which can't generate a new keystore:
-# `npx eas credentials --platform android`.
 project_id="$(node -p \
     "require('./app.json').expo.extra?.eas?.projectId || ''" \
     2>/dev/null || true)"
@@ -94,8 +65,6 @@ fi
 
 shopt -s nullglob
 
-# Snapshot existing artifacts so we can identify the new one.
-# macOS ships bash 3.2, which has no associative arrays.
 before=()
 for f in build-*.aab build-*.apk; do
     before+=("$f")

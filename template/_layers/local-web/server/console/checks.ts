@@ -13,11 +13,6 @@ import {
     HOW_TO_UPDATE, isInstalled, isNewer, latestVersion
 } from './update.js';
 
-// The `doctor` command: looks at everything a run needs and changes
-// nothing. So it does not go through openDatabase(), which creates
-// what is missing: it reads what is there.
-
-/** One thing looked at, and what to do when it is not fine. */
 export interface Check {
     name: string;
     state: State;
@@ -25,7 +20,6 @@ export interface Check {
     fix?: string;
 }
 
-/** The oldest Node it runs on: the same as `engines` in package.json. */
 export const NODE = [22, 12];
 
 export function nodeCheck(version = process.versions.node): Check {
@@ -42,7 +36,6 @@ export function nodeCheck(version = process.versions.node): Check {
     };
 }
 
-/** Where the database is, in words, with no password. */
 export function whereIs(url?: string): string {
     if (!url) {
         return `"{{DB_NAME}}" on ${process.env.PGHOST || 'localhost'}`;
@@ -53,12 +46,10 @@ export function whereIs(url?: string): string {
         const name = decodeURIComponent(pathname.slice(1)) || '{{DB_NAME}}';
         return `"${name}" on ${host}${port ? `:${port}` : ''}`;
     } catch {
-        // Said when it fails to open, by explain() in cli.ts.
         return 'an address that cannot be read';
     }
 }
 
-/** The migrations of this version that the database does not have. */
 async function migrationsCheck(db: Knex): Promise<Check> {
     const name = 'Tables';
     const files = fs.readdirSync(path.join(ROOT, 'migrations'))
@@ -67,7 +58,6 @@ async function migrationsCheck(db: Knex): Promise<Check> {
     try {
         ran = await db('knex_migrations').pluck('name');
     } catch (err) {
-        // 42P01: there is no such table.
         if ((err as { code?: string }).code !== '42P01') {
             throw err;
         }
@@ -95,7 +85,6 @@ async function migrationsCheck(db: Knex): Promise<Check> {
         };
 }
 
-/** Who answers on the port of the site: this app, another, nobody. */
 export async function whoIsOn(port: number): Promise<'us' | 'other' | null> {
     try {
         const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
@@ -105,7 +94,6 @@ export async function whoIsOn(port: number): Promise<'us' | 'other' | null> {
         return app === APP ? 'us' : 'other';
     } catch (err) {
         const { code } = (err as { cause?: { code?: string } }).cause ?? {};
-        // Anything else answered, and not as this app does.
         return code === 'ECONNREFUSED' ? null : 'other';
     }
 }
@@ -159,16 +147,9 @@ function configCheck(given?: string): Check & { url?: string } {
 const extraChecks = (db: Knex | null): Promise<Check[]> =>
     Promise.all(EXTRAS.map(extra => extra.check(db)));
 
-/**
- * Every check, in the order a run needs them. The ones that need the
- * database are left out when it cannot be opened.
- */
 export async function examine({ given, port, isOffline }: {
-    /** The address from --db or the environment. */
     given?: string;
-    /** Of the site. */
     port: number;
-    /** Do not ask npm for the newest version. */
     isOffline: boolean;
 }): Promise<Check[]> {
     const { url, ...address } = configCheck(given);
@@ -197,7 +178,6 @@ export async function examine({ given, port, isOffline }: {
         }
     } catch (err) {
         const { code, message } = err as NodeJS.ErrnoException;
-        // 3D000: the server is fine, and has no such database.
         checks.push(code === '3D000'
             ? {
                 name, state: 'off',
@@ -226,7 +206,6 @@ export async function examine({ given, port, isOffline }: {
     }
 }
 
-/** The checks as lines, each fix under what it fixes. */
 export function checkLines(checks: Check[]): string[] {
     const wide = Math.max(...checks.map(({ name }) => name.length));
     return checks.flatMap(({ name, state, text, fix }) => [

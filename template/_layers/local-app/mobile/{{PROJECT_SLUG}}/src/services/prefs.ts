@@ -1,14 +1,3 @@
-/**
- * Small values that are not worth a table: a sort order, a draft, the
- * last tab. Kept as JSON in the `prefs` table.
- *
- *     const sort = await getJsonPref<Sort>('items.sort', 'newest');
- *     await setJsonPref('items.sort', 'oldest');
- *
- * Theme and language live in AsyncStorage instead: they are read
- * before the database opens.
- */
-
 import { getDb } from './db';
 
 export async function getJsonPref<V>(key: string, fallback: V): Promise<V> {

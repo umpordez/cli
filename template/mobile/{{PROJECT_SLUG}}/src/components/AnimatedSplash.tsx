@@ -1,17 +1,3 @@
-/**
- * AnimatedSplash — entrance animation layered over the native splash so the
- * handoff to the JS layer feels deliberate instead of abrupt.
- *
- * Sequence (timings are tight so this never feels like a delay):
- *   0ms    background (matches native splashscreen, no flash)
- *   0ms    primary glow blooms up from centre (900ms)
- *   150ms  splash icon fades in + scales from 0.88 (750ms)
- *   800ms  pulse ring expands outward and fades (650ms)
- *   1100ms hold
- *   1600ms exit: image scales up slightly + fades out (500ms)
- *   2100ms onDone()
- */
-
 import { useEffect, useRef } from 'react';
 import {
     Animated,
@@ -22,20 +8,12 @@ import {
 import { SKINS } from '../theme/colors';
 
 const { width, height } = Dimensions.get('window');
-// Brand skin, dark: the splash plays before the theme loads.
 const BG = SKINS[0].dark.bg;
 const GLOW_COLOR = SKINS[0].dark.primary;
 
-// Static asset — require() is the RN idiom for bundled images.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const SPLASH_ICON = require('../../assets/splash-icon.png');
 
-// Glow + ring sit at screen-centre because our generated splash-icon
-// is a trimmed glyph composited onto a transparent square canvas (see
-// icons.mjs renderFromScratch — splash mode). With resizeMode:contain
-// the visible logo lands at the centre of the screen. If you swap the
-// asset for one where the logo is OFF-centre inside the file, set this
-// to compensate (e.g. tranqs used `-(height * 0.04) + 5`).
 const LOGO_Y_OFFSET = 0;
 
 interface Props {
@@ -53,15 +31,11 @@ export default function AnimatedSplash({ onDone }: Props) {
     const exitSc = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
-        // Safety timeout: if the animation callback never fires
-        // (which can happen in Release builds with Hermes/new arch),
-        // force `onDone` after 4s so the app never hangs forever.
         const fallback = setTimeout(() => {
             onDone?.();
         }, 4000);
 
         Animated.sequence([
-            // Phase 1: entrance
             Animated.parallel([
                 Animated.timing(glowOp, {
                     toValue: 0.22,
@@ -94,7 +68,6 @@ export default function AnimatedSplash({ onDone }: Props) {
                 ])
             ]),
 
-            // Phase 2: pulse ring expands outward
             Animated.parallel([
                 Animated.timing(ringOp, {
                     toValue: 0.18,
@@ -119,10 +92,8 @@ export default function AnimatedSplash({ onDone }: Props) {
                 ])
             ]),
 
-            // Phase 3: hold
             Animated.delay(420),
 
-            // Phase 4: exit
             Animated.parallel([
                 Animated.timing(exitOp, {
                     toValue: 0,
@@ -225,10 +196,6 @@ const s = StyleSheet.create({
         backgroundColor: 'transparent'
     },
     splash: {
-        // The image is a 1200×1200 transparent canvas with a centered
-        // glyph at ~55% scale. Sizing the View to ~60% of the screen
-        // (instead of full-bleed) tightens the visible logo without
-        // touching the asset itself.
         width: Math.min(width, height) * 0.6,
         height: Math.min(width, height) * 0.6
     }

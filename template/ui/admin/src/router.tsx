@@ -11,8 +11,6 @@ import ErrorPage from '@/pages/public/error';
 
 type Load = () => Promise<{ default: ComponentType }>;
 
-// Each layout and page is its own file in the build, downloaded when
-// someone first goes there: the login doesn't wait for the dashboards.
 function lazy(load: Load): RouteObject['lazy'] {
     return async () => ({ Component: (await load()).default });
 }
@@ -20,7 +18,6 @@ function lazy(load: Load): RouteObject['lazy'] {
 const page = (path: string, load: Load): RouteObject =>
     ({ path, lazy: lazy(load) });
 
-// Around every route: says a page is on its way while it downloads.
 function Root() {
     const { state } = useNavigation();
     return (
@@ -31,11 +28,6 @@ function Root() {
     );
 }
 
-/**
- * A layout and its pages. `home` also answers at the layout's own
- * address. A page that breaks says so inside the layout, with the menu
- * still there.
- */
 function section(
     path: string,
     layout: Load,
@@ -59,7 +51,6 @@ const accountDashboard: Load = () => import('@/pages/account/dashboard');
 
 export const router = createBrowserRouter([{
     element: <Root />,
-    // Whole screen, for a layout that broke.
     errorElement: <ErrorPage />,
     hydrateFallbackElement: <Spinner />,
     children: [

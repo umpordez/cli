@@ -24,7 +24,6 @@ export default function LoginPage() {
             const home = user.role === 'admin'
                 ? '/admin/dashboard'
                 : last ? `/account/${last}` : '/user/select-account';
-            // Sent here by a page that needs a login: back to it.
             navigate(returnTo() ?? home, { replace: true });
         }
     });

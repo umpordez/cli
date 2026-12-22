@@ -12,9 +12,6 @@ function runSilent(cmd, cwd) {
     execSync(cmd, { cwd, stdio: 'ignore' });
 }
 
-// `git add .` runs in the builds repo, on the server too, where the
-// real .env lives: it must never be committed. Nor what a Mac leaves,
-// nor the note scripts/deploy.sh keeps of the lockfile it installed.
 const IGNORED = ['.env', '.DS_Store', '.deployed-lock-sha'];
 
 function ignoreEnvFiles(buildDir) {
@@ -33,8 +30,6 @@ function ignoreEnvFiles(buildDir) {
     );
 }
 
-// The packages whose lockfile is not the one of the last build: their
-// node_modules, kept from one build to the next, are now stale.
 function changedDeps(appDir, buildDir) {
     return [['server', 'server'], ['ui/site', 'ui/site']]
         .filter(([from, to]) => {
@@ -46,7 +41,6 @@ function changedDeps(appDir, buildDir) {
         .map(([from]) => from);
 }
 
-// Which commit of the project a build came from, in the builds.
 function writeSource(appDir, buildDir) {
     const commit = tryGit('rev-parse HEAD', appDir);
     if (!commit) {
@@ -61,14 +55,9 @@ function writeSource(appDir, buildDir) {
     }
 }
 
-// ─── builds ──────────────────────────────────────────────────────────────────
-// The builds repository: its own git repository next to the project,
-// which the server pulls. Every command here goes through it.
-
 function git(args, cwd) {
     return execSync(`git ${args}`, {
         cwd, stdio: ['ignore', 'pipe', 'ignore'],
-        // A build can stage thousands of paths.
         maxBuffer: 64 * 1024 * 1024
     }).toString().trim();
 }
@@ -77,7 +66,6 @@ function tryGit(args, cwd) {
     try {
         return git(args, cwd);
     } catch {
-        // Not a repository, no such ref, no remote: the caller asks.
         return null;
     }
 }
@@ -102,8 +90,6 @@ commit and one tag per build. Nobody edits this by hand.
 - \`.env\` files live on the server only and are ignored here.
 `;
 
-// A pull only when there is something to pull from: a new repository
-// has no upstream, and `git pull` fails on it.
 function pullBuilds(buildDir) {
     if (!isRepo(buildDir) || !hasCommits(buildDir)) {
         return;
@@ -115,8 +101,6 @@ function pullBuilds(buildDir) {
     runSilent('git pull --ff-only', buildDir);
 }
 
-// One push with the branch and its tags. A push can be refused while
-// the remote already has the commit, so the remote is what is asked.
 function pushBuilds(buildDir) {
     if (!originOf(buildDir)) {
         console.log(dim('  No remote yet, so nothing was pushed. Add one:'));
@@ -127,7 +111,6 @@ function pushBuilds(buildDir) {
     try {
         run(`git push --follow-tags -u origin "${branch}"`, buildDir);
     } catch {
-        // Asked below.
     }
     const local = git('rev-parse HEAD', buildDir);
     const remote = (tryGit(
@@ -141,11 +124,6 @@ function pushBuilds(buildDir) {
     return true;
 }
 
-/**
- * Makes `buildDir` a builds repository: the folder, git, the remote,
- * and a first commit with what every builds repository has. Safe to
- * run again: what is there stays.
- */
 export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
     buildDir = path.resolve(buildDir);
     const say = quiet ? () => {} : text => console.log(text);
@@ -164,8 +142,6 @@ export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
         say(dim('  To change it: git remote set-url origin <git url>'));
     }
 
-    // Builds that are already on the remote come first: a first commit
-    // made here would not go on top of them.
     if (!hasCommits(buildDir) && originOf(buildDir)) {
         const heads = tryGit('ls-remote --heads origin', buildDir);
         const [first] = (heads || '').split('\n').filter(Boolean);
@@ -197,7 +173,6 @@ export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
     return buildDir;
 }
 
-/** `umpordez builds <dir> [git url]` */
 export async function startBuilds(buildDir, remote) {
     console.log('');
     console.log(green.bold('=== umpordez builds ==='));
@@ -215,10 +190,6 @@ export async function startBuilds(buildDir, remote) {
     console.log('');
 }
 
-// ─── build ───────────────────────────────────────────────────────────────────
-// Run locally. Compiles TypeScript + Vite, moves artifacts to builds repo.
-// Does NOT install node_modules — that's build-deps on the target machine.
-
 export async function buildProject(appDir, buildDir) {
     appDir = path.resolve(appDir);
     buildDir = path.resolve(buildDir);
@@ -228,8 +199,6 @@ export async function buildProject(appDir, buildDir) {
         process.exit(1);
     }
 
-    // What this project has to build. A mobile app goes to the stores,
-    // not to the builds.
     const PARTS = [
         ['Admin UI', 'ui/admin'], ['Site UI', 'ui/site'], ['Server', 'server']
     ].filter(([, dir]) => fs.existsSync(path.join(appDir, dir)));
@@ -249,13 +218,11 @@ export async function buildProject(appDir, buildDir) {
     console.log(`  ${chalk.bold('Output:')}  ${cyan(buildDir)}`);
     console.log('');
 
-    // A first build starts the repository; then what the remote has.
     await initBuilds(buildDir);
     pullBuilds(buildDir);
 
     const depsChanged = changedDeps(appDir, buildDir);
 
-    // Bump build number
     const buildNumberFile = path.join(buildDir, 'build-number');
     let number = 0;
     if (fs.existsSync(buildNumberFile)) {
@@ -265,9 +232,6 @@ export async function buildProject(appDir, buildDir) {
         ) || 0;
     }
     const nextNumber = number + 1;
-
-    // ─── Admin UI ────────────────────────────────────────────────
-    // Static files (HTML/CSS/JS) — no node_modules needed at runtime
 
     const adminDir = path.join(appDir, 'ui', 'admin');
     if (fs.existsSync(adminDir)) {
@@ -289,9 +253,6 @@ export async function buildProject(appDir, buildDir) {
         run(`rsync -av dist/* "${buildAdminOut}"`, adminDir);
     }
 
-    // ─── Site UI ─────────────────────────────────────────────────
-    // Express + EJS — needs node_modules at runtime (installed by build-deps)
-
     const siteDir = path.join(appDir, 'ui', 'site');
     if (fs.existsSync(siteDir)) {
         console.log(green('[2/3]') + ' Building Site UI...');
@@ -305,7 +266,6 @@ export async function buildProject(appDir, buildDir) {
 
         const buildSiteOut = path.join(buildDir, 'ui', 'site');
 
-        // Preserve node_modules + .env from previous build-deps
         const tmpModules = `/tmp/_umpordez_site_modules_${nextNumber}`;
         const siteModules = path.join(buildSiteOut, 'node_modules');
         if (fs.existsSync(siteModules)) {
@@ -348,7 +308,6 @@ export async function buildProject(appDir, buildDir) {
             );
         }
 
-        // Restore .env and node_modules from previous build-deps
         if (fs.existsSync(tmpEnv)) {
             fs.renameSync(tmpEnv, path.join(buildSiteOut, '.env'));
         }
@@ -359,9 +318,6 @@ export async function buildProject(appDir, buildDir) {
             );
         }
     }
-
-    // ─── Server ──────────────────────────────────────────────────
-    // Node.js — needs node_modules at runtime (installed by build-deps)
 
     const serverDir = path.join(appDir, 'server');
     if (fs.existsSync(serverDir)) {
@@ -387,7 +343,6 @@ export async function buildProject(appDir, buildDir) {
             );
         }
 
-        // Files the server reads at runtime; tsc only emits code.
         for (const dir of ['emails', 'content']) {
             const source = path.join(serverDir, dir);
             if (fs.existsSync(source)) {
@@ -397,7 +352,6 @@ export async function buildProject(appDir, buildDir) {
             }
         }
 
-        // Remove .ts and .map from compiled migrations
         const migrationsDir = path.join(serverBuildDir, 'migrations');
         if (fs.existsSync(migrationsDir)) {
             for (const f of fs.readdirSync(migrationsDir)) {
@@ -409,7 +363,6 @@ export async function buildProject(appDir, buildDir) {
 
         const buildServerOut = path.join(buildDir, 'server');
 
-        // Preserve node_modules and .env from previous build-deps
         const tmpServerModules = `/tmp/_umpordez_server_modules_${nextNumber}`;
         const serverModules = path.join(buildServerOut, 'node_modules');
         if (fs.existsSync(serverModules)) {
@@ -429,7 +382,6 @@ export async function buildProject(appDir, buildDir) {
 
         run(`rsync -av build/* "${buildServerOut}"`, serverDir);
 
-        // Write knex.sh for the build repo (local knex + .js knexfile)
         const knexSh = '#!/bin/bash\n'
             + 'node ./node_modules/knex/bin/cli.js \\\n'
             + '    --knexfile core/knexfile.js \\\n'
@@ -440,7 +392,6 @@ export async function buildProject(appDir, buildDir) {
             { mode: 0o755 }
         );
 
-        // Restore node_modules and .env
         if (fs.existsSync(tmpServerEnv)) {
             fs.renameSync(tmpServerEnv, path.join(buildServerOut, '.env'));
         }
@@ -452,8 +403,6 @@ export async function buildProject(appDir, buildDir) {
         }
     }
 
-    // ─── Version & Git ───────────────────────────────────────────
-
     fs.writeFileSync(buildNumberFile, String(nextNumber), 'utf-8');
     writeSource(appDir, buildDir);
 
@@ -461,8 +410,6 @@ export async function buildProject(appDir, buildDir) {
         console.log(dim('  Committing build...'));
 
         run('git add -A .', buildDir);
-        // The dependencies the server installed are in the builds: a
-        // build that takes them away leaves production without them.
         const gone = git(
             'diff --cached --name-only --diff-filter=D', buildDir
         ).split('\n').filter(file => file.includes('node_modules/'));
@@ -481,7 +428,6 @@ export async function buildProject(appDir, buildDir) {
                 buildDir,
             );
         } catch {
-            // nothing to commit
         }
 
         if (tryGit(`rev-parse "refs/tags/${nextNumber}"`, buildDir) === null) {
@@ -502,7 +448,6 @@ export async function buildProject(appDir, buildDir) {
             + cyan(path.join(buildDir, dir)));
     }
     console.log('');
-    // A project with the deploy kit installs them in its deploy.sh.
     const kit = fs.existsSync(path.join(appDir, 'scripts', 'deploy.sh'));
     if (depsChanged.length) {
         console.log(red(`  Dependencies changed in: ${depsChanged.join(', ')}`));
@@ -518,10 +463,6 @@ export async function buildProject(appDir, buildDir) {
     }
     console.log('');
 }
-
-// ─── build-deps ──────────────────────────────────────────────────────────────
-// Run on prod/staging. Installs production node_modules in the builds repo
-// so native bindings match the target OS. After this, the repo is ready to run.
 
 export async function buildDeps(buildDir) {
     buildDir = path.resolve(buildDir);
@@ -562,8 +503,6 @@ export async function buildDeps(buildDir) {
 
     const total = parts.length;
 
-    // ─── Server deps ─────────────────────────────────────────────
-
     if (parts.includes('server')) {
         console.log(
             green(`[${step}/${total}]`)
@@ -584,8 +523,6 @@ export async function buildDeps(buildDir) {
         step++;
     }
 
-    // ─── Site UI deps ────────────────────────────────────────────
-
     if (parts.includes('site')) {
         console.log(
             green(`[${step}/${total}]`)
@@ -605,8 +542,6 @@ export async function buildDeps(buildDir) {
 
         step++;
     }
-
-    // ─── Git commit ──────────────────────────────────────────────
 
     if (fs.existsSync(path.join(buildDir, '.git'))) {
         console.log(dim('  Committing dependencies...'));

@@ -8,11 +8,9 @@ import { cn, formatNumber } from '@/lib/utils';
 export function PageHeader({ title, subtitle, children }: {
     title: ReactNode;
     subtitle?: ReactNode;
-    /** Action buttons. */
     children?: ReactNode;
 }) {
     return (
-        // On a phone the buttons go under the title, not beside it.
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
                 <h1 className="text-2xl font-bold break-words">{title}</h1>
@@ -48,7 +46,6 @@ export function ColorIcon({ icon: Icon, color }: {
     );
 }
 
-/** Bordered box with a title row. */
 export function Section({ title, subtitle, icon, color = 'gray', action, children }: {
     title: ReactNode;
     subtitle?: ReactNode;
@@ -91,7 +88,6 @@ export function StatCard({ label, icon, color, children }: {
     );
 }
 
-/** The big number of a StatCard, or its placeholder while it loads. */
 export function StatNumber({ value }: { value: number | undefined }) {
     if (value === undefined) {
         return <Skeleton className="h-9 w-16" />;
@@ -99,14 +95,11 @@ export function StatNumber({ value }: { value: number | undefined }) {
     return <p className="text-3xl font-bold tabular-nums">{formatNumber(value)}</p>;
 }
 
-/** Nothing to show yet: says so and, with `action`, offers what's next. */
 export function EmptyState({ icon: Icon = Inbox, title, description, action, bare }: {
     icon?: LucideIcon;
     title: ReactNode;
     description?: ReactNode;
-    /** A button or a link. */
     action?: ReactNode;
-    /** No border: for inside a table or a Section. */
     bare?: boolean;
 }) {
     return (
@@ -128,11 +121,8 @@ export function EmptyState({ icon: Icon = Inbox, title, description, action, bar
     );
 }
 
-/** A load that failed: why, and a button to try again. */
 export function ErrorState({ title, error, onRetry, bare }: {
-    /** In place of "Could not load this." */
     title?: ReactNode;
-    /** What the query threw; its message is already translated. */
     error?: unknown;
     onRetry?: () => void;
     bare?: boolean;

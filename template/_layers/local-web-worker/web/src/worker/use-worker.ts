@@ -5,7 +5,6 @@ import type { WorkerState } from '@shared/worker';
 
 const KEY = ['worker'];
 
-/** Asked again every so often, and sooner while a run is going. */
 export function useWorker() {
     return useQuery({
         queryKey: KEY,

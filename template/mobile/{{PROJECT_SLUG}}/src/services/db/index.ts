@@ -1,20 +1,3 @@
-/**
- * Offline-first SQLite. Single source of truth for user data; synced
- * to the server only as a backup (see ../backup).
- *
- * Lifecycle:
- *   1. App boot calls `initDb()` once. Idempotent — concurrent calls
- *      share the same Promise (matters during fast-refresh).
- *   2. AuthContext flips the gate via `setDbSigned(true)` on login,
- *      `setDbSigned(false)` on logout. User-scoped writes are
- *      rejected when the gate is closed; reads always work.
- *   3. On logout, `clearUserData()` drops every USER_TABLES entry and
- *      resets the migration state so initDb re-creates them.
- *
- * Mental model: SQLite is the database; the server is just a backup
- * destination. UI screens never wait on the network for user data.
- */
-
 import * as SQLite from 'expo-sqlite';
 import {
     MIGRATIONS,
@@ -29,14 +12,6 @@ let _db: SQLite.SQLiteDatabase | null = null;
 let _initPromise: Promise<void> | null = null;
 let _signed = false;
 
-/**
- * Toggle write-permissions for user-scoped data.
- *
- * - true  on successful login (token+user persisted)
- * - false at the very start of logout (BEFORE clearUserData) so any
- *   in-flight render that fires off a write between here and the
- *   table drop is rejected.
- */
 export function setDbSigned(value: boolean): void {
     _signed = value;
 }
@@ -93,15 +68,6 @@ export function initDb(): Promise<void> {
     return _initPromise;
 }
 
-/**
- * Drop USER_TABLES + schema_migrations so the next initDb() recreates
- * them empty. SHARED_TABLES are kept on disk — they're re-syncable so
- * the next user skips re-downloading the content catalog.
- *
- * Call AFTER setDbSigned(false). If you call it before, in-flight
- * writes from the just-logged-out user can re-create rows in tables
- * we're about to drop, leaving stale data for the next account.
- */
 export async function clearUserData(): Promise<void> {
     try {
         const db = await getDb();
@@ -117,10 +83,6 @@ export async function clearUserData(): Promise<void> {
     }
 }
 
-/**
- * Wipe absolutely everything. Use sparingly — kills cached shared
- * content too, so the next sync has to refetch the whole catalog.
- */
 export async function clearAllData(): Promise<void> {
     try {
         const db = await getDb();
@@ -137,18 +99,6 @@ export async function clearAllData(): Promise<void> {
     }
 }
 
-/**
- * Guard for user-scoped writes. Call at the top of every write
- * function:
- *
- *   export async function savePref(...) {
- *       if (!demandSigned()) { return; }
- *       ...
- *   }
- *
- * Returns false if writes are gated off. Doesn't throw — the call site
- * usually wants to no-op silently rather than crash.
- */
 export function demandSigned(): boolean {
     return _signed;
 }

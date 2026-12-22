@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Card, IconBadge, Screen, T } from '@/components/ui';
 import { useTheme } from '@/contexts/ThemeContext';
 
-// One look per card, the same in every language.
 const LOOKS = [
     { Icon: Compass, tone: 'primary' },
     { Icon: Layers, tone: 'accent' },
@@ -15,7 +14,6 @@ export default function ExploreScreen() {
     const { colors } = useTheme();
     const { t } = useTranslation();
 
-    // returnObjects gives the array itself, not a string.
     const cards = t('explore.cards', { returnObjects: true }) as
         unknown as Array<{ title: string; body: string }>;
 

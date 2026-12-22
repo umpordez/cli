@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * check — list every store image and check it against what App Store
- * Connect and Google Play accept, before an upload bounces:
- *
- * - App Store: the exact sizes of each slot, 1 to 10 per language.
- * - Play: sides in range, long side ≤ 2.3 × the short one, 2 to 8 per
- *   language, ≤ 8 MB; a note when it misses what Play asks to feature
- *   an app (9:16, 1080 px or more).
- * - Both: PNG with no alpha (or JPEG), the same screens in every
- *   language; the Play feature graphic at exactly 1024×500.
- *
- *   node scripts/shots/check.mjs                 every file, then a table
- *   node scripts/shots/check.mjs --quiet         only the table
- *   node scripts/shots/check.mjs --source=mock   screenshots/mock/store
- *
- * Exits 1 when a file would be rejected. shots.sh runs it at the end.
- */
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -26,7 +9,6 @@ import {
 const MAX_BYTES = 8 * 1024 * 1024;
 const PNG_SIG = '89504e470d0a1a0a';
 
-/** { w, h, alpha } from the file header; null if not PNG or JPEG. */
 function imageInfo(file) {
     const buf = readFileSync(file);
     if (buf.subarray(0, 8).toString('hex') === PNG_SIG) {
@@ -34,7 +16,6 @@ function imageInfo(file) {
         return {
             w: buf.readUInt32BE(16),
             h: buf.readUInt32BE(20),
-            // 4 and 6 carry alpha; a palette (3) may, through tRNS.
             alpha: type === 4 || type === 6
                 || (type === 3 && buf.includes('tRNS'))
         };
@@ -158,7 +139,6 @@ for (const [name, preset] of Object.entries(PRESETS)) {
             errors++;
         }
     }
-    // Same screens in every language.
     const base = counts[locales[0]] ?? Object.values(counts)[0] ?? [];
     for (const [locale, files] of Object.entries(counts)) {
         const missing = base.filter(f => !files.includes(f));

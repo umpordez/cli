@@ -5,7 +5,6 @@ import { useTheme } from '@/contexts/ThemeContext';
 interface Props {
     icon: ReactNode;
     onPress: () => void;
-    // Screen readers say this; icon buttons have no visible text.
     label: string;
     background?: string;
     size?: number;
@@ -13,7 +12,6 @@ interface Props {
     testID?: string;
 }
 
-/** A round icon-only button with a 44pt touch target. */
 export default function IconButton({
     icon,
     onPress,

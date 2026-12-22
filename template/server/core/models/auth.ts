@@ -14,8 +14,6 @@ import {
 const REFRESH_TOKEN_TTL_DAYS = 60;
 const ACCESS_TOKEN_TTL = '7d';
 
-// Refresh and reset tokens are saved hashed, so a leaked database
-// signs nobody in. They are long and random: sha256 needs no salt.
 function hashToken(token: string): string {
     return crypto.createHash('sha256').update(token).digest('hex');
 }
@@ -62,10 +60,6 @@ class AuthModel extends BaseModel {
         );
     }
 
-    /**
-     * Mint a fresh refresh token and return the raw value, which only
-     * the client keeps: the database gets its hash.
-     */
     async issueRefreshToken(
         userId: string,
         userAgent?: string
@@ -83,13 +77,6 @@ class AuthModel extends BaseModel {
         return token;
     }
 
-    /**
-     * Single-flight refresh: validate, rotate, return new pair. Throws
-     * UnauthorizedError if the RT is unknown, expired, or already
-     * rotated. Mobile clients must call this through a single-flight
-     * guard on their side too — otherwise a race can interpret the
-     * rotation as a logout.
-     */
     async rotateRefreshToken(refreshToken: string): Promise<{
         user: User;
         token: string;
@@ -136,11 +123,6 @@ class AuthModel extends BaseModel {
             .del();
     }
 
-    /**
-     * Signs the user out everywhere: refresh tokens are deleted and
-     * every JWT issued until now stops working. `keepRefreshToken`
-     * survives, for the device that is changing its own password.
-     */
     async revokeSessions(
         userId: string,
         keepRefreshToken?: string
@@ -152,19 +134,12 @@ class AuthModel extends BaseModel {
         }
         await tokens.del();
 
-        // A JWT only knows the second it was issued in, so cut there:
-        // the login made right after this one has to pass.
         const revokedOn = new Date(Math.floor(Date.now() / 1000) * 1000);
         await this.knex('users')
             .where({ id: userId })
             .update({ utc_sessions_revoked_on: revokedOn });
     }
 
-    /**
-     * Find an existing user by (provider, sub) or by email; create one
-     * (with an account) if none exists. OAuth-only users have no
-     * password_hash. Used by both Apple and Google flows.
-     */
     async findOrCreateOAuthUser(profile: OAuthProfile): Promise<User> {
         const email = profile.email.toLowerCase().trim();
 
@@ -231,14 +206,12 @@ class AuthModel extends BaseModel {
         ) as { user_id: string; iat: number };
     }
 
-    /** True when `email` is a user whose password is `password`. */
     async hasPassword(email: string, password: string): Promise<boolean> {
         const user = await this.knex('users')
             .select('password_hash')
             .where({ email: email.toLowerCase().trim() })
             .first();
 
-        // Apple / Google users have no password to compare with.
         if (!user?.password_hash) {
             return false;
         }
@@ -254,7 +227,6 @@ class AuthModel extends BaseModel {
             .where({ email: email.toLowerCase().trim() })
             .first();
 
-        // Apple / Google users have no password to compare with.
         if (!user?.password_hash) {
             throw new UnauthorizedError('credentialsInvalid');
         }
@@ -405,7 +377,6 @@ class AuthModel extends BaseModel {
         const recoverPasswordUrl = `${baseUiUrl}/recover/${token}`;
 
         if (!isEmailConfigured()) {
-            // The link signs in as the user: only a dev log may show it.
             const link = process.env.NODE_ENV === 'production'
                 ? redactUrl(recoverPasswordUrl)
                 : recoverPasswordUrl;
@@ -457,17 +428,11 @@ class AuthModel extends BaseModel {
             .where({ id: resetToken.id })
             .update({ used: true });
 
-        // Whoever had the old password, or a stolen session, is out.
         await this.revokeSessions(resetToken.user_id);
 
         logger.info(`{auth} password reset for user_id=${resetToken.user_id}`);
     }
 
-    /**
-     * Every other session of the user is signed out. The caller's
-     * refresh token survives when sent; its JWT doesn't, so the route
-     * answers with a new one.
-     */
     async changePassword(
         userId: string,
         currentPassword: string,
@@ -523,14 +488,12 @@ class AuthModel extends BaseModel {
                 return null;
             }
 
-            // Issued before a password change or reset: signed out.
             const { utc_sessions_revoked_on: revokedOn, ...user } = row;
             if (revokedOn && decoded.iat * 1000 < revokedOn.getTime()) {
                 return null;
             }
             return user;
         } catch (err) {
-            // A bad or expired token is routine. Anything else is not.
             if (!(err instanceof jwt.JsonWebTokenError)) {
                 logger.error('{auth} could not load the token user', err);
             }

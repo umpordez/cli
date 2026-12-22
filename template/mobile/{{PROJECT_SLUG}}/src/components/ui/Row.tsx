@@ -7,9 +7,7 @@ import T from './Text';
 interface Props {
     title: string;
     subtitle?: string | null;
-    // Left side: usually an IconBadge.
     left?: ReactNode;
-    // Right side; a chevron is shown when pressable and none is given.
     right?: ReactNode;
     onPress?: () => void;
     titleLines?: number;
@@ -17,7 +15,6 @@ interface Props {
     testID?: string;
 }
 
-/** A list line: icon, title, subtitle, chevron. */
 export default function Row({
     title,
     subtitle,

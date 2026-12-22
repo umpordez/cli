@@ -1,42 +1,3 @@
-/**
- * `umpordez update <path>` — re-apply the template against an
- * existing project and pull in everything the template added/changed
- * since the project was scaffolded.
- *
- * The hard part is "what counts as user-edited". We solved it by
- * writing a manifest at scaffold time:
- *
- *   .umpordez/manifest.json
- *     { templateVersion, preset, details, files: { path: sha256 } }
- *
- * The hash captures each file AFTER placeholder substitution — i.e.
- * exactly what the user got. On update we render the current
- * template with those same details, hash each file, and compare:
- *
- *   project missing template-file              → ADD
- *     (unless the manifest had it: the user deleted it → KEEP OUT)
- *   project file === manifest hash (untouched)
- *     and template hash !== manifest hash      → AUTO-UPDATE
- *   project file === template hash             → SKIP (already current)
- *   project file !== manifest hash (user-edited)
- *     and template hash === manifest hash      → KEEP (nothing new)
- *     and template hash !== manifest hash      → ASK (show diff)
- *   manifest has file template no longer ships → ASK (template removed)
- *   project has file not in manifest/template  → KEEP (user added)
- *
- * A file the template MOVED (see MOVED) is carried to its new path
- * first, edited or not, and then goes through the rules above; one
- * the user deleted stays out at the new path too. Folders a removal
- * or a move leaves empty go away.
- *
- * The manifest always records the TEMPLATE hash, also for files the
- * user chose to keep: recording the user's own hash would make the
- * next update mistake their edit for an untouched file.
- *
- * --yes answers every ASK with "override", except for files the
- * manifest never tracked — those may be the user's own.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -65,14 +26,9 @@ import { cyan, dim, green, red, yellow } from './colors.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MANIFEST_PATH = '.umpordez/manifest.json';
 
-/**
- * Details of a generated project, normalized: manifests from older
- * CLI versions only recorded a preset name.
- */
 export function detailsFromManifest(manifest) {
     const { details, preset } = manifest;
     return {
-        // 1.14.1: who runs the services in production, and with what.
         serverUser: 'ubuntu',
         nodePath: '/usr/bin/node',
         buildsRepo: '',
@@ -86,9 +42,6 @@ export function detailsFromManifest(manifest) {
     };
 }
 
-// Files that should NEVER be auto-overwritten regardless of hash —
-// these are runtime-state (env, lock, generated builds) where the
-// template is just a starting sample, not a managed source.
 const NEVER_OVERWRITE = new Set([
     'server/.env',
     'ui/site/.env',
@@ -98,11 +51,6 @@ const NEVER_OVERWRITE = new Set([
     'ui/site/package-lock.json'
 ]);
 
-// Files that the SCAFFOLD generates (not the template). They appear
-// in the manifest but the template doesn't actually ship them, so
-// the "in-manifest-but-not-in-template" removal path would otherwise
-// delete them. List as predicates instead of paths because the
-// project slug is part of the path.
 function isGeneratedAsset(rel) {
     if (SITE_IMAGES.some(name => rel === `${SITE_IMAGE_DIR}/${name}`)) {
         return true;
@@ -114,29 +62,16 @@ function isGeneratedAsset(rel) {
     return ICON_TARGETS.some(t => tail === `assets/${t.name}`);
 }
 
-// Template files that changed place: old project path → new one
-// (`{{PROJECT_SLUG}}` as in the template). Only one-to-one moves; a
-// file that is gone for good just leaves the template.
 const MOVED = {
-    // 1.11.0: one docs/ folder for the whole project.
     'doc/api.md': 'docs/api.md',
     'architecture.md': 'docs/architecture.md',
     'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'docs/store.md',
     'mobile/{{PROJECT_SLUG}}/docs/store-copy.md': 'docs/store-copy.md',
     'mobile/{{PROJECT_SLUG}}/docs/screenshots.md': 'docs/screenshots.md',
     'mobile/{{PROJECT_SLUG}}/docs/releases.md': 'docs/releases/README.md',
-    // 1.13.0: the scripts reference joins the other docs.
     'scripts/README.md': 'docs/scripts.md'
 };
 
-/**
- * Carries the project's copy of each moved file to its new path, and
- * its manifest hash with it, so the file walk sees an untouched file
- * (auto-update), an edited one (ask) or a deleted one (kept out)
- * exactly as if it had always lived there.
- *
- * @returns {Promise<string[]>} old paths that were moved
- */
 async function applyMoves(projectDir, hashes, template, slug) {
     const moved = [];
     for (const [from, to] of Object.entries(MOVED)) {
@@ -149,7 +84,6 @@ async function applyMoves(projectDir, hashes, template, slug) {
         const oldAbs = path.join(projectDir, oldRel);
         const newAbs = path.join(projectDir, newRel);
         if (fs.existsSync(newAbs)) {
-            // Something of the user's is already there: leave both.
             continue;
         }
         hashes[newRel] = hashes[oldRel];
@@ -165,7 +99,6 @@ async function applyMoves(projectDir, hashes, template, slug) {
     return moved;
 }
 
-/** Removes the folders of `rels` that ended up empty, bottom up. */
 async function pruneEmptyDirs(projectDir, rels) {
     for (const rel of rels) {
         let dir = path.dirname(rel);
@@ -202,12 +135,6 @@ export function readManifest(projectDir) {
     }
 }
 
-/**
- * The two generated secrets are development values of the server
- * (`server/.env.sample`) and of the app that talks to it. A project
- * with no server renders them nowhere, so its manifest, which is
- * committed, does not carry them; `add server` mints them then.
- */
 function withoutUnusedSecrets(details) {
     const c = details?.components ?? {};
     const appUsesThem = !!c.mobile && details.mobileStarter !== 'local';
@@ -256,8 +183,6 @@ function previewDiff(rel, projectBuf, templateBuf) {
     }
     const a = projectBuf.toString('utf8').split('\n');
     const b = templateBuf.toString('utf8').split('\n');
-    // Tiny line-by-line diff — enough to make a decision. Full
-    // patches go to a real merge tool.
     const max = Math.max(a.length, b.length);
     let shown = 0;
     for (let i = 0; i < max && shown < 20; i++) {
@@ -305,17 +230,6 @@ async function askPerFile(rel, projectBuf, templateBuf, mode) {
     return 'skip';
 }
 
-/**
- * @param {string} projectDirArg
- * @param {object} [opts]
- * @param {boolean} [opts.yes]        accept template versions unasked
- * @param {boolean} [opts.keepEdited] never touch user-edited files;
- *                                    list them instead of asking
- * @param {object} [opts.details]     replaces the manifest's details
- *                                    (how `umpordez add` grows a
- *                                    project)
- * @param {string} [opts.preset]      manifest label for opts.details
- */
 export async function updateProject(projectDirArg, opts = {}) {
     const projectDir = path.resolve(projectDirArg);
     if (!fs.existsSync(projectDir)) {
@@ -353,9 +267,6 @@ export async function updateProject(projectDirArg, opts = {}) {
     ));
     console.log('');
 
-    // Secrets minted here (a server just added to a project that had
-    // none) have to be the ones the manifest keeps, or the next update
-    // would mint others and see every file that carries them changed.
     const minted = buildReplacements(details);
     details.contentSecret ??= minted['{{CONTENT_SECRET}}'];
     details.jwtTokenSecret ??= minted['{{JWT_TOKEN_SECRET}}'];
@@ -372,15 +283,12 @@ export async function updateProject(projectDirArg, opts = {}) {
     let skipped = 0;
     const kept = [];
 
-    // ── Files the template ships ──────────────────────────────────
     for (const [rel, templateBuf] of template) {
         const projAbs = path.join(projectDir, rel);
         const templateHash = sha256(templateBuf);
         newHashes[rel] = templateHash;
 
         if (NEVER_OVERWRITE.has(rel)) {
-            // Treated as a user-owned starting sample. Skip unless
-            // missing — then add the sample.
             if (!fs.existsSync(projAbs)) {
                 await writeProjectFile(projectDir, rel, templateBuf);
                 console.log(green('  +') + ` ${rel} ` + dim('(seed)'));
@@ -393,8 +301,6 @@ export async function updateProject(projectDirArg, opts = {}) {
 
         if (!fs.existsSync(projAbs)) {
             if (oldHash) {
-                // The project had it and the user deleted it: a
-                // choice, not a gap. It stays out.
                 console.log(dim(`  = ${rel} (deleted by you, kept out)`));
                 skipped++;
                 continue;
@@ -409,13 +315,11 @@ export async function updateProject(projectDirArg, opts = {}) {
         const projHash = sha256(projBuf);
 
         if (projHash === templateHash) {
-            // Already up to date.
             skipped++;
             continue;
         }
 
         if (oldHash && projHash === oldHash) {
-            // User hasn't touched it; safe to auto-update.
             await writeProjectFile(projectDir, rel, templateBuf);
             console.log(green('  ↑') + ` ${rel} ` + dim('(auto)'));
             updated++;
@@ -423,12 +327,10 @@ export async function updateProject(projectDirArg, opts = {}) {
         }
 
         if (oldHash === templateHash) {
-            // User-edited, and the template has nothing new for it.
             skipped++;
             continue;
         }
 
-        // User-edited (or never tracked). Ask.
         let decision;
         if (opts.keepEdited || (acceptAll && !oldHash)) {
             decision = 'skip';
@@ -448,16 +350,12 @@ export async function updateProject(projectDirArg, opts = {}) {
             updated++;
             continue;
         }
-        // Skip — keep user's version. The manifest records the
-        // template version they declined, so we only ask again once
-        // the template changes.
         kept.push(rel);
         console.log(dim('  =') + ` ${rel} ` + dim('(kept user)'));
         asked++;
         skipped++;
     }
 
-    // ── Files in old manifest but no longer in template ───────────
     const removed = [];
     for (const rel of Object.keys(oldHashes)) {
         if (template.has(rel)) {
@@ -468,11 +366,6 @@ export async function updateProject(projectDirArg, opts = {}) {
             continue;
         }
 
-        // Generated assets (icons, splash, favicon) appear in the
-        // manifest because the scaffold wrote them, but the template
-        // doesn't actually ship them — they're produced by the icon
-        // generator. Skip the removal branch for these so update
-        // never deletes a working app's icons.
         if (isGeneratedAsset(rel)) {
             const projBuf = await fs.promises.readFile(projAbs);
             newHashes[rel] = sha256(projBuf);
@@ -482,13 +375,10 @@ export async function updateProject(projectDirArg, opts = {}) {
         const projBuf = await fs.promises.readFile(projAbs);
         const projHash = sha256(projBuf);
         if (projHash === oldHashes[rel]) {
-            // User didn't touch the now-removed file. Safe to delete.
             await fs.promises.rm(projAbs);
             console.log(red('  −') + ` ${rel} ` + dim('(removed)'));
             removed.push(rel);
         } else {
-            // User edited it — leave alone and stop tracking it:
-            // from here on the file is theirs.
             console.log(
                 dim('  =') + ` ${rel} ` + dim('(kept; template dropped)')
             );
@@ -497,12 +387,6 @@ export async function updateProject(projectDirArg, opts = {}) {
 
     await pruneEmptyDirs(projectDir, [...moved, ...removed]);
 
-    // ── Ensure mobile icons exist (regenerate if missing) ─────────
-    // After the file walk: if the project includes a mobile app and
-    // any icon is missing from assets/, regenerate the full set from
-    // the manifest's stored details. Idempotent: same primary color
-    // + letter produces the same bytes, so this is a no-op when
-    // everything is already in place.
     const mobileSlug = details.slug;
     const mobileAssets = path.join(
         projectDir, 'mobile', mobileSlug, 'assets'
@@ -522,8 +406,6 @@ export async function updateProject(projectDirArg, opts = {}) {
                 primaryColor: details.primaryColor,
                 letter: details.name.charAt(0).toUpperCase()
             });
-            // Update hashes for the regenerated files so the new
-            // manifest reflects them.
             for (const t of ICON_TARGETS) {
                 const abs = path.join(mobileAssets, t.name);
                 const rel = path.relative(projectDir, abs);
@@ -534,7 +416,6 @@ export async function updateProject(projectDirArg, opts = {}) {
         }
     }
 
-    // Same for the site's share image and home screen icon.
     const siteImages = path.join(projectDir, SITE_IMAGE_DIR);
     const missingImages = SITE_IMAGES.filter(name =>
         !fs.existsSync(path.join(siteImages, name)));
@@ -556,7 +437,6 @@ export async function updateProject(projectDirArg, opts = {}) {
         }
     }
 
-    // ── Persist new manifest ──────────────────────────────────────
     await writeManifest(projectDir, {
         templateVersion: getCurrentTemplateVersion(),
         generatedAt: manifest.generatedAt,
@@ -585,13 +465,6 @@ function getCurrentTemplateVersion() {
     }
 }
 
-/**
- * Called by create.mjs after a fresh scaffold. Records the hash of
- * every file the CLI itself wrote — never what else is in the
- * directory, or update would treat the user's files as its own.
- *
- * @param {string[]} files - project-relative paths
- */
 export async function writeInitialManifest({
     projectDir,
     preset,

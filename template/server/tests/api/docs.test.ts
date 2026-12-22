@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// docs/api.md has exactly the endpoints the route files declare.
-
 const SERVER = path.resolve(import.meta.dirname, '..', '..');
 const DOC = path.join(SERVER, '..', 'docs', 'api.md');
 

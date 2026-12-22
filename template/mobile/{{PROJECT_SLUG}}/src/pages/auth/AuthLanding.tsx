@@ -73,11 +73,6 @@ export default function AuthLandingScreen({ navigation }: Props) {
         setError('');
         setProvider('google');
         try {
-            // Server-side OAuth: hits the API which redirects to Google,
-            // then back to a deep link of the form
-            // `<scheme>://auth?token=<JWT>&refreshToken=<RT>`.
-            // Using the server side keeps the client_secret out of the app
-            // bundle and lets web + iOS + Android share one OAuth client.
             const authUrl = `${config.baseApiUrl}/api/auth/google/app`;
             const result = await WebBrowser.openAuthSessionAsync(
                 authUrl,
@@ -85,7 +80,6 @@ export default function AuthLandingScreen({ navigation }: Props) {
             );
 
             if (result.type !== 'success' || !result.url) {
-                // type === 'cancel' or 'dismiss' — user closed the browser
                 return;
             }
 
@@ -119,7 +113,6 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 position: 'top',
                 visibilityTime: 2000
             });
-            // Dismiss the AuthStack modal back to MainTabs.
             navigation.getParent()?.goBack();
         } catch (err) {
             console.warn('[auth] google error:', err);
@@ -164,10 +157,8 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 position: 'top',
                 visibilityTime: 2000
             });
-            // Dismiss the AuthStack modal back to MainTabs.
             navigation.getParent()?.goBack();
         } catch (err) {
-            // ERR_CANCELED = user dismissed the sheet — silent
             const code = (err as { code?: string }).code;
             if (code === 'ERR_REQUEST_CANCELED' || code === 'ERR_CANCELED') {
                 return;
@@ -182,9 +173,6 @@ export default function AuthLandingScreen({ navigation }: Props) {
     const busy = !!provider;
 
     function dismiss() {
-        // Pop the whole AuthStack modal back to wherever it was opened
-        // from. Works whether the user is in MainTabs or any nested
-        // screen.
         const parent = navigation.getParent();
         if (parent) {
             parent.goBack();
@@ -219,7 +207,6 @@ export default function AuthLandingScreen({ navigation }: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        // Reduce motion: the fade alone.
                         transform: reduceMotion
                             ? []
                             : [{ translateY: slide }]

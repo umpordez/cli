@@ -6,44 +6,26 @@ import { HttpError } from './errors.js';
 import { ItemModel } from './models/items.js';
 import { itemInput } from './routes/items.js';
 
-// What an AI can do here. The AI app the person connects over MCP gets
-// this list, and the page of the app shows it: a tool added here is in
-// both. There is no tool that deletes: what an AI changed by mistake is
-// changed back, and what is gone is not.
-
-/** One thing an AI can do, with the shape of what it takes. */
 export interface Tool {
     name: string;
-    /**
-     * For the AI, which may have never seen this app: what it does,
-     * when to use it, what comes back and what usually comes next.
-     */
     about: string;
     input: z.ZodType;
-    /** It changes something. The others only read. */
     changes: boolean;
     run(input: unknown, signal: AbortSignal): Promise<unknown>;
 }
 
-/**
- * The shape a tool takes, as JSON Schema. As it goes in: what has a
- * default is not required of who calls.
- */
 export function takes(tool: Tool): object {
-    // Some AI apps refuse a schema that names its own draft.
     const { $schema: _draft, ...rest } = z.toJSONSchema(
         tool.input, { io: 'input' }
     );
     return rest;
 }
 
-// What to do about a failure, for an AI that reads only this line.
 const NEXT: Partial<Record<ErrorCode, string>> = {
     notFound: 'Ids come from find_items, never from memory: call it first',
     invalid: 'The input does not have the shape this tool takes'
 };
 
-/** A failure in one line: its code, why, and what to do next. */
 export function failure(err: unknown): string {
     if (err instanceof ZodError) {
         return `invalid: ${prettifyError(err)}\n${NEXT.invalid}`;
@@ -55,7 +37,6 @@ export function failure(err: unknown): string {
     return `internal: ${err instanceof Error ? err.message : String(err)}`;
 }
 
-/** A tool that gets its input already checked, in the shape it asked. */
 export function tool<T>(
     one: Omit<Tool, 'input' | 'run' | 'changes'> & {
         input: z.ZodType<T>;
@@ -72,7 +53,6 @@ export function tool<T>(
 
 const id = z.uuid().describe('of an item, as find_items gives it');
 
-/** Every tool, over this database. A new one is one entry here. */
 export function makeTools(db: Knex): Tool[] {
     const items = new ItemModel(db);
 

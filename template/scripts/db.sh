@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-#
-# db — open the app's SQLite database from your machine.
-#
-# Works with the booted iOS simulator (the file lives on your disk).
-# The app must have been opened at least once.
-#
-# Usage:
-#   ./scripts/db.sh                          # interactive sqlite3 shell
-#   ./scripts/db.sh "SELECT * FROM items"    # run one query
-#   ./scripts/db.sh --path                   # print the file path
-#                                            # (TablePlus, DBeaver, …)
 
 set -euo pipefail
 
+usage() {
+    cat <<'HELP'
+db — open the app's SQLite database from your machine.
+
+Works with the booted iOS simulator (the file lives on your disk).
+The app must have been opened at least once.
+
+Usage:
+  ./scripts/db.sh                          # interactive sqlite3 shell
+  ./scripts/db.sh "SELECT * FROM items"    # run one query
+  ./scripts/db.sh --path                   # print the file path
+                                           # (TablePlus, DBeaver, …)
+
+HELP
+}
+
 case "${1:-}" in
     -h|--help)
-        sed -n '3,13p' "$0" | sed 's/^# \{0,1\}//'
+        usage
         exit 0
         ;;
 esac

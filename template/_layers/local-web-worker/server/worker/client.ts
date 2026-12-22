@@ -6,27 +6,21 @@ import { WorkerRunModel } from '../models/worker-runs.js';
 import { PORT_ENV } from './env.js';
 import { databaseId } from './lock.js';
 
-/** What `/health` says, so nobody takes another program for it. */
 export const NAME = '{{PROJECT_SLUG}}-worker';
 
 const health = z.object({
     app: z.literal(NAME),
     build: z.string(),
-    /** See databaseId(): a run has to go to the same data. */
     database: z.string(),
-    /** Started by the site, which can also replace it. */
     attached: z.boolean()
 });
 
-/** Who answers on the port. */
 export type Health = z.infer<typeof health>;
 
-/** What only the process knows; the rest is in the database. */
 export type Report = Pick<WorkerState, 'running' | 'next' | 'run'>;
 
 const TIMEOUT = 10_000;
 
-/** How the site and the commands talk to the worker. */
 export class Worker {
     private readonly url: string;
     private database?: Promise<string>;
@@ -47,14 +41,11 @@ export class Worker {
         return await response.json() as T;
     }
 
-    /** null when nobody answers. Throws when it is not our worker. */
     async look(): Promise<Health | null> {
         let answer: unknown;
         try {
             answer = await this.call('GET', '/health');
         } catch (err) {
-            // What fetch throws when no answer came: nobody is there, or
-            // it left in the middle of this.
             if (err instanceof TypeError) {
                 return null;
             }
@@ -78,7 +69,6 @@ export class Worker {
         ), { cause });
     }
 
-    /** For a page or a command to show: off is an answer, not an error. */
     async state(): Promise<WorkerState> {
         let problem = '';
         try {
@@ -99,7 +89,6 @@ export class Worker {
         };
     }
 
-    /** Starts in the background: the run is followed in state(). */
     async run(): Promise<void> {
         if (!await this.look()) {
             throw new HttpError('internal', 503, 'The worker is not running');
@@ -107,7 +96,6 @@ export class Worker {
         await this.call('POST', '/run');
     }
 
-    /** Only one that the site started. It ends its run first. */
     async quit(): Promise<void> {
         await this.call('POST', '/quit');
     }

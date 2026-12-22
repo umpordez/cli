@@ -1,6 +1,3 @@
-<%# Everything inside <head>, the same in every page. The route may
-    pass `title`, `description` and `noindex`; the header passes
-    `themeColor` and `ld`, a list of schema.org objects. %>
 <% const pageTitle = locals.title || t('meta.siteTitle'); %>
 <% const pageDescription = locals.description || t('meta.siteDescription'); %>
 <meta charset="UTF-8">
@@ -15,8 +12,6 @@
 <% } else { %>
 <meta name="robots" content="index, follow">
 
-<%# One address per page, and where each translation of it lives.
-    x-default is what a visitor in any other language gets. %>
 <link rel="canonical" href="<%= canonicalUrl %>">
 <% alternates.forEach(function (alt) { %>
 <link rel="alternate" hreflang="<%= alt.locale %>" href="<%= alt.url %>">
@@ -27,15 +22,10 @@
 <% }); %>
 <% } %>
 
-<%# Smart App Banner: Safari on the iPhone offers the app at the top
-    of the page. Only once APP_STORE_ID is set in .env. %>
 <% if (appStoreId) { %>
 <meta name="apple-itunes-app" content="app-id=<%= appStoreId %>">
 <% } %>
 
-<%# What a shared link shows. The image has to be an absolute URL
-    and a PNG or JPEG of 1200×630. public/img/og.png was drawn from
-    the project's name and color: replace it with your own. %>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{PROJECT_NAME}}">
 <meta property="og:title" content="<%= pageTitle %>">
@@ -63,8 +53,6 @@
 <link rel="stylesheet" href="/css/output.css?v=<%= assetVersion %>">
 
 <script>
-    // The <details> menus work without this: it only closes them on
-    // Escape, on a click outside and after one of their links.
     function closeMenus(clicked) {
         document.querySelectorAll('details[data-menu][open]')
             .forEach(function (menu) {

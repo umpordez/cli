@@ -1,19 +1,3 @@
-/**
- * Skins: each one is a light and a dark palette. The user picks a skin
- * and a mode (light, dark or follow the system) in Settings. Screens
- * only read `useTheme().colors`; never hardcode a color.
- *
- * The first skin comes from the project's color: umpordez-cli fits its
- * tones to these surfaces (mobileTones in template-variables.mjs).
- * Semantic colors (success, warning, danger) keep their meaning in
- * every skin. `onPrimary` is the ink on any solid fill: primary,
- * accent, success, warning, danger.
- *
- * Readability is tested: colors.test.ts checks every skin and mode
- * against WCAG 2.2 (4.5:1 text, 3:1 icons and control outlines). Tune
- * lightness and saturation, never the hue, until it passes.
- */
-
 export interface ThemePalette {
     bg: string;
     bgSoft: string;
@@ -22,24 +6,15 @@ export interface ThemePalette {
     primary: string;
     primaryLight: string;
     onPrimary: string;
-    // Ink on the gradient (hero cards, gradient buttons): white in
-    // every skin and mode, the stops are deep.
     onHero: string;
-    // Secondary text on the gradient. Not on heroGlass: too faint.
     onHeroSoft: string;
-    // Translucent white on the gradient: stat tiles, icon badges,
-    // pills, progress tracks. Text on it is onHero.
     heroGlass: string;
-    // Second brand color: highlights, secondary actions.
     accent: string;
     accentLight: string;
     text: string;
     textSec: string;
     textMuted: string;
-    // Dividers and card outlines: decorative, low contrast on purpose.
     border: string;
-    // Outlines that identify a control (inputs, unchecked boxes):
-    // at least 3:1 on every surface.
     borderStrong: string;
     tabBg: string;
     tabBorder: string;
@@ -49,9 +24,7 @@ export interface ThemePalette {
     warningLight: string;
     danger: string;
     dangerLight: string;
-    // Hero cards and gradient buttons.
     gradient: [string, string];
-    // The dim layer behind sheets and dialogs.
     scrim: string;
     statusBar: 'light-content' | 'dark-content';
 }
@@ -66,15 +39,11 @@ export interface Skin {
     dark: ThemePalette;
 }
 
-// Tints (primaryLight, successLight…) are the tone itself at a low
-// alpha, so colored text on its own tint keeps the same hue.
 export function tint(hex: string, alpha: number): string {
     const n = parseInt(hex.slice(1), 16);
     return `rgba(${n >> 16 & 255}, ${n >> 8 & 255}, ${n & 255}, ${alpha})`;
 }
 
-// The same in every skin and mode: the gradient is always deep and
-// the scrim always dims.
 const SHARED = {
     onHero: '#FFFFFF',
     onHeroSoft: 'rgba(255, 255, 255, 0.85)',
@@ -82,15 +51,12 @@ const SHARED = {
     scrim: 'rgba(8, 6, 16, 0.55)'
 };
 
-// Light: deep enough to read as text on white and on their own tint
-// (amber needs a dark amber), and to carry white text when solid.
 const SEMANTIC_LIGHT = {
     success: '#0E7139',
     warning: '#975204',
     danger: '#C42020'
 };
 
-// Dark: soft, desaturated pastels; dark ink on them when solid.
 const SEMANTIC_DARK = {
     success: '#4ADE80',
     warning: '#FBBF24',
@@ -103,10 +69,6 @@ interface Tones {
     gradient: [string, string];
 }
 
-// A ladder, each rung a visible step (STEP in contrast.ts) from the
-// ones it is drawn on. Light goes down from the page: bg, cardAlt
-// (soft cards, chips, icon buttons), bgSoft (tracks, inputs); the
-// card is white above them. Dark lifts: bg, bgSoft, card, cardAlt.
 interface Surfaces {
     bg: string;
     bgSoft: string;
@@ -162,11 +124,6 @@ function dark(t: Tones, s: Surfaces, onPrimary: string): ThemePalette {
     };
 }
 
-// Gradients carry white text (also at 85% for captions, and at 100%
-// on a heroGlass tile), so every stop is deep enough for 4.5:1 under
-// all three.
-
-// ── brand — the project's color, on neutral surfaces ──────────────
 const BRAND: Skin = {
     id: 'brand',
     name: '{{PROJECT_NAME}}',
@@ -202,7 +159,6 @@ const BRAND: Skin = {
     }, '#0B0D0F')
 };
 
-// ── violet — electric violet + cyan ───────────────────────────────
 const VIOLET: Skin = {
     id: 'violet',
     name: 'Violet',
@@ -238,7 +194,6 @@ const VIOLET: Skin = {
     }, '#120D24')
 };
 
-// ── mint — fresh green ────────────────────────────────────────────
 const MINT: Skin = {
     id: 'mint',
     name: 'Mint',
@@ -274,7 +229,6 @@ const MINT: Skin = {
     }, '#04140D')
 };
 
-// ── sunset — ember orange + violet ────────────────────────────────
 const SUNSET: Skin = {
     id: 'sunset',
     name: 'Sunset',
@@ -310,7 +264,6 @@ const SUNSET: Skin = {
     }, '#1C0C05')
 };
 
-// ── rose — pink + violet ──────────────────────────────────────────
 const ROSE: Skin = {
     id: 'rose',
     name: 'Rose',

@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * extract-play-key — pull GOOGLE_PLAY_SERVICE_ACCOUNT_JSON out of
- * server/.env and write it to mobile/<slug>/google-play-key.json.
- *
- * server/.env is the source of truth for the Play service account.
- * The mobile JSON is a derivative used by `eas submit` (path
- * configured in eas.json). Re-run this any time the key rotates.
- */
 
 const fs   = require('fs');
 const path = require('path');

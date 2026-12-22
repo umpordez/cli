@@ -26,7 +26,6 @@ test('[Context] knexTransaction runs on the shared pool', async () => {
         });
     });
 
-    // Back on the one pool of the process, not on a new one.
     assert.equal(ctx.user.knex, db.knex);
     assert.equal(ctx.auth.knex, db.knex);
     assert.equal((await ctx.user.findById(user.id)).name, 'Renamed');

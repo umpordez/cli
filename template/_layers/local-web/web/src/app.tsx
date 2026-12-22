@@ -12,17 +12,14 @@ import { cn } from '@/lib/utils';
 import { EXTRA_PAGES } from '@/pages/extras';
 import ItemsPage from '@/pages/items';
 
-// A new page is one line here and its name under `nav` in i18n.
 const PAGES = [
     { path: '/items', label: 'nav.items', icon: ListTodo, Page: ItemsPage },
     ...EXTRA_PAGES
 ] as const;
 
-/** The page of the address, or what went wrong drawing it. */
 function Pages() {
     const { pathname } = useLocation();
     return (
-        // The key gives the next page a clean start.
         <ErrorBoundary key={pathname}>
             <Routes>
                 {PAGES.map(({ path, Page }) => (

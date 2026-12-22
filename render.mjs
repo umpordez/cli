@@ -1,9 +1,3 @@
-/**
- * The single template renderer. `create`, `update` and `add` all call
- * renderTemplate(details), so "what a project should contain" has one
- * definition and the commands can't drift apart.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,13 +20,10 @@ const BINARY_EXTENSIONS = new Set([
     '.pdf', '.mp3', '.mp4', '.webm', '.ogg'
 ]);
 
-// Never part of the template, even if present on a dev machine.
 const IGNORED = new Set([
     '.DS_Store', 'Thumbs.db', 'node_modules', 'settings.local.json'
 ]);
 
-// Ship with every component combo. `gitignore` is dot-less because npm
-// strips files literally named `.gitignore` from published tarballs.
 const ALWAYS_DIRS = new Set(['.claude']);
 const ALWAYS_FILES = new Set(['gitignore', '.editorconfig', '.nvmrc']);
 
@@ -40,7 +31,6 @@ export function isBinary(filePath) {
     return BINARY_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
-// Relative (posix) path → absolute path, for every file under `root`.
 async function listFiles(root, prefix = '') {
     const out = new Map();
     const entries = await fs.promises.readdir(
@@ -85,23 +75,11 @@ function applyPlaceholders(content, replacements) {
     return out;
 }
 
-// Blocks by component. Markdown has them everywhere; nginx, systemd
-// and shell files have them as comments of their own.
 const BLOCKS = [
     [/\.md$/, /^[ ]*<!-- if (.+?) -->\n([^]*?)^[ ]*<!-- end -->\n/gm],
     [/\.(conf|service|sh)$/, /^[ ]*#: if (.+)\n([^]*?)^[ ]*#: end\n/gm]
 ];
 
-/**
- * A file only talks about what the project has:
- *
- *   <!-- if server !admin -->   every flag must hold (docFlags)
- *   ...
- *   <!-- end -->
- *
- * In `.conf`, `.service` and `.sh` the two lines are `#: if server
- * !admin` and `#: end`. Blocks don't nest.
- */
 function applyConditions(rel, text, flags) {
     const [, block] = BLOCKS.find(([files]) => files.test(rel)) ?? [];
     if (!block || !block.test(text)) {
@@ -120,7 +98,6 @@ function applyConditions(rel, text, flags) {
     ).replace(/\n{3,}/g, '\n\n');
 }
 
-// Template path → path inside the generated project.
 function projectPath(rel, slug) {
     const out = rel.replaceAll('{{PROJECT_SLUG}}', slug);
     return path.posix.basename(out) === 'gitignore'
@@ -128,12 +105,6 @@ function projectPath(rel, slug) {
         : out;
 }
 
-/**
- * Render the template for a project.
- *
- * @param {object} details - from resolveDetails() or a manifest
- * @returns {Promise<Map<string, Buffer>>} project path → content
- */
 export async function renderTemplate(details) {
     const all = await listFiles(TEMPLATE_DIR);
     const base = new Map();
@@ -195,7 +166,6 @@ export async function renderTemplate(details) {
     return out;
 }
 
-/** Write one rendered file; shell scripts come out executable. */
 export async function writeProjectFile(projectDir, rel, content) {
     const abs = path.join(projectDir, rel);
     await fs.promises.mkdir(path.dirname(abs), { recursive: true });

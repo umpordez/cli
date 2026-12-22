@@ -9,11 +9,9 @@ import {
 import type { ChartDataPoint } from '@/hooks/queries/use-dashboard';
 import { formatDay } from '@/lib/utils';
 
-/** One bar per day, last 14 days. */
 export function BarChart({ data, title, unit }: {
     data: ChartDataPoint[];
     title: string;
-    /** What a bar counts: 1 → "new user", 2 → "new users". */
     unit: (count: number) => string;
 }) {
     const { t } = useTranslation();

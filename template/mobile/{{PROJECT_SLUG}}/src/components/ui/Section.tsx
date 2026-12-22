@@ -9,7 +9,6 @@ interface Props {
     children: ReactNode;
 }
 
-/** A titled block with an optional "see all" link. */
 export default function Section({
     title,
     action,

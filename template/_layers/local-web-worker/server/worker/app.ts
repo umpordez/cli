@@ -10,17 +10,10 @@ import { PORT_ENV } from './env.js';
 import { databaseId, takePlace } from './lock.js';
 import { Runner } from './runner.js';
 
-// Without the site asking for this long, it was closed.
 const ALONE = 60_000;
 
-/**
- * The worker, behind a small HTTP API that only the site and the
- * commands call: see client.ts. What a run finds goes to the database,
- * and whoever wants it reads it there.
- */
 export function makeWorker(db: Knex, { runner, quit }: {
     runner: Runner;
-    /** Only when the site started it: the others are not its to stop. */
     quit?: () => void;
 }): Express {
     const app = makeApp();
@@ -48,7 +41,6 @@ export function makeWorker(db: Knex, { runner, quit }: {
         res.json({ ok: true, ...report });
     });
 
-    // It answers before the run ends: follow it in /state.
     app.post('/run', (_req, res) => {
         runner.run().catch(err => {
             console.error('[worker] the run was not saved', err);
@@ -69,7 +61,6 @@ export function makeWorker(db: Knex, { runner, quit }: {
     return app;
 }
 
-/** `attached`: started by the site, it leaves when the site does. */
 export async function startWorker({ db, url, port, attached }: {
     db: Knex;
     url: string | undefined;
@@ -88,7 +79,6 @@ export async function startWorker({ db, url, port, attached }: {
     const runner = new Runner(db);
     let isLeaving = false;
     const leave = async (): Promise<void> => {
-        // Asked twice, it does not wait.
         if (isLeaving) {
             process.exit(1);
         }

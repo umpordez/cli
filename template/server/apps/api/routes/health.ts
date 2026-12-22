@@ -9,10 +9,6 @@ import logger from '#core/logger.js';
 
 const router = express.Router();
 
-// Generic shape — adapt to whatever data your app actually mirrors
-// from the platform's health store. Keep it batched (an array) so
-// the mobile client can debounce and post a window's worth of
-// events at once.
 const eventSchema = z.object({
     kind: z.string().min(1).max(64),
     occurredAt: z.iso.datetime(),
@@ -30,11 +26,6 @@ async function handleSync(
 ): Promise<void> {
     const { events } = syncSchema.parse(req.body);
 
-    // A stub on purpose: where the events actually
-    // live (DB table? analytics pipeline? both?) is per-project.
-    // Wire to a model method (e.g. context.health.append(events))
-    // when you decide. For now we just log the count so you can see
-    // the round-trip working end-to-end.
     logger.info(
         `{health} received ${events.length} events `
         + `from user_id=${req.user!.id}`

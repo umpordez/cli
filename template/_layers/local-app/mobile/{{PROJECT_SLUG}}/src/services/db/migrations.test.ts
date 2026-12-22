@@ -5,7 +5,6 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { MIGRATIONS } from './migrations';
 
-// The same steps as db/index.ts, over an in-memory SQLite.
 function migrated(): DatabaseSync {
     const db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON;');

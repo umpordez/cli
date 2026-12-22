@@ -1,22 +1,3 @@
-/**
- * SQLite migrations.
- *
- * Each entry runs exactly once per device, in order. Never edit a
- * migration after it ships — add a new one. The `schema_migrations`
- * table tracks which versions have run.
- *
- * Two table classes:
- *   USER       data tied to a specific account. Cleared on logout
- *              (clearUserData) so the next account starts fresh.
- *              Backed up to the cloud for premium users.
- *   SHARED     content/cache that's the same regardless of who's
- *              signed in (e.g. content_catalog populated by
- *              contentSync). Persists across logout — saves a re-sync
- *              on the next login.
- *
- * Mark each table by adding it to USER_TABLES or SHARED_TABLES below.
- */
-
 export interface Migration {
     version: number;
     description: string;
@@ -68,16 +49,11 @@ export const MIGRATIONS: Migration[] = [
     }
 ];
 
-// User-scoped: cleared on logout, backed up to cloud.
-// Edit this list whenever you add a user-scoped table in a migration.
 export const USER_TABLES = [
     'prefs',
     'activity_log'
 ] as const;
 
-// Shared / re-syncable: content_catalog can be wiped + re-pulled from
-// the server. schema_migrations tracks migration state and is rebuilt
-// on initDb if cleared.
 export const SHARED_TABLES = [
     'content_catalog',
     'schema_migrations'

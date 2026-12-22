@@ -32,17 +32,6 @@ function readSignature(req: Request): SignaturePieces {
     return { timestamp: String(ts), signature: String(sig) };
 }
 
-/**
- * Verify HMAC-SHA256(CONTENT_SECRET, "${ts}:${path}").
- *
- * Replay window: 5 minutes either side of `now`. Outside that, reject
- * — even with a valid signature — so a leaked signature has limited
- * useful life.
- *
- * `path` is the asset path the client wants to sign (e.g.
- * "covers/welcome.jpg"). It comes from the request body; we never
- * trust the URL path because the client could probe arbitrary keys.
- */
 function verifyContentSignature(
     sig: SignaturePieces,
     contentPath: string
@@ -73,8 +62,6 @@ function verifyContentSignature(
             Buffer.from(expected)
         );
     } catch {
-        // timingSafeEqual throws if buffers differ in length —
-        // treat as failed verification.
         return false;
     }
 }
@@ -112,8 +99,6 @@ async function handleSign(
         throw new ForbiddenError('contentSignatureInvalid');
     }
 
-    // Probe the bucket — handing out a presigned URL for a missing
-    // object would just produce a confusing 404 on the client.
     const head = await headS3Object(contentPath);
     if (!head) {
         throw new ValidationError('contentNotFound');

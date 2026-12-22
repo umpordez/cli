@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 
-/** Whole screen: the app, or who is signed in, is still loading. */
 export function Spinner() {
     const { t } = useTranslation();
     return (
@@ -11,7 +10,6 @@ export function Spinner() {
     );
 }
 
-/** Thin line at the top while the next page downloads. */
 export function LoadingBar() {
     const { t } = useTranslation();
     return (

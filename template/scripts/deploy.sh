@@ -1,31 +1,41 @@
 #!/bin/bash
-#
-# deploy: puts a build of {{PROJECT_NAME}} in production.
-#
-#   ./scripts/deploy.sh              # the latest build
-#   ./scripts/deploy.sh --build 12   # go back (or forward) to build 12
-#   ./scripts/deploy.sh --local      # skip the checks through the
-#                                    # public addresses
-#
-# Run it ON THE SERVER, after `umpordez build . ../builds` on your
-# machine pushed a build. Nothing is compiled here: it pulls the
-# builds repository, installs the production dependencies of a
-# package when its lockfile is not the one last installed,
 #: if server
-# runs the database migrations,
 #: end
-# restarts the units and fetches what each one serves, first from the
-# process and then through nginx. It ends with an error when anything
-# is not a 200, and says where to look.
-#
-# --build <n> checks out the tag of that build (docs/deploy.md,
-# "Going back").
 #: if server
-# It runs no migration: an older build does not have the files of the
-# newer ones.
 #: end
 
 set -e
+
+usage() {
+    cat <<'HELP'
+
+deploy: puts a build of {{PROJECT_NAME}} in production.
+
+  ./scripts/deploy.sh              # the latest build
+  ./scripts/deploy.sh --build 12   # go back (or forward) to build 12
+  ./scripts/deploy.sh --local      # skip the checks through the
+                                   # public addresses
+
+Run it ON THE SERVER, after `umpordez build . ../builds` on your
+machine pushed a build. Nothing is compiled here: it pulls the
+builds repository, installs the production dependencies of a
+package when its lockfile is not the one last installed,
+#: if server
+runs the database migrations,
+#: end
+restarts the units and fetches what each one serves, first from the
+process and then through nginx. It ends with an error when anything
+is not a 200, and says where to look.
+
+--build <n> checks out the tag of that build (docs/deploy.md,
+"Going back").
+#: if server
+It runs no migration: an older build does not have the files of the
+newer ones.
+#: end
+
+HELP
+}
 
 PUBLIC=1
 BUILD=""
@@ -41,7 +51,7 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         -h|--help)
-            sed -n '2,/^set -e/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+            usage
             exit 0
             ;;
         *)
@@ -93,7 +103,6 @@ if [ -n "$BUILD" ]; then
         || fail "there is no build $BUILD." "git tag | sort -n | tail"
 else
     echo "==> Pulling builds"
-    # After a --build the checkout is on no branch: back to it first.
     BRANCH="$(git symbolic-ref --quiet --short HEAD || true)"
     if [ -z "$BRANCH" ]; then
         BRANCH="$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null \
@@ -104,10 +113,6 @@ else
 fi
 BUILD_NUMBER="$(cat build-number 2>/dev/null || echo unknown)"
 
-# Installs the production dependencies of one package of the builds
-# when they are missing OR when the lockfile is not the one they were
-# installed from: node_modules stays on disk between deploys, so
-# looking only for the folder would skip a dependency change.
 install_deps() {
     local dir="$1" lock now was
     lock="package-lock.json"
@@ -169,9 +174,6 @@ fi
 if [ -n "$BUILD" ]; then
     echo "==> Migrations: none run with --build"
 else
-    # The compiled migrations of the build, through its knex.sh. A
-    # release that deletes or rewrites data: dump the database before
-    # running this (docs/deploy.md).
     echo "==> Running the database migrations"
     (cd "$SERVER_DIR" && ./knex.sh migrate:latest) \
         || fail "a migration failed. Nothing was restarted: the" \
@@ -182,17 +184,13 @@ fi
 
 #: end
 echo "==> Restarting: $UNITS"
-# shellcheck disable=SC2086
 sudo systemctl restart $UNITS
 
-# The port a unit listens on: the one in the installed unit file,
-# which is what the process really got.
 port_of() {
     grep -oE "^Environment=$2=[0-9]+" "/etc/systemd/system/$1.service" \
         | tail -n 1 | cut -d= -f3
 }
 
-# A process takes a moment to listen: up to 20 s for an answer.
 wait_for() {
     for _ in $(seq 1 20); do
         if curl -s -o /dev/null "$1"; then
@@ -203,7 +201,6 @@ wait_for() {
     return 1
 }
 
-# One line per address; sets FAILED when it is not a 200.
 FAILED=0
 check() {
     local code
@@ -214,8 +211,6 @@ check() {
     fi
 }
 
-# Nothing on the port after 20 s: the unit is down, or up somewhere
-# else.
 not_listening() {
     sudo systemctl --no-pager --lines=5 status "$1" || true
     fail "$1 does not answer on 127.0.0.1:$2." \
@@ -241,7 +236,6 @@ wait_for "$API/api/status" \
 wait_for "$SITE_API/site/health" \
     || not_listening {{PROJECT_SLUG}}-site-api "$SITE_API_PORT" \
         SITE_API_PORT site-api
-# 503 here: the server is up and the database does not answer.
 check "$API/api/status"
 check "$SITE_API/site/health"
 
@@ -254,13 +248,10 @@ SITE="http://127.0.0.1:$SITE_PORT"
 echo "==> Checking the site (port $SITE_PORT)"
 wait_for "$SITE/robots.txt" \
     || not_listening {{PROJECT_SLUG}}-site "$SITE_PORT" PORT site
-# Add the pages you create: the stores open /privacy during review.
 for page in / /privacy /terms /robots.txt /sitemap.xml /css/output.css; do
     check "$SITE$page"
 done
 
-# A sitemap with another address means the site did not get SITE_URL:
-# search engines would be sent to localhost.
 if ! curl -s "$SITE/sitemap.xml" | grep -q "<loc>https://$DOMAIN/"; then
     echo "    sitemap.xml does not list https://$DOMAIN/" >&2
     echo "    SITE_URL comes from the unit; a line in" >&2
@@ -275,10 +266,6 @@ if [ "$FAILED" = "1" ]; then
         "To go back: $0 --build <the number before $BUILD_NUMBER>"
 fi
 
-# The same through nginx and the certificate: a location that points
-# at the wrong port answers 502 while the process is fine, and the
-# checks above never see it. robots.txt and sitemap.xml are here for
-# that reason.
 if [ "$PUBLIC" = "1" ]; then
     echo "==> Checking the public addresses"
 #: if server

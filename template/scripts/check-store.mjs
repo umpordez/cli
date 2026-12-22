@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/*
- * check-store: checks the store listings before they go out.
- *
- * Reads {{PROJECT_SLUG}}'s store.config.json (App Store, sent by
- * `eas metadata:push`) and fastlane/metadata/android/<locale>/
- * (Google Play, sent by play-listing.mjs), both in
- * mobile/{{PROJECT_SLUG}}/, and checks:
- *
- * - every field against the store's length limit;
- * - App Store keywords: 100 characters and 100 bytes, no space next
- *   to a comma, none twice, none already in the name or subtitle
- *   (Apple indexes those anyway);
- * - URLs are https;
- * - every language of the app has a listing in both stores;
- * - `apple.version` is the app's version: without it the push sends
- *   an empty version and Apple refuses it;
- * - every screenshot the config lists is on disk (eas skips a missing
- *   one with a warning, and the set goes out short);
- * - Play title and short description carry no ranking, price or
- *   promo word ("best", "#1", "free"…), which Google's metadata
- *   policy rejects, and the title no emoji.
- *
- * Usage: node scripts/check-store.mjs     exits 1 on any error
- *        node scripts/check-store.mjs --help
- *
- * No dependency. Lengths count characters as the stores do (Unicode
- * code points), so "ê" is one character.
- */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -64,8 +36,6 @@ const PLAY = {
 };
 const PLAY_CHANGELOG = 500;
 
-// Google Play: no performance, ranking or price claims in the title or
-// the short description. Matched as whole words, accents ignored.
 const PLAY_BANNED = ['best', 'top', 'free', 'no ads', 'number one', '#1',
     'melhor', 'gratis', 'sem anuncios', 'mejor', 'sin anuncios', 'new',
     'novo', 'nuevo'];
@@ -91,7 +61,6 @@ function words(s) {
         .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
-/** Every language of the app is in the store, under some country. */
 function checkLanguages(store, locales) {
     for (const code of appLocales()) {
         if (!locales.some(l => language(l) === language(code))) {
@@ -107,8 +76,6 @@ function checkKeywords(locale, l) {
     check(`apple ${locale}.keywords`, joined, [1, APPLE_KEYWORDS]);
     const bytes = Buffer.byteLength(joined, 'utf8');
     if (bytes > APPLE_KEYWORDS) {
-        // App Store Connect has refused accented lists over 100
-        // bytes: stay under both limits.
         errors.push(`apple ${locale}.keywords: ${bytes} bytes in `
             + 'UTF-8, limit 100');
     }
@@ -146,7 +113,6 @@ function checkScreenshots(locale, l) {
             errors.push(`apple ${locale}.screenshots.${slot}: `
                 + `${files.length} images, limit ${APPLE_SHOTS}`);
         }
-        // Paths are relative to the app folder, where eas runs.
         const missing = files.filter(file => !existsSync(resolve(APP, file)));
         if (missing.length) {
             errors.push(`apple ${locale}.screenshots.${slot}: `

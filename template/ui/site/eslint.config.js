@@ -12,16 +12,11 @@ export default [
             "@stylistic/indent": ["error", 4],
             "@stylistic/semi": ["error", "always"],
             "@stylistic/max-len": ["error", { "code": 80 }],
-            // Underscore prefix = intentionally unused (e.g. the
-            // mandatory 4th arg of an Express error handler).
             "@typescript-eslint/no-unused-vars": ["error", {
                 "argsIgnorePattern": "^_",
                 "varsIgnorePattern": "^_"
             }],
             "curly": ["error", "all"],
-            // The packages of the project never import each other,
-            // and no file here is deep enough to climb two folders
-            // and still be in the site.
             "no-restricted-imports": ["error", {
                 "patterns": [{
                     "regex": "^(\\.\\./)+(server|mobile|admin)/",

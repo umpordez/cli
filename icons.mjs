@@ -1,25 +1,3 @@
-/**
- * Icon generation — from a single source PNG OR from scratch (using
- * the project's primary color + name initial). Outputs every asset the
- * Expo template references with correct sizes / aspect ratios:
- *
- *   icon.png            1024×1024  app icon (iOS, fallback elsewhere)
- *   adaptive-icon.png   1024×1024  Android adaptive foreground
- *                                  (content kept inside central 66%)
- *   splash-icon.png     1200×1200  splash logo (resizeMode: contain)
- *   favicon.png           48×48    web build
- *   appstore.png        1024×1024  App Store listing
- *   playstore.png        512×512   Google Play listing
- *
- * From-scratch mode draws a centred glyph (first letter of the project
- * name) on a colored background — same recipe used in the AnimatedSplash
- * so brand identity travels.
- *
- * From-PNG mode resizes the source square: pad with the primary color
- * if the source isn't square. Adaptive icon shrinks the source to fit
- * the 66% safe zone.
- */
-
 import path from 'node:path';
 import fs from 'node:fs';
 import sharp from 'sharp';
@@ -47,21 +25,11 @@ function bgRgba(hex, alpha = 1) {
     return { r, g, b, alpha };
 }
 
-// Pick a foreground color that's legible against the background. Simple
-// luminance check — more sophisticated APCA contrast can come later.
 function pickForeground(bgHex) {
     const { r, g, b } = hexToRgb(bgHex);
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     return lum > 0.55 ? '#0B0D0F' : '#FFFFFF';
 }
-
-// We can't trust SVG `dominant-baseline="central"` to render
-// consistently across sharp's resvg backend — for some fonts the
-// glyph ends up biased toward the top of the cell. Two-pass approach
-// fixes that: render the glyph alone on a transparent canvas, then
-// trim + center-composite it onto the icon background. Trim removes
-// the empty space above/below the glyph so what gets centered IS
-// the glyph itself, not its baseline-anchored bounding box.
 
 function buildGlyphSvg({ size, fg, letter, glyphScale }) {
     const fontSize = Math.round(size * glyphScale);
@@ -87,9 +55,6 @@ function buildBackgroundSvg({ size, bg, cornerRadius }) {
 </svg>`;
 }
 
-// Render a glyph PNG with the visible pixels trimmed to their bbox.
-// Returned buffer is much smaller than the input canvas; sharp's
-// `composite` will then center it perfectly via gravity.
 async function trimmedGlyph({ canvasSize, fg, letter, glyphScale }) {
     const svg = buildGlyphSvg({
         size: canvasSize, fg, letter, glyphScale
@@ -105,9 +70,6 @@ async function renderFromScratch({ outDir, primaryColor, letter }) {
 
     for (const target of TARGETS) {
         if (target.mode === 'splash') {
-            // Splash: glyph centered on a transparent canvas. The
-            // colored background lives in app.json's splash.bgColor,
-            // so the splash bg frames the trimmed glyph.
             const glyph = await trimmedGlyph({
                 canvasSize: target.size,
                 fg: primaryColor,
@@ -129,8 +91,6 @@ async function renderFromScratch({ outDir, primaryColor, letter }) {
         }
 
         if (target.mode === 'adaptive') {
-            // Android adaptive: foreground only inside the central
-            // 66% safe zone. Background lives in app.json.
             const glyph = await trimmedGlyph({
                 canvasSize: target.size,
                 fg: primaryColor,
@@ -151,7 +111,6 @@ async function renderFromScratch({ outDir, primaryColor, letter }) {
             continue;
         }
 
-        // Square icon — bg + glyph composited center.
         const cornerRadius = Math.round(target.size * 0.22);
         const bgSvg = buildBackgroundSvg({
             size: target.size,
@@ -183,8 +142,6 @@ async function renderFromSource({ outDir, sourcePath, primaryColor }) {
         let pipeline = sharp(sourcePath);
 
         if (target.mode === 'adaptive') {
-            // Shrink to the central 66% safe zone, fill the rest with
-            // transparent — Android draws the bg from app.json.
             const inner = Math.round(target.size * 0.66);
             const buf = await sharp(sourcePath)
                 .resize(inner, inner, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
@@ -199,8 +156,6 @@ async function renderFromSource({ outDir, sourcePath, primaryColor }) {
                 }
             }).composite([{ input: buf, gravity: 'center' }]);
         } else if (target.mode === 'splash') {
-            // Centered logo on transparent canvas, scaled to ~55% so
-            // the splash background color frames it.
             const inner = Math.round(target.size * 0.55);
             const buf = await sharp(sourcePath)
                 .resize(inner, inner, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
@@ -215,7 +170,6 @@ async function renderFromSource({ outDir, sourcePath, primaryColor }) {
                 }
             }).composite([{ input: buf, gravity: 'center' }]);
         } else {
-            // Square fit, primary-color bars if source isn't square.
             pipeline = pipeline.resize(target.size, target.size, {
                 fit: 'contain',
                 background: bgFill
@@ -227,16 +181,6 @@ async function renderFromSource({ outDir, sourcePath, primaryColor }) {
     }
 }
 
-/**
- * Generate the full asset set into `outDir`.
- *
- * @param {object} args
- * @param {string} args.outDir       directory to write into (assets/)
- * @param {string} args.primaryColor hex color (#xxxxxx)
- * @param {string} args.letter       initial glyph for from-scratch mode
- * @param {string} [args.sourcePath] when set, resize this PNG instead
- *                                   of drawing from scratch
- */
 export async function generateIcons({
     outDir,
     primaryColor,
@@ -256,8 +200,6 @@ export async function generateIcons({
 
 export const ICON_TARGETS = TARGETS;
 
-// ─── Site images ─────────────────────────────────────────────────
-
 const escapeXml = text => text.replace(
     /[<>&"']/g, c => `&#${c.charCodeAt(0)};`
 );
@@ -265,11 +207,8 @@ const escapeXml = text => text.replace(
 const SANS = "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', "
     + 'Arial, sans-serif';
 
-// What a shared link shows: the name on the project color, with the
-// initial as a watermark.
 function buildOgSvg({ name, primaryColor, letter }) {
     const fg = pickForeground(primaryColor);
-    // Long names shrink so they end before the watermark.
     const fontSize = Math.round(
         Math.max(44, Math.min(132, 1430 / Math.max(name.length, 1)))
     );
@@ -285,19 +224,9 @@ function buildOgSvg({ name, primaryColor, letter }) {
 </svg>`;
 }
 
-/** Images of the public site that carry the project's name and color. */
 export const SITE_IMAGE_DIR = 'ui/site/public/img';
 export const SITE_IMAGES = ['og.png', 'apple-touch-icon.png'];
 
-/**
- * Draw the site's share image (1200×630) and home screen icon (180).
- *
- * @param {object} args
- * @param {string} args.outDir       the site's public/img
- * @param {string} args.primaryColor hex color (#xxxxxx)
- * @param {string} args.name         project name
- * @param {string[]} [args.only]     which of SITE_IMAGES to draw
- */
 export async function generateSiteImages({
     outDir,
     primaryColor,
@@ -323,7 +252,6 @@ async function drawOg({ outDir, primaryColor, name, letter }) {
 }
 
 async function drawTouchIcon({ outDir, primaryColor, letter }) {
-    // iOS rounds the corners itself: a full square.
     const size = 180;
     const glyph = await trimmedGlyph({
         canvasSize: size,

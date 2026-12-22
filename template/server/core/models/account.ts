@@ -15,7 +15,6 @@ interface PaginatedResult<T> {
     totalPages: number;
 }
 
-/** Making or changing an owner takes an owner (or platform admin). */
 function demandOwnerFor(actorRole: string, ...roles: string[]): void {
     if (roles.includes('owner') && !['owner', 'admin'].includes(actorRole)) {
         throw new ForbiddenError('memberOwnerOnly');
@@ -117,7 +116,6 @@ class AccountModel extends BaseModel {
 
         await this.findById(id);
 
-        // Delete related data first
         await this.knex('user_in_accounts').where({ account_id: id }).delete();
         await this.knex('accounts').where({ id }).delete();
 
@@ -325,7 +323,6 @@ class AccountModel extends BaseModel {
             .orderBy('utc_created_on', 'desc')
             .limit(5);
 
-        // Users created per day (last 14 days)
         const usersByDay = await this.knex.raw(`
             SELECT
                 d::date as date,

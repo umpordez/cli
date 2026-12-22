@@ -6,8 +6,6 @@ export type TextVariant = 'display' | 'title' | 'h2' | 'h3' | 'body'
     | 'bodyStrong' | 'small' | 'caption' | 'label' | 'mono';
 
 const VARIANTS: Record<TextVariant, TextStyle> = {
-    // Explicit line heights so wrapped headings keep their rhythm and
-    // accents (É, Ç) are not clipped at the top.
     display: {
         fontSize: 34,
         lineHeight: 41,
@@ -27,8 +25,6 @@ const VARIANTS: Record<TextVariant, TextStyle> = {
         letterSpacing: -0.2
     },
     h3: { fontSize: 17, lineHeight: 24, fontWeight: '700' },
-    // Reading text: generous line height, no tracking, so long
-    // paragraphs are easy on the eyes.
     body: { fontSize: 16, lineHeight: 24, letterSpacing: 0 },
     bodyStrong: {
         fontSize: 16,
@@ -38,7 +34,6 @@ const VARIANTS: Record<TextVariant, TextStyle> = {
     },
     small: { fontSize: 14, lineHeight: 21, letterSpacing: 0 },
     caption: { fontSize: 12, lineHeight: 17 },
-    // Uppercase section labels.
     label: {
         fontSize: 12,
         lineHeight: 16,
@@ -68,7 +63,6 @@ function defaultTone(v: TextVariant): Tone {
     return v === 'caption' || v === 'label' ? 'textSec' : 'text';
 }
 
-/** Every text in the app: `<T variant="h2">`, colors from the theme. */
 export default function T({
     variant = 'body',
     tone,

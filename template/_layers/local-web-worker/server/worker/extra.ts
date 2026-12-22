@@ -12,12 +12,8 @@ import { PORT_ENV, workerEnv } from './env.js';
 import { ATTACHED_ENV, Keeper } from './keeper.js';
 import { workerRoutes } from './routes.js';
 
-// What the command, the site, `status` and `doctor` get from the
-// worker. The terminal speaks English: see "Rules" in AGENTS.md.
-
 const { port } = workerEnv;
 
-/** "ran 5 minutes ago: 2 items overdue" */
 export function runText(run: Run | null): string {
     if (!run) {
         return 'has not run yet';
@@ -43,7 +39,6 @@ async function check(db: Knex | null): Promise<Check> {
     try {
         run = await new WorkerRunModel(db).last();
     } catch (err) {
-        // 42P01: its table comes with the next start, as "Tables" says.
         if ((err as { code?: string }).code !== '42P01') {
             throw err;
         }
@@ -81,7 +76,6 @@ export const worker: Extra = {
 
         const leave = async (): Promise<void> => {
             try {
-                // One started by hand or by systemd is not ours to stop.
                 if ((await client.look())?.attached) {
                     await client.quit();
                 }

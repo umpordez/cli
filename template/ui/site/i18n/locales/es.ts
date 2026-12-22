@@ -110,8 +110,6 @@ export default {
         terms: 'Términos de uso',
         privacy: 'Privacidad'
     },
-    // Starter text, not legal advice: review `privacy` and
-    // `terms` before publishing (see views/pages/legal.ejs).
     legal: {
         updated: 'Última actualización:',
         more: 'Páginas legales'

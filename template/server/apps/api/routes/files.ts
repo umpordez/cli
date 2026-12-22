@@ -34,12 +34,9 @@ const upload = createS3Upload({
         'application/vnd.ms-excel',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     ],
-    maxFileSize: 10 * 1024 * 1024, // 10MB
+    maxFileSize: 10 * 1024 * 1024,
 });
 
-// The bucket also holds backups and avatars: these routes only serve
-// what /upload stored. Anyone signed in who knows a key can read that
-// file, so check ownership in your own route for sensitive documents.
 function demandUploadKey(key: string): void {
     if (!key.startsWith(`${FOLDER}/`)) {
         throw new ForbiddenError();
@@ -84,8 +81,6 @@ async function handleGetSignedUrl(req: Request, res: Response): Promise<void> {
 }
 
 async function handleDownload(req: Request, res: Response): Promise<void> {
-    // Express 5 wildcard params arrive as an array of path
-    // segments — rejoin them into the S3 key.
     const rawKey = req.params.key;
     const key = Array.isArray(rawKey) ? rawKey.join('/') : rawKey;
 

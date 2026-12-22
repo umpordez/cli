@@ -12,8 +12,6 @@ import { verdict } from '../server/worker/keeper.js';
 import { takePlace } from '../server/worker/lock.js';
 import { Runner } from '../server/worker/runner.js';
 
-// A database of its own: the tests of items run at the same time, and
-// count what is in theirs.
 const DATABASE = `${process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test'}_worker`;
 
@@ -33,7 +31,6 @@ after(async () => {
     await db?.destroy();
 });
 
-/** On any free port, closed with the others at the end. */
 async function serve(app: http.RequestListener): Promise<number> {
     const server = http.createServer(app);
     servers.push(server);
@@ -78,7 +75,6 @@ test('a task that fails is a run with its error', async t => {
     const [run, same] = await Promise.all([runner.run(), runner.run()]);
     assert.equal(run.result, null);
     assert.equal(run.error, 'the site was down');
-    // Asked twice at once, it ran once.
     assert.equal(same.id, run.id);
     assert.ok(!runner.running);
 });
@@ -90,12 +86,10 @@ test('the keeper starts, keeps and replaces', () => {
     assert.equal(verdict(null, 'new', false), 'start');
     assert.equal(verdict(ours, 'new', false), 'keep');
     assert.equal(verdict({ ...ours, build: 'old' }, 'new', false), 'replace');
-    // Started by hand or by systemd: it stays, whatever its code.
     assert.equal(
         verdict({ ...ours, build: 'old', attached: false }, 'new', false),
         'keep'
     );
-    // A newer site replaced ours: this one does not take it back.
     assert.equal(verdict({ ...ours, build: 'newer' }, 'new', true), 'keep');
     assert.equal(verdict(null, 'new', true), 'start');
 });
@@ -107,7 +101,6 @@ test('the site finds its worker, and asks for a run', async () => {
     const health = await worker.look();
     assert.equal(health?.build, currentBuild());
     assert.equal(health?.attached, false);
-    // Not started by the site: not its to stop.
     await assert.rejects(worker.quit());
 
     await db('worker_runs').delete();

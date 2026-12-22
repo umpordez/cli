@@ -7,7 +7,6 @@ import { cn } from '@/lib/utils';
 export function PageHeader({ title, subtitle, children }: {
     title: ReactNode;
     subtitle?: ReactNode;
-    /** Action buttons. */
     children?: ReactNode;
 }) {
     return (
@@ -23,10 +22,6 @@ export function PageHeader({ title, subtitle, children }: {
     );
 }
 
-/**
- * The sections of a page side by side on a big screen, and one after
- * the other on a small one: first all of `children`, then `side`.
- */
 export function Columns({ side, children }: {
     side: ReactNode;
     children: ReactNode;
@@ -39,10 +34,6 @@ export function Columns({ side, children }: {
     );
 }
 
-/**
- * A part of a page, on a card. What goes inside is divided by lines or
- * space, never by another card.
- */
 export function Section({ title, subtitle, action, children }: {
     title: ReactNode;
     subtitle?: ReactNode;
@@ -65,7 +56,6 @@ export function Section({ title, subtitle, action, children }: {
     );
 }
 
-/** A number that matters, with what it counts above. */
 export function Stat({ label, value, note }: {
     label: ReactNode;
     value: ReactNode;
@@ -88,7 +78,6 @@ const TONES = {
     quiet: 'bg-muted text-muted-foreground'
 };
 
-/** A short fact in color. The words say it too, never color alone. */
 export function Tag({ tone = 'quiet', children }: {
     tone?: keyof typeof TONES;
     children: ReactNode;
@@ -106,14 +95,11 @@ export function Tag({ tone = 'quiet', children }: {
     );
 }
 
-/** Nothing to show yet: says so and, with `action`, offers what's next. */
 export function EmptyState({ icon: Icon = Inbox, title, description, action, bare }: {
     icon?: LucideIcon;
     title: ReactNode;
     description?: ReactNode;
-    /** A button or a link. */
     action?: ReactNode;
-    /** No border: for inside a table or a Section. */
     bare?: boolean;
 }) {
     return (
@@ -135,11 +121,8 @@ export function EmptyState({ icon: Icon = Inbox, title, description, action, bar
     );
 }
 
-/** A load that failed: why, and a button to try again. */
 export function ErrorState({ title, error, onRetry, bare }: {
-    /** In place of "Could not load this." */
     title?: ReactNode;
-    /** What the query threw; its message is already translated. */
     error?: unknown;
     onRetry?: () => void;
     bare?: boolean;

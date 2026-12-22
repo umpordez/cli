@@ -1,22 +1,13 @@
-/**
- * Keeps secrets out of the logs. Everything logged about a request
- * (URL, data) goes through here first.
- */
-
 export const REDACTED = '[redacted]';
 
-// Names of object keys and query parameters whose value is a secret.
 const SENSITIVE_KEY = /pass|token|secret|signature|authorization|cookie/i;
 
-// OAuth sends its one-time `code` in the query string.
 const SENSITIVE_PARAM = /^code$|pass|token|secret|signature/i;
 
-// Path segments followed by a one-time token: /reset-password/<token>.
 const TOKEN_IN_PATH = /(\/(?:reset-password|recover)\/)[^/?#]+/g;
 
 const MAX_DEPTH = 6;
 
-/** A URL or path without the tokens it carries. */
 export function redactUrl(url: string): string {
     const [path, query] = url.split('?', 2);
     const safePath = path.replace(TOKEN_IN_PATH, `$1${REDACTED}`);
@@ -33,7 +24,6 @@ export function redactUrl(url: string): string {
     return `${safePath}?${safeQuery}`;
 }
 
-/** A deep copy of `value` with the value of every sensitive key hidden. */
 export function redact<T>(value: T, depth: number = 0): T {
     if (
         value === null

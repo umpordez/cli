@@ -6,9 +6,6 @@ import createSiteApp from '#root/apps/site-api/create-app.js';
 import { LOCALES, translator } from '#root/i18n/index.js';
 import { createUser, PASSWORD, testEmail } from '#tests/helpers.js';
 
-// In a file of its own: each test file is a process, with its own
-// counters, so these requests don't use up the limits of other tests.
-
 const app = createApp();
 
 function login(email: string, password: string) {
@@ -24,7 +21,6 @@ test('login: the 6th wrong password for an email is refused', async () => {
         assert.equal((await login(email, 'wrong-password')).status, 401);
     }
 
-    // Upper case and spaces are the same email.
     const res = await login(` ${email.toUpperCase()} `, 'wrong-password');
     assert.equal(res.status, 429);
     assert.deepEqual(res.body, {
@@ -34,7 +30,6 @@ test('login: the 6th wrong password for an email is refused', async () => {
     });
     assert.ok(Number(res.headers['retry-after']) > 0);
 
-    // Another email from the same IP still gets in the door.
     assert.equal((await login(testEmail(), 'wrong-password')).status, 401);
 });
 

@@ -49,7 +49,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
         try {
             await fetchApi('logout', null, 'POST');
         } catch (err) {
-            // Leave anyway: the cookie expires on its own.
             console.error(err);
         }
         setUser(null);

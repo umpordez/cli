@@ -26,7 +26,6 @@ function Tabs() {
         <TabsNav.Navigator
             screenOptions={({ route }) => ({
                 headerShown: false,
-                // Stable ids for e2e and screenshot flows (any language).
                 tabBarButtonTestID: `tab-${route.name}`,
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.textMuted,
@@ -73,7 +72,6 @@ export default function Routes() {
         <NavigationContainer
             ref={navigationRef}
             onReady={() => {
-                // The first screen is mounted: fade the splash into it.
                 hideSplash();
                 flushPendingTarget();
             }}
@@ -93,9 +91,6 @@ export default function Routes() {
             <Stack.Navigator
                 screenOptions={{
                     headerShown: false,
-                    // iOS: each native screen owns the status bar, and
-                    // its default follows the system, not the app's
-                    // theme: dark text on the dark skin.
                     statusBarStyle: colors.statusBar === 'light-content'
                         ? 'light'
                         : 'dark'

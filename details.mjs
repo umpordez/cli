@@ -1,19 +1,9 @@
-/**
- * Project details: presets, defaults and validation.
- *
- * Everything the CLI needs to know about a project derives from a
- * handful of explicit answers. resolveDetails() fills in the rest, so
- * the interactive flow, the flags, `umpordez add` and the tests all
- * share the same defaults.
- */
-
 import { DEFAULT_LOCALES, LANGUAGES, parseLocales } from './languages.mjs';
 import {
     componentsForPreset,
     presetNameForComponents
 } from './template-variables.mjs';
 
-// The first question of `umpordez create`, smallest project first.
 export const PRESETS = {
     local: {
         label: 'Local app — just mobile, data in SQLite on the device',
@@ -60,8 +50,6 @@ export function slugify(text) {
         .replace(/^-|-$/g, '');
 }
 
-// "minhaempresa.com.br" → "br.com.minhaempresa". Segments are made
-// valid for both stores: Android rejects dashes and leading digits.
 function toAppId(domain) {
     return domain
         .toLowerCase()
@@ -73,11 +61,6 @@ function toAppId(domain) {
         .join('.');
 }
 
-/**
- * Fill every detail the user didn't answer.
- *
- * @param {object} answers - needs at least `name` and `components`
- */
 export function resolveDetails(answers) {
     const given = Object.fromEntries(
         Object.entries(answers).filter(([, v]) => v !== undefined)
@@ -91,8 +74,6 @@ export function resolveDetails(answers) {
 
     return {
         mobileStarter: 'full',
-        // An app with no admin webapp to sign up into gets the
-        // store-buttons landing.
         appLanding: components.site && components.mobile
             && !components.adminUi,
         authApple: true,
@@ -110,19 +91,11 @@ export function resolveDetails(answers) {
         adminUiPort: '5173',
         sitePort: '3000',
         webPort,
-        // The next one, or the one before when there is no next.
         workerPort: String(+webPort + (+webPort < 65535 ? 1 : -1)),
-        // After the worker's, on the same side of the port.
         mcpPort: String(+webPort + (+webPort < 65535 ? 2 : -2)),
-        // Production: who runs the services, with which node, and
-        // where the builds are pulled from. They go into the systemd
-        // units and scripts/setup.sh as they are.
         serverUser: 'ubuntu',
         nodePath: '/usr/bin/node',
         buildsRepo: '',
-        // The ports the services listen on in production. Empty: the
-        // development one. A shared box wants its own (3000 and 4000
-        // are every other project's too).
         prodSitePort: '',
         prodApiPort: '',
         prodSiteApiPort: '',
@@ -133,22 +106,17 @@ export function resolveDetails(answers) {
         mobileScheme: slug.replace(/^(?=\d)/, 'app-'),
         splashStyle: 'instant',
         ...given,
-        // Nothing to sign in to or validate a receipt with.
         ...(local && { authApple: false, authGoogle: false, iap: false }),
         slug,
         domain,
-        // A second process, only for the local web app.
         worker: !!given.worker && !!components.localWeb,
-        // The app for the person's AI app, only there too.
         mcp: !!given.mcp && !!components.localWeb,
-        // The first one is the default language.
         locales: parseLocales(given.locales ?? DEFAULT_LOCALES),
         primaryColor: given.primaryColor?.replace(/^#?/, '#')
             ?? '#2563eb'
     };
 }
 
-/** Flag of `umpordez create` / key of `umpordez set` → detail. */
 export const FLAGS = {
     name: 'name',
     slug: 'slug',
@@ -181,7 +149,6 @@ export const FLAGS = {
     'prod-site-api-port': 'prodSiteApiPort',
 };
 
-/** Label stored in the manifest (informational for new projects). */
 export function presetName(details) {
     if (details.components.localWeb) {
         return 'local-web';
@@ -193,7 +160,6 @@ export function presetName(details) {
 
 const matches = (regex, message) => v => regex.test(v) ? true : message;
 
-// Goes straight into TS strings, JSON and shell scripts.
 const plainText = v => /["'`\\$]/.test(v)
     ? 'Quotes, backslashes and $ are not supported here'
     : true;
@@ -202,7 +168,6 @@ const port = v => /^\d+$/.test(v) && +v > 0 && +v < 65536
     ? true
     : 'Must be a valid port number';
 
-/** One validator per answer — shared by the prompts and the flags. */
 export const VALIDATORS = {
     name: v => v.trim() ? plainText(v) : 'Project name is required',
     description: plainText,

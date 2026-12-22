@@ -1,17 +1,3 @@
-/**
- * In-App Purchase service — wraps `expo-iap` (OpenIAP) with:
- *
- *  - Lazy-load via try/require so Expo Go (no native module) gets
- *    graceful no-ops instead of crashing on import.
- *  - One source of truth for product IDs (PRODUCT_IDS below — change
- *    them to match what you set up in App Store Connect / Play Console).
- *  - Promise-based purchase flow that bridges the listener-based
- *    native API to async/await with a 60s safety timeout for cases
- *    where the user closes the store sheet without firing any callback.
- *  - Server validation step — receipts go to /api/iap/validate which
- *    talks to Apple/Google and flips the user's is_premium flag.
- */
-
 import { Platform } from 'react-native';
 import config from '@/config';
 import i18n from '@/i18n';
@@ -47,11 +33,6 @@ interface IAPNative {
 
 const isAvailable = !!_iap;
 
-// ─── Product catalog ──────────────────────────────────────────────────
-//
-// Match these to what you create in App Store Connect (subscriptions →
-// product IDs) and Google Play Console (Monetize → Subscriptions). The
-// strings can be anything but must match across all three places.
 export const PRODUCT_IDS = {
     monthly: '{{PROJECT_SLUG_UNDERSCORE}}_premium_monthly',
     annual:  '{{PROJECT_SLUG_UNDERSCORE}}_premium_annual'
@@ -59,9 +40,6 @@ export const PRODUCT_IDS = {
 
 const PRODUCT_ID_LIST = Object.values(PRODUCT_IDS);
 
-// Subset of expo-iap's ProductSubscription (OpenIAP shape). Android
-// base plans + offers come back as `subscriptionOffers`, each with
-// its own `displayPrice` and `offerTokenAndroid`.
 interface RawProduct {
     id: string;
     displayPrice?: string;
@@ -201,7 +179,7 @@ export async function purchaseSubscription(
             cleanup();
             if (Platform.OS === 'ios') {
                 _iap!.finishTransaction({ purchase, isConsumable: false })
-                    .catch(() => { /* best-effort */ });
+                    .catch(() => {  });
             }
             resolve(purchase);
         });
@@ -317,21 +295,12 @@ interface ValidateResponse {
     message?: string;
 }
 
-/**
- * Send a purchase receipt to the server. Server talks to Apple/Google
- * and flips the user's is_premium flag. Returns the updated user on
- * success — caller plumbs that back into AuthContext via
- * `activatePremium(updatedUser)`.
- */
 export async function validateWithServer(
     purchase: NativePurchase,
     token: string
 ): Promise<ValidateResponse> {
     let body: Record<string, unknown>;
     if (Platform.OS === 'ios') {
-        // StoreKit 2 / expo-iap no longer exposes a receipt blob —
-        // server validates via transactionId using the App Store
-        // Server API.
         const originalTransactionId =
             purchase.originalTransactionIdentifierIOS
             ?? purchase.transactionId;
@@ -367,11 +336,6 @@ export async function validateWithServer(
     }
 }
 
-/**
- * Fetch the current premium status from the server. Use this on
- * foreground transitions to catch external cancellations (user
- * cancelled in App Store / Play Store outside the app).
- */
 export async function fetchPremiumStatus(token: string): Promise<{
     ok: boolean;
     is_premium: boolean;

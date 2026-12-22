@@ -1,6 +1,3 @@
-// Objective-C bridge for AppNotificationsModule.swift.
-// React Native's macros are Objective-C — we declare the JS surface
-// here and the actual implementations live in Swift.
 #import <React/RCTBridgeModule.h>
 
 @interface RCT_EXTERN_MODULE(AppNotifications, NSObject)

@@ -12,7 +12,6 @@ import {
     type ReviewMoment
 } from './review-prompt-plan';
 
-// Monday 2026-12-21, 10:00 local.
 const NOW = new Date(2026, 11, 21, 10, 0).getTime();
 const MIN = 60 * 1000;
 
@@ -45,17 +44,14 @@ describe('review prompt', () => {
     });
 
     it('never right after an error or a failed save', () => {
-        // The save failed after the good result.
         assert.equal(shouldAskForReview(history(), moment({
             happyAt: NOW - 5 * MIN,
             troubleAt: NOW - 4 * MIN
         })), false);
-        // An error just before the good result still counts.
         assert.equal(shouldAskForReview(history(), moment({
             happyAt: NOW - MIN,
             troubleAt: NOW - 3 * MIN
         })), false);
-        // Long enough ago, it doesn't.
         assert.equal(shouldAskForReview(history(), moment({
             happyAt: NOW - MIN,
             troubleAt: NOW - REVIEW_RULES.quietMs - 2 * MIN
@@ -91,7 +87,6 @@ describe('review prompt', () => {
             asks: ['2026-01-05', '2026-04-10', '2026-08-01']
         });
         assert.equal(shouldAskForReview(h, moment()), false);
-        // A year after the first one, there is room again.
         const later = NOW + 20 * 24 * 60 * MIN;
         assert.equal(shouldAskForReview(h, moment({
             now: later,

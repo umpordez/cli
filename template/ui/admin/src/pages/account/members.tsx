@@ -30,7 +30,6 @@ import { fieldErrors } from '@/lib/fetch-api';
 import type { Role } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
 
-/** Roles the signed-in user can give: only owners make owners. */
 function useAssignableRoles(): Role[] {
     const { role } = useAccountContext();
     return role === 'manager'
@@ -168,8 +167,6 @@ export default function AccountMembersPage() {
         </div>
     );
 }
-
-// The forms mount with their dialog, so they always start clean.
 
 function AddMemberForm({ accountId, onClose }: {
     accountId: string;

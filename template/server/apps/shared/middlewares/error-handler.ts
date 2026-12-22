@@ -5,8 +5,6 @@ import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
 import type { ErrorKey } from '#root/i18n/index.js';
 
-// body-parser and multer throw their own errors for what is the
-// client's fault. Without this they would all answer 500.
 function clientError(err: Error): AppError | null {
     const { type, code } = err as { type?: string; code?: string };
     if (type === 'entity.too.large') {
@@ -21,7 +19,6 @@ function clientError(err: Error): AppError | null {
     return null;
 }
 
-/** The one place where errors are logged, translated and answered. */
 export default function errorHandler(
     thrown: Error,
     req: Request,
@@ -60,8 +57,6 @@ export default function errorHandler(
             const field = issue.path.join('.');
             return {
                 field,
-                // zod's built-in messages are English only: a schema
-                // without an ErrorKey gets a generic, translated one.
                 message: translate(
                     issue.message, t('errors.fieldInvalid', { field })
                 )
@@ -76,7 +71,6 @@ export default function errorHandler(
         return;
     }
 
-    // `code` is language-independent, for clients that need to branch.
     const code = err instanceof AppError ? err.message : 'internal';
     res.status(status).json({ ok: false, code, message: translate(code) });
 }

@@ -11,7 +11,6 @@ describe('contrast', () => {
     it('matches the WCAG reference values', () => {
         assert.equal(contrast('#000000', '#FFFFFF').toFixed(2), '21.00');
         assert.equal(contrast('#FFFFFF', '#FFFFFF'), 1);
-        // #767676 is the classic lightest gray that passes on white.
         assert.ok(contrast('#767676', '#FFFFFF') >= 4.5);
         assert.ok(contrast('#777777', '#FFFFFF') < 4.5);
     });
@@ -35,8 +34,6 @@ describe('contrast', () => {
     });
 });
 
-// Every skin, both modes: the pairs the screens draw (see
-// palettePairs) must reach their WCAG threshold.
 describe('skins are readable', () => {
     for (const skin of SKINS) {
         for (const mode of ['light', 'dark'] as const) {
@@ -51,9 +48,6 @@ describe('skins are readable', () => {
     }
 });
 
-// The steps have a direction: light mode goes down from the page
-// (soft surface, then track), dark mode lifts (track, card, soft
-// surface), so a track is never lighter than the fill drawn on it.
 describe('surfaces keep their order', () => {
     const lum = (c: string) => luminance(composite(c, c));
     for (const skin of SKINS) {

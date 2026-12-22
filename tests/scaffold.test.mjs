@@ -118,14 +118,12 @@ describe('create', () => {
         const { bin, files, engines } = JSON.parse(p.read('package.json'));
         assert.deepEqual(bin, { 'meu-app': 'bin/meu-app.cjs' });
         assert.ok(files.includes('bin'));
-        // An old Node gets a sentence, with the version of `engines`.
         const [, major, minor] = engines.node.match(/^>=(\d+)\.(\d+)\.0$/);
         const oldest = `[${major}, ${minor}];`;
         assert.ok(p.read('bin/meu-app.cjs').includes(`NODE = ${oldest}`));
         assert.ok(p.read('server/console/checks.ts')
             .includes(`NODE = ${oldest}`));
 
-        // Every variable of env.ts is in .env.sample.
         const sample = p.read('.env.sample');
         const variables = p.read('server/env.ts')
             .matchAll(/^ {4}(MEU_APP_\w+|DEBUG): text/gm);
@@ -134,7 +132,6 @@ describe('create', () => {
         }
         assert.match(sample, /^MEU_APP_DATABASE_URL=/m);
 
-        // Every error the API answers has a text in every language.
         const [, codes] = p.read('shared/errors.ts')
             .match(/ERROR_CODES = \[([^\]]+)\]/);
         for (const code of Object.keys(LANGUAGES)) {
@@ -167,7 +164,6 @@ describe('create', () => {
     });
 });
 
-// { 'ui/admin/src/i18n/locales': ['en.ts', 'index.ts'], … }
 function localeFiles(dir) {
     return Object.fromEntries(fs.readdirSync(dir, { recursive: true })
         .filter(rel => rel.endsWith('i18n/locales'))
@@ -302,7 +298,6 @@ describe('store kit', () => {
             assert.match(dry.out, /"defaultLanguage":"pt-BR"/);
             assert.match(dry.out, /Nothing sent/);
 
-            // No key: it stops before any request.
             const sent = run(p, 'node', 'scripts/play-listing.mjs');
             assert.equal(sent.code, 1);
             assert.match(sent.out, /No service account key/);
@@ -326,7 +321,6 @@ describe('store kit', () => {
             const ios = path.join(p.dir, APP, 'ios');
             const pbxproj = 'MARKETING_VERSION = 0.1.0;\n'
                 + 'CURRENT_PROJECT_VERSION = 1;\n';
-            // `find` meets Pods first when it is created first.
             for (const name of ['Pods/Pods', 'MeuApp']) {
                 fs.mkdirSync(
                     path.join(ios, `${name}.xcodeproj`), { recursive: true }
@@ -354,7 +348,6 @@ describe('store kit', () => {
             );
             assert.match(bumped.out, /changelogs\/7\.txt/);
 
-            // The version is in step, and its Play notes are missing.
             const preflight = run(
                 p, 'bash', 'scripts/release-preflight.sh', '--quick'
             );
@@ -398,13 +391,11 @@ describe('store kit', () => {
 });
 
 describe('docs', () => {
-    // Anchor GitHub gives a heading.
     const anchor = heading => heading.toLowerCase()
         .replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-');
 
     const cases = [
         ...Object.keys(PRESETS).map(preset => [preset, preset, {}]),
-        // An app and its landing page: the deploy doc with no server.
         ...['local', 'mobile-api'].map(preset => [
             `${preset} with a site`, preset, {
                 components: {
@@ -457,7 +448,6 @@ describe('docs', () => {
 
     it('docs/api.md matches the routes', async () => {
         const p = await scaffold('web', 'api-docs');
-        // The same test every project with a server ships.
         execFileSync(process.execPath, [
             '--test', path.join(p.dir, 'server/tests/api/docs.test.ts')
         ], { env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
@@ -525,7 +515,6 @@ describe('add', () => {
     });
 });
 
-// The pieces of a local web app: each is a layer that only adds files.
 const LOCAL_WEB_PIECES = {
     worker: {
         trace: /worker/i,
@@ -560,7 +549,6 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
                     /\{\{[A-Z_]{3,}\}\}/, rel
                 );
             }
-            // Everything the layer has, and some of it by name.
             for (const rel of fs.readdirSync(LAYER, { recursive: true })) {
                 if (fs.statSync(path.join(LAYER, rel)).isFile()) {
                     assert.ok(
@@ -626,8 +614,6 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
                     'server/extras.ts', 'web/src/i18n/extras.ts',
                     'web/src/pages/extras.ts'
                 ]);
-                // .env.sample is the one copy: the base's, and its own
-                // after.
                 const text = rel =>
                     Buffer.from(grown[rel], 'base64').toString();
                 const base = Buffer.from(plain['.env.sample'], 'base64')
@@ -676,8 +662,6 @@ describe('local-web worker and mcp', () => {
                 [...new Set([...Object.keys(worker), ...Object.keys(mcp)])]
                     .sort()
             );
-            // A layer replaces whole files, so these exist once more for
-            // the two together: nothing else does.
             const own = Object.keys(both).filter(rel =>
                 both[rel] !== worker[rel] && both[rel] !== mcp[rel]);
             assert.deepEqual(own.sort(), [
@@ -689,7 +673,6 @@ describe('local-web worker and mcp', () => {
                 assert.match(text(both, rel), /worker/, rel);
                 assert.match(text(both, rel), /mcp/, rel);
             }
-            // The worker's .env.sample, and what mcp adds to the base's.
             const added = text(mcp, '.env.sample')
                 .split('DEBUG=\n')[1];
             assert.equal(
@@ -717,8 +700,6 @@ describe('local-web worker and mcp', () => {
 });
 
 describe('update', () => {
-    // Simulates "the template changed since": the manifest remembers
-    // an older version of the file.
     function ageManifest(p, rel) {
         const file = '.umpordez/manifest.json';
         const manifest = JSON.parse(p.read(file));
@@ -739,9 +720,6 @@ describe('update', () => {
         assert.equal(p.read(ROUTES), '// mine');
     });
 
-    // Before 1.11 the docs were split: doc/, architecture.md at the
-    // root and mobile/<slug>/docs/. Puts a fresh project back in that
-    // layout, with the old content, as an older CLI wrote it.
     const OLD_DOCS = {
         'doc/api.md': 'docs/api.md',
         'architecture.md': 'docs/architecture.md',
@@ -749,7 +727,6 @@ describe('update', () => {
         [`${APP}/docs/store-copy.md`]: 'docs/store-copy.md',
         [`${APP}/docs/screenshots.md`]: 'docs/screenshots.md',
         [`${APP}/docs/releases.md`]: 'docs/releases/README.md',
-        // 1.13
         'scripts/README.md': 'docs/scripts.md'
     };
 
@@ -767,7 +744,6 @@ describe('update', () => {
             manifest.files[from] = crypto.createHash('sha256')
                 .update(text).digest('hex');
         }
-        // The docs that came later were never in that project.
         for (const rel of Object.keys(manifest.files)) {
             if (rel.startsWith('docs/')) {
                 delete manifest.files[rel];
@@ -831,7 +807,6 @@ describe('mobile theme', () => {
                 const src = `${APP}/src`;
                 const colors = p.read(`${src}/theme/colors.ts`);
                 assert.match(colors, /name: 'Meu App'/);
-                // Fitted for contrast: deeper than the color itself.
                 assert.ok(colors.includes(
                     `primary: '${mobileTones('#16a34a').primary}'`
                 ));
@@ -850,8 +825,6 @@ describe('mobile theme', () => {
             });
     }
 
-    // The app's own check (src/theme/colors.test.ts), run here for
-    // colors a person may pick: a new project can't fail its own test.
     it('any project color gives a readable first skin', async () => {
         const theme = 'template/mobile/{{PROJECT_SLUG}}/src/theme';
         const dir = path.join(root, 'tones');
@@ -866,7 +839,6 @@ describe('mobile theme', () => {
             '#000000', '#ffffff', '#808080', '#ff0000', '#00ff00',
             '#0000ff', '#ff00ff', '#00ffff', '#ffa500', '#7c3aed'
         ];
-        // Every 15° of hue, from very dark to very light, pale and vivid.
         for (let h = 0; h < 360; h += 15) {
             for (const l of [8, 30, 50, 70, 94]) {
                 for (const s of [15, 60, 100]) {
@@ -885,7 +857,6 @@ describe('mobile theme', () => {
             const file = `${dir}/colors-${i}.ts`;
             fs.writeFileSync(file, text);
             const { SKINS } = await import(file);
-            // Only the first skin changes with the color.
             for (const skin of i ? [SKINS[0]] : SKINS) {
                 for (const mode of ['light', 'dark']) {
                     const failures = palettePairs(skin[mode])
@@ -991,8 +962,6 @@ describe('set', () => {
 
 describe('site', () => {
     const SITE = 'ui/site';
-    // The store-buttons landing replaces the SaaS one in a project
-    // with an app and no admin webapp.
     const LANDINGS = {
         saas: ['web', {}],
         app: ['mobile-api', {
@@ -1024,8 +993,6 @@ describe('site', () => {
                 const ids = [...views.matchAll(/\bid="([\w-]+)"/g)]
                     .map(m => m[1]);
 
-                // urlForLocale() is the page being read: a link built
-                // on it only works on the home page.
                 assert.ok(
                     !/urlForLocale\([^)]*\)\s*(%>\s*)?[#/+]/.test(views),
                     'a link built on urlForLocale()'
@@ -1076,16 +1043,12 @@ describe('site', () => {
     }
 });
 
-// What `no-restricted-imports` forbids in each package, read from the
-// files: the suite installs nothing, so eslint itself runs only in a
-// generated project (`npm run lint`).
 describe('import bans', () => {
     const SIDES = {
         saas: ['server', 'ui/admin', 'ui/site', APP],
         local: [APP],
         'local-web': ['server', 'web', 'shared']
     };
-    // Shared code never imports a screen; these are who may.
     const KNOWS_SCREENS = /\/(pages|routes)\/|\/(router|app)\.tsx$/;
 
     function importsOf(p, dir) {
@@ -1163,10 +1126,6 @@ describe('import bans', () => {
         }
     });
 
-    // The suite installs nothing, so eslint does not run here. These
-    // read each generated eslint.config (its two plugins replaced by
-    // empty ones) and apply its no-restricted-imports the way eslint
-    // does: the last entry whose `files` match gives the whole rule.
     const globRe = glob => new RegExp(`^${glob
         .replace(/[.+^$()|[\]]/g, '\\$&')
         .replace(/\{([^}]+)\}/g, (_, list) =>
@@ -1197,7 +1156,6 @@ describe('import bans', () => {
         return config.default;
     }
 
-    // The message of the ban that refuses `spec` in `file`, if any.
     function refusal(config, file, spec) {
         const rule = config.findLast(entry =>
             entry.rules?.['no-restricted-imports']
@@ -1214,7 +1172,6 @@ describe('import bans', () => {
         return hit?.message;
     }
 
-    // [file, import, what the message says]; no third item: allowed.
     const PLANTED = {
         [`saas ${APP}`]: [
             ['src/services/x.ts', '../../../../server/core/db',

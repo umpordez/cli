@@ -1,18 +1,12 @@
 import tseslint from 'typescript-eslint';
 import stylistic from '@stylistic/eslint-plugin';
 
-// Import bans: the two sides never import each other, not even a
-// type. What both need lives in shared/, which imports neither.
 const side = (name, message, ...more) => ({
     'no-restricted-imports': ['error', {
         patterns: [{ regex: `^(\\.\\./)+(${name})/`, message }, ...more]
     }]
 });
 
-// web/ has aliases (`@/` is web/src, `@shared/` is shared/: tsconfig
-// and vite.config.ts), so nothing there climbs two folders. server/
-// has none, on purpose: tsc compiles it to dist/ and node runs it as
-// it is, so it reaches shared/ with `../../shared/…`.
 const CLIMBS = {
     regex: '^(\\.\\./){2,}',
     message: "Import with the alias: '@/…' is web/src, '@shared/…' "
@@ -31,8 +25,6 @@ export default [
             '@stylistic/max-len': ['error', {
                 code: 80, ignoreStrings: true, ignoreTemplateLiterals: true
             }],
-            // Underscore prefix = intentionally unused (e.g. the
-            // mandatory 4th arg of an Express error handler).
             '@typescript-eslint/no-unused-vars': ['error', {
                 argsIgnorePattern: '^_',
                 varsIgnorePattern: '^_'
@@ -41,7 +33,6 @@ export default [
         }
     },
     {
-        // JSX nests deep, and Tailwind classes can't wrap.
         files: ['web/**/*.{ts,tsx}'],
         rules: {
             '@stylistic/max-len': ['error', {
@@ -55,7 +46,6 @@ export default [
         rules: side('web', 'The UI: what both sides need goes in shared/.')
     },
     {
-        // cli.ts is at the root: from there the UI is `./web/`.
         files: ['cli.ts'],
         rules: side('web', 'The UI: what both sides need goes in shared/.', {
             regex: '^\\./web/',
@@ -75,7 +65,6 @@ export default [
         rules: side('server|web', 'shared/ imports neither side.')
     },
     {
-        // shadcn/ui components keep their original formatting.
         files: ['web/src/components/ui/**/*.{ts,tsx}'],
         rules: {
             '@stylistic/indent': 'off',

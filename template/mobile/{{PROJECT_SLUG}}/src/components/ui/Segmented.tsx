@@ -6,7 +6,6 @@ interface Props<V extends string> {
     options: Array<{ value: V; label: string }>;
     value: V;
     onChange: (value: V) => void;
-    // Each option gets `<testID>-<value>`, for e2e and screenshot flows.
     testID?: string;
 }
 

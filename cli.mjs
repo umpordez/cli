@@ -70,8 +70,6 @@ function showBanner() {
     console.log('');
 }
 
-// Every command, for the help: `umpordez <command> --help` shows the
-// lines of that one.
 const COMMANDS = {
     create: {
         args: '[flags]',
@@ -153,7 +151,6 @@ const COMMANDS = {
     }
 };
 
-// Pads before coloring: escape codes would count as width.
 function row(command, args, about) {
     const gap = ' '.repeat(Math.max(2, 36 - command.length - args.length));
     return `  umpordez ${command} ${dim(args)}${gap}${dim(about)}`;
@@ -223,7 +220,6 @@ async function runBuild(args) {
     await buildProject(appDir, buildDir);
 }
 
-// Flags that never take a value, so `--yes ./path` parses right.
 const SWITCHES = new Set(['yes', 'worker', 'mcp']);
 
 function parseFlags(args) {
@@ -315,8 +311,6 @@ async function runBuildDeps(args) {
 const args = process.argv.slice(2);
 const command = args[0];
 
-// `umpordez icons --help` must explain, not write icons: no command
-// acts when help is asked.
 if (args.includes('--help') || args.includes('-h')) {
     if (Object.hasOwn(COMMANDS, command)) {
         showCommandHelp(command);

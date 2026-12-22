@@ -18,8 +18,6 @@ import { DEFAULT_LOCALE, LOCALES, translator }
 import { createUser, deleteAfterTests, PASSWORD, testEmail }
     from '#tests/helpers.js';
 
-// The real apps over the database in .env, called without a port.
-
 const app = createApp();
 
 async function login(email: string, password = PASSWORD) {
@@ -90,7 +88,6 @@ test('auth: signup, login and the signed-in user', async () => {
         .send({ refreshToken: res.body.refreshToken });
     assert.equal(refreshed.status, 200);
 
-    // Saved hashed: the raw token is nowhere in the database.
     const rows = await db.knex('refresh_tokens')
         .where({ user_id: signup.body.user.id })
         .pluck('token_hash');
@@ -137,7 +134,6 @@ test('sessions: changing the password ends the other ones', async () => {
     const phone = (await login(user.email)).body;
     const laptop = (await login(user.email)).body;
 
-    // iat has seconds: make the old tokens older than the change.
     await new Promise(resolve => setTimeout(resolve, 1100));
 
     const changed = await request(app).post('/api/user/change-password')
@@ -168,7 +164,6 @@ test('sessions: resetting the password ends all of them', async () => {
     const session = (await login(user.email)).body;
     await new Promise(resolve => setTimeout(resolve, 1100));
 
-    // What forgot-password emails; the database only has its hash.
     const token = crypto.randomBytes(32).toString('hex');
     await db.knex('password_reset_tokens').insert({
         user_id: user.id,
@@ -214,7 +209,6 @@ test('errors: a body over the limit is a 413, bad JSON a 400', async () => {
 });
 
 test('errors: a file over the limit is a 413', async () => {
-    // Same multer and error handler as the upload routes, without S3.
     const uploads = express();
     uploads.use(contextMiddleware);
     uploads.post(
@@ -245,7 +239,6 @@ test('logs: tokens in the URL never reach them', async t => {
     await request(app).get(`/api/reset-password/${token}`);
     await request(app).post(`/api/reset-password/${token}?token=${token}`)
         .send({ password: 'x' });
-    // The request line is logged when the response finishes.
     await new Promise(resolve => setImmediate(resolve));
 
     const logged = lines.join('\n');

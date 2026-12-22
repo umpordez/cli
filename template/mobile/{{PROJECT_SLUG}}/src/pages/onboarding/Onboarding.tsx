@@ -16,8 +16,6 @@ import { OnboardingStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Onboarding'>;
 
-// Accent colors keyed by option id — kept here so they don't shift
-// across locales (text translates, accent identity stays).
 const OPTION_ACCENT: Record<string, string> = {
     curious:    '#6EE7B7',
     work:       '#60A5FA',
@@ -47,9 +45,6 @@ export default function OnboardingScreen({ navigation }: Props) {
     const fade = useRef(new Animated.Value(1)).current;
     const slide = useRef(new Animated.Value(0)).current;
 
-    // returnObjects: true gives us the full subtree as JS instead of
-    // a stringified version. Memoized per-language so changing locale
-    // rebuilds the steps.
     const STEPS = useMemo(
         () => t('onboarding.questionnaire.steps', {
             returnObjects: true
@@ -85,8 +80,6 @@ export default function OnboardingScreen({ navigation }: Props) {
         setSelected(optionId);
         const newAnswers = { ...answers, [step]: optionId };
 
-        // Brief delay so the visual selection registers before the
-        // transition kicks in.
         setTimeout(() => {
             if (step < STEPS.length - 1) {
                 animateNext(() => {
@@ -96,9 +89,6 @@ export default function OnboardingScreen({ navigation }: Props) {
                 });
                 return;
             }
-            // Done — pass the answers along to FirstAction which
-            // calls completeOnboarding(). Using replace so the back
-            // gesture from FirstAction can't re-enter the questions.
             setAnswers(newAnswers);
             navigation.replace('FirstAction');
         }, 220);
@@ -153,7 +143,6 @@ export default function OnboardingScreen({ navigation }: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        // Reduce motion: the fade alone.
                         transform: reduceMotion
                             ? []
                             : [{ translateY: slide }]

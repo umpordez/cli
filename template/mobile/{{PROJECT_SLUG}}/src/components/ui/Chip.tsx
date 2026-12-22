@@ -8,13 +8,11 @@ interface Props {
     selected?: boolean;
     onPress?: () => void;
     icon?: ReactNode;
-    // Fixed colors instead of the selected/unselected look.
     color?: string;
     background?: string;
     size?: 'sm' | 'md';
 }
 
-/** Pills: filters, tags, states. */
 export default function Chip({
     label,
     selected,
@@ -38,9 +36,6 @@ export default function Chip({
                 paddingVertical: size === 'sm' ? 4 : 8,
                 borderRadius: 999,
                 backgroundColor: bg,
-                // Long pt-BR/es labels wrap inside the pill instead of
-                // pushing it past the edge of a row; flex-start keeps
-                // it a pill in column layouts instead of stretching.
                 alignSelf: 'flex-start',
                 maxWidth: '100%',
                 flexShrink: 1

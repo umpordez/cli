@@ -1,7 +1,6 @@
 <%- include('../partials/header') %>
 
 <main id="main">
-    <!-- Hero: the promise + a live-feeling app mockup (the signature) -->
     <section class="relative overflow-hidden">
         <div class="absolute inset-0 pointer-events-none" aria-hidden="true">
             <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[46rem] h-[46rem] bg-primary/15 rounded-full blur-3xl"></div>
@@ -31,7 +30,6 @@
                     <p class="text-sm text-zinc-400"><%= t('hero.noSub') %></p>
                 </div>
 
-                <!-- Signature: a generic-but-real app screen in a phone frame -->
                 <div class="relative mx-auto w-full max-w-[19rem]" aria-hidden="true">
                     <div class="rounded-[2.5rem] border border-zinc-800 bg-zinc-900 p-3 shadow-2xl shadow-black/50">
                         <div class="rounded-[2rem] bg-zinc-950 overflow-hidden">
@@ -75,7 +73,6 @@
         </div>
     </section>
 
-    <!-- Positioning: what it's NOT, then what it IS -->
     <section class="border-y border-zinc-800 bg-zinc-900/40">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20 grid lg:grid-cols-2 gap-12 items-center">
             <div>
@@ -98,7 +95,6 @@
         </div>
     </section>
 
-    <!-- How it works: three steps -->
     <section id="how-it-works" class="py-20 lg:py-28">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="max-w-2xl mb-16">
@@ -121,7 +117,6 @@
         </div>
     </section>
 
-    <!-- Features -->
     <section id="features" class="py-20 lg:py-28 border-t border-zinc-800 bg-zinc-900/40">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="max-w-2xl mb-16">
@@ -130,8 +125,6 @@
                 <p class="text-lg text-zinc-400"><%= t('features.sub') %></p>
             </div>
 
-            <%# Icon paths — order matches features.items. Kept out of i18n %>
-            <%# because they're markup, not copy. %>
             <% const featureIcons = [
                 'M13 10V3L4 14h7v7l9-11h-7z',
                 'M5 13l4 4L19 7',
@@ -157,7 +150,6 @@
         </div>
     </section>
 
-    <!-- Pricing: one price, everything included -->
     <section id="pricing" class="py-20 lg:py-28">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             <p class="text-primary-bright text-sm font-semibold tracking-wide uppercase mb-3"><%= t('pricing.eyebrow') %></p>
@@ -190,7 +182,6 @@
         </div>
     </section>
 
-    <!-- Final CTA / download anchor -->
     <section id="download" class="border-t border-zinc-800 bg-zinc-900/40">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
             <h2 class="font-bold text-3xl md:text-4xl text-zinc-100 mb-4"><%= t('cta.title') %></h2>
@@ -201,4 +192,3 @@
 </main>
 
 <%- include('../partials/footer') %>
-

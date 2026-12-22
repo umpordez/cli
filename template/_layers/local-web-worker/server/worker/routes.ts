@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import type { Worker } from './client.js';
 
-/** Mounted on /api/worker: what the web app shows and asks. */
 export function workerRoutes(worker: Worker): Router {
     const router = Router();
 

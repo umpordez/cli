@@ -194,11 +194,6 @@ export async function downloadFromS3(key: string): Promise<Buffer> {
     return Buffer.concat(chunks);
 }
 
-/**
- * Sign a PUT URL the client can upload to directly. Used by the
- * mobile backup flow — server hands out a URL scoped to the user's
- * key and steps out of the data path.
- */
 export async function generatePutUrl(
     key: string,
     options: {
@@ -218,12 +213,6 @@ export async function generatePutUrl(
     );
 }
 
-/**
- * Server-side copy + delete used by the backup promote step. The
- * staging key is moved to the canonical key in two operations; if the
- * delete fails we leave the dangling staging file (cheaper than
- * leaving the user without a backup).
- */
 export async function copyS3Object(
     sourceKey: string,
     destKey: string
@@ -236,10 +225,6 @@ export async function copyS3Object(
     }));
 }
 
-/**
- * HEAD probe — returns object metadata or null if it doesn't exist.
- * Used by /api/backup/info to surface "no backup yet" cleanly.
- */
 export async function headS3Object(key: string): Promise<{
     size: number;
     lastModified: string;

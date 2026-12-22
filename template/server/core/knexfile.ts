@@ -19,7 +19,6 @@ const config = {
         min: 2,
         max: 10
     },
-    // With the database down, fail in seconds instead of knex's minute.
     acquireConnectionTimeout: 10000
 };
 

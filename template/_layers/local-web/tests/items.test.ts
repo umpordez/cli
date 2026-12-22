@@ -6,7 +6,6 @@ import type { Knex } from 'knex';
 import { makeApi } from '../server/app.js';
 import { openDatabase } from '../server/db.js';
 
-// Runs on its own database, created on the first run.
 const DATABASE = process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test';
 

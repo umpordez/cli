@@ -4,16 +4,9 @@ import { loginUrl } from './return-to';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-/**
- * What fetchApi() throws. `message` is already in the user's language,
- * ready for a toast.
- */
 export class ApiError extends Error {
-    /** HTTP status; 0 when the request never got an answer. */
     status: number;
-    /** Same in every language, e.g. `emailInUse`: branch on this. */
     code: string;
-    /** What the API refused in a form, one entry per field. */
     fields: { field: string; message: string }[];
 
     constructor(
@@ -30,12 +23,6 @@ export class ApiError extends Error {
     }
 }
 
-/**
- * The message of each refused field, by name:
- *
- *   const errors = fieldErrors(save.error);
- *   <Field label={...} error={errors.email} />
- */
 export function fieldErrors(error: unknown): Record<string, string> {
     if (!(error instanceof ApiError)) {
         return {};
@@ -45,8 +32,6 @@ export function fieldErrors(error: unknown): Record<string, string> {
     );
 }
 
-// Answers that don't come from the API (nginx refusing a big upload,
-// the API down behind it) have no message: these stand in.
 function fallbackMessage(status: number): string {
     if (status === 413) {
         return i18n.t('errors.tooLarge');
@@ -67,13 +52,6 @@ function toQueryString(params: object): string {
     return entries.length ? `?${new URLSearchParams(entries)}` : '';
 }
 
-/**
- * Calls the API and returns its JSON. Anything else (no connection, an
- * error status, `ok: false`) throws an ApiError.
- *
- * @param path - after `/api/`, e.g. `admin/users`
- * @param body - query string on GET; JSON or FormData otherwise
- */
 export default async function fetchApi<T = { ok: boolean }>(
     path: string,
     body?: object | null,
@@ -106,7 +84,6 @@ export default async function fetchApi<T = { ok: boolean }>(
         return { ok: false };
     });
 
-    // Session gone. On login, a 401 is just a wrong password.
     if (response.status === 401 && path !== 'login') {
         clearSession();
         window.location.href = loginUrl();
@@ -122,7 +99,6 @@ export default async function fetchApi<T = { ok: boolean }>(
     return data;
 }
 
-/** Forget what the browser cached about the signed-in user. */
 export function clearSession(): void {
     sessionStorage.clear();
     localStorage.removeItem('user');

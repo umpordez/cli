@@ -10,10 +10,6 @@ import { GUIDE, STARTERS } from './prompts.js';
 import { Mcp } from './server.js';
 import { serveStdio } from './stdio.js';
 
-/**
- * The server over a list of tools. `explain`: what to do about an error
- * that is not of a tool, as the terminal would say it.
- */
 export function makeMcp(
     tools: Tool[], explain: (err: unknown) => string = failure
 ): Mcp {
@@ -27,16 +23,10 @@ export function makeMcp(
     });
 }
 
-/**
- * `{{PROJECT_SLUG}} mcp`: this app for the AI app the person already
- * uses. Over stdio it ends when the app closes it; with `port`, it
- * listens there until stopped.
- */
 export async function startMcp({
     tools, port, explain, input = process.stdin, output = process.stdout
 }: {
     tools: Tool[];
-    /** Listens here, for the apps that connect to an address. */
     port?: number;
     explain(err: unknown): string;
     input?: Readable;

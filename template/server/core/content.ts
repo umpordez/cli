@@ -1,22 +1,8 @@
-/**
- * Content catalog source. Reads from server/content/catalog.json,
- * caches the parsed payload + a stable version hash in memory.
- *
- * The hash is computed from the raw file bytes — every byte change
- * (whitespace included) produces a new version, which is what we
- * want: the mobile client treats *any* change as a sync trigger.
- *
- * Reload by calling `reloadContent()` (e.g. from a console task or
- * after a deploy) — or restart the process.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import dirname from '#root/dirname.js';
 
-// Anchor to server/ root via dirname.ts so the catalog path is stable
-// regardless of where node was invoked from.
 const CATALOG_PATH = path.resolve(dirname, 'content', 'catalog.json');
 
 export interface ContentItem {
@@ -40,9 +26,6 @@ function loadFromDisk(): ContentCatalog {
         items?: ContentItem[];
     };
 
-    // The bundle's declared version is informational; the client
-    // authoritative version is the file content hash so any edit
-    // (even cosmetic) triggers a re-sync.
     const hash = crypto
         .createHash('sha256')
         .update(raw)

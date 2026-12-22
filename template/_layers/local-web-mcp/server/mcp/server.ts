@@ -3,14 +3,6 @@ import { VERSION } from '../root.js';
 import { takes, type Tool } from '../tools.js';
 import type { Starter } from './prompts.js';
 
-// The Model Context Protocol, as much of it as this app uses: JSON-RPC
-// 2.0 messages in, answers out, whatever carries them (stdio.ts,
-// http.ts). It is written by hand because the official SDK brings
-// CORS, OAuth and two web frameworks along, for an app whose rule is
-// 127.0.0.1 and no login; what is left to do without it is this file.
-// https://modelcontextprotocol.io/specification
-
-/** The newest first: an unknown one is answered with it. */
 export const VERSIONS = [
     '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'
 ];
@@ -23,7 +15,6 @@ const INTERNAL = -32603;
 
 type Id = string | number;
 
-/** What goes back for a request. A notification gets nothing. */
 export interface Reply {
     jsonrpc: '2.0';
     id: Id | null;
@@ -37,13 +28,11 @@ class RpcError extends Error {
     }
 }
 
-/** The call was cancelled: who asked no longer waits for an answer. */
 class Cancelled extends Error {}
 
 const incoming = z.object({
     jsonrpc: z.literal('2.0'),
     id: z.union([z.string(), z.number()]).optional(),
-    // An answer has none, and nothing here asks the other side.
     method: z.string().optional(),
     params: z.record(z.string(), z.unknown()).optional()
 });
@@ -65,10 +54,6 @@ const fail = (id: Id | null, code: number, message: string): Reply =>
 export const parseError = (): Reply =>
     fail(null, PARSE_ERROR, 'This is not JSON');
 
-/**
- * One MCP server. It only takes lists: a tool added to ../tools.ts is
- * here with no other change.
- */
 export class Mcp {
     private readonly running = new Map<string, AbortController>();
     private turn: Promise<unknown> = Promise.resolve();
@@ -76,17 +61,10 @@ export class Mcp {
     constructor(private readonly has: {
         tools: Tool[];
         starters: Starter[];
-        /** What the AI app is told when it connects. */
         guide: string;
-        /** A failure as one line the AI can act on. */
         explain(err: unknown): string;
     }) {}
 
-    /**
-     * One message in, its answer out, or null when it wants none. It
-     * never throws. `client` tells apart who asks, where many can: two
-     * of them number their requests the same.
-     */
     async receive(message: unknown, client = ''): Promise<Reply | null> {
         const parsed = incoming.safeParse(message);
         if (!parsed.success) {
@@ -196,10 +174,6 @@ export class Mcp {
         }
     }
 
-    /**
-     * A tool that fails still answers: the AI reads why and tries
-     * another way, as the assistant of the app does.
-     */
     private async call(
         { name, arguments: input }: z.infer<typeof call>, key: string
     ): Promise<object> {
@@ -216,8 +190,6 @@ export class Mcp {
         let text: string;
         let isError = false;
         try {
-            // One change after the other: two to the same item would
-            // race. What only reads does not wait.
             const result = await (tool.changes ? this.inTurn(run) : run());
             text = JSON.stringify(result);
         } catch (err) {
@@ -235,8 +207,6 @@ export class Mcp {
 
     private inTurn<T>(work: () => Promise<T>): Promise<T> {
         const mine = this.turn.then(work);
-        // The next one goes on whatever came of this one, which is
-        // told to who asked for it.
         this.turn = mine.catch(() => {});
         return mine;
     }

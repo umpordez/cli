@@ -6,8 +6,6 @@ import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 
 const router = express.Router();
 
-// Add user-scoped routes here (profile, notifications, preferences, etc.)
-
 export default function makeEndpoint(app: Express): void {
     app.use(
         '/api/user',

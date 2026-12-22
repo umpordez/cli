@@ -9,11 +9,6 @@ interface Props {
     onClose: () => void;
 }
 
-/**
- * The app language, from a sheet. Each language shows in its own name,
- * whatever the current one is, so people recognize theirs. The list
- * comes from i18n/locales.
- */
 export default function LanguagePicker({
     visible,
     currentLocale,
@@ -42,7 +37,6 @@ export default function LanguagePicker({
             options={LOCALES.map(locale => ({
                 value: locale,
                 label: LANGUAGES[locale].name,
-                // A plain Text: an emoji must not take the app font.
                 left: (
                     <Text style={{ fontSize: 26, lineHeight: 30 }}>
                         {LANGUAGES[locale].flag}

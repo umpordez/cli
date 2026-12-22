@@ -8,12 +8,6 @@ import { AppStackParamList } from '@/routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
-/**
- * Mixed free + premium content. The library tab is the canonical
- * place to surface premium features alongside free ones, so people
- * see what they are missing without being walled off from the rest
- * of the app.
- */
 export default function LibraryScreen() {
     const { signed, isPremium } = useAuth();
     const { t } = useTranslation();

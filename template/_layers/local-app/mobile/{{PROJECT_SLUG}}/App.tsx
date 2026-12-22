@@ -4,8 +4,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Toast from 'react-native-toast-message';
 
-// i18n imported for its side-effect (init must run before any t()
-// is evaluated).
 import i18n from './src/i18n';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 import { DialogProvider } from './src/contexts/DialogContext';
@@ -17,16 +15,12 @@ import { hideSplash, keepSplash } from './src/services/splash';
 
 keepSplash();
 
-// If the first screen never mounts, don't hang on the splash.
 const SPLASH_FALLBACK_MS = 5000;
 
 export default function App() {
     const [ready, setReady] = useState<boolean>(false);
     const [error, setError] = useState<Error | null>(null);
 
-    // The native splash covers the migrations, so screens can assume
-    // every table exists. Routes hides it once the first screen is
-    // mounted, so it fades straight into that screen.
     useEffect(() => {
         const fallback = setTimeout(hideSplash, SPLASH_FALLBACK_MS);
         void initReviewPrompt();

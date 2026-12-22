@@ -1,13 +1,3 @@
-/**
- * `umpordez set <key> <value> [path]` — change a detail after create.
- *
- * Same path as `add`: new details, render again, and the update
- * engine merges (untouched files follow, edited ones are asked about
- * or kept). Details derived from the changed one follow too, unless
- * the user changed them: a new domain moves the bundle ids only if
- * they still are what the old domain gave.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -24,18 +14,14 @@ import {
 } from './update.mjs';
 import { dim, green, red, yellow } from './colors.mjs';
 
-// Changing these moves or breaks what is outside the template (the
-// app's folder, native projects, the database), so they stay.
 const FIXED = new Set(['slug', 'out', 'db-name']);
 
-/** `umpordez set` key → detail. */
 export const SETTABLE = Object.fromEntries(
     Object.entries(FLAGS).filter(([key]) => !FIXED.has(key))
 );
 
 const show = value => [value].flat().join(',');
 
-// What resolveDetails() would fill in for these details.
 function defaults(details) {
     const {
         name, slug, domain, components, mobileStarter, webPort
@@ -45,11 +31,6 @@ function defaults(details) {
     });
 }
 
-/**
- * Details after `key = value`, with the derived ones that followed.
- *
- * @returns {object} details, or { error }
- */
 export function change(details, key, value) {
     const detail = SETTABLE[key];
     if (!detail) {
@@ -70,8 +51,6 @@ export function change(details, key, value) {
     return next;
 }
 
-// Images the CLI drew from the name and color, untouched since: update
-// draws them again when they're missing.
 function dropGeneratedIcons(projectDir, manifest, slug) {
     const drawn = [
         ...ICON_TARGETS.map(t => `mobile/${slug}/assets/${t.name}`),

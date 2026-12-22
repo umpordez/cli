@@ -1,13 +1,9 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-// The public Site API — no login needed. Routes live in
-// server/apps/site-api/routes/.
 const LOCAL_PORT = {{SITE_API_PORT}};
 const PROD_URL = 'https://api-site.{{DOMAIN}}';
 
-// hostUri is "192.168.x.x:8081" (Metro) in development; same machine,
-// other port, so a physical device reaches the API over the LAN.
 function getLocalApiUrl(): string {
     const host = Constants.expoConfig?.hostUri?.split(':')[0];
     if (host) {

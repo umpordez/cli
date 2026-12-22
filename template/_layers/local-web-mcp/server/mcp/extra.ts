@@ -9,13 +9,9 @@ import { mcpEnv, PORT_ENV } from './env.js';
 import { isMcpUp } from './http.js';
 import { mcpRoutes } from './routes.js';
 
-// What the command, the site, `status` and `doctor` get from MCP. The
-// terminal speaks English: see "Rules" in AGENTS.md.
-
 const { port } = mcpEnv;
 const ADDRESS = `http://127.0.0.1:${port}/mcp`;
 
-// As most AI apps keep it. The same is on the page of the web app.
 const CONFIG = `  { "mcpServers": {
       "{{PROJECT_SLUG}}": { "command": "{{PROJECT_SLUG}}", "args": ["mcp"] }
   } }`;
@@ -51,10 +47,6 @@ export const mcp: Extra = {
     about: 'for your AI app, over MCP. What to paste: mcp --help',
     flags: ['http'],
     help,
-    // Who starts it is an AI app, with nobody at a terminal to ask or
-    // to read. A server that did not start shows there as an error
-    // nobody understands, and a tool that says what is wrong as what
-    // it is: so it is up whatever the state of the database.
     looks: true,
 
     async run({ db }, { flags, explain }) {
@@ -64,11 +56,8 @@ export const mcp: Extra = {
             console.log(`mcp on ${ADDRESS}`);
             return;
         }
-        // The AI app reads the output as the protocol, so what any
-        // other code prints goes where the errors go.
         console.log = console.error;
         await startMcp({ tools, explain });
-        // The AI app closed it.
         await db.destroy();
     },
 
@@ -76,8 +65,6 @@ export const mcp: Extra = {
         port, makeTools(db).map(({ name, changes }) => ({ name, changes }))
     ),
 
-    // Nothing to start with the site: an AI app runs the command
-    // itself, and --http is for who wants it.
     async start() {},
 
     async status(db) {

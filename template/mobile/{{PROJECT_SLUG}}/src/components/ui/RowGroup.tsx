@@ -5,12 +5,9 @@ import Card from './Card';
 
 interface Props {
     children: ReactNode;
-    // Where the hairline starts: 52 lines it up with the titles of
-    // rows that have an IconBadge on the left.
     inset?: number;
 }
 
-/** Rows in one card, with hairlines between them. */
 export default function RowGroup({ children, inset = 0 }: Props) {
     const { colors } = useTheme();
     return (

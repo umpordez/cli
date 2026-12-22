@@ -49,7 +49,6 @@ function UserLayoutInner() {
                         {'{{PROJECT_NAME}}'}
                     </Link>
 
-                    {/* On a phone only the icons fit: aria-label names them. */}
                     <nav className="flex shrink-0 items-center gap-1">
                         {navItems.map((item) => {
                             const Icon = item.icon;

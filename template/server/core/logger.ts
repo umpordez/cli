@@ -16,10 +16,6 @@ function ts(): string {
     return new Date().toISOString();
 }
 
-// `data` is typed loosely (LoggerData) so call sites can pass either a
-// structured payload (preferred — `{ userId, action }`) or a bare
-// Error / unknown value caught by a try/catch. The formatter normalizes
-// both into something readable.
 type LoggerData =
     | Record<string, unknown>
     | Error

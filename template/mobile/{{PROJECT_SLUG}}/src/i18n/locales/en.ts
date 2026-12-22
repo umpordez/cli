@@ -228,7 +228,6 @@ export default {
             'free account active. tap "upgrade" to unlock premium '
             + 'features.'
     },
-    // Used by components/ThemePicker.
     theme: {
         skin: 'color',
         light: 'light',

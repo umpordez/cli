@@ -8,13 +8,11 @@ const task: ConsoleTask = {
     async run(context, args) {
         logger.info('Running example task', { args });
 
-        // Access all models via context, just like in route handlers
         const knex = context.auth.knex;
 
         const [result] = await knex('users').count('id as count');
         logger.info(`Total users in database: ${result.count}`);
 
-        // Example: process with arguments
         if (args.verbose) {
             const users = await knex('users').select('id', 'email', 'name');
             for (const user of users) {

@@ -2,7 +2,6 @@ import { View } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 
 interface Props {
-    // 0..1
     value: number;
     color?: string;
     track?: string;

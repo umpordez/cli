@@ -1,11 +1,3 @@
-/**
- * `umpordez add <piece> [path]` — grow an existing project.
- *
- * A project is fully described by its manifest details, so growing it
- * is: flip the flag, re-render, and let the update engine merge. Files
- * the user edited are never overwritten here.
- */
-
 import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { presetName, resolveDetails } from './details.mjs';
@@ -24,10 +16,8 @@ const withComponents = extra => d => ({
     components: { ...d.components, ...extra }
 });
 
-// What a local web app takes, besides languages: it is one package.
 const LOCAL_WEB_PIECES = ['worker', 'mcp'];
 
-// piece → details to change, given the current details.
 export const PIECES = {
     server: {
         label: 'server API (Express + PostgreSQL)',
@@ -44,7 +34,6 @@ export const PIECES = {
         has: d => d.components.site,
         change: d => ({
             ...withComponents({ site: true })(d),
-            // Let the default for the new combo decide.
             appLanding: undefined
         })
     },
@@ -71,7 +60,6 @@ export const PIECES = {
         has: hasMcp,
         change: () => ({ mcp: true })
     },
-    // One piece per language: `umpordez add es`.
     ...Object.fromEntries(Object.entries(LANGUAGES).map(
         ([code, { name }]) => [code, {
             label: `${name} in every app`,
@@ -81,7 +69,6 @@ export const PIECES = {
     ))
 };
 
-/** Details after adding `piece`, with defaults for what's new. */
 export function grow(details, piece) {
     return resolveDetails({
         ...details,

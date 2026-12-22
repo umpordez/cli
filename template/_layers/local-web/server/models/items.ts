@@ -9,7 +9,6 @@ import {
 } from '../../shared/items.js';
 import { HttpError } from '../errors.js';
 
-/** Everything that touches the `items` table. */
 export class ItemModel {
     constructor(private readonly db: Knex) {}
 

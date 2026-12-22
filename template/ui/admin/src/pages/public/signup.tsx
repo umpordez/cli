@@ -8,8 +8,6 @@ import fetchApi, { fieldErrors } from '@/lib/fetch-api';
 import type { Role } from '@/lib/types';
 import { AuthPage, TextLink } from './auth-page';
 
-// With an email that already has a user, the API only creates the
-// account and asks them to sign in.
 type SignupResponse =
     | { existingUser: true; message: string }
     | {

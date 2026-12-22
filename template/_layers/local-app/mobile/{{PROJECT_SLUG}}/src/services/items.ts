@@ -1,8 +1,3 @@
-/**
- * Data access for `items`. Copy this file for every table you add:
- * one service per table, SQL lives here and nowhere else.
- */
-
 import { getDb } from './db';
 
 export interface Item {
@@ -12,7 +7,6 @@ export interface Item {
     created_at: string;
 }
 
-// SQLite has no boolean type — `done` is stored as 0 / 1.
 type ItemRow = Omit<Item, 'done'> & { done: number };
 
 export async function listItems(): Promise<Item[]> {
@@ -44,7 +38,6 @@ export async function deleteItem(id: number): Promise<void> {
     await db.runAsync('DELETE FROM items WHERE id = ?', [id]);
 }
 
-/** Puts a deleted item back as it was (the undo of deleteItem). */
 export async function restoreItem(item: Item): Promise<void> {
     const db = await getDb();
     await db.runAsync(

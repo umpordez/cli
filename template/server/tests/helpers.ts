@@ -1,8 +1,3 @@
-/**
- * For tests that touch the database (the one in .env, migrated).
- * Importing this file is enough to clean up: users made here are
- * deleted at the end, and the pool is closed so the process can exit.
- */
 import { after } from 'node:test';
 import crypto from 'node:crypto';
 import Context from '#core/context.js';
@@ -16,7 +11,6 @@ export function testEmail(): string {
     return `test-${crypto.randomUUID()}@test.local`;
 }
 
-/** Deletes the user, and the accounts it is in, after the tests. */
 export function deleteAfterTests(userId: string): void {
     userIds.push(userId);
 }

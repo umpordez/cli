@@ -21,15 +21,6 @@ type Props = NativeStackScreenProps<
     'FirstAction'
 >;
 
-/**
- * Last screen of the onboarding stack. Shows the user "you're in"
- * and triggers the gate flip.
- *
- * In tranqs this is "First Practice" — a guided first try of the
- * core product loop. Adapt to your product: a first journal entry,
- * a first task, a first import, etc. The pattern is "show me you
- * understand the user's first need" before asking for anything.
- */
 export default function FirstActionScreen(_props: Props) {
     const { colors } = useTheme();
     const reduceMotion = useReduceMotion();
@@ -53,9 +44,6 @@ export default function FirstActionScreen(_props: Props) {
     }, []);
 
     function handleStart() {
-        // Mark onboarding done. Routes flips to AppStack on the next
-        // render. We don't navigate manually — Routes does the swap
-        // via hasCompletedOnboarding state in AuthContext.
         completeOnboarding({ source: 'first-action' }).catch(err => {
             console.warn(
                 '[onboarding] complete error:',
@@ -74,7 +62,6 @@ export default function FirstActionScreen(_props: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        // Reduce motion: the fade alone.
                         transform: reduceMotion
                             ? []
                             : [{ scale }]

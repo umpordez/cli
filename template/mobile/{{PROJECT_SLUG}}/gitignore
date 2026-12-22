@@ -4,7 +4,6 @@ dist/
 web-build/
 *.log
 
-# Native build artifacts
 ios/build/
 ios/Pods/
 ios/Podfile.lock
@@ -13,22 +12,18 @@ android/app/build/
 android/.gradle/
 android/local.properties
 
-# What `eas build --local` leaves at the app's root
 build-*.aab
 build-*.apk
 build-*.ipa
 
-# Local env / signing keys (keep generated builds out of git)
 .env
 .env.local
 google-play-key.json
 *.jks
 *.keystore
 
-# Store screenshots (raw captures + framed output — regenerate anytime)
 screenshots/
 
-# OS / IDE
 .DS_Store
 .idea/
 .vscode/

@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * gen-mockups — draw store screens with no simulator, in about a
- * second. For a first listing, a quick preview of the captions, or a
- * machine without Xcode / Android Studio. Real captures
- * (scripts/shots.sh) look better: use these until you have them.
- *
- *   node scripts/gen-mockups.mjs                 → screenshots/mock/raw*
- *   node scripts/frame-shots.mjs --source=mock   → screenshots/mock/store
- *
- * (`./scripts/shots.sh --mock` runs both, then checks the sizes.)
- *
- * A starting point: generic screens in the brand color. Which screens
- * and their copy are in scripts/shots/texts.json ("mockups"); file
- * names match the real captures, so the captions are shared. Both
- * stores allow marketing recreations of the UI.
- */
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,13 +12,11 @@ const MUTED = '#5B6670';
 const TEXT = '#E7EBEE';
 const FONT = "'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif";
 
-// Native sizes of the simulators and emulators shots.sh uses, so
-// every store preset frames a set of its own.
 const DEVICES = {
-    raw: { w: 1320, h: 2868 },                  // iPhone 17 Pro Max
-    'raw-tablet': { w: 2064, h: 2752 },         // iPad Pro 13"
-    'raw-android': { w: 1080, h: 2400 },        // phone emulator
-    'raw-androidtablet': { w: 1600, h: 2560 }   // tablet emulator
+    raw: { w: 1320, h: 2868 },
+    'raw-tablet': { w: 2064, h: 2752 },
+    'raw-android': { w: 1080, h: 2400 },
+    'raw-androidtablet': { w: 1600, h: 2560 }
 };
 
 function screenSvg(w, h, copy, screen, index) {

@@ -1,10 +1,3 @@
-/**
- * Read-side accessors over the local content_catalog table. UI screens
- * import from here — never from sync.ts directly. This keeps the
- * sync/cache concerns invisible to view code: as far as the UI is
- * concerned, content is local data.
- */
-
 import { getDb } from '../db';
 
 export interface CatalogItem {
@@ -23,8 +16,6 @@ function parseRow(row: CatalogRow): CatalogItem {
     try {
         return { ...JSON.parse(row.data), id: row.id, type: row.type };
     } catch {
-        // Corrupt JSON in the cache row. Surface enough metadata for
-        // the UI to render *something* rather than crashing the screen.
         return { id: row.id, type: row.type };
     }
 }

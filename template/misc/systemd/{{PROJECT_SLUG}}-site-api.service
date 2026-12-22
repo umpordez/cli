@@ -1,37 +1,3 @@
-# {{PROJECT_NAME}}: the site API (server/apps/site-api), on port {{PROD_SITE_API_PORT}}
-#
-# Valid as it is: copy it and start it.
-#   sudo cp misc/systemd/{{PROJECT_SLUG}}-site-api.service /etc/systemd/system/
-#   sudo systemctl daemon-reload
-#   sudo systemctl enable --now {{PROJECT_SLUG}}-site-api
-# scripts/setup.sh does the same, and puts the user and the path of
-# node of the server in the place of the ones below when they differ.
-#
-# User and node are details of the project (umpordez set server-user,
-# umpordez set node-path). When they are not the ones of the server,
-# the unit does not start: journalctl -u {{PROJECT_SLUG}}-site-api shows
-# status=217/USER for the user and status=203/EXEC for node.
-#
-# What nginx depends on is here: production mode and the port, which
-# is also the upstream of misc/nginx.conf (`umpordez set site-api-port`
-# moves both). A value set here wins over the .env (dotenv never
-# replaces what is already set).
-#
-# No secret is here: a unit is readable by every user of the server.
-# The database, the JWT secret, the URLs, e-mail and S3 are in
-# /apps/{{PROJECT_SLUG}}/builds/server/.env (mode 600), which the
-# server reads whatever the folder it starts in. With a required one
-# missing or wrong it does not start: it says which in the log below
-# and ends, and systemd tries again every 5 seconds.
-#
-# Memory: sized for a small server shared with other sites (1 GB or
-# less). V8's heap is capped at 256 MB, the unit is slowed down at
-# 400 MB and killed (then restarted) at 512 MB. On a server of its
-# own, raise the three numbers together or remove them.
-#
-#   systemctl status {{PROJECT_SLUG}}-site-api
-#   tail -f /apps/{{PROJECT_SLUG}}/log/site-api.log
-
 [Unit]
 Description={{PROJECT_NAME}} site API
 After=network.target postgresql.service

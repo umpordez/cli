@@ -9,8 +9,6 @@ import { getCurrentLocale, LANGUAGES } from '../i18n';
 import { openStorePage, storePageUrl } from '../services/review-prompt';
 
 export default function SettingsScreen() {
-    // useTranslation re-renders on locale change, so reading the
-    // locale directly always yields the current one.
     const { t } = useTranslation();
     const { colors } = useTheme();
     const locale = getCurrentLocale();
@@ -33,7 +31,6 @@ export default function SettingsScreen() {
                 </RowGroup>
             </Section>
 
-            {/* Shows once the store ids are in src/config.ts. */}
             {!!storePageUrl() && (
                 <Section title={t('settings.about')}>
                     <RowGroup>

@@ -1,28 +1,15 @@
 #!/bin/bash
 
-# dev — start every service this project ships with.
-#
-# Mobile is started by default (Metro pops up alongside the API/UI).
-# Pass --no-mobile if you don't want Metro on this run.
-#
-# Each service runs in the background; Ctrl+C tears them all down
-# via the EXIT trap. Sections only fire when their directory exists,
-# so this script is preset-agnostic: web-only, mobile+server,
-# just-mobile, and the full stack all run cleanly.
-
 set -e
 
 START_MOBILE=1
 for arg in "$@"; do
     case "$arg" in
         --no-mobile) START_MOBILE=0 ;;
-        # --mobile kept for backwards-compat (was opt-in before).
         --mobile) START_MOBILE=1 ;;
     esac
 done
 
-# Mobile-only project: run Metro in the foreground so its keyboard
-# shortcuts (i, a, r, j) work.
 if [ ! -d server ] && [ ! -d ui ] && [ "$START_MOBILE" = "1" ]; then
     cd "mobile/{{PROJECT_SLUG}}"
     exec npm run start

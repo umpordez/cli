@@ -30,8 +30,6 @@ export default function ProfileScreen() {
     const { signed, user, signOut, isPremium } = useAuth();
     const { t } = useTranslation();
     const dialog = useDialog();
-    // useTranslation re-renders on locale change so reading directly
-    // here always yields the current locale.
     const locale = getCurrentLocale();
     const [languageOpen, setLanguageOpen] = useState<boolean>(false);
     const navigation = useNavigation<Nav>();
@@ -118,7 +116,6 @@ export default function ProfileScreen() {
                 </RowGroup>
             </Section>
 
-            {/* Shows once the store ids are in src/config.ts. */}
             {!!storePageUrl() && (
                 <RowGroup>
                     <Row

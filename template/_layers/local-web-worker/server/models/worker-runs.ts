@@ -1,10 +1,8 @@
 import type { Knex } from 'knex';
 import type { Run } from '../../shared/worker.js';
 
-// The history is to look at, not to keep.
 const KEEP = 100;
 
-/** Everything that touches the `worker_runs` table. */
 export class WorkerRunModel {
     constructor(private readonly db: Knex) {}
 
@@ -22,7 +20,6 @@ export class WorkerRunModel {
         return saved;
     }
 
-    /** The last one that ended. */
     async last(): Promise<Run | null> {
         const run = await this.db<Run>('worker_runs')
             .orderBy('utc_started_on', 'desc').first();

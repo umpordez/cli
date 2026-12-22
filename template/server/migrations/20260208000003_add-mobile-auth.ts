@@ -1,19 +1,5 @@
 import type { Knex } from 'knex';
 
-/**
- * Mobile auth additions.
- *
- * - refresh_tokens: long-lived tokens that allow mobile clients to rotate
- *   their short-lived JWTs without re-prompting for credentials. Rotated
- *   on every successful refresh; the old RT is deleted in the same
- *   transaction so a stolen RT becomes useless once the legit client
- *   uses theirs.
- * - users.provider / provider_user_id: track which OAuth provider
- *   created the account (null for password signups). The unique
- *   constraint guarantees one row per (provider, sub) pair.
- * - users.password_hash made nullable so OAuth-only users don't carry
- *   a fake password.
- */
 export async function up(knex: Knex): Promise<void> {
     await knex.schema.raw(`
         CREATE TABLE refresh_tokens (
