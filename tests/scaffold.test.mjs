@@ -1324,6 +1324,10 @@ describe('import bans', () => {
         [`saas ${APP}`]: [
             ['src/services/x.ts', '../../../../server/core/db',
                 /package/],
+            ['src/services/x.ts', '/home/me/app/server/core/db',
+                /package/],
+            ['src/services/x.ts', 'file:///home/me/app/ui/admin/src/app',
+                /package/],
             ['src/services/db/x.ts', '../../config', /alias/],
             ['src/components/x.tsx', '@/pages/main/Home', /screen/],
             ['src/hooks/x.ts', '../pages/main/Home', /screen/],
@@ -1345,6 +1349,7 @@ describe('import bans', () => {
         ],
         'saas ui/admin': [
             ['src/lib/x.ts', '../../../../server/core/db', /package/],
+            ['src/lib/x.ts', '/home/me/app/server/core/db', /package/],
             ['src/hooks/queries/x.ts', '../../lib/utils', /alias/],
             ['src/components/x.tsx', '@/pages/admin/users', /router/],
             ['src/pages/account/x.tsx', '../admin/users', /folder/],
@@ -1357,11 +1362,14 @@ describe('import bans', () => {
         ],
         'saas ui/site': [
             ['i18n/x.ts', '../../../server/core/db', /package/],
+            ['i18n/x.ts', '/home/me/app/server/core/db', /package/],
             ['i18n/locales/x.ts', '../../app', /Two folders/],
             ['i18n/locales/x.ts', '../index']
         ],
         'saas server': [
             ['core/x.ts', '../../ui/admin/src/app', /package/],
+            ['core/x.ts', '/home/me/app/ui/admin/src/app', /package/],
+            ['core/x.ts', '/ui/site/app', /package/],
             ['core/models/x.ts', '../../core/db.js', /alias/],
             ['core/x.ts', '#api/create-app.js', /HTTP/],
             ['core/x.ts', '../apps/shared/http.js', /HTTP/],

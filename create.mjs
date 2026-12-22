@@ -2,7 +2,7 @@ import inquirer from 'inquirer';
 import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import {
     PRESETS,
     VALIDATORS,
@@ -377,10 +377,10 @@ function volumeInfo(targetPath) {
         dir = path.dirname(dir);
     }
 
-    let mounts;
-    try {
-        mounts = execSync('mount', { encoding: 'utf-8' });
-    } catch {
+    const { status, stdout: mounts } = spawnSync(
+        'mount', { encoding: 'utf-8' }
+    );
+    if (status !== 0) {
         return null;
     }
 

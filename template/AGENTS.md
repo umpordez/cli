@@ -121,8 +121,9 @@ to fit them.
    border is a new entry there.
 3. **The code says what it does.** A name, a smaller function or a
    type, never a comment.
-4. **Packages never import each other, not even a type.** They talk
-   over HTTP, and each one declares the types of what it reads.
+4. **Packages never import each other, not even a type,** by a
+   relative or an absolute path. They talk over HTTP, and each one
+   declares the types of what it reads.
 5. **A file's name carries its constraints.** When a file lives under
    rules the rest does not (must stay pure, runs elsewhere, is
    generated), its name or its folder says so.

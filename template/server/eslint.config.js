@@ -2,7 +2,7 @@ import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 
 const OTHER_PACKAGES = {
-    regex: "^(\\.\\./)+(mobile|ui)/",
+    regex: "^((\\.\\./)+|(/|file:)(.*/)?)(mobile|ui)/",
     message: "Another package of the project: nothing is imported "
         + "across packages."
 };

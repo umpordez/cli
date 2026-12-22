@@ -1,9 +1,11 @@
 import tseslint from 'typescript-eslint';
 import stylistic from '@stylistic/eslint-plugin';
 
+const FROM_OUTSIDE = '^((\\.\\./)+|(/|file:)(.*/)?)';
+
 const side = (name, message, ...more) => ({
     'no-restricted-imports': ['error', {
-        patterns: [{ regex: `^(\\.\\./)+(${name})/`, message }, ...more]
+        patterns: [{ regex: `${FROM_OUTSIDE}(${name})/`, message }, ...more]
     }]
 });
 

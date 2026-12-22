@@ -1,16 +1,17 @@
 import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { cyan, dim, green, red } from './colors.mjs';
 
 function run(cmd, cwd) {
     execSync(cmd, { cwd, stdio: 'inherit' });
 }
 
-function runSilent(cmd, cwd) {
-    execSync(cmd, { cwd, stdio: 'ignore' });
-}
+const installOf = dir =>
+    fs.existsSync(path.join(dir, 'package-lock.json'))
+        ? 'npm ci --omit=dev'
+        : 'npm install --omit=dev';
 
 const IGNORED = ['.env', '.DS_Store', '.deployed-lock-sha'];
 
@@ -42,12 +43,12 @@ function changedDeps(appDir, buildDir) {
 }
 
 function writeSource(appDir, buildDir) {
-    const commit = tryGit('rev-parse HEAD', appDir);
+    const commit = tryGit(['rev-parse', 'HEAD'], appDir);
     if (!commit) {
         return;
     }
     fs.writeFileSync(path.join(buildDir, 'source-commit'), `${commit}\n`);
-    const dirty = (tryGit('status --porcelain', appDir) || '')
+    const dirty = (tryGit(['status', '--porcelain'], appDir) || '')
         .split('\n').filter(Boolean).length;
     if (dirty) {
         console.log(red(`  ${dirty} uncommitted path(s) went into this `
@@ -55,25 +56,36 @@ function writeSource(appDir, buildDir) {
     }
 }
 
+const QUIET = {
+    stdio: ['ignore', 'pipe', 'ignore'],
+    maxBuffer: 64 * 1024 * 1024
+};
+
 function git(args, cwd) {
-    return execSync(`git ${args}`, {
-        cwd, stdio: ['ignore', 'pipe', 'ignore'],
-        maxBuffer: 64 * 1024 * 1024
-    }).toString().trim();
+    return execFileSync('git', args, { cwd, ...QUIET }).toString().trim();
 }
 
 function tryGit(args, cwd) {
-    try {
-        return git(args, cwd);
-    } catch {
-        return null;
-    }
+    const { status, stdout } = spawnSync('git', args, { cwd, ...QUIET });
+    return status === 0 ? stdout.toString().trim() : null;
 }
 
+function gitShown(args, cwd) {
+    execFileSync('git', args, { cwd, stdio: 'inherit' });
+}
+
+function isGitOk(args, cwd) {
+    return spawnSync('git', args, { cwd, stdio: 'inherit' }).status === 0;
+}
+
+const hasStaged = dir => !isGitOk(['diff', '--cached', '--quiet'], dir);
+
 const isRepo = dir => fs.existsSync(path.join(dir, '.git'));
-const hasCommits = dir => tryGit('rev-parse --verify HEAD', dir) !== null;
-const originOf = dir => tryGit('remote get-url origin', dir);
-const branchOf = dir => tryGit('symbolic-ref --short HEAD', dir) || 'main';
+const hasCommits = dir =>
+    tryGit(['rev-parse', '--verify', 'HEAD'], dir) !== null;
+const originOf = dir => tryGit(['remote', 'get-url', 'origin'], dir);
+const branchOf = dir =>
+    tryGit(['symbolic-ref', '--short', 'HEAD'], dir) || 'main';
 
 const BUILDS_README = name => `# ${name} builds
 
@@ -94,11 +106,11 @@ function pullBuilds(buildDir) {
     if (!isRepo(buildDir) || !hasCommits(buildDir)) {
         return;
     }
-    if (tryGit('rev-parse --abbrev-ref @{u}', buildDir) === null) {
+    if (tryGit(['rev-parse', '--abbrev-ref', '@{u}'], buildDir) === null) {
         return;
     }
     console.log(dim('  Pulling builds repo...'));
-    runSilent('git pull --ff-only', buildDir);
+    git(['pull', '--ff-only'], buildDir);
 }
 
 function pushBuilds(buildDir) {
@@ -108,13 +120,10 @@ function pushBuilds(buildDir) {
         return false;
     }
     const branch = branchOf(buildDir);
-    try {
-        run(`git push --follow-tags -u origin "${branch}"`, buildDir);
-    } catch {
-    }
-    const local = git('rev-parse HEAD', buildDir);
+    isGitOk(['push', '--follow-tags', '-u', 'origin', branch], buildDir);
+    const local = git(['rev-parse', 'HEAD'], buildDir);
     const remote = (tryGit(
-        `ls-remote origin "refs/heads/${branch}"`, buildDir
+        ['ls-remote', 'origin', `refs/heads/${branch}`], buildDir
     ) || '').split(/\s/)[0];
     if (local !== remote) {
         console.log(red(`  ${branch} did not reach the remote.`));
@@ -130,25 +139,25 @@ export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
 
     fs.mkdirSync(buildDir, { recursive: true });
     if (!isRepo(buildDir)) {
-        run('git init -q -b main', buildDir);
+        gitShown(['init', '-q', '-b', 'main'], buildDir);
         say(dim(`  git repository created in ${buildDir}`));
     }
 
     const origin = originOf(buildDir);
     if (remote && !origin) {
-        run(`git remote add origin "${remote}"`, buildDir);
+        gitShown(['remote', 'add', 'origin', remote], buildDir);
     } else if (remote && origin !== remote) {
         say(red(`  origin is ${origin}, not ${remote}.`));
         say(dim('  To change it: git remote set-url origin <git url>'));
     }
 
     if (!hasCommits(buildDir) && originOf(buildDir)) {
-        const heads = tryGit('ls-remote --heads origin', buildDir);
+        const heads = tryGit(['ls-remote', '--heads', 'origin'], buildDir);
         const [first] = (heads || '').split('\n').filter(Boolean);
         if (first) {
             const branch = first.split('refs/heads/')[1];
-            run(`git pull -q origin "${branch}"`, buildDir);
-            run(`git branch -q -M "${branch}"`, buildDir);
+            gitShown(['pull', '-q', 'origin', branch], buildDir);
+            gitShown(['branch', '-q', '-M', branch], buildDir);
             say(dim(`  Took the builds that were on the remote (${branch}).`));
         }
     }
@@ -164,11 +173,11 @@ export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
         fs.writeFileSync(number, '0');
     }
 
-    if (git('status --porcelain', buildDir)) {
-        run('git add .', buildDir);
-        run(`git commit -q -m "builds: ${hasCommits(buildDir)
+    if (git(['status', '--porcelain'], buildDir)) {
+        gitShown(['add', '.'], buildDir);
+        gitShown(['commit', '-q', '-m', `builds: ${hasCommits(buildDir)
             ? 'what every builds repository has'
-            : 'start'}"`, buildDir);
+            : 'start'}`], buildDir);
     }
     return buildDir;
 }
@@ -409,12 +418,12 @@ export async function buildProject(appDir, buildDir) {
     if (fs.existsSync(path.join(buildDir, '.git'))) {
         console.log(dim('  Committing build...'));
 
-        run('git add -A .', buildDir);
+        gitShown(['add', '-A', '.'], buildDir);
         const gone = git(
-            'diff --cached --name-only --diff-filter=D', buildDir
+            ['diff', '--cached', '--name-only', '--diff-filter=D'], buildDir
         ).split('\n').filter(file => file.includes('node_modules/'));
         if (gone.length) {
-            run('git reset -q', buildDir);
+            gitShown(['reset', '-q'], buildDir);
             console.log(red(`  This build would delete ${gone.length} `
                 + 'file(s) under node_modules. Nothing was committed.'));
             console.log(dim(`  To put them back: git -C ${buildDir} `
@@ -422,19 +431,13 @@ export async function buildProject(appDir, buildDir) {
             process.exit(1);
         }
 
-        try {
-            run(
-                `git commit -m "build: #${nextNumber}"`,
-                buildDir,
-            );
-        } catch {
+        if (hasStaged(buildDir)) {
+            gitShown(['commit', '-m', `build: #${nextNumber}`], buildDir);
         }
 
-        if (tryGit(`rev-parse "refs/tags/${nextNumber}"`, buildDir) === null) {
-            run(
-                `git tag -a "${nextNumber}" -m "#${nextNumber}"`,
-                buildDir,
-            );
+        const tag = String(nextNumber);
+        if (tryGit(['rev-parse', `refs/tags/${tag}`], buildDir) === null) {
+            gitShown(['tag', '-a', tag, '-m', `#${tag}`], buildDir);
         }
 
         pushBuilds(buildDir);
@@ -514,11 +517,7 @@ export async function buildDeps(buildDir) {
             fs.rmSync(serverModules, { recursive: true });
         }
 
-        try {
-            run('npm ci --omit=dev', buildServerOut);
-        } catch {
-            run('npm install --omit=dev', buildServerOut);
-        }
+        run(installOf(buildServerOut), buildServerOut);
 
         step++;
     }
@@ -534,11 +533,7 @@ export async function buildDeps(buildDir) {
             fs.rmSync(siteModules, { recursive: true });
         }
 
-        try {
-            run('npm ci --omit=dev', buildSiteOut);
-        } catch {
-            run('npm install --omit=dev', buildSiteOut);
-        }
+        run(installOf(buildSiteOut), buildSiteOut);
 
         step++;
     }
@@ -546,14 +541,13 @@ export async function buildDeps(buildDir) {
     if (fs.existsSync(path.join(buildDir, '.git'))) {
         console.log(dim('  Committing dependencies...'));
 
-        try {
-            run('git add .', buildDir);
-            run(
-                'git commit -m "deps: update node_modules"',
-                buildDir,
+        gitShown(['add', '.'], buildDir);
+        if (hasStaged(buildDir)) {
+            gitShown(
+                ['commit', '-m', 'deps: update node_modules'], buildDir
             );
-            run('git push', buildDir);
-        } catch {
+            pushBuilds(buildDir);
+        } else {
             console.log(dim('  No dependency changes to commit.'));
         }
     }

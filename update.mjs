@@ -476,11 +476,7 @@ export async function updateProject(projectDirArg, opts = {}) {
 
 function getCurrentTemplateVersion() {
     const pkgPath = path.join(__dirname, 'package.json');
-    try {
-        return JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version;
-    } catch {
-        return 'unknown';
-    }
+    return JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version;
 }
 
 export async function writeInitialManifest({

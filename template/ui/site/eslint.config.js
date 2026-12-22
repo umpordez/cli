@@ -58,7 +58,8 @@ export default [
             "curly": ["error", "all"],
             "no-restricted-imports": ["error", {
                 "patterns": [{
-                    "regex": "^(\\.\\./)+(server|mobile|admin)/",
+                    "regex": "^((\\.\\./)+|(/|file:)(.*/)?)"
+                        + "(server|mobile|admin)/",
                     "message": "Another package of the project: "
                         + "nothing is imported across packages."
                 }, {

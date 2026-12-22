@@ -45,7 +45,10 @@ export function whereIs(url?: string): string {
         const host = hostname || searchParams.get('host') || 'localhost';
         const name = decodeURIComponent(pathname.slice(1)) || '{{DB_NAME}}';
         return `"${name}" on ${host}${port ? `:${port}` : ''}`;
-    } catch {
+    } catch (err) {
+        if (!(err instanceof TypeError || err instanceof URIError)) {
+            throw err;
+        }
         return 'an address that cannot be read';
     }
 }

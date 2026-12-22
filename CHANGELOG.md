@@ -94,6 +94,16 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   handler. Run `./scripts/setup.sh` again on the server after
   `umpordez update`.
 
+- **Local web and the CLI.** A local-web app refuses a write (any
+  request that is not a GET) that comes with the `Origin` of another
+  site, so a page open in the browser cannot call `/run` or `/quit`
+  of the worker. `umpordez build` calls git with an argument list,
+  never through a shell, so a remote or a branch name is never read
+  as a command; it commits only when something is staged, and uses
+  `npm ci` when there is a lockfile instead of trying it and falling
+  back in silence. The lint rule that keeps packages apart also
+  refuses an absolute path and a `file:` address.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

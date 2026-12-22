@@ -6,8 +6,17 @@ import express, {
 import { prettifyError, ZodError } from 'zod';
 import { HttpError } from './errors.js';
 
+const HERE = ['localhost', '127.0.0.1'];
+const READS = ['GET', 'HEAD', 'OPTIONS'];
+
 const onlyHere: RequestHandler = (req, _res, next) => {
-    if (!['localhost', '127.0.0.1'].includes(req.hostname)) {
+    if (!HERE.includes(req.hostname)) {
+        throw new HttpError('forbidden', 403);
+    }
+    const origin = req.get('Origin');
+    const isFromHere = !origin
+        || HERE.includes(URL.parse(origin)?.hostname ?? '');
+    if (!READS.includes(req.method) && !isFromHere) {
         throw new HttpError('forbidden', 403);
     }
     next();
