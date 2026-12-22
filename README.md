@@ -1,7 +1,8 @@
 # umpordez
 
-SaaS starter kit generator. Server, admin SPA, public site (i18n + SEO),
-mobile app — all wired up, single command.
+Project generator. A mobile app, a SaaS (server, admin SPA, public
+site), or a tool for your own machine — wired up, documented and
+tested, single command.
 
 ---
 
@@ -43,10 +44,12 @@ change it, own it.
 ├── scripts/                  All helpers in one place (mobile, deploy,
 │                              version bumping, icon generation)
 ├── docs/                     Every doc of the project, one folder:
-│                              api.md (checked by a test),
-│                              architecture.md, store.md,
-│                              store-copy.md, screenshots.md,
-│                              releases/ (store texts + <version>.md)
+│                              README.md (index), product.md,
+│                              architecture.md, api.md (checked by a
+│                              test), deploy.md, mobile.md, scripts.md,
+│                              store.md, store-copy.md, screenshots.md,
+│                              releases/ (store texts + a go/no-go
+│                              checklist for the first version)
 ├── code.md                   Code standards
 ├── .claude/                  Claude Code permission allowlist
 └── AGENTS.md (one per app)   Guide for Claude and other coding agents
@@ -108,6 +111,7 @@ change only the groups you care about (ids, look, database, ports...).
 | `--preset`   | You get |
 |---|---|
 | `local`      | **Just a mobile app.** Data in SQLite on the device, no server, no login |
+| `local-web`  | A tool for your own machine: command + API + UI over the local PostgreSQL, one npm package. `--worker` adds a background process |
 | `mobile-api` | Mobile app + Express API on your local PostgreSQL |
 | `web`        | API + admin webapp + public site |
 | `saas`       | Everything, store launch kit included |
@@ -139,6 +143,19 @@ job-manager                     # from any folder: opens the browser
 
 It starts with an example (`items`: status, due date, notes, search) and
 an `AGENTS.md` with the steps to turn it into jobs, clients, books…
+
+The command has `setup`, `status`, `doctor` and `--json`, checks the
+Node version before loading, and offers to install PostgreSQL when it
+finds none. For work that runs on its own (fetching, syncing, cleaning
+up), add a second process:
+
+```bash
+umpordez create --preset local-web --worker --name "Job Manager"
+umpordez add worker             # or later, in the project
+```
+
+The command starts it, replaces it after an upgrade or a crash, and a
+database lock keeps it single.
 
 #### Local app
 
@@ -178,6 +195,7 @@ umpordez add admin      # React admin webapp (brings the server)
 umpordez add site       # public site / landing page
 umpordez add mobile     # mobile app
 umpordez add store      # store listing, screenshots, release scripts
+umpordez add worker     # local-web: a background process
 umpordez add es         # a language, in every app: pt-BR, en, es
 ```
 
@@ -260,10 +278,15 @@ umpordez build-deps ../builds
 ### Mobile release
 
 ```bash
-./scripts/bump-version.sh patch       # bumps every version-holding file atomically
-./scripts/release-android.sh          # EAS local build → submit to Play (internal track)
-# iOS: open ios/<slug>.xcworkspace and Archive, or use eas build
+./scripts/release-preflight.sh        # typecheck, lint, tests, versions, changelog, TODOs
+./scripts/bump-version.sh patch       # every file that holds the version
+./scripts/build-android.sh --apk --install   # try the release build on a phone
+./scripts/release-android.sh          # build → Play internal track
+# iOS: eas build --platform ios, or Archive in Xcode
 ```
+
+`docs/releases/0.1.0.md` in the project walks the first release from
+the store accounts to the submit.
 
 ### All commands
 
@@ -299,165 +322,41 @@ umpordez --version                check version
 to change the template, add a language or a question. `npm test` before
 sending a change.
 
-## What's new in 1.12
+## What's new in 1.13
 
-- **Every store device in one command** — `./scripts/shots.sh` shoots
-  everything the machine can: iPhone 6.9", iPad 13" (with
-  `supportsTablet`), Android phone and tablet. `ios` and `play` shoot
-  one store; `phone`, `tablet`, `android`, `androidtablet` one device.
-  `npm run shots:ios`, `shots:play`, `shots:mock`, `shots:check`.
-- **Light on disk** — the iOS build goes to one folder in the project
-  (`ios/build/shots`), not a new copy in Xcode's DerivedData.
-  `./scripts/shots.sh clean` (or `--clean` after a run) deletes the
-  simulators, emulators and builds the script made and says how much
-  it freed; the screenshots stay. A full run costs about 15 GB until
-  then.
-- **Emulators created for you** — `<slug>_shots_phone` and `_tablet`,
-  written from the newest system image installed (no cmdline-tools
-  needed), started on fixed ports; with no image, it says how to
-  install one. Simulators and emulators are the project's own, never
-  yours. The app is built once per platform and installed on the
-  other device.
-- **Resumable** — each language that finishes on a device is kept; a
-  failure is tried once more and the rest goes on, so running the same
-  command again picks up where it stopped. `--fresh` shoots again.
-  Maestro logs in `screenshots/.logs/`.
-- **Checked for the stores** — the last step lists every file and
-  checks it: Apple's exact sizes, Play's sides and ratio, counts per
-  language, no alpha, 8 MB, the same screens in every language.
-- **Play at 9:16** — phone 1080×1920 and tablet 1440×2560 (the same
-  set fills the 7" and 10" slots), so Play can feature the app; a
-  feature graphic per language with `"taglines"` in `texts.json`.
-- Steadier captures: shots wait for the screen to be still (no
-  animation, `loading…` / `spinner…` / `toast…` testID), light mode
-  forced, no system animations on Android; `--mock` draws the Android
-  sets too.
+Brought back from the projects built with it (sayk, theo, traste,
+jobpit).
 
-## What's new in 1.11
+- **docs/ for every project** — an index, `product.md` to fill in
+  before the first feature, `deploy.md` (first deploy, every one
+  after, checks, going back), `mobile.md`, `scripts.md` and
+  `releases/0.1.0.md`, a go/no-go checklist for the first store
+  version.
+- **Mobile** — every skin passes WCAG AA in light and dark, checked
+  by a test, for any project color. A bigger UI kit (rows, tiles,
+  chips, empty state, progress, picker sheet), promise-based dialogs,
+  toast with undo, a rating prompt with rules, tablet width, Reduce
+  Motion. `npm test` in the app. `release-preflight.sh` and
+  `build-android.sh`.
+- **`prebuild.sh` is safe again** — since SDK 57 a bare `expo
+  prebuild` recreates `ios/` and `android/`; the script passes
+  `--no-clean`. Run `umpordez update` in existing projects.
+- **Server** — rate limits on login, signup and password reset;
+  reset and refresh tokens hashed at rest; changing a password ends
+  the other sessions; tokens out of the logs; `.env` checked at boot;
+  security headers, `GET /api/status`; HTTP tests with supertest.
+- **Admin** — errors next to the field, back to the page you asked
+  for after login, empty and error states, lazy routes, usable at
+  360 px.
+- **Site** — `/privacy` and `/terms` in every language (the footer
+  linked to pages that did not exist), links that work outside home,
+  Open Graph and JSON-LD, a share image drawn from the project name
+  and color, store buttons from `APP_STORE_ID` / `PLAY_STORE_ID`.
+- **local-web** — `setup`, `status`, `doctor`, `--json`, env and
+  config files, migrations safe to run twice at once, and an optional
+  worker process (`--worker`, `umpordez add worker`).
+- **`umpordez build`** keeps `.env` out of the builds repository.
 
-- **One `docs/` folder** — the docs of every app live in `docs/` at the
-  project root: `api.md` and `architecture.md` (server), `store.md`
-  (was `store-listing.md`), `store-copy.md`, `screenshots.md` and
-  `releases/README.md` (was `releases.md`), with one `<version>.md` per
-  release next to it. `doc/` and `mobile/<slug>/docs/` are gone.
-- **`update` follows moved files** — `umpordez update` carries each
-  moved doc to its new place, also when you edited it, keeps a deleted
-  one out and removes the folders left empty.
-
-## What's new in 1.10
-
-- **Store screenshots in one command** — `./scripts/shots.sh` (or
-  `npm run shots`) builds the app, creates its own iPhone 17 Pro Max
-  and iPad Pro 13" simulators, captures every language of the app
-  with a clean 9:41 status bar, and frames them for App Store (6.9"
-  included) and Play, feature graphic too. `--mock` without a
-  simulator, `android` / `androidtablet` on emulators.
-- The Maestro flow matches `testID`s (tabs, language, theme,
-  onboarding), so one flow serves every language; captions in
-  `scripts/shots/texts.json`, in the project's languages.
-- Framed images are opaque PNGs (App Store Connect rejects alpha).
-
-## What's new in 1.9
-
-- **`umpordez set`** — change the domain, name, color, bundle ids,
-  languages... after create, without touching the manifest by hand.
-  See [Change a detail after create](#change-a-detail-after-create).
-- **Mobile skins** — five palettes (the first from your color), each
-  light and dark, plus light / dark / system, saved on the device and
-  picked in Settings / Profile.
-- **Mobile UI kit** — `components/ui` (`T`, `Card`, `Button`,
-  `IconButton`, `Screen`, `Section`, `Segmented`); the starter screens
-  use it.
-- `umpordez <command> --help` explains that command.
-
-## What's new in 1.8
-
-- **`local-web` preset** — a local web app over PostgreSQL that opens
-  with one command. See [Local web app](#local-web-app).
-
-## What's new in 1.7
-
-- **`local` preset** — a lean, device-only mobile app.
-- **Languages** — pick them on create or add later; server and admin are
-  translated too. Errors have a stable `code` and a translated `message`.
-- **New docs** — `doc/api.md`, one `AGENTS.md` per app, only about what
-  the project has. `CLAUDE.md` imports it; `doc/index.html` is gone.
-- **Security fixes** — account members could change roles, any signed-in
-  user could read any file of the bucket, and `content/reload` was open.
-  **Update existing projects**: `umpordez update <path>`.
-- **Gradual create** — a few steps, a "Customize" menu, and flags for
-  non-interactive use.
-- **`umpordez add`** — grow a project piece by piece.
-- `create` into an existing directory no longer deletes folders that
-  aren't part of the template.
-- `update` no longer overwrites, on the next run, an edited file you
-  chose to keep; it also covers `native/ios` and `native/android` now.
-- `umpordez build` ships the server's `content/`; `misc/build-local.sh`,
-  which did the same and was broken, is gone.
-- Node 26 (`.nvmrc`), inquirer 16, Expo SDK 58.1 and minor bumps
-  everywhere.
-
-## What changed in 1.2
-
-- **Non-Negotiables** section in AGENTS.md — codifies rules per layer
-  (server, admin UI, site, mobile) so teams don't have to rediscover
-  them.
-- **Key Patterns (TL;DR)** — quick reference for adding entities,
-  context DI, route handlers, and transactions.
-- **i18n Coverage** table — shows which layers speak which
-  languages at a glance.
-- **Anonymous-first mobile** — synthetic device-account on first
-  boot, never gate behind sign-in.
-- **fetch-api** now supports PUT and PATCH methods plus safer
-  URL parameter filtering (skips null/undefined values).
-
-## What's new in 1.3
-
-Ship a mobile app + its marketing site in one shot:
-
-- **`mobile-and-site` preset** — mobile app + app-store landing page,
-  no server or admin. The "indie mobile app" shape.
-- **App-store landing** — App Store / Play buttons, phone mockup,
-  pricing, download CTAs; branded from your primary color. The CLI
-  picks SaaS vs app landing by preset (and `umpordez update` keeps
-  the right flavor).
-- **Splash choice** — instant show-up (default; native splash hides on
-  font load) or the animated splash, chosen at scaffold time.
-- **Store launch kit** (every mobile preset) — `CHANGELOG.md` +
-  `docs/store-listing.md`, `store-copy.md`, `releases.md`,
-  `screenshots.md`.
-- **Screenshot + release automation** — `frame-shots.mjs`,
-  `gen-mockups.mjs`, `screenshots-capture.sh` + Maestro flow,
-  `appstore-resize.sh`, and `misc/build-local.sh`.
-
-## What changed in 1.1
-
-The big one. v1.0.x was server + web only. v1.1 adds:
-
-- **Mobile preset** — full Expo + RN app with auth, offline DB,
-  cloud backup, content sync, IAP, push, health.
-- **CLI presets** — pick what you want generated up front.
-- **`umpordez update`** — pull template changes into existing
-  projects without losing your custom code.
-- **`umpordez icons`** — branded icon generator.
-- **i18n** — site (URL-prefixed, SEO-best-practices) and mobile
-  (Profile picker with country flags).
-- **Custom-native push** with cold-start tap dispatch (Swift +
-  Kotlin), Apple Sign-In + Google server-side OAuth.
-- **Per-app `CLAUDE.md`** files + `.claude/settings.json` with a
-  permission allowlist for routine commands.
-- **Tests scaffold** in `server/tests/` (KISS — node:test + tsx).
-- **Production hardening** — TZ=UTC, fatal handlers,
-  trust-proxy lifted from agendalize.
-
-Existing projects pick up everything via `umpordez update <path>`.
-
-## License
-
-MIT; do whatever you want with it.
-
----
-
-*May the speedy force be with you.* ✌️
-
-[youtube.com/ligeiro](https://youtube.com/ligeiro)
+Updating a project with a server brings one migration
+(`hash-tokens-revoke-sessions`): existing tokens are hashed in place,
+nobody is signed out.

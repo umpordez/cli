@@ -61,8 +61,8 @@ async function runCreate(args) {
 function showBanner() {
     console.log('');
     console.log(green(figlet.textSync('umpordez', { font: 'Small' })));
-    console.log(dim('  SaaS starter kit generator'));
-    console.log(dim('  TypeScript + React + PostgreSQL + multi-tenant'));
+    console.log(dim('  Project generator: mobile, web, SaaS, local tools'));
+    console.log(dim('  TypeScript + React + Expo + PostgreSQL'));
     console.log(cyan('  youtube.com/ligeiro'));
     console.log('');
 }
@@ -166,18 +166,16 @@ function showHelp() {
         console.log(`  ${dim(line)}`);
     }
     console.log('');
-    console.log(green.bold('What you get:'));
-    console.log(`  ${green('>')} Pick components one-by-one: server API / admin webapp / site / mobile`);
-    console.log(`  ${green('>')} Multi-tenant auth (cookie-based JWT)`);
-    console.log(`  ${green('>')} Admin API + Site API (Express)`);
-    console.log(`  ${green('>')} React admin panel (Vite + shadcn/ui)`);
-    console.log(`  ${green('>')} PostgreSQL + Knex.js migrations`);
-    console.log(`  ${green('>')} S3 file uploads with signed URLs`);
-    console.log(`  ${green('>')} Public site — SaaS or app-store landing (EJS + i18n + SEO)`);
-    console.log(`  ${green('>')} Mobile app (Expo + TS) — instant or animated splash`);
-    console.log(`  ${green('>')} Store launch kit (listing, copy, changelog, screenshots)`);
-    console.log(`  ${green('>')} Role-based access (admin/owner/manager/user)`);
-    console.log(`  ${green('>')} Production build system with versioning`);
+    console.log(green.bold('Presets:'));
+    for (const [name, preset] of Object.entries(PRESETS)) {
+        console.log(`  ${green(name.padEnd(11))} ${dim(preset.label)}`);
+    }
+    console.log('');
+    console.log(dim(
+        '  Every project gets docs/ (product, deploy, store, first '
+        + 'release),\n  AGENTS.md for coding agents, tests, and grows '
+        + 'with `umpordez add`.'
+    ));
     console.log('');
 }
 
