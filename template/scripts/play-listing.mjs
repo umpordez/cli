@@ -44,7 +44,7 @@ after the upload; --track picks another track than eas.json's).
 The key is the file eas.json names in
 submit.production.android.serviceAccountKeyPath. Only the console
 can do the rest: category, privacy policy URL, content rating, data
-safety, target audience, ads, app access (docs/store.md).`;
+safety, target audience, ads, app access (STORE.md).`;
 
 if (has('--help') || has('-h')) {
     console.log(HELP);

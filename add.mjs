@@ -182,7 +182,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     console.log(`  ${green('>')} ./dev.sh`);
     if (hasDeploy(details) && !hasDeploy(current)) {
         console.log(dim(
-            '  Production: docs/deploy.md (misc/, scripts/setup.sh and '
+            '  Production: README.md (misc/, scripts/setup.sh and '
             + 'scripts/deploy.sh came with it)'
         ));
     }

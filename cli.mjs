@@ -191,9 +191,9 @@ function showHelp() {
     }
     console.log('');
     console.log(dim(
-        '  Every project gets docs/ (product, deploy, store, first '
-        + 'release),\n  AGENTS.md for coding agents, tests, and grows '
-        + 'with `umpordez add`.'
+        '  Every project gets a README.md that documents it, a '
+        + 'CHANGELOG.md,\n  a ROADMAP.md, AGENTS.md for coding agents, '
+        + 'tests, and grows\n  with `umpordez add`.'
     ));
     console.log('');
 }

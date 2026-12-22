@@ -5,6 +5,11 @@
 A web app that runs on your computer, with the data in your PostgreSQL.
 No login, no cloud: one command opens it in the browser.
 
+This file is the documentation. What comes next is in
+[ROADMAP.md](./ROADMAP.md), what shipped in
+[CHANGELOG.md](./CHANGELOG.md), and the rules for writing code here in
+[AGENTS.md](./AGENTS.md).
+
 ## Run it
 
 Needs Node 22.12+ and PostgreSQL running locally.
@@ -26,6 +31,9 @@ export {{ENV_PREFIX}}_DATABASE_URL=postgres://user:password@localhost/{{DB_NAME}
 ```
 
 [.env.sample](./.env.sample) has every variable; copy it to `.env`.
+All are optional, and a variable the shell already has wins over the
+file. `{{ENV_PREFIX}}_PORT` is the port of the site, `DEBUG=1` shows the
+whole error.
 
 ## Use it as a command
 
@@ -107,9 +115,20 @@ It comes with one example task: every 5 minutes it counts the items
 past their due date. The Worker page shows the last run and has a
 "Run now" button; `{{PROJECT_SLUG}} status` and `doctor` say the same.
 
-To keep both running after a reboot, on Linux,
-[misc/systemd/](./misc/systemd/) has one service for the site and one
-for the worker, with the steps at the top of each file.
+To keep both running after a reboot, on Linux, `misc/systemd/` has a
+service for the site and one for the worker. With
+`npm install -g {{PROJECT_SLUG}}` done and the variables of
+`.env.sample` saved as `~/.config/{{PROJECT_SLUG}}/env`:
+
+```bash
+cp misc/systemd/*.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now {{PROJECT_SLUG}} {{PROJECT_SLUG}}-worker
+journalctl --user -u {{PROJECT_SLUG}} -f
+```
+
+With only the first one, the site starts the worker and takes it along
+when it stops; with both, each restarts without the other.
 
 <!-- end -->
 <!-- if mcp -->
@@ -149,49 +168,119 @@ The "Your AI app" page has the same to copy, says if the address is
 on, and lists what the AI app can do.
 
 <!-- end -->
-## What was created
+## How it is built
 
-| Path | What it is |
-|---|---|
-| `bin/` | What npm runs: checks the Node version, opens `cli.ts` |
-| `cli.ts` | The commands and their options |
-| `server/` | API (Express): `routes/` check the data, `models/` query it |
-| `server/console/` | The terminal: colors, questions, `doctor`, `status` |
+One npm package: the command creates the database if needed, migrates,
+serves the API and the UI on the same port and opens the browser. One
+person uses it, on their own computer, so there is no login and there
+are no accounts.
+
+```
+bin/{{PROJECT_SLUG}}.cjs  what npm runs: checks Node, opens cli.ts
+cli.ts                    commands, options, start up, error messages
+server/app.ts             Express app, the routes, static files
+server/http.ts            who gets in, errors, where it listens
+server/env.ts             every environment variable (.env.sample)
+server/config.ts          what the first run saved, in ~/.config
+server/db.ts              connection, creates the database, migrations
+server/console/           the terminal: colors and questions, doctor,
+                          status, installing PostgreSQL, the npm notice
+server/extras.ts          the pieces `umpordez add` brought, if any
 <!-- if worker -->
-| `server/worker/` | The second process: `task.ts` is what it does |
-| `misc/systemd/` | Services to keep it running on Linux |
+server/worker/            the second process: task.ts is what it does,
+                          runner.ts when, lock.ts why there is only one,
+                          keeper.ts how the site keeps it up
 <!-- end -->
 <!-- if mcp -->
-| `server/tools.ts` | What an AI can do here, one entry per tool |
-| `server/mcp/` | The MCP server your AI app talks to |
+server/tools.ts           what an AI can do here: one entry per tool
+server/mcp/               the MCP server: server.ts is the protocol,
+                          stdio.ts and http.ts carry it, prompts.ts is
+                          what the AI is told
 <!-- end -->
-| `web/` | The UI (React, Tailwind) |
-| `shared/` | Types and statuses used by both |
-| `migrations/` | The tables, in `.sql` files that run once each |
-| `tests/` | API tests on the database `{{DB_NAME}}_test`, and the terminal |
+server/routes/<name>.ts   validates with zod, calls the model
+server/models/<name>.ts   the only place with queries (Knex)
+shared/<name>.ts          types and constants of both sides
+migrations/NNNN-x.sql     run once each, in name order, on start
+web/src/app.tsx           header and the list of pages
+web/src/pages/            one file per page
+web/src/hooks/use-*.ts    React Query: one file per resource
+web/src/components/       DataTable, Field, SelectField, PageHeader
+web/src/components/ui/    shadcn/ui
+web/src/i18n/locales/     every text of the UI
+<!-- if worker -->
+web/src/worker/           its page, its hook and its texts
+misc/systemd/             services for the site and the worker (Linux)
+<!-- end -->
+<!-- if mcp -->
+web/src/mcp/              "Your AI app": its page, its hook, its texts
+<!-- end -->
+tests/                    API tests on `{{DB_NAME}}_test`, and the terminal
+```
 
-Languages: {{LOCALE_LIST}}.
+```bash
+npm run dev         # port {{WEB_PORT}}, reloads server and UI
+npm run typecheck && npm run lint && npm test
+npm run build       # dist/, what the installed command runs
+```
 
-It comes with one example, `items`: name, status, due date and notes,
-with search and filters. [AGENTS.md](./AGENTS.md) shows how to turn it
-into what you need.
+Languages: {{LOCALE_LIST}}. It comes with one example, `items`: name,
+status, due date and notes, with search and filters.
+
+The API answers JSON, always with `ok`. An error has a `code` from
+`shared/errors.ts`, which the UI translates (`errors.<code>`).
+
+| Endpoint | Send | Get |
+|---|---|---|
+| `GET /api/health` | | `app`, `version`: how `doctor` knows who has the port |
+| `GET /api/items` | `search`, `status`, `page`, `limit` | `rows`, `total`, `totalPages`, `counts` by status |
+| `POST /api/items` | `name`, `status`, `notes`, `due_on` | `item` |
+| `PATCH /api/items/:id` | any of those fields | `item` |
+| `DELETE /api/items/:id` | | |
+<!-- if mcp -->
+| `GET /api/mcp` | | The `tools` an AI app gets, the `port` of `mcp --http` and whether it is `up` |
+<!-- end -->
+<!-- if worker -->
+| `GET /api/worker` | | `up`, `problem`, `running`, `next`, and `run`: the last one |
+| `POST /api/worker/run` | | 202: it started, follow it in `GET /api/worker` |
+
+The worker holds a PostgreSQL advisory lock while it lives, so a second
+one says so and leaves. The site checks on it every 15 seconds, starts
+it again if it died and replaces it when its code is older. It listens
+on `127.0.0.1:{{WORKER_PORT}}` (`GET /health`, `GET /state`,
+`POST /run`, `POST /quit`) for the site and the commands only, which go
+through `server/worker/client.ts`. Each run is a row of `worker_runs`;
+the last 100 are kept.
+<!-- end -->
+<!-- if mcp -->
+
+The MCP server gives the AI app the tools of `server/tools.ts`, what
+`GUIDE` tells it and the `STARTERS` (`server/mcp/prompts.ts`). Over
+stdio only the protocol goes to the output; `--http` answers
+`POST /mcp` on `127.0.0.1:{{MCP_PORT}}` and checks `Host` and `Origin`.
+It is up whatever the state of the database, which it never creates:
+a tool that fails answers with why and what to do next. The protocol
+is written by hand in `server/mcp/server.ts`, with no dependency.
+<!-- end -->
 
 ## Make it yours
 
-| I want to… | Go to |
+| I want to… | Do this |
 |---|---|
-| Rename items, add a field or a page | [AGENTS.md](./AGENTS.md#recipes) |
+| Rename `items` (jobs, clients, books…) | Rename the files in `shared/`, `server/routes/`, `server/models/`, `tests/`, `web/src/pages/`, `web/src/hooks/` and the migration; replace `items`, `item`, `Item` in them, in `server/app.ts`, `server/console/status.ts` and `web/src/app.tsx`; change the texts. `dropdb {{DB_NAME}}` to start over erases the data |
+| Add a field | A new migration (`ALTER TABLE … ADD COLUMN`), the field in `shared/items.ts`, in the zod schema of `server/routes/items.ts`, in `web/src/pages/items.tsx` and its label in every language |
+| Add a page | `web/src/pages/<name>.tsx` with a default export, a line in `PAGES` (`web/src/app.tsx`), its name under `nav`. A new resource also gets its `shared/`, migration, model, route and hook, like `items` |
+| Add a command | Its name in `COMMANDS` (`cli.ts`), a line in `help()`, its `if` in `main()`. An error someone will run into gets a sentence in `explain()` and a row under "If something breaks" |
+| Add a setting | In the environment: `server/env.ts` and `.env.sample`. Saved on the computer: `server/config.ts`. Anything else belongs in the database |
 | Change the statuses | `shared/items.ts`, then `tsc` shows the rest |
 <!-- if worker -->
-| Change what runs on its own | `server/worker/task.ts`, and [AGENTS.md](./AGENTS.md#change-what-the-worker-does) |
+| Change what runs on its own | `runTask()` and `EVERY` in `server/worker/task.ts`; what it returns is `RunResult` (`shared/worker.ts`); cover it in `tests/worker.test.ts` |
 <!-- end -->
 <!-- if mcp -->
-| Let the AI do one more thing | `server/tools.ts`, and [AGENTS.md](./AGENTS.md#add-a-tool-for-the-ais) |
+| Let the AI do one more thing | One entry in `makeTools` (`server/tools.ts`): `name`, `about` (all the AI knows of it), `input` (zod), `run`, and `changes: true` when it writes. Its text under `tools` in `web/src/mcp/i18n/locales/` |
 <!-- end -->
-| Change the texts | `web/src/i18n/locales/` |
-| Change the colors | `web/src/index.css` |
+| Change the texts, the colors | `web/src/i18n/locales/`, `web/src/index.css` |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
-| Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
+| Change the name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
 | Get template fixes | `umpordez update .`, files you edited are kept |
 
 ## Backup

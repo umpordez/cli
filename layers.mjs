@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { LANGUAGES } from './languages.mjs';
+import { STORE_DOC } from './template-variables.mjs';
 
 const MOBILE = 'mobile/{{PROJECT_SLUG}}';
 const PLAY_LISTING = `${MOBILE}/fastlane/metadata/android`;
@@ -50,19 +51,10 @@ function hasStoreKit(details) {
     return !!details.components.mobile && details.storeKit !== false;
 }
 
-const SERVER_DOCS = ['docs/api.md', 'docs/architecture.md'];
-const MOBILE_DOCS = ['docs/mobile.md', 'docs/scripts.md'];
-const STORE_DOCS = [
-    'docs/store.md',
-    'docs/store-copy.md',
-    'docs/screenshots.md',
-    'docs/releases'
-];
-
 const UNITS = 'misc/systemd/{{PROJECT_SLUG}}';
 const DEPLOY_SCRIPTS = ['setup.sh', 'deploy.sh'];
 const DEPLOY_KIT = [
-    'misc', 'docs/deploy.md',
+    'misc',
     ...DEPLOY_SCRIPTS.map(name => `scripts/${name}`)
 ];
 const SERVER_UNITS = [`${UNITS}-api.service`, `${UNITS}-site-api.service`];
@@ -81,15 +73,6 @@ export const LAYERS = [
             ...(details.components.server ? [] : SERVER_UNITS),
             ...(details.components.site ? [] : SITE_UNITS),
             ...(details.components.mobile ? [] : MOBILE_SCRIPTS)
-        ]
-    },
-    {
-        name: 'docs',
-        when: () => true,
-        exclude: details => [
-            ...(details.components.server ? [] : SERVER_DOCS),
-            ...(details.components.mobile ? [] : MOBILE_DOCS),
-            ...(hasStoreKit(details) ? [] : STORE_DOCS)
         ]
     },
     {
@@ -222,7 +205,7 @@ export const LAYERS = [
         name: 'no-store-kit',
         when: d => d.storeKit === false,
         exclude: [
-            `${MOBILE}/CHANGELOG.md`,
+            STORE_DOC,
             `${MOBILE}/eas.json`,
             `${MOBILE}/fastlane`,
             `${MOBILE}/store.config.json`,

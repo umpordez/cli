@@ -18,7 +18,7 @@ Usage:
   ./scripts/shots.sh --build         rebuild the app first (after a
                                      code change), shoot everything again
   ./scripts/shots.sh --fresh         shoot again what is already done
-  ./scripts/shots.sh --seed          demo data (docs/screenshots.md)
+  ./scripts/shots.sh --seed          demo data (STORE.md)
   ./scripts/shots.sh --mock          no simulator: drawn mockups
   ./scripts/shots.sh --check         only list and check store/
   ./scripts/shots.sh clean           free the disk: delete the devices

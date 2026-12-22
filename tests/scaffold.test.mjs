@@ -12,7 +12,10 @@ import { addToProject } from '../add.mjs';
 import { setInProject } from '../set.mjs';
 import { LANGUAGES } from '../languages.mjs';
 import { updateProject } from '../update.mjs';
-import { buildReplacements, mobileTones } from '../template-variables.mjs';
+import {
+    PROJECT_DOCS, STORE_DOC, buildReplacements, mobileTones
+} from '../template-variables.mjs';
+import { commentsIn, hasCode, scriptComments } from './comments.mjs';
 
 const APP = 'mobile/meu-app';
 const ROUTES = `${APP}/src/routes/index.tsx`;
@@ -59,6 +62,28 @@ function snapshot(dir) {
     return out;
 }
 
+async function lintConfig(p, dir) {
+    const at = dir ? `${dir}/` : '';
+    const stubs = {
+        'typescript-eslint':
+            'export default { configs: { recommended: [] } };',
+        '@stylistic/eslint-plugin': 'export default {};'
+    };
+    for (const [name, code] of Object.entries(stubs)) {
+        const mod = path.join(p.dir, at, 'node_modules', name);
+        fs.mkdirSync(mod, { recursive: true });
+        fs.writeFileSync(path.join(mod, 'index.js'), code);
+        fs.writeFileSync(path.join(mod, 'package.json'),
+            '{ "type": "module", "main": "index.js" }');
+    }
+    const file = ['js', 'mjs']
+        .map(ext => `${at}eslint.config.${ext}`).find(p.has);
+    const config = await import(
+        pathToFileURL(path.join(p.dir, file)).href
+    );
+    return config.default;
+}
+
 describe('create', () => {
     for (const preset of Object.keys(PRESETS)) {
         it(`${preset}: complete, and update is a no-op`, async () => {
@@ -79,9 +104,8 @@ describe('create', () => {
 
     it('local has no trace of login, API or store kit', async () => {
         const p = await scaffold('local', 'lean');
-        for (const rel of ['server', 'ui', 'docs/api.md',
-            'docs/deploy.md', 'docs/store.md', `${APP}/native`,
-            `${APP}/docs`, `${APP}/src/pages/auth`,
+        for (const rel of ['server', 'ui', 'docs', 'STORE.md',
+            `${APP}/native`, `${APP}/src/pages/auth`,
             `${APP}/src/services/fetch-api.ts`]) {
             assert.ok(!p.has(rel), rel);
         }
@@ -414,7 +438,7 @@ describe('docs', () => {
                     preset, `${name.replaceAll(' ', '-')}-docs`, answers
                 );
                 const absent = ['server/', 'ui/admin/', 'ui/site/',
-                    'docs/api.md', 'docs/store.md', 'doc/', `${APP}/docs`]
+                    'STORE.md', 'docs/', 'code.md']
                     .filter(dir => !p.has(dir));
                 const docs = Object.keys(snapshot(p.dir))
                     .filter(rel => rel.endsWith('.md'));
@@ -446,12 +470,126 @@ describe('docs', () => {
             });
     }
 
-    it('docs/api.md matches the routes', async () => {
+    it('the API table of README.md matches the routes', async () => {
         const p = await scaffold('web', 'api-docs');
         execFileSync(process.execPath, [
             '--test', path.join(p.dir, 'server/tests/api/docs.test.ts')
         ], { env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
     });
+});
+
+describe('zero comments, six docs', () => {
+    const KINDS = [
+        ...Object.keys(PRESETS).map(preset => [preset, preset, {}]),
+        ['local with the store kit', 'local', { storeKit: true }],
+        ['local-web with both', 'local-web', { worker: true, mcp: true }]
+    ];
+    const PLANTED = '\n// planted\n/* planted */\n/** planted */\n'
+        + '// eslint-disable-next-line no-console\n';
+
+    function refused(rule, rel, text) {
+        const lines = [];
+        rule.create({
+            sourceCode: {
+                getAllComments: () => scriptComments(rel, text).map(c => ({
+                    type: c.type,
+                    value: c.value,
+                    loc: { start: { line: c.line } }
+                }))
+            },
+            report: ({ loc, messageId }) => {
+                assert.equal(messageId, 'found');
+                lines.push(loc.start.line);
+            }
+        }).Program();
+        return lines;
+    }
+
+    it('the cli and the template: no comment, four docs', () => {
+        const cli = path.join(import.meta.dirname, '..');
+        const tracked = execFileSync('git', ['ls-files'], {
+            cwd: cli, encoding: 'utf8'
+        }).split('\n').filter(Boolean);
+        const code = tracked.filter(hasCode);
+        assert.ok(code.length > 400, `${code.length} files`);
+        for (const rel of code) {
+            assert.deepEqual(commentsIn(
+                rel, fs.readFileSync(path.join(cli, rel), 'utf8')
+            ), [], rel);
+        }
+        assert.deepEqual(
+            tracked.filter(rel => /\.(md|mdx|markdown)$/i.test(rel)).sort(),
+            [
+                'AGENTS.md', 'CHANGELOG.md', 'CLAUDE.md', 'README.md',
+                ...[...PROJECT_DOCS, STORE_DOC]
+                    .map(rel => `template/${rel}`),
+                'template/_layers/local-web/AGENTS.md',
+                'template/_layers/local-web/README.md'
+            ].sort()
+        );
+    });
+
+    for (const [name, preset, answers] of KINDS) {
+        const id = `${name.replaceAll(' ', '-')}-rules`;
+
+        it(`${name}: only the allowed markdown`, async () => {
+            const p = await scaffold(preset, id, answers);
+            const store = p.has(`${APP}/store.config.json`);
+            assert.equal(store, !!answers.storeKit || preset === 'saas');
+            assert.deepEqual(
+                Object.keys(snapshot(p.dir))
+                    .filter(rel => /\.(md|mdx|markdown)$/i.test(rel)).sort(),
+                [...PROJECT_DOCS, ...(store ? [STORE_DOC] : [])].sort()
+            );
+            assert.equal(p.read('CLAUDE.md').trim(), '@AGENTS.md');
+            assert.match(p.read('AGENTS.md'), /\*\*No comments in code\.\*\*/);
+            assert.match(p.read('AGENTS.md'), /Never create another/);
+            assert.equal(
+                p.read('AGENTS.md').includes(STORE_DOC), store
+            );
+        });
+
+        it(`${name}: no comment, and lint refuses a planted one`,
+            async () => {
+                const p = await scaffold(preset, id, answers);
+                const files = Object.keys(snapshot(p.dir));
+                const code = files.filter(hasCode);
+                assert.ok(code.length > 20, `${code.length} files`);
+                for (const rel of code) {
+                    assert.deepEqual(commentsIn(rel, p.read(rel)), [], rel);
+                }
+                assert.equal(commentsIn('x.ts', PLANTED).length, 3);
+
+                const configs = files.filter(rel =>
+                    /(^|\/)eslint\.config\.m?js$/.test(rel));
+                assert.ok(configs.length);
+                for (const file of configs) {
+                    const dir = path.dirname(file).replace(/^\.$/, '');
+                    const config = await lintConfig(p, dir);
+                    const entry = config.find(e =>
+                        e.rules?.['local/no-comments']);
+                    assert.equal(
+                        entry.rules['local/no-comments'], 'error', file
+                    );
+                    assert.equal(entry.files, undefined, file);
+                    const rule = entry.plugins.local.rules['no-comments'];
+
+                    const linted = code.filter(rel =>
+                        /\.(ts|tsx|js|mjs|cjs)$/.test(rel)
+                        && rel.startsWith(dir ? `${dir}/` : ''));
+                    assert.ok(linted.length, file);
+                    for (const rel of linted) {
+                        const text = p.read(rel);
+                        assert.deepEqual(refused(rule, rel, text), [], rel);
+                        const last = text.split('\n').length;
+                        assert.deepEqual(
+                            refused(rule, rel, text + PLANTED),
+                            [last + 1, last + 2, last + 3], rel
+                        );
+                    }
+                }
+            });
+    }
 });
 
 describe('add', () => {
@@ -721,70 +859,102 @@ describe('update', () => {
     });
 
     const OLD_DOCS = {
-        'doc/api.md': 'docs/api.md',
-        'architecture.md': 'docs/architecture.md',
-        [`${APP}/docs/store-listing.md`]: 'docs/store.md',
-        [`${APP}/docs/store-copy.md`]: 'docs/store-copy.md',
-        [`${APP}/docs/screenshots.md`]: 'docs/screenshots.md',
-        [`${APP}/docs/releases.md`]: 'docs/releases/README.md',
-        'scripts/README.md': 'docs/scripts.md'
+        [`${APP}/CHANGELOG.md`]: 'CHANGELOG.md',
+        'docs/store.md': 'STORE.md',
+        'docs/product.md': 'ROADMAP.md'
     };
+    const GONE_DOCS = [
+        'code.md', 'docs/README.md', 'docs/api.md', 'docs/deploy.md',
+        'docs/releases/0.1.0.md', 'server/AGENTS.md', 'server/CLAUDE.md',
+        `${APP}/AGENTS.md`, `${APP}/README.md`
+    ];
 
-    function splitDocs(p) {
+    function olderDocs(p) {
         const file = '.umpordez/manifest.json';
         const manifest = JSON.parse(p.read(file));
-        for (const [from, to] of Object.entries(OLD_DOCS)) {
-            const text = `old ${p.read(to)}`;
-            fs.mkdirSync(path.dirname(path.join(p.dir, from)), {
+        const track = (rel, text) => {
+            fs.mkdirSync(path.dirname(path.join(p.dir, rel)), {
                 recursive: true
             });
-            p.write(from, text);
+            p.write(rel, text);
+            manifest.files[rel] = crypto.createHash('sha256')
+                .update(text).digest('hex');
+        };
+        for (const [from, to] of Object.entries(OLD_DOCS)) {
+            track(from, `old ${p.read(to)}`);
             fs.rmSync(path.join(p.dir, to));
             delete manifest.files[to];
-            manifest.files[from] = crypto.createHash('sha256')
-                .update(text).digest('hex');
         }
-        for (const rel of Object.keys(manifest.files)) {
-            if (rel.startsWith('docs/')) {
-                delete manifest.files[rel];
-            }
+        for (const rel of GONE_DOCS) {
+            track(rel, `# ${rel}, as an older umpordez wrote it\n`);
         }
-        fs.rmSync(path.join(p.dir, 'docs'), { recursive: true });
         p.write(file, JSON.stringify(manifest));
     }
 
-    it('moves split docs into docs/, like a fresh create', async () => {
-        const p = await scaffold('saas', 'split-docs');
-        const fresh = snapshot(p.dir);
-        splitDocs(p);
-        assert.ok(p.has(`${APP}/docs/releases.md`));
+    it('brings the docs of an older project to the six files',
+        async () => {
+            const p = await scaffold('saas', 'older-docs');
+            const fresh = snapshot(p.dir);
+            olderDocs(p);
 
-        await updateProject(p.dir, { yes: true });
-        assert.deepEqual(snapshot(p.dir), fresh);
-        for (const dir of ['doc', `${APP}/docs`]) {
-            assert.equal(p.has(dir), false, dir);
+            const { removed, dropped } = await updateProject(
+                p.dir, { yes: true }
+            );
+            assert.deepEqual(snapshot(p.dir), fresh);
+            assert.deepEqual(removed.sort(), [...GONE_DOCS].sort());
+            assert.deepEqual(dropped, []);
+            assert.equal(p.has('docs'), false);
+        });
+
+    it('never deletes or overwrites a doc someone wrote in', async () => {
+        const p = await scaffold('saas', 'older-docs-edited');
+        olderDocs(p);
+        const mine = {
+            [`${APP}/CHANGELOG.md`]: '# Changelog\n\n## [1.2.0]\n- mine\n',
+            'docs/store.md': '# Store\n\nAge rating: 4+\n',
+            'docs/deploy.md': '# Deploy\n\nOur server is sp-01.\n',
+            'docs/releases/0.1.0.md': '- [x] shipped\n'
+        };
+        for (const [rel, text] of Object.entries(mine)) {
+            p.write(rel, text);
         }
-    });
+        fs.rmSync(path.join(p.dir, 'docs/product.md'));
 
-    it('moves an edited doc and keeps a deleted one out', async () => {
-        const p = await scaffold('saas', 'split-edited');
-        splitDocs(p);
-        p.write('doc/api.md', '# mine');
-        fs.rmSync(path.join(p.dir, `${APP}/docs/store-copy.md`));
-
-        const { kept } = await updateProject(p.dir, { keepEdited: true });
-        assert.deepEqual(kept, ['docs/api.md']);
-        assert.equal(p.read('docs/api.md'), '# mine');
-        assert.equal(p.has('docs/store-copy.md'), false);
-        assert.ok(p.has('docs/releases/README.md'));
-        for (const dir of ['doc', `${APP}/docs`]) {
-            assert.equal(p.has(dir), false, dir);
+        const { removed, dropped } = await updateProject(
+            p.dir, { yes: true }
+        );
+        assert.equal(p.read('CHANGELOG.md'), mine[`${APP}/CHANGELOG.md`]);
+        assert.equal(p.read('STORE.md'), mine['docs/store.md']);
+        assert.equal(p.has('ROADMAP.md'), false);
+        assert.deepEqual(
+            dropped.sort(), ['docs/deploy.md', 'docs/releases/0.1.0.md']
+        );
+        for (const rel of dropped) {
+            assert.equal(p.read(rel), mine[rel], rel);
+            assert.ok(!removed.includes(rel), rel);
         }
+        assert.equal(p.has('docs/api.md'), false);
+        assert.equal(p.has(`${APP}/CHANGELOG.md`), false);
 
         const files = snapshot(p.dir);
-        await updateProject(p.dir, { yes: true });
+        const again = await updateProject(p.dir, { yes: true });
         assert.deepEqual(snapshot(p.dir), files);
+        assert.deepEqual([again.removed, again.dropped], [[], []]);
     });
+
+    it('leaves a changelog the project already had at the root',
+        async () => {
+            const p = await scaffold('saas', 'older-docs-own');
+            olderDocs(p);
+            p.write('CHANGELOG.md', '# mine\n');
+            p.write(`${APP}/CHANGELOG.md`, '# the app, edited\n');
+
+            await updateProject(p.dir, { yes: true });
+            assert.equal(p.read('CHANGELOG.md'), '# mine\n');
+            assert.equal(
+                p.read(`${APP}/CHANGELOG.md`), '# the app, edited\n'
+            );
+        });
 
     it('leaves out a file the user deleted', async () => {
         const p = await scaffold('local', 'deleted');
@@ -1133,28 +1303,6 @@ describe('import bans', () => {
         .replace(/\*\*\/|\*\*|\*/g, stars => ({
             '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*'
         })[stars])}$`);
-
-    async function lintConfig(p, dir) {
-        const at = dir ? `${dir}/` : '';
-        const stubs = {
-            'typescript-eslint':
-                'export default { configs: { recommended: [] } };',
-            '@stylistic/eslint-plugin': 'export default {};'
-        };
-        for (const [name, code] of Object.entries(stubs)) {
-            const mod = path.join(p.dir, at, 'node_modules', name);
-            fs.mkdirSync(mod, { recursive: true });
-            fs.writeFileSync(path.join(mod, 'index.js'), code);
-            fs.writeFileSync(path.join(mod, 'package.json'),
-                '{ "type": "module", "main": "index.js" }');
-        }
-        const file = ['js', 'mjs']
-            .map(ext => `${at}eslint.config.${ext}`).find(p.has);
-        const config = await import(
-            pathToFileURL(path.join(p.dir, file)).href
-        );
-        return config.default;
-    }
 
     function refusal(config, file, spec) {
         const rule = config.findLast(entry =>

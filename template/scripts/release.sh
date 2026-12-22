@@ -97,10 +97,7 @@ if [ -n "$workspace" ]; then
 else
     open_step="./scripts/prebuild.sh, then open the .xcworkspace in $APP/ios"
 fi
-checklist="docs/releases/$VERSION.md"
-if [ ! -f "$SCRIPT_DIR/../$checklist" ]; then
-    checklist="docs/releases/README.md"
-fi
+checklist="README.md (Release the app) and STORE.md"
 
 cat <<EOF
 

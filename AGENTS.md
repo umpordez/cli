@@ -4,6 +4,18 @@ Generates and updates projects (server, admin, site, mobile) from
 `template/`. Guide for coding agents and contributors; `CLAUDE.md` only
 imports this file.
 
+Two rules come first, here and in every project the template makes:
+
+- **No comments in code.** What a line cannot say goes in a name or in
+  the commit body. Every generated `eslint.config` refuses one
+  (`local/no-comments`). The CLI has no lint, so here `npm test` holds
+  it: `tests/comments.mjs` reads every file of each generated project.
+  Render directives are not comments: `#: if`, `<!-- if -->`.
+- **Markdown is `README.md`, `CHANGELOG.md`, `AGENTS.md` and
+  `CLAUDE.md`** (a project also has `ROADMAP.md`, and `STORE.md` with
+  the store kit). Never create another, and never write documentation
+  unless the owner asks: say it in the reply or the commit.
+
 ```
 cli.mjs                  commands and flags
 create.mjs               the questions, writes a new project
@@ -59,9 +71,11 @@ a help of its own and runs without opening the database (`flags`,
 both are in `local-web-worker-mcp`, and a test keeps them the sum of
 the two: a third piece needs a better way than one layer per pair.
 
-**Write a doc.** Every doc of a project lives in `template/docs/`,
-for every app; the `docs` layer decides which ship. Markdown can have
-blocks by component; the flags are in `docFlags()`:
+**Change a doc.** A project has six markdown files, all at the root of
+`template/` (`PROJECT_DOCS` and `STORE_DOC` in
+`template-variables.mjs`; local-web has its own `README.md` and
+`AGENTS.md` in `_layers/local-web/`). One file serves every
+combination of pieces through blocks; the flags are in `docFlags()`:
 
 ```md
 <!-- if server !admin -->
@@ -69,12 +83,14 @@ Only for projects with a server and no admin webapp.
 <!-- end -->
 ```
 
-Blocks don't nest. Each app has one `AGENTS.md`, and its `CLAUDE.md`
-only imports it.
+Blocks don't nest. A test renders every kind of project and checks
+that links and anchors resolve, that no absent piece is mentioned and
+that no other markdown file exists.
 
 **Change the deploy kit.** `template/misc/` (nginx before and after
 the certificate, systemd units, logrotate), `template/scripts/setup.sh`
-and `deploy.sh`, and `template/docs/deploy.md`; the `deploy-kit` layer
+and `deploy.sh`, and "Production" in `template/README.md`; the
+`deploy-kit` layer
 ships what each piece needs to every project with something to serve
 (`hasDeploy()`). `.conf`, `.service` and `.sh` files take the same
 blocks as the docs, written `#: if site !server` and `#: end`. Hosts
@@ -93,8 +109,16 @@ systemctl, curl): a new step needs its fake there.
 **Move a template file.** Add it to `MOVED` in `update.mjs`, so
 `update` carries the project's copy along, edited or not.
 
+**Retire a template file.** Delete it. `update` removes a project's
+copy only when nobody touched it, and says so; an edited one stays,
+leaves the manifest and is listed at the end. `CHANGELOG.md`,
+`ROADMAP.md` and `STORE.md` are filled in by the project
+(`FILLED_IN_BY_THE_PROJECT`): once edited, `update` never overwrites
+or asks about them.
+
 **Add an endpoint.** The route in `template/server/apps/` and a row in
-`template/docs/api.md`.
+the API table of `template/README.md`; a test of the generated server
+compares the two.
 
 **Add a text.** The key in every `<code>.ts` of that app's
 `i18n/locales/`. Layers have their own.
@@ -115,8 +139,8 @@ and `release.sh`. They find languages and images when they run, so a
 project that adds a store locale by hand needs no new render. A test
 runs them on a generated project, with a fake `ios/`: a starter text
 is a `TODO`, which the preflight refuses and `check-store` only warns
-about. What a release taught goes in `template/docs/store.md` and
-`template/docs/releases/README.md`.
+about. What a release taught goes in `template/STORE.md` and in
+"Release the app" of `template/README.md`.
 
 **Add a question to create.** Default and validator in `details.mjs`,
 the question in a group of `GROUPS` (`create.mjs`), the flag in
@@ -161,19 +185,20 @@ the `local` and the `saas` presets, their screens and data differ.
 **Change an import ban.** The borders of a generated project are the
 `no-restricted-imports` entries of each package's `eslint.config`
 (and of `_layers/local-web/`), described in the Structure section of
-`template/code.md`. The suite installs nothing, so `import bans` in
+`template/AGENTS.md`. The suite installs nothing, so `import bans` in
 `tests/scaffold.test.mjs` reads the imports of the generated files
 instead, and applies each generated config (its plugins replaced by
 empty ones) to the project's own imports and to a list of planted
 ones: a new ban goes in the config, in `PLANTED` there and in the
-table of `code.md`, and only when the template already passes it. A group
+table of that section, and only when the template already passes it. A group
 is a gitignore pattern: an alias that starts with `#` is written
 `\\#api/**`.
 
 ## Style
 
-The template's [code.md](./template/code.md) applies here too, its
-five structure rules included. The CLI is plain ESM JavaScript, with
+The Style and Structure sections of
+[template/AGENTS.md](./template/AGENTS.md) apply here too, the five
+structure rules included. The CLI is plain ESM JavaScript, with
 no build step. Mobile dependencies follow the Expo SDK: check with
 `npx expo install --check` in a generated app.
 
@@ -196,4 +221,5 @@ The first line is short and lowercase: the area, a colon, what changed
 blank line, and a body in plain sentences that tells it well: what
 was wrong or wanted, what changed, what was left out. The story goes
 in the body, never in a longer first line. A release is `<version>:`
-and what it brings.
+and what it brings: the version in `package.json` and
+`package-lock.json`, and a section in `CHANGELOG.md`.
