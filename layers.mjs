@@ -39,6 +39,11 @@ export function hasWorker(details) {
     return isLocalWeb(details) && !!details.worker;
 }
 
+/** Local web app that the person's AI app works on, over MCP. */
+export function hasMcp(details) {
+    return isLocalWeb(details) && !!details.mcp;
+}
+
 /** What `<!-- if … -->` blocks in the template's Markdown can test. */
 export function docFlags(details) {
     const c = details.components;
@@ -49,6 +54,7 @@ export function docFlags(details) {
         mobile: !!c.mobile,
         localWeb: isLocalWeb(details),
         worker: hasWorker(details),
+        mcp: hasMcp(details),
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
@@ -120,6 +126,17 @@ export const LAYERS = [
         // and web/src/i18n/extras.ts are how the base finds them.
         name: 'local-web-worker',
         when: hasWorker
+    },
+    {
+        // The same, for the MCP server.
+        name: 'local-web-mcp',
+        when: hasMcp
+    },
+    {
+        // A layer replaces whole files: the three lists and .env.sample
+        // of a project with both pieces are here.
+        name: 'local-web-worker-mcp',
+        when: d => hasWorker(d) && hasMcp(d)
     },
     {
         // App-store landing (store buttons, pricing) over the SaaS one.

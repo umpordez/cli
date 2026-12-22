@@ -112,6 +112,8 @@ export function resolveDetails(answers) {
         webPort,
         // The next one, or the one before when there is no next.
         workerPort: String(+webPort + (+webPort < 65535 ? 1 : -1)),
+        // After the worker's, on the same side of the port.
+        mcpPort: String(+webPort + (+webPort < 65535 ? 2 : -2)),
         outputDir: `./${slug}`,
         defaultTheme: 'light',
         iosBundleId: `${appId}.app`,
@@ -125,6 +127,8 @@ export function resolveDetails(answers) {
         domain,
         // A second process, only for the local web app.
         worker: !!given.worker && !!components.localWeb,
+        // The app for the person's AI app, only there too.
+        mcp: !!given.mcp && !!components.localWeb,
         // The first one is the default language.
         locales: parseLocales(given.locales ?? DEFAULT_LOCALES),
         primaryColor: given.primaryColor?.replace(/^#?/, '#')
@@ -156,6 +160,7 @@ export const FLAGS = {
     'site-port': 'sitePort',
     port: 'webPort',
     'worker-port': 'workerPort',
+    'mcp-port': 'mcpPort',
 };
 
 /** Label stored in the manifest (informational for new projects). */
@@ -221,6 +226,7 @@ export const VALIDATORS = {
     sitePort: port,
     webPort: port,
     workerPort: port,
+    mcpPort: port,
     iosBundleId: matches(
         /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/i,
         'Must be reverse-DNS (e.g. com.brand.app)'

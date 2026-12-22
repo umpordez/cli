@@ -7,7 +7,7 @@ import { ItemModel } from '../models/items.js';
 const status = z.enum(STATUSES);
 const params = z.object({ id: z.uuid() });
 
-const itemInput = z.object({
+export const itemInput = z.object({
     name: z.string().trim().min(1).max(200),
     status,
     notes: z.string().max(10_000),

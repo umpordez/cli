@@ -15,7 +15,7 @@ import {
     LANGUAGES,
     parseLocales
 } from './languages.mjs';
-import { hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
+import { hasMcp, hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import {
     SITE_IMAGE_DIR,
@@ -88,6 +88,12 @@ function confirm(name, message, value = true) {
 const WORKER = confirm(
     'worker',
     'Background worker? (a second process for what runs on its own)',
+    false
+);
+
+const MCP = confirm(
+    'mcp',
+    'MCP server? (your AI app works on the data: Claude, ChatGPT, Cursor...)',
     false
 );
 
@@ -191,7 +197,7 @@ const GROUPS = {
         ],
     },
     localWeb: {
-        label: 'Database name, port & worker',
+        label: 'Database name, port, worker & MCP',
         when: isLocalWeb,
         questions: d => [
             ask(d, 'dbName', 'Database name:'),
@@ -203,6 +209,13 @@ const GROUPS = {
                     ? d.workerPort
                     : String(+a.webPort + 1),
                 when: a => a.worker,
+            }),
+            { ...MCP, default: d.mcp },
+            ask(d, 'mcpPort', 'MCP port (for --http):', {
+                default: a => a.webPort === d.webPort
+                    ? d.mcpPort
+                    : String(+a.webPort + 2),
+                when: a => a.mcp,
             }),
         ],
     },
@@ -316,8 +329,13 @@ async function promptProjectDetails(given) {
     if (!answers.locales) {
         answers = { ...answers, locales: await promptLocales() };
     }
-    if (answers.components.localWeb && answers.worker === undefined) {
-        answers = { ...answers, ...await inquirer.prompt([WORKER]) };
+    if (answers.components.localWeb) {
+        answers = {
+            ...answers,
+            ...await inquirer.prompt([WORKER, MCP].filter(
+                ({ name }) => answers[name] === undefined
+            ))
+        };
     }
 
     for (;;) {
@@ -472,6 +490,9 @@ function showSummary(details) {
         row('Port', details.webPort);
         row('Worker', hasWorker(details)
             ? `yes, on port ${details.workerPort}`
+            : 'no');
+        row('MCP', hasMcp(details)
+            ? `yes, with --http on port ${details.mcpPort}`
             : 'no');
     } else {
         row('Domain', details.domain);

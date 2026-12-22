@@ -248,7 +248,9 @@ describe('docs', () => {
 
     const cases = [
         ...Object.keys(PRESETS).map(preset => [preset, preset, {}]),
-        ['local-web with a worker', 'local-web', { worker: true }]
+        ['local-web with a worker', 'local-web', { worker: true }],
+        ['local-web with mcp', 'local-web', { mcp: true }],
+        ['local-web with both', 'local-web', { worker: true, mcp: true }]
     ];
     for (const [name, preset, answers] of cases) {
         it(`${name}: links work, absent apps aren't mentioned`,
@@ -315,7 +317,7 @@ describe('add', () => {
         assert.equal(p.read(ROUTES), '// mine');
     });
 
-    it('local-web only takes languages and the worker', async () => {
+    it('local-web only takes languages, the worker and mcp', async () => {
         const p = await scaffold('local-web', 'web-add');
         const before = snapshot(p.dir);
         await addToProject('server', p.dir, { yes: true });
@@ -327,19 +329,24 @@ describe('add', () => {
         await addToProject('worker', p.dir, { yes: true });
         assert.ok(p.has('server/worker/task.ts'));
         assert.ok(p.has('web/src/worker/i18n/locales/es.ts'));
+        await addToProject('mcp', p.dir, { yes: true });
+        assert.ok(p.has('server/mcp/server.ts'));
+        assert.ok(p.has('web/src/mcp/i18n/locales/es.ts'));
     });
 
-    it('the worker is only for local-web', async () => {
-        const p = await scaffold('local', 'no-worker');
-        const before = snapshot(p.dir);
-        await addToProject('worker', p.dir, { yes: true });
-        assert.equal(process.exitCode, 1);
-        process.exitCode = 0;
-        assert.deepEqual(snapshot(p.dir), before);
-        assert.equal(resolveDetails({
-            ...PRESETS.local.details, name: 'X', worker: true
-        }).worker, false);
-    });
+    for (const piece of ['worker', 'mcp']) {
+        it(`${piece} is only for local-web`, async () => {
+            const p = await scaffold('local', `no-${piece}`);
+            const before = snapshot(p.dir);
+            await addToProject(piece, p.dir, { yes: true });
+            assert.equal(process.exitCode, 1);
+            process.exitCode = 0;
+            assert.deepEqual(snapshot(p.dir), before);
+            assert.equal(resolveDetails({
+                ...PRESETS.local.details, name: 'X', [piece]: true
+            })[piece], false);
+        });
+    }
 
     it('matches a project created with the same pieces', async () => {
         const grown = await scaffold('local', 'grown');
@@ -354,108 +361,195 @@ describe('add', () => {
     });
 });
 
-describe('local-web worker', () => {
-    const LAYER = 'template/_layers/local-web-worker';
-    const withWorker = id => scaffold('local-web', id, {
-        worker: true, locales: Object.keys(LANGUAGES)
-    });
+// The pieces of a local web app: each is a layer that only adds files.
+const LOCAL_WEB_PIECES = {
+    worker: {
+        trace: /worker/i,
+        paths: /worker|systemd/i,
+        files: ['misc/systemd/meu-app-worker.service'],
+        env: 'server/worker/env.ts',
+        port: { key: 'worker-port', name: 'MEU_APP_WORKER_PORT', after: 1 }
+    },
+    mcp: {
+        trace: /mcp/i,
+        paths: /mcp/i,
+        files: ['server/tools.ts', 'tests/mcp.test.ts'],
+        env: 'server/mcp/env.ts',
+        port: { key: 'mcp-port', name: 'MEU_APP_MCP_PORT', after: 2 }
+    }
+};
 
-    it('create: complete, and update is a no-op', async () => {
-        const p = await withWorker('worker');
-        const files = snapshot(p.dir);
-        for (const [rel, b64] of Object.entries(files)) {
-            assert.ok(!rel.includes('{{'), rel);
-            assert.doesNotMatch(
-                Buffer.from(b64, 'base64').toString(),
-                /\{\{[A-Z_]{3,}\}\}/, rel
-            );
-        }
-        // Everything the layer has, and the two service files by name.
-        for (const rel of fs.readdirSync(LAYER, { recursive: true })) {
-            if (fs.statSync(path.join(LAYER, rel)).isFile()) {
-                assert.ok(
-                    p.has(rel.replace('{{PROJECT_SLUG}}', 'meu-app')), rel
+for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
+    describe(`local-web ${piece}`, () => {
+        const LAYER = `template/_layers/local-web-${piece}`;
+        const withIt = id => scaffold('local-web', id, {
+            [piece]: true, locales: Object.keys(LANGUAGES)
+        });
+
+        it('create: complete, and update is a no-op', async () => {
+            const p = await withIt(piece);
+            const files = snapshot(p.dir);
+            for (const [rel, b64] of Object.entries(files)) {
+                assert.ok(!rel.includes('{{'), rel);
+                assert.doesNotMatch(
+                    Buffer.from(b64, 'base64').toString(),
+                    /\{\{[A-Z_]{3,}\}\}/, rel
                 );
             }
-        }
-        assert.ok(p.has('misc/systemd/meu-app-worker.service'));
-        await updateProject(p.dir, { yes: true });
-        assert.deepEqual(snapshot(p.dir), files);
-    });
-
-    it('add worker matches creating with it', async () => {
-        const grown = await scaffold('local-web', 'worker-grown', {
-            locales: Object.keys(LANGUAGES)
+            // Everything the layer has, and some of it by name.
+            for (const rel of fs.readdirSync(LAYER, { recursive: true })) {
+                if (fs.statSync(path.join(LAYER, rel)).isFile()) {
+                    assert.ok(
+                        p.has(rel.replace('{{PROJECT_SLUG}}', 'meu-app')),
+                        rel
+                    );
+                }
+            }
+            for (const rel of its.files) {
+                assert.ok(p.has(rel), rel);
+            }
+            await updateProject(p.dir, { yes: true });
+            assert.deepEqual(snapshot(p.dir), files);
         });
-        await addToProject('worker', grown.dir, { yes: true });
-        const fresh = await withWorker('worker-fresh');
-        assert.deepEqual(snapshot(grown.dir), snapshot(fresh.dir));
 
-        const before = snapshot(grown.dir);
-        await addToProject('worker', grown.dir, { yes: true });
-        await updateProject(grown.dir, { yes: true });
-        assert.deepEqual(snapshot(grown.dir), before);
-    });
-
-    it('a project without it has no trace of it', async () => {
-        const p = await scaffold('local-web', 'worker-none');
-        for (const [rel, b64] of Object.entries(snapshot(p.dir))) {
-            assert.doesNotMatch(rel, /worker|systemd/i);
-            assert.doesNotMatch(
-                Buffer.from(b64, 'base64').toString(), /worker/i, rel
-            );
-        }
-    });
-
-    it('a project from before it existed stays as it was', async () => {
-        const p = await scaffold('local-web', 'worker-legacy');
-        const before = snapshot(p.dir);
-        const file = '.umpordez/manifest.json';
-        const manifest = JSON.parse(p.read(file));
-        delete manifest.details.worker;
-        delete manifest.details.workerPort;
-        p.write(file, JSON.stringify(manifest));
-        await updateProject(p.dir, { yes: true });
-        assert.deepEqual(snapshot(p.dir), before);
-    });
-
-    it('only adds files: three lists are how the base finds it',
-        async () => {
-            const plain = snapshot((await scaffold('local-web', 'w-base', {
+        it(`add ${piece} matches creating with it`, async () => {
+            const grown = await scaffold('local-web', `${piece}-grown`, {
                 locales: Object.keys(LANGUAGES)
-            })).dir);
-            const worker = snapshot((await withWorker('w-layer')).dir);
-            const changed = Object.keys(plain)
-                .filter(rel => plain[rel] !== worker[rel]);
-            assert.deepEqual(changed.sort(), [
-                '.env.sample', 'AGENTS.md', 'README.md', 'server/extras.ts',
-                'web/src/i18n/extras.ts', 'web/src/pages/extras.ts'
-            ]);
-            // .env.sample is the one copy: the base's, and its own after.
-            const text = rel => Buffer.from(worker[rel], 'base64').toString();
-            const base = Buffer.from(plain['.env.sample'], 'base64').toString();
-            assert.ok(text('.env.sample').startsWith(base));
-            const variables = text('server/worker/env.ts')
-                .matchAll(/^ {4}(MEU_APP_\w+): text/gm);
-            assert.deepEqual(
-                [...variables].map(([, name]) => name), ['MEU_APP_WORKER_PORT']
-            );
-            assert.match(text('.env.sample'), /^MEU_APP_WORKER_PORT=5859$/m);
+            });
+            await addToProject(piece, grown.dir, { yes: true });
+            const fresh = await withIt(`${piece}-fresh`);
+            assert.deepEqual(snapshot(grown.dir), snapshot(fresh.dir));
+
+            const before = snapshot(grown.dir);
+            await addToProject(piece, grown.dir, { yes: true });
+            await updateProject(grown.dir, { yes: true });
+            assert.deepEqual(snapshot(grown.dir), before);
         });
 
-    it('its port follows the port, until it is picked', async () => {
-        const p = await scaffold('local-web', 'worker-port', {
-            worker: true, webPort: '7000'
+        it('a project without it has no trace of it', async () => {
+            const p = await scaffold('local-web', `${piece}-none`);
+            for (const [rel, b64] of Object.entries(snapshot(p.dir))) {
+                assert.doesNotMatch(rel, its.paths);
+                assert.doesNotMatch(
+                    Buffer.from(b64, 'base64').toString(), its.trace, rel
+                );
+            }
         });
-        const port = () => p.read('.env.sample')
-            .match(/^MEU_APP_WORKER_PORT=(\d+)$/m)[1];
-        assert.equal(port(), '7001');
-        await setInProject('port', '7100', p.dir, { yes: true });
-        assert.equal(port(), '7101');
-        await setInProject('worker-port', '7200', p.dir, { yes: true });
-        await setInProject('port', '7300', p.dir, { yes: true });
-        assert.equal(port(), '7200');
+
+        it('a project from before it existed stays as it was', async () => {
+            const p = await scaffold('local-web', `${piece}-legacy`);
+            const before = snapshot(p.dir);
+            const file = '.umpordez/manifest.json';
+            const manifest = JSON.parse(p.read(file));
+            delete manifest.details[piece];
+            delete manifest.details[`${piece}Port`];
+            p.write(file, JSON.stringify(manifest));
+            await updateProject(p.dir, { yes: true });
+            assert.deepEqual(snapshot(p.dir), before);
+        });
+
+        it('only adds files: three lists are how the base finds it',
+            async () => {
+                const plain = snapshot((await scaffold(
+                    'local-web', `${piece}-base`,
+                    { locales: Object.keys(LANGUAGES) }
+                )).dir);
+                const grown = snapshot((await withIt(`${piece}-layer`)).dir);
+                const changed = Object.keys(plain)
+                    .filter(rel => plain[rel] !== grown[rel]);
+                assert.deepEqual(changed.sort(), [
+                    '.env.sample', 'AGENTS.md', 'README.md',
+                    'server/extras.ts', 'web/src/i18n/extras.ts',
+                    'web/src/pages/extras.ts'
+                ]);
+                // .env.sample is the one copy: the base's, and its own
+                // after.
+                const text = rel =>
+                    Buffer.from(grown[rel], 'base64').toString();
+                const base = Buffer.from(plain['.env.sample'], 'base64')
+                    .toString();
+                assert.ok(text('.env.sample').startsWith(base));
+                const variables = text(its.env)
+                    .matchAll(/^ {4}(MEU_APP_\w+): text/gm);
+                assert.deepEqual(
+                    [...variables].map(([, name]) => name), [its.port.name]
+                );
+                assert.match(text('.env.sample'), new RegExp(
+                    `^${its.port.name}=${5858 + its.port.after}$`, 'm'
+                ));
+            });
+
+        it('its port follows the port, until it is picked', async () => {
+            const p = await scaffold('local-web', `${piece}-port`, {
+                [piece]: true, webPort: '7000'
+            });
+            const port = () => +p.read('.env.sample')
+                .match(new RegExp(`^${its.port.name}=(\\d+)$`, 'm'))[1];
+            assert.equal(port(), 7000 + its.port.after);
+            await setInProject('port', '7100', p.dir, { yes: true });
+            assert.equal(port(), 7100 + its.port.after);
+            await setInProject(its.port.key, '7200', p.dir, { yes: true });
+            await setInProject('port', '7300', p.dir, { yes: true });
+            assert.equal(port(), 7200);
+        });
     });
+}
+
+describe('local-web worker and mcp', () => {
+    const locales = Object.keys(LANGUAGES);
+    const text = (files, rel) =>
+        Buffer.from(files[rel], 'base64').toString();
+
+    it('both: every file of each, and the lists name the two',
+        async () => {
+            const [worker, mcp, both] = await Promise.all([
+                { worker: true }, { mcp: true }, { worker: true, mcp: true }
+            ].map(async (pieces, at) => snapshot((await scaffold(
+                'local-web', `both-${at}`, { ...pieces, locales }
+            )).dir)));
+            assert.deepEqual(
+                Object.keys(both).sort(),
+                [...new Set([...Object.keys(worker), ...Object.keys(mcp)])]
+                    .sort()
+            );
+            // A layer replaces whole files, so these exist once more for
+            // the two together: nothing else does.
+            const own = Object.keys(both).filter(rel =>
+                both[rel] !== worker[rel] && both[rel] !== mcp[rel]);
+            assert.deepEqual(own.sort(), [
+                '.env.sample', 'AGENTS.md', 'README.md',
+                'server/extras.ts', 'web/src/i18n/extras.ts',
+                'web/src/pages/extras.ts'
+            ]);
+            for (const rel of own.filter(rel => rel.endsWith('.ts'))) {
+                assert.match(text(both, rel), /worker/, rel);
+                assert.match(text(both, rel), /mcp/, rel);
+            }
+            // The worker's .env.sample, and what mcp adds to the base's.
+            const added = text(mcp, '.env.sample')
+                .split('DEBUG=\n')[1];
+            assert.equal(
+                text(both, '.env.sample'),
+                text(worker, '.env.sample') + added
+            );
+            assert.match(added, /^MEU_APP_MCP_PORT=5860$/m);
+        });
+
+    it('added in any order, it is the project created with both',
+        async () => {
+            const fresh = await scaffold('local-web', 'both-fresh', {
+                worker: true, mcp: true, locales
+            });
+            for (const order of [['worker', 'mcp'], ['mcp', 'worker']]) {
+                const grown = await scaffold(
+                    'local-web', `both-${order[0]}-first`, { locales }
+                );
+                for (const piece of order) {
+                    await addToProject(piece, grown.dir, { yes: true });
+                }
+                assert.deepEqual(snapshot(grown.dir), snapshot(fresh.dir));
+            }
+        });
 });
 
 describe('update', () => {

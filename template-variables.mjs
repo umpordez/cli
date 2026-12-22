@@ -27,6 +27,7 @@ import { LANGUAGES } from './languages.mjs';
 // {{SITE_PORT}}            — Public site port (default 3000)
 // {{WEB_PORT}}             — Local web app port (default 5858)
 // {{WORKER_PORT}}          — Port of its worker (default 5859)
+// {{MCP_PORT}}             — Port of `mcp --http` (default 5860)
 // {{ENV_PREFIX}}           — Slug for env vars ("minha-empresa" →
 //                            MINHA_EMPRESA)
 // {{LIGHT_THEME_CSS}}     — Generated CSS variables for light mode
@@ -473,6 +474,8 @@ export function buildReplacements(details) {
         // Older manifests never recorded it.
         '{{WORKER_PORT}}': details.workerPort
             ?? String(+details.webPort + 1),
+        '{{MCP_PORT}}': details.mcpPort
+            ?? String(+details.webPort + 2),
         '{{ENV_PREFIX}}': details.slug.toUpperCase()
             .replace(/-/g, '_').replace(/^(?=\d)/, '_'),
         '{{LIGHT_THEME_CSS}}': themeToCSS(theme.light),

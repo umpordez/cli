@@ -23,7 +23,7 @@ function fail(message) {
 }
 
 async function runCreate(args) {
-    const { yes, preset, worker, ...rest } = parseFlags(args);
+    const { yes, preset, worker, mcp, ...rest } = parseFlags(args);
     const given = {};
 
     if (preset !== undefined) {
@@ -45,11 +45,14 @@ async function runCreate(args) {
         }
         given[detail] = value;
     }
-    if (worker) {
-        if (!given.components?.localWeb) {
-            fail('--worker needs --preset local-web');
+    for (const [piece, wanted] of Object.entries({ worker, mcp })) {
+        if (!wanted) {
+            continue;
         }
-        given.worker = true;
+        if (!given.components?.localWeb) {
+            fail(`--${piece} needs --preset local-web`);
+        }
+        given[piece] = true;
     }
     if (yes && !given.name) {
         fail('--yes needs --name');
@@ -78,6 +81,8 @@ const COMMANDS = {
             '--yes  no questions: defaults for the rest (preset: local)',
             '--worker  with --preset local-web: a second process for '
                 + 'what runs on its own',
+            '--mcp  with --preset local-web: an MCP server, for your AI '
+                + 'app to work on the data',
             Object.keys(FLAGS).map(f => `--${f}`).join(' '),
             `--languages takes ${Object.keys(LANGUAGES).join(',')}`
                 + ' — the first is the default',
@@ -86,7 +91,7 @@ const COMMANDS = {
     },
     add: {
         args: '<piece> [path] [--yes]',
-        about: 'Grow a project: server, admin, site, mobile, worker, es...',
+        about: 'Grow a project: server, admin, site, mobile, worker, mcp...',
         more: () => [
             `pieces: ${Object.keys(PIECES).join(', ')}`,
             'Files you edited are kept and listed.'
@@ -202,7 +207,7 @@ async function runBuild(args) {
 }
 
 // Flags that never take a value, so `--yes ./path` parses right.
-const SWITCHES = new Set(['yes', 'worker']);
+const SWITCHES = new Set(['yes', 'worker', 'mcp']);
 
 function parseFlags(args) {
     const flags = {};

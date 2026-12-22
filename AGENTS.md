@@ -53,6 +53,11 @@ those: everything else it brings is new files. What a piece can give
 the command (a subcommand, routes, a line of `status` and of `doctor`)
 is `Extra` in `server/extra.ts`. `local-web-worker` is the example:
 the `worker` detail, `--worker` at create, `umpordez add worker`.
+`local-web-mcp` is the other one: its command has a flag of its own,
+a help of its own and runs without opening the database (`flags`,
+`help`, `looks`). The three lists and `.env.sample` of a project with
+both are in `local-web-worker-mcp`, and a test keeps them the sum of
+the two: a third piece needs a better way than one layer per pair.
 
 **Write a doc.** Every doc of a project lives in `template/docs/`,
 for every app; the `docs` layer decides which ship. Markdown can have
@@ -114,7 +119,7 @@ the `local` and the `saas` presets, their screens and data differ.
 | Preset | Has |
 |---|---|
 | `local` | mobile, data only on the device |
-| `local-web` | one package: command + API + UI over the local PostgreSQL; `--worker` adds a second process |
+| `local-web` | one package: command + API + UI over the local PostgreSQL; `--worker` adds a second process, `--mcp` an MCP server |
 | `mobile-api` | mobile + server |
 | `web` | server + admin + site |
 | `saas` | everything |

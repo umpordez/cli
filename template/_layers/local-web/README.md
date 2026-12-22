@@ -42,6 +42,9 @@ npm link                  # once
 <!-- if worker -->
 {{PROJECT_SLUG}} worker         only the worker, in this terminal
 <!-- end -->
+<!-- if mcp -->
+{{PROJECT_SLUG}} mcp            for your AI app: see "Use it from your AI app"
+<!-- end -->
 {{PROJECT_SLUG}} --port 6000    use another port
 {{PROJECT_SLUG}} --db <url>     use another PostgreSQL
 {{PROJECT_SLUG}} --no-open      don't open the browser
@@ -66,6 +69,10 @@ After changing the code, `npm run build` again.
 | The worker did not start | The reason is in `~/.config/{{PROJECT_SLUG}}/worker.log` |
 | Port {{WORKER_PORT}} is taken | The worker needs it: set `{{ENV_PREFIX}}_WORKER_PORT` to a free one |
 | There is already a worker for this database | One is enough. If it is on another port, set `{{ENV_PREFIX}}_WORKER_PORT` to it |
+<!-- end -->
+<!-- if mcp -->
+| Your AI app does not see {{PROJECT_SLUG}} | Run `{{PROJECT_SLUG}} mcp --help`: it has what to paste, and `{{PROJECT_SLUG}}` has to have run once |
+| Port {{MCP_PORT}} is in use | `mcp --http` needs it: set `{{ENV_PREFIX}}_MCP_PORT` to a free one |
 <!-- end -->
 
 `DEBUG=1` shows the whole error.
@@ -105,6 +112,43 @@ To keep both running after a reboot, on Linux,
 for the worker, with the steps at the top of each file.
 
 <!-- end -->
+<!-- if mcp -->
+## Use it from your AI app
+
+{{PROJECT_NAME}} speaks [MCP](https://modelcontextprotocol.io), so the
+AI app you already use (Claude, ChatGPT, Cursor, Gemini CLI and others)
+can work on it: "what is due this week?", "add what this email asks of
+me", "mark the one about Sam as done". It finds your items, adds and
+changes them. It deletes nothing.
+
+Most apps run a command. In the MCP settings of yours:
+
+```json
+{
+    "mcpServers": {
+        "{{PROJECT_SLUG}}": { "command": "{{PROJECT_SLUG}}", "args": ["mcp"] }
+    }
+}
+```
+
+The command is the one `npm link` gives; `{{PROJECT_SLUG}} mcp --help`
+has what to use without it. Some apps have a command for it, like
+`claude mcp add {{PROJECT_SLUG}} -- {{PROJECT_SLUG}} mcp`.
+
+For an app that connects to an address, leave this running and give it
+`http://127.0.0.1:{{MCP_PORT}}/mcp`:
+
+```bash
+{{PROJECT_SLUG}} mcp --http
+```
+
+Only your computer gets there. An AI app that runs on someone else's
+servers cannot reach `127.0.0.1` without a tunnel of your own.
+
+The "Your AI app" page has the same to copy, says if the address is
+on, and lists what the AI app can do.
+
+<!-- end -->
 ## What was created
 
 | Path | What it is |
@@ -116,6 +160,10 @@ for the worker, with the steps at the top of each file.
 <!-- if worker -->
 | `server/worker/` | The second process: `task.ts` is what it does |
 | `misc/systemd/` | Services to keep it running on Linux |
+<!-- end -->
+<!-- if mcp -->
+| `server/tools.ts` | What an AI can do here, one entry per tool |
+| `server/mcp/` | The MCP server your AI app talks to |
 <!-- end -->
 | `web/` | The UI (React, Tailwind) |
 | `shared/` | Types and statuses used by both |
@@ -136,6 +184,9 @@ into what you need.
 | Change the statuses | `shared/items.ts`, then `tsc` shows the rest |
 <!-- if worker -->
 | Change what runs on its own | `server/worker/task.ts`, and [AGENTS.md](./AGENTS.md#change-what-the-worker-does) |
+<!-- end -->
+<!-- if mcp -->
+| Let the AI do one more thing | `server/tools.ts`, and [AGENTS.md](./AGENTS.md#add-a-tool-for-the-ais) |
 <!-- end -->
 | Change the texts | `web/src/i18n/locales/` |
 | Change the colors | `web/src/index.css` |

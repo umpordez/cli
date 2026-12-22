@@ -10,7 +10,7 @@ import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { presetName, resolveDetails } from './details.mjs';
 import { LANGUAGES } from './languages.mjs';
-import { hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
+import { hasMcp, hasWorker, isLocalApp, isLocalWeb } from './layers.mjs';
 import {
     detailsFromManifest,
     readManifest,
@@ -21,6 +21,9 @@ import { cyan, dim, green, red, yellow } from './colors.mjs';
 const withComponents = extra => d => ({
     components: { ...d.components, ...extra }
 });
+
+// What a local web app takes, besides languages: it is one package.
+const LOCAL_WEB_PIECES = ['worker', 'mcp'];
 
 // piece → details to change, given the current details.
 export const PIECES = {
@@ -60,6 +63,11 @@ export const PIECES = {
         label: 'background worker (local web app only)',
         has: hasWorker,
         change: () => ({ worker: true })
+    },
+    mcp: {
+        label: 'MCP server for your AI app (local web app only)',
+        has: hasMcp,
+        change: () => ({ mcp: true })
     },
     // One piece per language: `umpordez add es`.
     ...Object.fromEntries(Object.entries(LANGUAGES).map(
@@ -106,16 +114,16 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         process.exitCode = 1;
         return;
     }
-    if (piece === 'worker' && !isLocalWeb(current)) {
-        console.log(red('The worker is a piece of a local web app.'));
+    if (LOCAL_WEB_PIECES.includes(piece) && !isLocalWeb(current)) {
+        console.log(red(`${piece} is a piece of a local web app.`));
         process.exitCode = 1;
         return;
     }
-    if (isLocalWeb(current) && piece !== 'worker'
+    if (isLocalWeb(current) && !LOCAL_WEB_PIECES.includes(piece)
         && !Object.hasOwn(LANGUAGES, piece)) {
         console.log(red(
-            'A local web app is a single package: only languages and '
-            + 'the worker can be added.'
+            'A local web app is a single package: only languages, '
+            + `${LOCAL_WEB_PIECES.join(' and ')} can be added.`
         ));
         process.exitCode = 1;
         return;
@@ -161,6 +169,11 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     console.log(chalk.bold('  Next steps:'));
     if (isLocalWeb(details)) {
         console.log(`  ${green('>')} npm run dev`);
+        if (piece === 'mcp') {
+            console.log(`  ${green('>')} npm run build && npm link   ${dim(
+                `(then: ${details.slug} mcp --help)`
+            )}`);
+        }
         console.log('');
         return;
     }

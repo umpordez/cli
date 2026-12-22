@@ -111,7 +111,7 @@ change only the groups you care about (ids, look, database, ports...).
 | `--preset`   | You get |
 |---|---|
 | `local`      | **Just a mobile app.** Data in SQLite on the device, no server, no login |
-| `local-web`  | A tool for your own machine: command + API + UI over the local PostgreSQL, one npm package. `--worker` adds a background process |
+| `local-web`  | A tool for your own machine: command + API + UI over the local PostgreSQL, one npm package. `--worker` adds a background process, `--mcp` an MCP server for your AI app |
 | `mobile-api` | Mobile app + Express API on your local PostgreSQL |
 | `web`        | API + admin webapp + public site |
 | `saas`       | Everything, store launch kit included |
@@ -157,6 +157,23 @@ umpordez add worker             # or later, in the project
 The command starts it, replaces it after an upgrade or a crash, and a
 database lock keeps it single.
 
+To work on the data from the AI app you already use (Claude, ChatGPT,
+Cursor, Gemini CLI…), add an [MCP](https://modelcontextprotocol.io)
+server:
+
+```bash
+umpordez create --preset local-web --mcp --name "Job Manager"
+umpordez add mcp                # or later, in the project
+job-manager mcp --help          # what to paste in the AI app
+```
+
+`job-manager mcp` speaks MCP over stdio, and `--http` on 127.0.0.1 for
+the apps that connect to an address. It starts with three tools over
+`items` (find, add, change; none deletes), one prompt, a "Your AI app"
+page with the config to copy, and no new dependency: the protocol is
+one file. A new tool is one entry in `server/tools.ts`. The two pieces
+are independent: a project can have the worker, MCP, both or neither.
+
 #### Local app
 
 ```bash
@@ -196,6 +213,7 @@ umpordez add site       # public site / landing page
 umpordez add mobile     # mobile app
 umpordez add store      # store listing, screenshots, release scripts
 umpordez add worker     # local-web: a background process
+umpordez add mcp        # local-web: an MCP server for your AI app
 umpordez add es         # a language, in every app: pt-BR, en, es
 ```
 

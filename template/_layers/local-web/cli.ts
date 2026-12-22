@@ -63,7 +63,10 @@ function readFlags() {
             // Serves web/ through Vite, with hot reload.
             dev: { type: 'boolean', default: false },
             version: { type: 'boolean', short: 'v' },
-            help: { type: 'boolean', short: 'h' }
+            help: { type: 'boolean', short: 'h' },
+            // The ones of the pieces: see `flags` in server/extra.ts.
+            ...Object.fromEntries(EXTRAS.flatMap(({ flags = [] }) => flags)
+                .map(flag => [flag, { type: 'boolean' as const }]))
         }
     });
 }
@@ -135,6 +138,24 @@ async function connect(
     }
 }
 
+/** A database as it is: nothing is created, and nothing migrated. */
+function look(url: string | undefined): Knex {
+    return knex({
+        client: 'pg',
+        connection: connectionTo(url),
+        // It also throws what it would write here.
+        log: { warn() {}, error() {} }
+    });
+}
+
+/** No such database, table or column: it is `notSetUp`. */
+function unready(err: unknown): unknown {
+    const { code = '' } = err as { code?: string };
+    return ['3D000', '42P01', '42703'].includes(code)
+        ? Object.assign(new Error(code), { code: 'notSetUp' })
+        : err;
+}
+
 /**
  * For the commands that only look: no database and no table is created
  * here. A database that is not ready says so, as `notSetUp`.
@@ -142,20 +163,11 @@ async function connect(
 async function peek<T>(
     given: string | undefined, read: (db: Knex) => Promise<T>
 ): Promise<T> {
-    const db = knex({
-        client: 'pg',
-        connection: connectionTo(given || readConfig().db),
-        // It also throws what it would write here.
-        log: { warn() {}, error() {} }
-    });
+    const db = look(given || readConfig().db);
     try {
         return await read(db);
     } catch (err) {
-        // No such database, table or column.
-        const { code = '' } = err as { code?: string };
-        throw ['3D000', '42P01', '42703'].includes(code)
-            ? Object.assign(new Error(code), { code: 'notSetUp' })
-            : err;
+        throw unready(err);
     } finally {
         await db.destroy();
     }
@@ -225,8 +237,9 @@ async function main(): Promise<void> {
         refuse((err as Error).message.split('. ')[0].replace(/\.?$/, '.'));
     }
     const { values: flags, positionals: [command] } = parsed;
+    const extra = EXTRAS.find(({ name }) => name === command);
     if (flags.help || command === 'help') {
-        console.log(help());
+        console.log(extra?.help?.() ?? help());
         return;
     }
     if (flags.version) {
@@ -252,11 +265,26 @@ async function main(): Promise<void> {
             return await setup(flags.db);
         }
 
-        const opened = await connect(flags.db);
-        const extra = EXTRAS.find(({ name }) => name === command);
         if (extra) {
-            return await extra.run(opened);
+            const url = flags.db || readConfig().db;
+            return await extra.run(
+                extra.looks
+                    ? { db: look(url), url }
+                    : await connect(flags.db),
+                {
+                    // parseArgs() has no types for flags it gets in a list.
+                    flags: Object.fromEntries((extra.flags ?? []).map(flag => [
+                        flag, !!(flags as Record<string, unknown>)[flag]
+                    ])),
+                    explain(err) {
+                        const known = unready(err) as { code?: string };
+                        return `${known.code ?? 'internal'}: `
+                            + explain(known);
+                    }
+                }
+            );
         }
+        const opened = await connect(flags.db);
 
         const { port } = await startServer({
             db: opened.db, port: Number(flags.port), dev: flags.dev
