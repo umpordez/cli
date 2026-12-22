@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { scaffoldProject } from '../create.mjs';
 import { PRESETS, VALIDATORS, resolveDetails } from '../details.mjs';
 import { addToProject } from '../add.mjs';
@@ -1090,7 +1091,8 @@ describe('import bans', () => {
     function importsOf(p, dir) {
         const out = [];
         for (const rel of Object.keys(snapshot(p.dir))) {
-            if (!rel.startsWith(`${dir}/`) || !/\.tsx?$/.test(rel)) {
+            if ((dir && !rel.startsWith(`${dir}/`))
+                || !/\.tsx?$/.test(rel)) {
                 continue;
             }
             const found = p.read(rel).matchAll(
@@ -1160,4 +1162,155 @@ describe('import bans', () => {
             );
         }
     });
+
+    // The suite installs nothing, so eslint does not run here. These
+    // read each generated eslint.config (its two plugins replaced by
+    // empty ones) and apply its no-restricted-imports the way eslint
+    // does: the last entry whose `files` match gives the whole rule.
+    const globRe = glob => new RegExp(`^${glob
+        .replace(/[.+^$()|[\]]/g, '\\$&')
+        .replace(/\{([^}]+)\}/g, (_, list) =>
+            `(?:${list.replaceAll(',', '|')})`)
+        .replace(/\*\*\/|\*\*|\*/g, stars => ({
+            '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*'
+        })[stars])}$`);
+
+    async function lintConfig(p, dir) {
+        const at = dir ? `${dir}/` : '';
+        const stubs = {
+            'typescript-eslint':
+                'export default { configs: { recommended: [] } };',
+            '@stylistic/eslint-plugin': 'export default {};'
+        };
+        for (const [name, code] of Object.entries(stubs)) {
+            const mod = path.join(p.dir, at, 'node_modules', name);
+            fs.mkdirSync(mod, { recursive: true });
+            fs.writeFileSync(path.join(mod, 'index.js'), code);
+            fs.writeFileSync(path.join(mod, 'package.json'),
+                '{ "type": "module", "main": "index.js" }');
+        }
+        const file = ['js', 'mjs']
+            .map(ext => `${at}eslint.config.${ext}`).find(p.has);
+        const config = await import(
+            pathToFileURL(path.join(p.dir, file)).href
+        );
+        return config.default;
+    }
+
+    // The message of the ban that refuses `spec` in `file`, if any.
+    function refusal(config, file, spec) {
+        const rule = config.findLast(entry =>
+            entry.rules?.['no-restricted-imports']
+            && (entry.files ?? ['**']).some(glob =>
+                globRe(glob).test(file))
+        )?.rules['no-restricted-imports'][1];
+        const hit = [
+            ...(rule?.paths ?? []).filter(({ name }) => name === spec),
+            ...(rule?.patterns ?? []).filter(ban => ban.regex
+                ? new RegExp(ban.regex, 'u').test(spec)
+                : ban.group.some(group =>
+                    globRe(group.replace(/^\\#/, '#')).test(spec)))
+        ][0];
+        return hit?.message;
+    }
+
+    // [file, import, what the message says]; no third item: allowed.
+    const PLANTED = {
+        [`saas ${APP}`]: [
+            ['src/services/x.ts', '../../../../server/core/db',
+                /package/],
+            ['src/services/db/x.ts', '../../config', /alias/],
+            ['src/components/x.tsx', '@/pages/main/Home', /screen/],
+            ['src/hooks/x.ts', '../pages/main/Home', /screen/],
+            ['src/pages/auth/X.tsx', '../main/Home', /feature/],
+            ['src/pages/auth/parts/X.tsx', '@/pages/main/Home',
+                /screen/],
+            ['src/pages/auth/parts/deep/X.tsx', '@/pages/main/Home',
+                /screen/],
+            ['src/pages/auth/parts/X.tsx', '../../main/Home', /alias/],
+            ['src/pages/auth/parts/X.tsx', '../Login'],
+            ['src/pages/auth/X.tsx', './Login'],
+            ['src/pages/auth/X.tsx', '@/contexts/ThemeContext'],
+            ['src/routes/index.tsx', '../pages/main/Home']
+        ],
+        [`local ${APP}`]: [
+            ['src/services/db/x.ts', '../../config', /alias/],
+            ['src/components/x.tsx', '@/pages/Home', /screen/],
+            ['src/pages/Home.tsx', '../services/items']
+        ],
+        'saas ui/admin': [
+            ['src/lib/x.ts', '../../../../server/core/db', /package/],
+            ['src/hooks/queries/x.ts', '../../lib/utils', /alias/],
+            ['src/components/x.tsx', '@/pages/admin/users', /router/],
+            ['src/pages/account/x.tsx', '../admin/users', /folder/],
+            ['src/pages/account/members/x.tsx', '@/pages/admin/users',
+                /router/],
+            ['src/pages/account/members/x.tsx', '../../admin/users',
+                /alias/],
+            ['src/pages/account/members/x.tsx', '../settings'],
+            ['src/router.tsx', '@/pages/admin/users']
+        ],
+        'saas ui/site': [
+            ['i18n/x.ts', '../../../server/core/db', /package/],
+            ['i18n/locales/x.ts', '../../app', /Two folders/],
+            ['i18n/locales/x.ts', '../index']
+        ],
+        'saas server': [
+            ['core/x.ts', '../../ui/admin/src/app', /package/],
+            ['core/models/x.ts', '../../core/db.js', /alias/],
+            ['core/x.ts', '#api/create-app.js', /HTTP/],
+            ['core/x.ts', '../apps/shared/http.js', /HTTP/],
+            ['apps/api/routes/x.ts',
+                '#root/apps/site-api/create-app.js', /public API/],
+            ['apps/api/routes/x.ts', 'knex', /knex/],
+            ['apps/site-api/x.ts', '#api/create-app.js', /main API/],
+            ['apps/shared/x.ts', '#api/create-app.js', /main API/],
+            ['apps/api/routes/x.ts', '#core/db.js'],
+            ['core/models/x.ts', 'knex']
+        ],
+        'local-web ': [
+            ['server/x.ts', '../web/src/main', /UI/],
+            ['cli.ts', './web/src/main', /UI/],
+            ['cli.ts', './server/cli.js'],
+            ['web/src/x.ts', '../../server/errors', /server/],
+            ['web/src/pages/x.tsx', '../../../shared/items', /alias/],
+            ['web/src/pages/x.tsx', '../../lib/utils', /alias/],
+            ['shared/x.ts', '../server/errors.js', /neither/],
+            ['server/models/x.ts', '../../shared/items.js'],
+            ['web/src/pages/x.tsx', '@shared/items']
+        ]
+    };
+
+    for (const [where, cases] of Object.entries(PLANTED)) {
+        const [preset, dir] = where.split(' ');
+        it(`${where.trim()}: lint refuses a planted import at any depth, `
+            + 'and none of its own', async () => {
+            const p = await scaffold(
+                preset, `planted-${where.replace(/\W+/g, '-')}`, {
+                worker: preset === 'local-web',
+                mcp: preset === 'local-web'
+            });
+            const config = await lintConfig(p, dir);
+
+            for (const [file, spec, says] of cases) {
+                const message = refusal(config, file, spec);
+                if (says) {
+                    assert.match(message ?? '', says, `${file}: ${spec}`);
+                } else {
+                    assert.equal(message, undefined, `${file}: ${spec}`);
+                }
+            }
+
+            const own = importsOf(p, dir)
+                .filter(({ rel }) => !rel.includes('node_modules/'));
+            assert.ok(own.length > 10, where);
+            for (const { rel, spec } of own) {
+                assert.equal(
+                    refusal(config, path.relative(dir, rel), spec),
+                    undefined,
+                    `${rel}: ${spec}`
+                );
+            }
+        });
+    }
 });

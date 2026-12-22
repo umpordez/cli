@@ -2,7 +2,7 @@ import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 
 // Import bans. The rule is given whole to each group of files, so
-// every list below starts with OTHER_PACKAGES.
+// every list below starts with OTHER_PACKAGES and CLIMBS.
 
 // The packages of the project never import each other: the apps know
 // the server by its API (docs/api.md), not by its files.
@@ -10,6 +10,15 @@ const OTHER_PACKAGES = {
     regex: "^(\\.\\./)+(mobile|ui)/",
     message: "Another package of the project: nothing is imported "
         + "across packages."
+};
+
+// The aliases (`#core/…`, `#shared/…`, `#api/…`, `#root/…`,
+// `#tests/…`) are the `imports` of package.json, which node reads
+// too: no file climbs two folders to find another.
+const CLIMBS = {
+    regex: "^(\\.\\./){2,}",
+    message: "Import with an alias: '#core/…', '#shared/…', "
+        + "'#api/…', '#root/…'."
 };
 
 // Groups are gitignore patterns, where a line that starts with `#` is
@@ -29,7 +38,10 @@ const SITE_API = from(
 );
 
 const bans = (patterns, paths = []) => ({
-    "no-restricted-imports": ["error", { patterns, paths }]
+    "no-restricted-imports": ["error", {
+        patterns: [OTHER_PACKAGES, CLIMBS, ...patterns],
+        paths
+    }]
 });
 // Only core/ opens the database: a route calls a model.
 const KNEX = [{
@@ -55,23 +67,23 @@ export default [
                 "varsIgnorePattern": "^_"
             }],
             "curly": ["error", "all"],
-            ...bans([OTHER_PACKAGES])
+            ...bans([])
         }
     },
     {
         files: ["{core,i18n,emails,migrations}/**/*.ts"],
-        rules: bans([OTHER_PACKAGES, HTTP])
+        rules: bans([HTTP])
     },
     {
         files: ["apps/api/**/*.ts"],
-        rules: bans([OTHER_PACKAGES, SITE_API], KNEX)
+        rules: bans([SITE_API], KNEX)
     },
     {
         files: ["apps/site-api/**/*.ts"],
-        rules: bans([OTHER_PACKAGES, MAIN_API], KNEX)
+        rules: bans([MAIN_API], KNEX)
     },
     {
         files: ["apps/shared/**/*.ts"],
-        rules: bans([OTHER_PACKAGES, MAIN_API, SITE_API], KNEX)
+        rules: bans([MAIN_API, SITE_API], KNEX)
     }
 ];

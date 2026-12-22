@@ -12,6 +12,13 @@ const OTHER_PACKAGES = {
         + "across packages."
 };
 
+// `@/` is src/ (tsconfig paths: Metro, tsc and the test runner all
+// read them), so no file climbs two folders to find another.
+const CLIMBS = {
+    regex: "^(\\.\\./){2,}",
+    message: "Import with the alias: '@/…' is src/."
+};
+
 // Screens are reached only by src/routes.
 const SCREENS = {
     group: ["**/pages/**", "@/pages/**"],
@@ -20,7 +27,8 @@ const SCREENS = {
 };
 
 // From src/pages/<feature>/X.tsx, `../` followed by a name is another
-// feature's folder.
+// feature's folder. A file deeper in the feature may use `../`, which
+// is still its own folder: SCREENS and CLIMBS keep it from the rest.
 const OTHER_FEATURES = {
     regex: "^\\.\\./(?!\\.\\./)",
     message: "Another feature's folder: what two features need lives "
@@ -54,17 +62,21 @@ export default [
                 "varsIgnorePattern": "^_"
             }],
             "curly": ["error", "all"],
-            ...bans(OTHER_PACKAGES)
+            ...bans(OTHER_PACKAGES, CLIMBS)
         }
     },
     {
         files: [
             "src/{components,contexts,hooks,i18n,services,theme,utils}/**"
         ],
-        rules: bans(OTHER_PACKAGES, SCREENS)
+        rules: bans(OTHER_PACKAGES, CLIMBS, SCREENS)
+    },
+    {
+        files: ["src/pages/*/**/*.{ts,tsx}"],
+        rules: bans(OTHER_PACKAGES, CLIMBS, SCREENS)
     },
     {
         files: ["src/pages/*/*.{ts,tsx}"],
-        rules: bans(OTHER_PACKAGES, SCREENS, OTHER_FEATURES)
+        rules: bans(OTHER_PACKAGES, CLIMBS, SCREENS, OTHER_FEATURES)
     }
 ];

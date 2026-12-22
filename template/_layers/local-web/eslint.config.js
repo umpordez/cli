@@ -3,11 +3,21 @@ import stylistic from '@stylistic/eslint-plugin';
 
 // Import bans: the two sides never import each other, not even a
 // type. What both need lives in shared/, which imports neither.
-const side = (name, message) => ({
+const side = (name, message, ...more) => ({
     'no-restricted-imports': ['error', {
-        patterns: [{ regex: `^(\\.\\./)+(${name})/`, message }]
+        patterns: [{ regex: `^(\\.\\./)+(${name})/`, message }, ...more]
     }]
 });
+
+// web/ has aliases (`@/` is web/src, `@shared/` is shared/: tsconfig
+// and vite.config.ts), so nothing there climbs two folders. server/
+// has none, on purpose: tsc compiles it to dist/ and node runs it as
+// it is, so it reaches shared/ with `../../shared/…`.
+const CLIMBS = {
+    regex: '^(\\.\\./){2,}',
+    message: "Import with the alias: '@/…' is web/src, '@shared/…' "
+        + 'is shared/.'
+};
 
 export default [
     { ignores: ['dist'] },
@@ -41,13 +51,23 @@ export default [
         }
     },
     {
-        files: ['server/**/*.ts', 'cli.ts'],
+        files: ['server/**/*.ts'],
         rules: side('web', 'The UI: what both sides need goes in shared/.')
+    },
+    {
+        // cli.ts is at the root: from there the UI is `./web/`.
+        files: ['cli.ts'],
+        rules: side('web', 'The UI: what both sides need goes in shared/.', {
+            regex: '^\\./web/',
+            message: 'The UI: what both sides need goes in shared/.'
+        })
     },
     {
         files: ['web/**/*.{ts,tsx}'],
         rules: side(
-            'server', 'The server: what both sides need goes in shared/.'
+            'server',
+            'The server: what both sides need goes in shared/.',
+            CLIMBS
         )
     },
     {

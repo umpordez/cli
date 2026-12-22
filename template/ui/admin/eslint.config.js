@@ -12,8 +12,16 @@ const OTHER_PACKAGES = {
         + "across packages."
 };
 
+// `@/` is src/ (tsconfig paths, and the alias of vite.config.ts), so
+// no file climbs two folders to find another.
+const CLIMBS = {
+    regex: "^(\\.\\./){2,}",
+    message: "Import with the alias: '@/…' is src/."
+};
+
 // Pages are reached only by src/router.tsx; inside its own folder a
-// page imports with `./`.
+// page imports with `./`. With CLIMBS, that holds at any depth under
+// src/pages/.
 const PAGES = {
     group: ["@/pages/**"],
     message: "Only the router imports a page: move what two pages "
@@ -60,16 +68,16 @@ export default [
                 "varsIgnorePattern": "^_"
             }],
             "curly": ["error", "all"],
-            ...bans(OTHER_PACKAGES, PAGES)
+            ...bans(OTHER_PACKAGES, CLIMBS, PAGES)
         }
     },
     {
         files: ["src/router.tsx"],
-        rules: bans(OTHER_PACKAGES)
+        rules: bans(OTHER_PACKAGES, CLIMBS)
     },
     {
         files: ["src/pages/*/*.{ts,tsx}"],
-        rules: bans(OTHER_PACKAGES, PAGES, OTHER_AREAS)
+        rules: bans(OTHER_PACKAGES, CLIMBS, PAGES, OTHER_AREAS)
     },
     {
         // Vendored shadcn/ui primitives keep upstream formatting
