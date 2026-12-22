@@ -435,6 +435,25 @@ describe('deploy kit: add and update', () => {
             assert.match(p.read('docs/deploy.md'), /knex\.sh/);
         });
 
+    it('the manifest holds the secrets only when something uses them',
+        async () => {
+            const p = await scaffold('local', 'kit-secrets');
+            const details = () => JSON.parse(
+                p.read('.umpordez/manifest.json')
+            ).details;
+            assert.equal(details().jwtTokenSecret, undefined);
+            assert.equal(details().contentSecret, undefined);
+            await addToProject('site', p.dir, { yes: true });
+            assert.equal(details().jwtTokenSecret, undefined);
+
+            await addToProject('server', p.dir, { yes: true });
+            const minted = details().jwtTokenSecret;
+            assert.match(minted, /^[0-9a-f]{32,}$/);
+            assert.ok(p.read('server/.env.sample').includes(minted));
+            await updateProject(p.dir, { yes: true });
+            assert.equal(details().jwtTokenSecret, minted);
+        });
+
     // A project of 1.14.0: a server's misc/ as it was then, no detail
     // of the kit in the manifest.
     async function asBefore(p, files) {

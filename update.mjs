@@ -43,6 +43,7 @@ import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import {
+    buildReplacements,
     componentsForPreset,
     wantsAppLanding
 } from './template-variables.mjs';
@@ -198,7 +199,29 @@ export function readManifest(projectDir) {
     }
 }
 
+/**
+ * The two generated secrets are development values of the server
+ * (`server/.env.sample`) and of the app that talks to it. A project
+ * with no server renders them nowhere, so its manifest, which is
+ * committed, does not carry them; `add server` mints them then.
+ */
+function withoutUnusedSecrets(details) {
+    const c = details?.components ?? {};
+    const appUsesThem = !!c.mobile && details.mobileStarter !== 'local';
+    if (c.server || appUsesThem) {
+        return details;
+    }
+    const { contentSecret, jwtTokenSecret, ...rest } = details ?? {};
+    void contentSecret;
+    void jwtTokenSecret;
+    return rest;
+}
+
 async function writeManifest(projectDir, manifest) {
+    manifest = {
+        ...manifest,
+        details: withoutUnusedSecrets(manifest.details)
+    };
     const dir = path.join(projectDir, '.umpordez');
     if (!fs.existsSync(dir)) {
         await fs.promises.mkdir(dir, { recursive: true });
@@ -327,6 +350,12 @@ export async function updateProject(projectDirArg, opts = {}) {
     ));
     console.log('');
 
+    // Secrets minted here (a server just added to a project that had
+    // none) have to be the ones the manifest keeps, or the next update
+    // would mint others and see every file that carries them changed.
+    const minted = buildReplacements(details);
+    details.contentSecret ??= minted['{{CONTENT_SECRET}}'];
+    details.jwtTokenSecret ??= minted['{{JWT_TOKEN_SECRET}}'];
     const template = await renderTemplate(details);
     const newHashes = {};
     const moved = await applyMoves(
