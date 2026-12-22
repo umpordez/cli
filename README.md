@@ -357,41 +357,40 @@ umpordez --version                check version
 to change the template, add a language or a question. `npm test` before
 sending a change.
 
-## What's new in 1.13
+## What's new in 1.14
 
-Brought back from the projects built with it (sayk, theo, traste,
-jobpit).
+Brought back from shipping sayk to the stores and from pitjob.
 
-- **docs/ for every project** — an index, `product.md` to fill in
-  before the first feature, `deploy.md` (first deploy, every one
-  after, checks, going back), `mobile.md`, `scripts.md` and
-  `releases/0.1.0.md`, a go/no-go checklist for the first store
-  version.
-- **Mobile** — every skin passes WCAG AA in light and dark, checked
-  by a test, for any project color. A bigger UI kit (rows, tiles,
-  chips, empty state, progress, picker sheet), promise-based dialogs,
-  toast with undo, a rating prompt with rules, tablet width, Reduce
-  Motion. `npm test` in the app. `release-preflight.sh` and
-  `build-android.sh`.
-- **`prebuild.sh` is safe again** — since SDK 57 a bare `expo
-  prebuild` recreates `ios/` and `android/`; the script passes
-  `--no-clean`. Run `umpordez update` in existing projects.
-- **Server** — rate limits on login, signup and password reset;
-  reset and refresh tokens hashed at rest; changing a password ends
-  the other sessions; tokens out of the logs; `.env` checked at boot;
-  security headers, `GET /api/status`; HTTP tests with supertest.
-- **Admin** — errors next to the field, back to the page you asked
-  for after login, empty and error states, lazy routes, usable at
-  360 px.
-- **Site** — `/privacy` and `/terms` in every language (the footer
-  linked to pages that did not exist), links that work outside home,
-  Open Graph and JSON-LD, a share image drawn from the project name
-  and color, store buttons from `APP_STORE_ID` / `PLAY_STORE_ID`.
-- **local-web** — `setup`, `status`, `doctor`, `--json`, env and
-  config files, migrations safe to run twice at once, and an optional
-  worker process (`--worker`, `umpordez add worker`).
-- **`umpordez build`** keeps `.env` out of the builds repository.
+- **Store kit** — the listings are files of the app:
+  `store.config.json` (with `apple.version` and the screenshots of
+  each language) goes with `eas metadata:push`, and
+  `scripts/play-listing.mjs` sends the Play listing through its API:
+  texts, icon, phone and tablet screenshots, feature graphic,
+  contact. `--dry` to look first, `--check` to read back what Play
+  has, `--notes` for the release notes. No fastlane.
+- **`scripts/release.sh`** — the preflight, then the next step for
+  each store. Nothing is sent without a flag.
+- **`bump-version.sh` no longer bumps the Pods project** instead of
+  the app's, and keeps the App Store version of `store.config.json`
+  in step. The preflight checks both, the screenshots on disk, the
+  Play key and the notes of the build.
+- **Release docs in the real order** — bump, `pod install`, archive
+  from the workspace, metadata from the app folder, what only the
+  consoles do, with a column for your answers.
+- **MCP for local tools** — `--mcp` or `umpordez add mcp`: the
+  project gets `<name> mcp` (stdio, or `--http` on 127.0.0.1), a
+  tool contract with examples, a page that shows what to paste in
+  your AI app, tests. No dependency. Lives with or without the
+  worker.
+- **`umpordez builds <builds> [git url]`** starts the builds
+  repository: git, the remote, a first commit. `umpordez build`
+  starts it too, pushes branch and tag in one go and checks the
+  remote, says when dependencies changed, records the commit it was
+  built from and refuses a build that would delete `node_modules`.
+- **`.gitignore`** — keys, signing files, built apps and local data
+  stay out of every project; `node_modules` as a link too.
 
-Updating a project with a server brings one migration
-(`hash-tokens-revoke-sessions`): existing tokens are hashed in place,
-nobody is signed out.
+Run `umpordez update` in existing projects. A `store.config.json` or
+a script the project already wrote is kept: delete it first to take
+the new one.
+
