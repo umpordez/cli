@@ -144,17 +144,19 @@ export const LAYERS = [
         patch: {
             [`${MOBILE}/package.json`]: json => {
                 for (const dep of [
-                    '@noble/hashes',
                     'expo-apple-authentication',
+                    'expo-crypto',
                     'expo-file-system',
+                    'expo-secure-store',
                     'expo-web-browser'
                 ]) {
                     delete json.dependencies[dep];
                 }
             },
             [`${MOBILE}/app.json`]: json => {
-                json.expo.plugins = json.expo.plugins
-                    .filter(p => p !== 'expo-web-browser');
+                json.expo.plugins = json.expo.plugins.filter(p =>
+                    !['expo-web-browser', 'expo-secure-store'].includes(p));
+                delete json.expo.android.allowBackup;
                 const privacy = json.expo.ios.privacyManifests;
                 const type = api => api.NSPrivacyAccessedAPIType
                     .replace('NSPrivacyAccessedAPICategory', '');

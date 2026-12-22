@@ -20,7 +20,6 @@
         "test": "node --import tsx --test \"src/**/*.test.ts\""
     },
     "dependencies": {
-        "@noble/hashes": "^2.5.0",
         "@react-native-async-storage/async-storage": "2.2.0",
         "@react-navigation/bottom-tabs": "^7.22.1",
         "@react-navigation/native": "^7.5.3",
@@ -29,11 +28,13 @@
         "expo-apple-authentication": "~58.0.3",
         "expo-build-properties": "~58.0.12",
         "expo-constants": "~58.0.16",
+        "expo-crypto": "~58.0.9",
         "expo-dev-client": "~58.0.23",
         "expo-file-system": "~58.0.18",
         "expo-haptics": "~58.0.8",{{IAP_DEP_JSON}}
         "expo-linear-gradient": "~58.0.4",
         "expo-localization": "~58.0.5",
+        "expo-secure-store": "~58.0.4",
         "expo-splash-screen": "~58.0.15",
         "expo-sqlite": "~58.0.19",
         "expo-store-review": "~58.0.3",

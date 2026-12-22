@@ -6,6 +6,7 @@ import {
     ReactNode
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import i18n from '../i18n';
 import { api, ApiUser, AuthResponse } from '../services/api';
 import { ApiError } from '../services/fetch-api';
@@ -16,6 +17,11 @@ import {
 } from '../services/db';
 import { restoreFromCloud, backupToCloud } from '../services/backup';
 import { fetchPremiumStatus } from '../services/iap';
+
+const SECRETS = {
+    token:   '{{PROJECT_SLUG}}.token',
+    refresh: '{{PROJECT_SLUG}}.refresh_token'
+} as const;
 
 const KEYS = {
     token:           '@{{PROJECT_SLUG}}:token',
@@ -46,9 +52,9 @@ interface AuthContextValue {
     forgotPassword: (email: string) => Promise<AuthResult>;
     signOut: () => Promise<void>;
     ensureFreshToken: () => Promise<string | null>;
-    continueWithToken: (
-        jwt: string,
-        refreshToken?: string | null
+    signInWithGoogleCode: (
+        code: string,
+        verifier: string
     ) => Promise<AuthResult>;
     signInWithApple: (payload: {
         id_token: string;
@@ -63,6 +69,22 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 let _refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+async function moveToSecureStore(
+    oldKey: string,
+    secret: string
+): Promise<string | null> {
+    const stored = await SecureStore.getItemAsync(secret);
+    if (stored) {
+        return stored;
+    }
+    const old = await AsyncStorage.getItem(oldKey);
+    if (old) {
+        await SecureStore.setItemAsync(secret, old);
+        await AsyncStorage.removeItem(oldKey);
+    }
+    return old;
+}
 
 type RefreshOutcome = 'ok' | 'invalid' | 'network';
 
@@ -88,8 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 storedUser,
                 onboardingDone
             ] = await Promise.all([
-                AsyncStorage.getItem(KEYS.token),
-                AsyncStorage.getItem(KEYS.refresh),
+                moveToSecureStore(KEYS.token, SECRETS.token),
+                moveToSecureStore(KEYS.refresh, SECRETS.refresh),
                 AsyncStorage.getItem(KEYS.user),
                 AsyncStorage.getItem(KEYS.onboardingDone)
             ]);
@@ -213,13 +235,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.warn('[auth] initDb after persist error:', err);
         }
 
-        const items: [string, string][] = [
-            [KEYS.token, userToken],
-            [KEYS.user,  JSON.stringify(userData)]
-        ];
+        await SecureStore.setItemAsync(SECRETS.token, userToken);
         if (userRefreshToken) {
-            items.push([KEYS.refresh, userRefreshToken]);
+            await SecureStore.setItemAsync(SECRETS.refresh, userRefreshToken);
         }
+
+        const items: [string, string][] = [
+            [KEYS.user, JSON.stringify(userData)]
+        ];
         if (nextUserId) {
             items.push([KEYS.lastUserId, nextUserId]);
         }
@@ -251,6 +274,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (err) {
             console.warn('[auth] clearUserData error:', err);
         }
+        await SecureStore.deleteItemAsync(SECRETS.token);
+        await SecureStore.deleteItemAsync(SECRETS.refresh);
         await AsyncStorage.multiRemove([
             KEYS.token,
             KEYS.refresh,
@@ -313,12 +338,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }
 
-    function continueWithToken(jwt: string, refreshToken?: string | null) {
-        return authenticate(api.me(jwt).then(data => ({
-            ...data,
-            token: jwt,
-            refreshToken: refreshToken ?? undefined
-        })));
+    function signInWithGoogleCode(code: string, verifier: string) {
+        return authenticate(api.googleExchange(code, verifier));
     }
 
     async function signOut(): Promise<void> {
@@ -338,7 +359,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         );
                     }
                 }
-                const refresh = await AsyncStorage.getItem(KEYS.refresh);
+                const refresh = await SecureStore.getItemAsync(SECRETS.refresh);
                 api.logout(token, refresh).catch(err => {
                     console.warn('[auth] logout request failed:', err);
                 });
@@ -367,7 +388,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
         }
 
-        const stored = await AsyncStorage.getItem(KEYS.refresh);
+        const stored = await SecureStore.getItemAsync(SECRETS.refresh);
         if (!stored) {
             return current;
         }
@@ -376,7 +397,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await clearAuth();
             return null;
         }
-        const fresh = await AsyncStorage.getItem(KEYS.token);
+        const fresh = await SecureStore.getItemAsync(SECRETS.token);
         return fresh ?? current;
     }
 
@@ -443,7 +464,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             signOut,
             forgotPassword,
             ensureFreshToken,
-            continueWithToken,
+            signInWithGoogleCode,
             signInWithApple,
             activatePremium,
             refreshPremiumStatus,

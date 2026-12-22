@@ -51,6 +51,7 @@
         "android": {
             "package": "{{ANDROID_PACKAGE}}",
             "versionCode": 1,
+            "allowBackup": false,
             "adaptiveIcon": {
                 "foregroundImage": "./assets/adaptive-icon.png",
                 "backgroundColor": "{{PRIMARY_COLOR}}"
@@ -88,7 +89,8 @@
                     }
                 }
             ],
-            "expo-web-browser",{{APPLE_AUTH_PLUGIN_JSON}}
+            "expo-web-browser",
+            "expo-secure-store",{{APPLE_AUTH_PLUGIN_JSON}}
             "expo-sqlite"{{IAP_PLUGIN_JSON}}
         ],
         "extra": {

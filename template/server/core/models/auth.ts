@@ -5,6 +5,8 @@ import BaseModel from './base.js';
 import type {
     EmailTokenPurpose,
     EmailTokenRow,
+    OneTimeCodePurpose,
+    OneTimeCodeRow,
     RefreshTokenRow,
     UserRow
 } from './rows.js';
@@ -50,6 +52,13 @@ const tokenPayload = z.object({
 });
 
 type TokenPayload = z.infer<typeof tokenPayload>;
+
+const STATE_AUDIENCE = 'oauth-state';
+const STATE_TTL_SECONDS = 10 * 60;
+
+export const challengeField = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+const statePayload = z.object({ challenge: challengeField });
 
 function hashToken(token: string): string {
     return crypto.createHash('sha256').update(token).digest('hex');
@@ -177,6 +186,53 @@ class AuthModel extends BaseModel {
         await this.knex<UserRow>('users')
             .where({ id: userId })
             .update({ utc_sessions_revoked_on: revokedOn });
+    }
+
+    async issueCode(
+        purpose: OneTimeCodePurpose,
+        ttlMs: number,
+        bound: { userId?: string; challenge?: string } = {}
+    ): Promise<string> {
+        const code = crypto.randomBytes(32).toString('hex');
+        const codes = () => this.knex<OneTimeCodeRow>('one_time_codes');
+
+        await codes().where('expires_at', '<', new Date()).del();
+        await codes().insert({
+            code_hash: hashToken(code),
+            purpose,
+            user_id: bound.userId ?? null,
+            challenge: bound.challenge ?? null,
+            expires_at: new Date(Date.now() + ttlMs)
+        });
+        return code;
+    }
+
+    async useCode(
+        code: string,
+        purpose: OneTimeCodePurpose
+    ): Promise<OneTimeCodeRow | null> {
+        const [row] = await this.knex<OneTimeCodeRow>('one_time_codes')
+            .where({ code_hash: hashToken(code), purpose })
+            .del()
+            .returning('*');
+
+        return row && row.expires_at > new Date() ? row : null;
+    }
+
+    signState(payload: { challenge: string }): string {
+        return jwt.sign(payload, process.env.JWT_TOKEN_SECRET as string, {
+            algorithm: 'HS256',
+            audience: STATE_AUDIENCE,
+            expiresIn: STATE_TTL_SECONDS
+        });
+    }
+
+    readState(state: string): { challenge: string } {
+        return statePayload.parse(jwt.verify(
+            state,
+            process.env.JWT_TOKEN_SECRET as string,
+            { algorithms: ['HS256'], audience: STATE_AUDIENCE }
+        ));
     }
 
     async findOrCreateOAuthUser(profile: OAuthProfile): Promise<User> {

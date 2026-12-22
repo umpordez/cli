@@ -59,6 +59,18 @@ export const api = {
             body: { refreshToken }
         });
     },
+    appleNonce() {
+        return fetchApi<{ ok: boolean; nonce: string }>(
+            '/api/auth/apple/nonce',
+            { method: 'POST' }
+        );
+    },
+    googleExchange(code: string, verifier: string) {
+        return fetchApi<AuthResponse>('/api/auth/google/exchange', {
+            method: 'POST',
+            body: { code, verifier }
+        });
+    },
     appleMobile(payload: {
         id_token: string;
         firstName?: string | null;

@@ -66,6 +66,19 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   Names and emails stop at 255 characters. `GET /site/info`, which
   listed the names and ids of the tenants, left the starter.
 
+- **Social logins.** Google sign-in for the app returned the tokens
+  in a `myapp://auth?token=…` URL and trusted a state anyone could
+  write. The app now sends a PKCE challenge, the state is signed, the
+  callback returns a code that lives 60 seconds and works once, and
+  `POST /api/auth/google/exchange` trades it for the tokens with the
+  verifier. Apple sign-in needs a nonce from `POST
+  /api/auth/apple/nonce` (one use) and a verified email. The keys of
+  Google and Apple are read with a 5 second timeout, a status check
+  and zod, read again once for an unknown `kid`, and an error is never
+  cached. The app keeps its tokens in `expo-secure-store` (they are
+  moved from AsyncStorage on the first run) and Android backups are
+  off for the full app.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

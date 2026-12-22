@@ -269,9 +269,11 @@ is missing or left over.
 | `GET /api/reset-password/:token` | public | | `ok: false` when expired or used |
 | `POST /api/reset-password/:token` | public | `password` (8 to 72) | `message`. Also how an invited member chooses a password |
 | `POST /api/verify-email/:token` | public | | `message`; 404 when expired or used |
-| `POST /api/auth/apple/mobile` | public | `id_token`, `firstName?`, `lastName?` | `user`, tokens |
-| `GET /api/auth/google/app` | public | | redirect to Google |
-| `GET /api/auth/google/callback` | public | called by Google | redirect to `{{MOBILE_SCHEME}}://auth?token=…&refreshToken=…`, or `?error=…` |
+| `POST /api/auth/apple/nonce` | public | | `nonce` to give Apple: 10 minutes, one use |
+| `POST /api/auth/apple/mobile` | public | `id_token` (with that nonce), `firstName?`, `lastName?` | `user`, tokens |
+| `GET /api/auth/google/app` | public | `?challenge=`: base64url SHA-256 of a verifier the app keeps | redirect to Google, with a signed state |
+| `GET /api/auth/google/callback` | public | called by Google | redirect to `{{MOBILE_SCHEME}}://auth?code=…` (60 seconds, one use), or `?error=…`. No token goes in a URL |
+| `POST /api/auth/google/exchange` | public | `code`, `verifier` | `user`, tokens |
 | `GET /api/auth` | user | `?account=<id>` (optional) | `user`; with `account`, also `account` and the `role` in it |
 | `GET /api/user/accounts` | user | | `accounts: { account, role }[]` |
 | `POST /api/user/update-profile` | user | `name`, `email`, `current_password` (only for a new email) | `user`. A new email is unverified and gets a new link |
@@ -482,7 +484,9 @@ modal opened from Profile or from a `PremiumGate`.
 <!-- end -->
 <!-- if fullApp server -->
 
-**Login.** Email and password work out of the box; the rest needs
+**Login.** The tokens are kept in the Keychain and the Keystore
+(`expo-secure-store`), and Android backups are off (`allowBackup`).
+Email and password work out of the box; the rest needs
 setup in `server/.env`.
 <!-- end -->
 <!-- if fullApp server apple -->
@@ -495,7 +499,10 @@ redirect address `http://localhost:{{API_PORT}}/api/auth/google/callback`
 (and the production one) added to it, then `GOOGLE_WEB_CLIENT_ID`,
 `GOOGLE_WEB_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and
 `MOBILE_SCHEME={{MOBILE_SCHEME}}`. The API talks to Google and returns
-through `{{MOBILE_SCHEME}}://auth`; the secret never enters the app.
+through `{{MOBILE_SCHEME}}://auth` with a code that lives 60 seconds;
+the app trades it for the tokens with the verifier only it has
+(`src/services/pkce.ts`). The secret never enters the app, and no
+token travels in a URL.
 <!-- end -->
 <!-- if fullApp iap -->
 

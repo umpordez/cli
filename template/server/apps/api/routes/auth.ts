@@ -5,6 +5,7 @@ import type {
     Response
 } from 'express';
 import express from 'express';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
@@ -30,7 +31,10 @@ import {
     UnauthorizedError,
     ValidationError
 } from '#core/errors.js';
-import { ACCESS_TOKEN_TTL_SECONDS } from '#core/models/auth.js';
+import {
+    ACCESS_TOKEN_TTL_SECONDS,
+    challengeField
+} from '#core/models/auth.js';
 import {
     createS3Upload,
     deleteFromS3,
@@ -250,11 +254,22 @@ async function handleRefresh(
     res.json({ ok: true, user, ...answerSession(req, res, tokens) });
 }
 
+const APPLE_NONCE_TTL_MS = 10 * 60 * 1000;
+const APP_CODE_TTL_MS = 60 * 1000;
+
 const appleMobileSchema = z.object({
-    id_token: z.string().min(10),
-    firstName: z.string().nullable().optional(),
-    lastName:  z.string().nullable().optional()
+    id_token: z.string().min(10).max(4096),
+    firstName: z.string().max(255).nullable().optional(),
+    lastName: z.string().max(255).nullable().optional()
 });
+
+async function handleAppleNonce(req: Request, res: Response): Promise<void> {
+    const nonce = await req.context.auth.issueCode(
+        'apple-nonce',
+        APPLE_NONCE_TTL_MS
+    );
+    res.json({ ok: true, nonce });
+}
 
 async function handleAppleMobile(
     req: Request,
@@ -277,6 +292,11 @@ async function handleAppleMobile(
         throw new ForbiddenError('appleTokenInvalid');
     }
 
+    const asked = verified.nonce
+        && await req.context.auth.useCode(verified.nonce, 'apple-nonce');
+    if (!asked) {
+        throw new ForbiddenError('appleTokenInvalid');
+    }
     if (!verified.email) {
         throw new ValidationError('appleEmailMissing');
     }
@@ -301,68 +321,63 @@ async function handleAppleMobile(
     });
 }
 
-function googleAuthUrl(state: string): string {
-    const params = new URLSearchParams({
-        client_id: process.env.GOOGLE_WEB_CLIENT_ID ?? '',
-        redirect_uri:
-            process.env.GOOGLE_REDIRECT_URI
-            ?? 'http://localhost:{{API_PORT}}/api/auth/google/callback',
-        response_type: 'code',
-        scope: 'openid email profile',
-        state,
-        access_type: 'offline',
-        prompt: 'select_account'
-    });
-    return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
-}
-
-async function handleGoogleAppRedirect(
-    _req: Request,
-    res: Response
-): Promise<void> {
-    if (!process.env.GOOGLE_WEB_CLIENT_ID) {
+function googleConfig() {
+    const clientId = process.env.GOOGLE_WEB_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_WEB_CLIENT_SECRET;
+    if (!clientId || !clientSecret) {
         throw new ValidationError('googleNotConfigured');
     }
-    const state = Buffer
-        .from(JSON.stringify({ kind: 'app' }))
-        .toString('base64url');
-    res.redirect(googleAuthUrl(state));
+    return {
+        clientId,
+        clientSecret,
+        redirectUri: process.env.GOOGLE_REDIRECT_URI
+            ?? 'http://localhost:{{API_PORT}}/api/auth/google/callback',
+        mobileScheme: process.env.MOBILE_SCHEME ?? '{{MOBILE_SCHEME}}'
+    };
 }
+
+const googleAppQuery = z.object({ challenge: challengeField });
+
+async function handleGoogleAppRedirect(
+    req: Request,
+    res: Response
+): Promise<void> {
+    const { challenge } = googleAppQuery.parse(req.query);
+    const { clientId, redirectUri } = googleConfig();
+
+    const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'openid email profile',
+        state: req.context.auth.signState({ challenge }),
+        prompt: 'select_account'
+    });
+    res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+}
+
+const googleCallbackQuery = z.object({
+    code: z.string().min(1).max(2048),
+    state: z.string().min(1).max(2048)
+});
 
 async function handleGoogleCallback(
     req: Request,
     res: Response
 ): Promise<void> {
-    const code = req.query.code as string | undefined;
-    const state = req.query.state as string | undefined;
-    if (!code) {
-        res.status(400).send('Missing code');
-        return;
-    }
+    const { code, state } = googleCallbackQuery.parse(req.query);
+    const { clientId, clientSecret, redirectUri, mobileScheme } =
+        googleConfig();
 
-    let parsedState: { kind?: string } = {};
+    let challenge: string;
     try {
-        if (state) {
-            parsedState = JSON.parse(
-                Buffer.from(state, 'base64url').toString('utf8')
-            );
-        }
+        ({ challenge } = req.context.auth.readState(state));
     } catch (err) {
-        logger.error('{auth} google state parse error', err);
+        logger.warn('{auth} google callback with a state we did not sign', err);
+        throw new ForbiddenError('googleFailed');
     }
 
-    const clientId = process.env.GOOGLE_WEB_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_WEB_CLIENT_SECRET;
-    const redirectUri =
-        process.env.GOOGLE_REDIRECT_URI
-        ?? 'http://localhost:{{API_PORT}}/api/auth/google/callback';
-    const mobileScheme = process.env.MOBILE_SCHEME ?? '{{MOBILE_SCHEME}}';
-
-    if (!clientId || !clientSecret) {
-        throw new ValidationError('googleNotConfigured');
-    }
-
-    let idToken: string;
+    let verified;
     try {
         const exchanged = await exchangeGoogleCode({
             code,
@@ -370,33 +385,13 @@ async function handleGoogleCallback(
             clientSecret,
             redirectUri
         });
-        idToken = exchanged.id_token;
+        verified = await verifyGoogleIdToken(exchanged.id_token, clientId);
     } catch (err) {
-        logger.error('{auth} google code exchange failed', err);
-        const errMsg = encodeURIComponent(
+        logger.error('{auth} google sign-in failed', err);
+        const message = encodeURIComponent(
             req.context.t('errors.googleFailed')
         );
-        if (parsedState.kind === 'app') {
-            res.redirect(`${mobileScheme}://auth?error=${errMsg}`);
-            return;
-        }
-        res.status(400).send('Auth failed');
-        return;
-    }
-
-    let verified;
-    try {
-        verified = await verifyGoogleIdToken(idToken, clientId);
-    } catch (err) {
-        logger.error('{auth} google id_token verify failed', err);
-        const errMsg = encodeURIComponent(
-            req.context.t('errors.googleFailed')
-        );
-        if (parsedState.kind === 'app') {
-            res.redirect(`${mobileScheme}://auth?error=${errMsg}`);
-            return;
-        }
-        res.status(403).send('Invalid token');
+        res.redirect(`${mobileScheme}://auth?error=${message}`);
         return;
     }
 
@@ -408,27 +403,38 @@ async function handleGoogleCallback(
         avatarUrl: verified.picture ?? null
     });
 
-    const tokens = {
-        token: req.context.auth.generateToken(user.id),
-        refreshToken: await req.context.auth.issueRefreshToken(user.id)
-    };
+    const appCode = await req.context.auth.issueCode(
+        'google-app',
+        APP_CODE_TTL_MS,
+        { userId: user.id, challenge }
+    );
+    res.redirect(`${mobileScheme}://auth?code=${appCode}`);
+}
 
-    if (parsedState.kind === 'app') {
-        const url = `${mobileScheme}://auth`
-            + `?token=${encodeURIComponent(tokens.token)}`
-            + `&refreshToken=${encodeURIComponent(tokens.refreshToken)}`;
-        res.redirect(url);
-        return;
+const googleExchangeSchema = z.object({
+    code: z.string().regex(/^[0-9a-f]{64}$/),
+    verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/)
+});
+
+async function handleGoogleExchange(
+    req: Request,
+    res: Response
+): Promise<void> {
+    const { code, verifier } = googleExchangeSchema.parse(req.body);
+
+    const row = await req.context.auth.useCode(code, 'google-app');
+    const challenge = createHash('sha256').update(verifier)
+        .digest('base64url');
+    if (!row?.user_id || row.challenge !== challenge) {
+        throw new ForbiddenError('googleFailed');
     }
 
-    res.cookie(
-        ACCESS_COOKIE,
-        tokens.token,
-        cookieOptions('/', ACCESS_TOKEN_TTL_SECONDS * 1000)
-    );
-    res.redirect(
-        process.env.BASE_UI_URL ?? 'http://localhost:{{ADMIN_UI_PORT}}'
-    );
+    const profile = await req.context.user.findById(row.user_id);
+    res.json({
+        ok: true,
+        user: await userWithAvatar(profile),
+        ...await startSession(req, res, row.user_id)
+    });
 }
 
 async function handleForgotPassword(
@@ -581,7 +587,21 @@ router.post(
     tokenLimit,
     buildHandler(handleAppleMobile)
 );
-router.get('/auth/google/app', buildHandler(handleGoogleAppRedirect));
+router.post(
+    '/auth/apple/nonce',
+    tokenLimit,
+    buildHandler(handleAppleNonce)
+);
+router.get(
+    '/auth/google/app',
+    tokenLimit,
+    buildHandler(handleGoogleAppRedirect)
+);
+router.post(
+    '/auth/google/exchange',
+    tokenLimit,
+    buildHandler(handleGoogleExchange)
+);
 router.get(
     '/auth/google/callback',
     tokenLimit,

@@ -20,13 +20,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import config from '@/config';
+import { api } from '@/services/api';
+import { newPkce } from '@/services/pkce';
 import { AuthStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'AuthLanding'>;
 type ProviderId = 'google' | 'apple' | null;
 
 export default function AuthLandingScreen({ navigation }: Props) {
-    const { continueWithToken, signInWithApple } = useAuth();
+    const { signInWithGoogleCode, signInWithApple } = useAuth();
     const { colors } = useTheme();
     const reduceMotion = useReduceMotion();
     const { t } = useTranslation();
@@ -73,7 +75,9 @@ export default function AuthLandingScreen({ navigation }: Props) {
         setError('');
         setProvider('google');
         try {
-            const authUrl = `${config.baseApiUrl}/api/auth/google/app`;
+            const pkce = await newPkce();
+            const authUrl = `${config.baseApiUrl}/api/auth/google/app`
+                + `?challenge=${pkce.challenge}`;
             const result = await WebBrowser.openAuthSessionAsync(
                 authUrl,
                 `${config.scheme}://`
@@ -83,26 +87,19 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 return;
             }
 
-            const tokenMatch = result.url.match(/[?&]token=([^&]+)/);
-            const refreshMatch = result.url.match(
-                /[?&]refreshToken=([^&]+)/
-            );
-            const errMatch = result.url.match(/[?&]error=([^&]+)/);
+            const code = result.url.match(/[?&]code=([0-9a-f]+)/)?.[1];
+            const failure = result.url.match(/[?&]error=([^&]+)/)?.[1];
 
-            if (!tokenMatch) {
+            if (!code) {
                 showError(
-                    errMatch
-                        ? decodeURIComponent(errMatch[1])
+                    failure
+                        ? decodeURIComponent(failure)
                         : t('auth.landing.errors.tokenMissing')
                 );
                 return;
             }
 
-            const jwt = decodeURIComponent(tokenMatch[1]);
-            const rt = refreshMatch
-                ? decodeURIComponent(refreshMatch[1])
-                : null;
-            const r = await continueWithToken(jwt, rt);
+            const r = await signInWithGoogleCode(code, pkce.verifier);
             if (!r.success) {
                 showError(r.error);
                 return;
@@ -129,11 +126,13 @@ export default function AuthLandingScreen({ navigation }: Props) {
         setError('');
         setProvider('apple');
         try {
+            const { nonce } = await api.appleNonce();
             const credential = await AppleAuthentication.signInAsync({
                 requestedScopes: [
                     AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
                     AppleAuthentication.AppleAuthenticationScope.EMAIL
-                ]
+                ],
+                nonce
             });
 
             if (!credential.identityToken) {

@@ -52,6 +52,17 @@ export interface RefreshTokenRow {
     user_agent: string | null;
 }
 
+export type OneTimeCodePurpose = 'google-app' | 'apple-nonce';
+
+export interface OneTimeCodeRow {
+    id: string;
+    code_hash: string;
+    purpose: OneTimeCodePurpose;
+    user_id: string | null;
+    challenge: string | null;
+    expires_at: Date;
+}
+
 export interface CountRow {
     count: string | number;
 }
