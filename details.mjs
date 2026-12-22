@@ -110,6 +110,7 @@ export function resolveDetails(answers) {
         prodSitePort: '',
         prodApiPort: '',
         prodSiteApiPort: '',
+        prodMcpPort: '',
         outputDir: `./${slug}`,
         defaultTheme: 'light',
         iosBundleId: `${appId}.app`,
@@ -158,6 +159,7 @@ export const FLAGS = {
     'prod-site-port': 'prodSitePort',
     'prod-api-port': 'prodApiPort',
     'prod-site-api-port': 'prodSiteApiPort',
+    'prod-mcp-port': 'prodMcpPort',
 };
 
 export function presetName(details) {
@@ -227,6 +229,7 @@ export const VALIDATORS = {
     prodSitePort: v => v === '' ? true : port(v),
     prodApiPort: v => v === '' ? true : port(v),
     prodSiteApiPort: v => v === '' ? true : port(v),
+    prodMcpPort: v => v === '' ? true : port(v),
     serverUser: matches(
         /^[a-z_][a-z0-9_-]*$/, 'Must be a Linux user name (e.g. ubuntu)'
     ),

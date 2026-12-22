@@ -28,7 +28,8 @@ export function hasMcpServer(details) {
 
 export function hasDeploy(details) {
     const c = details.components;
-    return !isLocalWeb(details) && !!(c.server || c.adminUi || c.site);
+    return !isLocalWeb(details)
+        && !!(c.server || c.adminUi || c.site || c.mcp);
 }
 
 export function docFlags(details) {
@@ -67,6 +68,7 @@ const DEPLOY_KIT = [
 ];
 const SERVER_UNITS = [`${UNITS}-api.service`, `${UNITS}-site-api.service`];
 const SITE_UNITS = [`${UNITS}-site.service`];
+const MCP_UNITS = [`${UNITS}-mcp.service`];
 const MOBILE_SCRIPTS = fs
     .readdirSync(new URL('./template/scripts', import.meta.url))
     .filter(name => !DEPLOY_SCRIPTS.includes(name))
@@ -86,6 +88,7 @@ export const LAYERS = [
             ...(hasDeploy(details) ? [] : DEPLOY_KIT),
             ...(details.components.server ? [] : SERVER_UNITS),
             ...(details.components.site ? [] : SITE_UNITS),
+            ...(hasMcpServer(details) ? [] : MCP_UNITS),
             ...(details.components.mobile ? [] : MOBILE_SCRIPTS)
         ]
     },

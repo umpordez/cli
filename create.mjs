@@ -252,6 +252,9 @@ const GROUPS = {
                 ask(d, 'prodSiteApiPort',
                     'Site API port in production (empty = the same):'),
             ] : []),
+            ...(d.components.mcp ? [ask(d, 'prodMcpPort',
+                'MCP port in production (empty = the same):'
+            )] : []),
         ],
     },
 };
@@ -661,7 +664,7 @@ function showNextSteps({
         [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
         [c.mobile && storeKit, 'First release',
             'STORE.md, a checklist up to the stores'],
-        [c.server || c.adminUi || c.site, 'Production',
+        [c.server || c.adminUi || c.site || c.mcp, 'Production',
             'README.md: nginx and systemd in misc/, then '
             + 'scripts/setup.sh and deploy.sh on the server'],
         [true, 'Docs', 'README.md, ROADMAP.md to fill in, and '

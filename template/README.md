@@ -533,6 +533,9 @@ runs the checks and the build first (`prepublishOnly`) and ships
 `bin/`, `dist/` and `notes/`. Then anyone uses it with
 `{ "command": "npx", "args": ["-y", "{{PROJECT_SLUG}}-mcp"] }`.
 <!-- end -->
+<!-- if mcpServer deploy -->
+To host it, see [Production](#production): `https://mcp.{{DOMAIN}}/mcp`.
+<!-- end -->
 <!-- if mcpApi -->
 
 **The project's data.** `mcp/` never imports `server/`: a tool reaches
@@ -764,6 +767,9 @@ umpordez build . ../builds            # your machine: compile, number, tag, push
 | `api.{{DOMAIN}}` | `server/apps/api`, port {{PROD_API_PORT}} | `{{PROJECT_SLUG}}-api` |
 | `api-site.{{DOMAIN}}` | `server/apps/site-api`, port {{PROD_SITE_API_PORT}} | `{{PROJECT_SLUG}}-site-api` |
 <!-- end -->
+<!-- if mcpServer -->
+| `mcp.{{DOMAIN}}` | `mcp`, over HTTP, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` |
+<!-- end -->
 <!-- if deploy -->
 
 On the server everything is under `/apps/{{PROJECT_SLUG}}`: `builds/`
@@ -790,7 +796,8 @@ Three rules, each from a deploy that went wrong:
 Details of the project, changed on your machine before a build:
 `umpordez set server-user <user>`, `node-path <path>`,
 `builds-repo <git url>`, `prod-site-port <port>` (also `prod-api-port`,
-`prod-site-api-port`, for a server shared with other projects).
+`prod-site-api-port` and `prod-mcp-port`, for a server shared with
+other projects).
 
 **First deploy.** A DNS record for every host in the table and no
 other (one name that does not resolve fails the whole certificate), a
@@ -832,6 +839,17 @@ production addresses (`https://app.`, `api.`, `api-site.{{DOMAIN}}`),
 `TRUST_PROXY=1`, `COOKIE_DOMAIN=.{{DOMAIN}}` and a new
 `JWT_TOKEN_SECRET`; the rest is yours. No build touches a `.env`: a new
 key in `.env.sample` is added on the server before the deploy.
+<!-- end -->
+<!-- if deploy mcpServer -->
+It writes `builds/mcp/.env` (mode 600) with a new
+`{{ENV_PREFIX}}_MCP_TOKEN`: the MCP server is on the internet, so it
+asks for it. An AI app connects to `https://mcp.{{DOMAIN}}/mcp` with
+`Authorization: Bearer <that token>`. For OAuth, empty the token there
+and set `{{ENV_PREFIX}}_MCP_OAUTH_ISSUER` and
+`{{ENV_PREFIX}}_MCP_OAUTH_AUDIENCE=https://mcp.{{DOMAIN}}/mcp`. The
+unit keeps it on 127.0.0.1 behind nginx, answers only as
+`mcp.{{DOMAIN}}`, and runs with a read-only file system and no
+privileges.
 <!-- end -->
 <!-- if deploy server fullApp -->
 `CONTENT_SECRET` there is the value the app was built with, and
@@ -881,6 +899,9 @@ checked out), or restore the dump.
 <!-- if deploy server -->
 | An API unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/api.log` names the keys of `.env` that are missing or still the sample |
 | `/api/status` answers 503 | The database does not answer: `DB_*` in `.env`, `systemctl status postgresql` |
+<!-- end -->
+<!-- if deploy mcpServer -->
+| The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log` says which variable is wrong: usually no token and no OAuth in `builds/mcp/.env` |
 <!-- end -->
 <!-- if deploy -->
 

@@ -61,6 +61,10 @@ const available = command =>
 const SITE = 'misc/systemd/meu-app-site.service';
 const API = 'misc/systemd/meu-app-api.service';
 const SITE_API = 'misc/systemd/meu-app-site-api.service';
+const MCP = 'misc/systemd/meu-app-mcp.service';
+const withMcp = preset => ({
+    components: { ...PRESETS[preset].details.components, mcp: true }
+});
 const KINDS = {
     'site only': {
         make: id => scaffold('local', id, withSite('local')),
@@ -88,6 +92,17 @@ const KINDS = {
         units: [API, SITE_API, SITE],
         hosts: [DOMAIN, `app.${DOMAIN}`, `api.${DOMAIN}`,
             `api-site.${DOMAIN}`]
+    },
+    'mcp only': {
+        make: id => scaffold('mcp', id),
+        units: [MCP],
+        hosts: [`mcp.${DOMAIN}`]
+    },
+    'server, admin, site and mcp': {
+        make: id => scaffold('web', id, withMcp('web')),
+        units: [API, SITE_API, SITE, MCP],
+        hosts: [DOMAIN, `app.${DOMAIN}`, `api.${DOMAIN}`,
+            `api-site.${DOMAIN}`, `mcp.${DOMAIN}`]
     }
 };
 const SHARED = ['misc/logrotate.conf', 'misc/nginx-http.conf',
@@ -188,7 +203,8 @@ describe('deploy kit', () => {
                 const s = service(p.read(rel));
                 assert.match(s.User[0], /^[a-z_][a-z0-9_-]*$/, rel);
                 assert.equal(s.Group[0], s.User[0], rel);
-                assert.match(s.ExecStart[0], /^\/[\w./-]+\/node \S+\.js$/);
+                assert.match(s.ExecStart[0],
+                    /^\/[\w./-]+\/node \S+\.js( --http)?$/);
                 assert.match(s.WorkingDirectory[0],
                     /^\/apps\/meu-app\/builds\/[\w/]+$/);
                 assert.deepEqual(s.Restart, ['always']);
@@ -302,6 +318,38 @@ describe('deploy kit', () => {
                     'server/.env.sample', 'API_PORT');
                 same(SITE_API, 'SITE_API_PORT', 'meu_app_site_api',
                     'server/.env.sample', 'SITE_API_PORT');
+            }
+            if (units.includes(MCP)) {
+                const env = environment(p.read(MCP));
+                const port = env.MEU_APP_MCP_PORT;
+                assert.equal(
+                    envSample(p.read('mcp/.env.sample')).MEU_APP_MCP_PORT,
+                    port
+                );
+                assert.match(full, new RegExp(
+                    'upstream meu_app_mcp \\{\\n'
+                    + ` {4}server 127\\.0\\.0\\.1:${port};`
+                ));
+                assert.ok(!http.includes(`127.0.0.1:${port}`));
+                assert.ok(deploy.includes(`MCP_PORT:-${port}}`));
+                assert.equal(env.MEU_APP_MCP_HOST, '127.0.0.1');
+                assert.equal(env.MEU_APP_MCP_ALLOWED_HOSTS, `mcp.${DOMAIN}`);
+                assert.equal(
+                    env.MEU_APP_MCP_API_URL,
+                    units.includes(SITE_API)
+                        ? `http://127.0.0.1:${
+                            environment(p.read(SITE_API)).SITE_API_PORT}`
+                        : undefined
+                );
+                const s = service(p.read(MCP));
+                assert.match(s.ExecStart[0], / dist\/main\.js --http$/);
+                for (const [key, value] of Object.entries({
+                    NoNewPrivileges: 'true', PrivateTmp: 'true',
+                    ProtectSystem: 'strict', ProtectHome: 'read-only',
+                    PrivateDevices: 'true', RestrictSUIDSGID: 'true'
+                })) {
+                    assert.deepEqual(s[key], [value], key);
+                }
             }
             assert.equal(
                 [...full.matchAll(/^upstream /gm)].length, units.length
@@ -894,6 +942,75 @@ describe('setup.sh, on a fake server', () => {
         );
         assert.ok(!isHttpOnly(box.read('site-at-certbot')));
         assert.match(box.read(SITE_FILE), /upstream meu_app_site /);
+    });
+});
+
+describe('an MCP server, on a fake server', () => {
+    function mcpBuilds(dir) {
+        const git = (...args) => execFileSync('git', args, {
+            cwd: dir, stdio: 'ignore'
+        });
+        fs.mkdirSync(path.join(dir, 'mcp/dist'), { recursive: true });
+        git('init', '-q', '-b', 'main');
+        git('config', 'user.email', 'test@example.com');
+        git('config', 'user.name', 'Test');
+        fs.writeFileSync(path.join(dir, '.gitignore'),
+            '.env\nnode_modules\n.deployed-lock-sha\n');
+        fs.writeFileSync(path.join(dir, 'build-number'), '1');
+        fs.writeFileSync(path.join(dir, 'mcp/dist/main.js'), '');
+        fs.writeFileSync(path.join(dir, 'mcp/package-lock.json'), '{}');
+        git('add', '-A');
+        git('commit', '-q', '-m', 'build: #1');
+        git('tag', '1');
+        return dir;
+    }
+
+    it('setup writes its token once, deploy installs, restarts and '
+        + 'asks its health', async () => {
+        const p = await scaffold('mcp', 'mcp-box-project');
+        const origin = mcpBuilds(path.join(root, 'mcp-box-origin'));
+        const box = server(p, 'mcp-box');
+        const env = 'apps/meu-app/builds/mcp/.env';
+
+        const first = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(first.status, 0, first.stderr + first.stdout);
+        assert.match(first.stdout, /Authorization: Bearer <token>/);
+        assert.match(box.read(env), /^MEU_APP_MCP_TOKEN=0123abcd$/m);
+        assert.match(box.read(env), /^MEU_APP_MCP_OAUTH_ISSUER=$/m);
+        assert.equal(fs.statSync(box.at(env)).mode & 0o777, 0o600);
+        assert.ok(box.calls().includes(
+            `certbot certonly --nginx --cert-name ${DOMAIN} --expand `
+            + `-d mcp.${DOMAIN}`
+        ));
+        assert.ok(box.calls().includes('systemctl enable meu-app-mcp'));
+        assert.match(
+            box.read('etc/systemd/system/meu-app-mcp.service'),
+            / dist\/main\.js --http$/m
+        );
+        assert.match(box.read(SITE_FILE), /server_name mcp\.meuapp\.com\.br;/);
+
+        fs.appendFileSync(box.at(env), 'MINE=1\n');
+        const again = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(again.status, 0, again.stderr);
+        assert.match(box.read(env), /MINE=1/);
+        assert.doesNotMatch(again.stdout, /Authorization: Bearer/);
+
+        box.forget();
+        const deploy = box.run('deploy.sh');
+        assert.equal(deploy.status, 0, deploy.stderr + deploy.stdout);
+        assert.match(deploy.stdout, /MCP: {2}https:\/\/mcp\.meuapp\.com\.br\/mcp/);
+        const calls = box.calls();
+        assert.ok(calls.includes(
+            'npm ci --omit=dev --no-audit --no-fund in mcp'
+        ));
+        assert.ok(calls.includes('systemctl restart meu-app-mcp'));
+        assert.ok(calls.includes('curl http://127.0.0.1:5860/health'));
+        assert.ok(calls.includes(`curl https://mcp.${DOMAIN}/health`));
+
+        fs.rmSync(box.at(env));
+        const bare = box.run('deploy.sh');
+        assert.notEqual(bare.status, 0);
+        assert.match(bare.stderr, /setup\.sh writes it/);
     });
 });
 

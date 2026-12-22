@@ -199,6 +199,21 @@ else
 fi
 
 #: end
+#: if mcpServer
+MCP_ENV_FILE="$BUILDS_DIR/mcp/.env"
+if [ -f "$MCP_ENV_FILE" ]; then
+    echo "==> $MCP_ENV_FILE is there, left as it is"
+else
+    echo "==> Writing $MCP_ENV_FILE"
+    as_user mkdir -p "$(dirname "$MCP_ENV_FILE")"
+    sed -e "s|^{{ENV_PREFIX}}_MCP_TOKEN=.*|{{ENV_PREFIX}}_MCP_TOKEN=$(openssl rand -hex 32)|" \
+        "$REPO_DIR/mcp/.env.sample" \
+        | as_user tee "$MCP_ENV_FILE" >/dev/null
+    sudo chmod 600 "$MCP_ENV_FILE"
+    MCP_ENV_IS_NEW=1
+fi
+
+#: end
 echo "==> Installing the systemd units"
 CHANGED=""
 for unit in $UNITS; do
@@ -338,6 +353,14 @@ if [ "$ENV_IS_NEW" = "1" ]; then
     echo "  - Fill in $ENV_FILE:"
     echo "    DB_USER and DB_PASSWORD, EMAIL_*, AWS_* and S3_BUCKET."
     echo "    The server does not start without the database ones."
+fi
+#: end
+#: if mcpServer
+if [ "$MCP_ENV_IS_NEW" = "1" ]; then
+    echo "  - The MCP server asks for the token written in"
+    echo "    $MCP_ENV_FILE: an AI app sends it as"
+    echo "    Authorization: Bearer <token>, to https://mcp.$DOMAIN/mcp."
+    echo "    For OAuth, empty it there and set the two OAUTH keys."
 fi
 #: end
 echo "  - On your machine:  umpordez build . ../builds"

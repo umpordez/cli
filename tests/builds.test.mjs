@@ -104,4 +104,60 @@ describe('build', () => {
         ), '0');
         assert.equal(git(out, 'log', '--format=%s'), 'builds: start');
     });
+
+    it('an MCP server: what its package ships, and what the server '
+        + 'keeps stays', () => {
+        const { dir, remote } = scratch();
+        const out = path.join(dir, 'builds');
+        builds(out, remote);
+        const app = path.join(dir, 'app', 'mcp');
+        for (const [rel, text] of Object.entries({
+            'package.json': JSON.stringify({
+                name: 'x-mcp',
+                files: ['bin', 'dist', 'notes'],
+                scripts: {
+                    build: 'mkdir -p dist && echo built > dist/main.js'
+                }
+            }),
+            'package-lock.json': '{}',
+            'bin/x-mcp.cjs': '',
+            'notes/welcome.txt': 'hi',
+            'src/main.ts': '',
+            '.env': 'X_MCP_TOKEN=dev'
+        })) {
+            fs.mkdirSync(path.dirname(path.join(app, rel)), {
+                recursive: true
+            });
+            fs.writeFileSync(path.join(app, rel), text);
+        }
+        const built = path.join(out, 'mcp');
+        fs.mkdirSync(path.join(built, 'node_modules/zod'), {
+            recursive: true
+        });
+        fs.writeFileSync(path.join(built, '.env'), 'X_MCP_TOKEN=prod');
+        fs.writeFileSync(path.join(built, 'stale.js'), '');
+
+        const build = () => execFileSync(
+            'node', [CLI, 'build', path.dirname(app), out],
+            { env: { ...process.env, ...IDENTITY }, stdio: 'pipe' }
+        );
+        build();
+        assert.deepEqual(fs.readdirSync(built).sort(), [
+            '.env', 'bin', 'dist', 'node_modules', 'notes',
+            'package-lock.json', 'package.json'
+        ]);
+        assert.equal(fs.readFileSync(
+            path.join(built, 'dist/main.js'), 'utf-8'
+        ), 'built\n');
+        assert.equal(fs.readFileSync(
+            path.join(built, '.env'), 'utf-8'
+        ), 'X_MCP_TOKEN=prod');
+        assert.equal(git(out, 'log', '-1', '--format=%s'), 'build: #1');
+        assert.ok(git(out, 'ls-files').split('\n')
+            .includes('mcp/dist/main.js'));
+        assert.ok(!git(out, 'ls-files').includes('.env'));
+
+        build();
+        assert.equal(git(out, 'tag').split('\n').length, 2);
+    });
 });

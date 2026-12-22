@@ -36,6 +36,7 @@ export function detailsFromManifest(manifest) {
         prodSitePort: '',
         prodApiPort: '',
         prodSiteApiPort: '',
+        prodMcpPort: '',
         ...details,
         locales: details.locales ?? DEFAULT_LOCALES,
         components: details.components ?? componentsForPreset(preset),
