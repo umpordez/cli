@@ -225,6 +225,20 @@ export async function buildProject(appDir, buildDir) {
         process.exit(1);
     }
 
+    // What this project has to build. A mobile app goes to the stores,
+    // not to the builds.
+    const PARTS = [
+        ['Admin UI', 'ui/admin'], ['Site UI', 'ui/site'], ['Server', 'server']
+    ].filter(([, dir]) => fs.existsSync(path.join(appDir, dir)));
+    if (PARTS.length === 0) {
+        console.log(red(`Nothing to build in ${appDir}.`));
+        console.log(dim('  A build takes ui/admin, ui/site and server, and '
+            + 'this project has none.'));
+        console.log(dim('  To add one: umpordez add site (or server, admin). '
+            + 'The mobile app ships through the stores.'));
+        process.exit(1);
+    }
+
     console.log('');
     console.log(green.bold('=== umpordez build ==='));
     console.log('');
@@ -480,9 +494,10 @@ export async function buildProject(appDir, buildDir) {
     console.log('');
     console.log(green.bold(`=== Build #${nextNumber} complete ===`));
     console.log('');
-    console.log(`  ${chalk.bold('Admin UI:')}  ${cyan(path.join(buildDir, 'ui', 'admin'))}`);
-    console.log(`  ${chalk.bold('Site UI:')}   ${cyan(path.join(buildDir, 'ui', 'site'))}`);
-    console.log(`  ${chalk.bold('Server:')}    ${cyan(path.join(buildDir, 'server'))}`);
+    for (const [name, dir] of PARTS) {
+        console.log(`  ${chalk.bold(`${name}:`.padEnd(10))} `
+            + cyan(path.join(buildDir, dir)));
+    }
     console.log('');
     if (depsChanged.length) {
         console.log(red(`  Dependencies changed in: ${depsChanged.join(', ')}`));

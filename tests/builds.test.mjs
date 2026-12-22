@@ -87,3 +87,21 @@ describe('builds', () => {
         assert.equal(git(out, 'log', '--format=%s'), 'builds: start');
     });
 });
+
+describe('build', () => {
+    it('refuses a project with nothing to build, and spends no number', () => {
+        const { dir, remote } = scratch();
+        const out = path.join(dir, 'builds');
+        builds(out, remote);
+        const app = path.join(dir, 'app');
+        fs.mkdirSync(path.join(app, 'mobile'), { recursive: true });
+
+        assert.throws(() => execFileSync(
+            'node', [CLI, 'build', app, out], { stdio: 'pipe' }
+        ), err => /Nothing to build/.test(String(err.stdout)));
+        assert.equal(fs.readFileSync(
+            path.join(out, 'build-number'), 'utf-8'
+        ), '0');
+        assert.equal(git(out, 'log', '--format=%s'), 'builds: start');
+    });
+});
