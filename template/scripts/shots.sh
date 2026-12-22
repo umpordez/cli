@@ -31,7 +31,9 @@
 # SHOTS_AVD / SHOTS_AVD_TABLET (emulator -list-avds). SHOTS_HEADLESS=1
 # runs the emulators without a window.
 #
-# Upload-ready files: mobile/{{PROJECT_SLUG}}/screenshots/store/
+# Upload-ready files: mobile/{{PROJECT_SLUG}}/screenshots/store/.
+# The App Store sets are then listed in store.config.json, so
+# `eas metadata:push` sends them; play-listing.mjs sends Play's.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -66,7 +68,7 @@ while [[ $# -gt 0 ]]; do
         --seed) SEED=1 ;;
         --check) CHECK=1 ;;
         -h|--help)
-            sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         -*)
@@ -553,6 +555,10 @@ echo "==> Framing"
 node "$SCRIPT_DIR/frame-shots.mjs"
 CHECKED=0
 node "$SCRIPT_DIR/shots/check.mjs" || CHECKED=1
+# The App Store sets go into store.config.json, for `eas metadata:push`.
+echo ""
+echo "==> App Store screenshots in store.config.json"
+node "$SCRIPT_DIR/store-screenshots.mjs" || CHECKED=1
 if [[ $CLEAN -eq 1 ]]; then
     echo ""
     clean_up

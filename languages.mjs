@@ -7,11 +7,24 @@
  * Adding a language to the CLI: one entry here + one `<code>.ts` next
  * to each existing `en.ts` in template/ (the tests list what's
  * missing).
+ *
+ * `apple` and `play` are the store locale the listing of a language
+ * starts with: a block of the mobile app's store.config.json and a
+ * folder of its fastlane/metadata/android/.
  */
 export const LANGUAGES = {
-    'pt-BR': { name: 'Português (Brasil)', flag: '🇧🇷', dateFns: 'ptBR' },
-    en: { name: 'English', flag: '🇺🇸', dateFns: 'enUS' },
-    es: { name: 'Español', flag: '🇪🇸', dateFns: 'es' }
+    'pt-BR': {
+        name: 'Português (Brasil)', flag: '🇧🇷', dateFns: 'ptBR',
+        apple: 'pt-BR', play: 'pt-BR'
+    },
+    en: {
+        name: 'English', flag: '🇺🇸', dateFns: 'enUS',
+        apple: 'en-US', play: 'en-US'
+    },
+    es: {
+        name: 'Español', flag: '🇪🇸', dateFns: 'es',
+        apple: 'es-MX', play: 'es-419'
+    }
 };
 
 /** Also what projects created before the choice existed ship. */

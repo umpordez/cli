@@ -241,6 +241,161 @@ describe('languages', () => {
     });
 });
 
+describe('store kit', () => {
+    const run = (p, command, ...args) => {
+        try {
+            const out = execFileSync(
+                command, [path.join(p.dir, args[0]), ...args.slice(1)],
+                { encoding: 'utf8', stdio: 'pipe' }
+            );
+            return { code: 0, out };
+        } catch (err) {
+            return { code: err.status, out: err.stdout + err.stderr };
+        }
+    };
+    const config = p => JSON.parse(p.read(`${APP}/store.config.json`));
+
+    it('listings follow the languages, in both stores', async () => {
+        const p = await scaffold('saas', 'store-es-en', { locales: 'es,en' });
+        assert.deepEqual(
+            Object.keys(config(p).apple.info), ['es-MX', 'en-US']
+        );
+        assert.deepEqual(
+            fs.readdirSync(
+                path.join(p.dir, APP, 'fastlane/metadata/android')
+            ).sort(),
+            ['en-US', 'es-419']
+        );
+
+        const all = await scaffold('saas', 'store-all', {
+            locales: Object.keys(LANGUAGES).join(',')
+        });
+        for (const { apple, play } of Object.values(LANGUAGES)) {
+            assert.ok(config(all).apple.info[apple], apple);
+            for (const name of ['title', 'short_description',
+                'full_description', 'changelogs/1']) {
+                assert.ok(all.has(
+                    `${APP}/fastlane/metadata/android/${play}/${name}.txt`
+                ), `${play}/${name}`);
+            }
+        }
+
+        const bare = await scaffold('local', 'store-none');
+        for (const rel of [`${APP}/store.config.json`, `${APP}/fastlane`,
+            'scripts/check-store.mjs', 'scripts/play-listing.mjs',
+            'scripts/release.sh', 'scripts/store']) {
+            assert.ok(!bare.has(rel), rel);
+        }
+    });
+
+    it('a fresh listing passes the limits and fails the preflight',
+        async () => {
+            const p = await scaffold('saas', 'store-fresh');
+            const checked = run(p, 'node', 'scripts/check-store.mjs');
+            assert.equal(checked.code, 0, checked.out);
+            assert.match(checked.out, /still say TODO/);
+
+            const dry = run(p, 'node', 'scripts/play-listing.mjs', '--dry');
+            assert.equal(dry.code, 0, dry.out);
+            assert.match(dry.out, /pt-BR: "Meu App"/);
+            assert.match(dry.out, /"defaultLanguage":"pt-BR"/);
+            assert.match(dry.out, /Nothing sent/);
+
+            // No key: it stops before any request.
+            const sent = run(p, 'node', 'scripts/play-listing.mjs');
+            assert.equal(sent.code, 1);
+            assert.match(sent.out, /No service account key/);
+
+            const preflight = run(
+                p, 'bash', 'scripts/release-preflight.sh', '--quick'
+            );
+            assert.equal(preflight.code, 1, preflight.out);
+            assert.match(preflight.out, /PASS.* store\.config\.json agrees/);
+            assert.match(preflight.out, /PASS.* store listings/);
+            assert.match(preflight.out, /FAIL.* no TODO/);
+
+            const release = run(p, 'bash', 'scripts/release.sh', '--quick');
+            assert.equal(release.code, 1);
+            assert.match(release.out, /nothing was sent/);
+        });
+
+    it('bump moves the app and the store config, never the pods',
+        async () => {
+            const p = await scaffold('saas', 'store-bump');
+            const ios = path.join(p.dir, APP, 'ios');
+            const pbxproj = 'MARKETING_VERSION = 0.1.0;\n'
+                + 'CURRENT_PROJECT_VERSION = 1;\n';
+            // `find` meets Pods first when it is created first.
+            for (const name of ['Pods/Pods', 'MeuApp']) {
+                fs.mkdirSync(
+                    path.join(ios, `${name}.xcodeproj`), { recursive: true }
+                );
+                fs.writeFileSync(
+                    path.join(ios, `${name}.xcodeproj/project.pbxproj`),
+                    pbxproj
+                );
+            }
+
+            const bumped = run(p, 'bash', 'scripts/bump-version.sh',
+                '1.2.3', '7');
+            assert.equal(bumped.code, 0, bumped.out);
+            assert.equal(
+                p.read(`${APP}/ios/Pods/Pods.xcodeproj/project.pbxproj`),
+                pbxproj
+            );
+            assert.match(
+                p.read(`${APP}/ios/MeuApp.xcodeproj/project.pbxproj`),
+                /MARKETING_VERSION = 1\.2\.3;\nCURRENT_PROJECT_VERSION = 7;/
+            );
+            assert.equal(config(p).apple.version, '1.2.3');
+            assert.equal(
+                JSON.parse(p.read(`${APP}/app.json`)).expo.version, '1.2.3'
+            );
+            assert.match(bumped.out, /changelogs\/7\.txt/);
+
+            // The version is in step, and its Play notes are missing.
+            const preflight = run(
+                p, 'bash', 'scripts/release-preflight.sh', '--quick'
+            );
+            assert.match(preflight.out, /PASS.* store\.config\.json agrees/);
+            assert.match(preflight.out, /PASS.* ios\/ agrees/);
+            assert.match(preflight.out, /FAIL.* Play notes changelogs\/7/);
+        });
+
+    it('the store config lists only screenshots that exist', async () => {
+        const p = await scaffold('saas', 'store-shots');
+        const shots = path.join(p.dir, APP, 'screenshots/store');
+        for (const dir of ['iphone69/pt-BR', 'iphone69/en', 'ipad/en']) {
+            fs.mkdirSync(path.join(shots, dir), { recursive: true });
+            fs.writeFileSync(path.join(shots, dir, '01-home.png'), '');
+        }
+        const sync = () => run(p, 'node', 'scripts/store-screenshots.mjs');
+
+        assert.equal(sync().code, 0);
+        assert.deepEqual(config(p).apple.info['en-US'].screenshots, {
+            APP_IPHONE_67: ['screenshots/store/iphone69/en/01-home.png'],
+            APP_IPAD_PRO_3GEN_129: ['screenshots/store/ipad/en/01-home.png']
+        });
+        assert.deepEqual(
+            Object.keys(config(p).apple.info['pt-BR'].screenshots),
+            ['APP_IPHONE_67']
+        );
+        assert.match(sync().out, /already lists them/);
+
+        fs.rmSync(path.join(shots, 'iphone69/en'), { recursive: true });
+        const checked = run(p, 'node', 'scripts/check-store.mjs');
+        assert.equal(checked.code, 1);
+        assert.match(checked.out, /en-US\.screenshots.*not on disk/);
+
+        sync();
+        assert.deepEqual(
+            Object.keys(config(p).apple.info['en-US'].screenshots),
+            ['APP_IPAD_PRO_3GEN_129']
+        );
+        assert.equal(run(p, 'node', 'scripts/check-store.mjs').code, 0);
+    });
+});
+
 describe('docs', () => {
     // Anchor GitHub gives a heading.
     const anchor = heading => heading.toLowerCase()

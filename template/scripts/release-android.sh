@@ -15,6 +15,16 @@
 # submit.production.android.track (internal). Promote from internal to
 # production in the Play Console, where the staged rollout lives.
 #
+# After the upload it writes the release notes of this versionCode
+# (fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt)
+# on that release, with play-listing.mjs --notes.
+#
+# Two things Play never takes:
+#   - the first release of a new app through the API: upload that
+#     .aab by hand (Play Console → Testing → Internal testing);
+#   - a version code twice. To replace an uploaded build, bump the
+#     build number: ./scripts/bump-version.sh <version> <build + 1>.
+#
 # Pre-requisites:
 #   - eas-cli installed and logged in (`npx eas login`)
 #   - google-play-key.json in mobile/{{PROJECT_SLUG}}/: the Play
@@ -105,9 +115,22 @@ if eas submit --platform android --profile production \
     --path "$AAB_PATH" --non-interactive; then
     echo "==> Submit succeeded: deleting $AAB_PATH"
     rm "$AAB_PATH"
-    echo "Done."
 else
     echo "ERROR: submit failed. Keeping $AAB_PATH so you can retry:" >&2
     echo "       ./scripts/release-android.sh --path $AAB_PATH" >&2
+    echo "" >&2
+    echo "  First release of this app? Play takes that one by hand:" >&2
+    echo "    Play Console → Testing → Internal testing → upload it." >&2
+    echo "  \"Version code has already been used\"? Bump the build:" >&2
+    echo "    ./scripts/bump-version.sh <version> <build + 1>" >&2
     exit 1
 fi
+
+# The build is in: a failure here is said, and does not undo it.
+CODE="$(node -p "require('./app.json').expo.android.versionCode")"
+echo "==> Release notes of versionCode $CODE..."
+if ! node "$SCRIPT_DIR/play-listing.mjs" --notes "$CODE"; then
+    echo "WARN: release notes not written. Once they are right:" >&2
+    echo "      node scripts/play-listing.mjs --notes $CODE" >&2
+fi
+echo "Done."

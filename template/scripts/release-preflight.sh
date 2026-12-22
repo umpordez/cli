@@ -9,11 +9,17 @@
 # Checks, in order:
 #   1. typecheck, lint and tests of the app
 #   2. `expo install --check`: native packages match the Expo SDK
-#   3. the same version and build number in package.json, app.json
-#      and, once they exist, android/ and ios/ (pbxproj, Info.plist)
+#   3. the same version and build number in package.json, app.json,
+#      store.config.json (apple.version) and, once they exist,
+#      android/ and ios/ (pbxproj, Info.plist)
 #   4. CHANGELOG.md has a dated `## [<version>] - YYYY-MM-DD` section
-#   5. no TODO placeholder left in app.json and eas.json
-#   6. info: git working tree clean
+#   5. store listings: check-store.mjs (limits, languages, screenshots
+#      the config lists are on disk), Play release notes for this
+#      versionCode in every locale, the Play service account key
+#      eas.json names is there (only that it exists)
+#   6. no TODO placeholder left in app.json, eas.json,
+#      store.config.json and the Play listing
+#   7. info: git working tree clean
 #
 # PASS, FAIL, WARN or SKIP per check, each SKIP with its reason (no
 # ios/ before the first prebuild, for example).
@@ -139,6 +145,22 @@ echo "    package.json   $(show "$pkg_v")"
 echo "    app.json       $(show "$app_v")" \
     "(ios build $(show "$ios_b"), android code $(show "$and_c"))"
 
+
+# The App Store version `eas metadata:push` edits. Empty or old, Apple
+# refuses the push or the texts land on the wrong version.
+store_v=$(json "$M/store.config.json" apple.version)
+if [ ! -f "$M/store.config.json" ]; then
+    record "store.config.json agrees" SKIP "(no store.config.json)"
+else
+    echo "    store.config   $(show "$store_v")"
+    if [ -n "$app_v" ] && [ "$store_v" = "$app_v" ]; then
+        record "store.config.json agrees" PASS
+    else
+        record "store.config.json agrees" FAIL \
+            "(apple.version differs: run scripts/bump-version.sh)"
+    fi
+fi
+
 if [ -z "$pkg_v" ] || [ -z "$app_v" ]; then
     record "version in package.json and app.json" FAIL \
         "(one of them has no version)"
@@ -234,23 +256,62 @@ else
         "(move [Unreleased] under ## [$version] - YYYY-MM-DD)"
 fi
 
-# 5. placeholders ----------------------------------------------------
-step "5. TODO placeholders the stores would see"
-files=("$M/app.json")
-if [ -f "$M/eas.json" ]; then
-    files+=("$M/eas.json")
-fi
-hits=$(grep -nE "TODO|00000-0000" "${files[@]}" 2>/dev/null)
-if [ -z "$hits" ]; then
-    record "no TODO in app.json and eas.json" PASS
+# 5. store listings --------------------------------------------------
+step "5. Store listings"
+play="$M/fastlane/metadata/android"
+if [ ! -f "$SCRIPT_DIR/check-store.mjs" ]; then
+    record "store listings" SKIP "(no scripts/check-store.mjs)"
 else
-    record "no TODO in app.json and eas.json" FAIL \
+    run "store listings (check-store.mjs)" store.log \
+        node "$SCRIPT_DIR/check-store.mjs"
+fi
+if [ ! -d "$play" ]; then
+    record "Play release notes" SKIP "(no fastlane/metadata/android)"
+else
+    missing=""
+    for dir in "$play"/*/; do
+        if [ ! -s "${dir}changelogs/$and_c.txt" ]; then
+            missing="$missing $(basename "$dir")"
+        fi
+    done
+    if [ -z "$missing" ]; then
+        record "Play notes changelogs/$and_c.txt in every locale" PASS
+    else
+        record "Play notes changelogs/$and_c.txt in every locale" FAIL \
+            "(missing in:$missing)"
+    fi
+fi
+# Only that the file is there: it is never read here.
+key=$(json "$M/eas.json" \
+    'submit?.production?.android?.serviceAccountKeyPath')
+if [ -z "$key" ]; then
+    record "Play service account key" SKIP "(eas.json names none)"
+elif [ -f "$M/$key" ]; then
+    record "Play service account key ($key)" PASS
+else
+    record "Play service account key" WARN \
+        "($APP/${key#./} is missing: only the first upload goes without)"
+fi
+
+# 6. placeholders ----------------------------------------------------
+step "6. TODO placeholders the stores would see"
+files=("$M/app.json")
+for file in "$M/eas.json" "$M/store.config.json" "$play"; do
+    if [ -e "$file" ]; then
+        files+=("$file")
+    fi
+done
+hits=$(grep -rnE "TODO|00000-0000" "${files[@]}" 2>/dev/null)
+if [ -z "$hits" ]; then
+    record "no TODO in app.json, eas.json and the listings" PASS
+else
+    record "no TODO in app.json, eas.json and the listings" FAIL \
         "($(echo "$hits" | wc -l | tr -d ' ') left: docs/releases)"
     echo "$hits" | sed "s|$M/||; s/^/      /" | cut -c1-120
 fi
 
-# 6. git tree --------------------------------------------------------
-step "6. Git working tree"
+# 7. git tree --------------------------------------------------------
+step "7. Git working tree"
 if ! git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     record "git tree clean" SKIP "(not a git repository)"
 else
@@ -277,4 +338,9 @@ if [ $FAILS -gt 0 ]; then
     echo -e "${RED}$FAILS check(s) failed: not ready to release${NC}"
     exit 1
 fi
-echo -e "${GREEN}No failures. Next: the checklist in docs/releases/${NC}"
+# This version's own go/no-go when it has one.
+next="docs/releases/$version.md"
+if [ -z "$version" ] || [ ! -f "$ROOT/$next" ]; then
+    next="docs/releases/README.md"
+fi
+echo -e "${GREEN}No failures. The steps from here: $next${NC}"

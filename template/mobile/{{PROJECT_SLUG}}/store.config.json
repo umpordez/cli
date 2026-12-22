@@ -1,0 +1,63 @@
+{
+    "configVersion": 0,
+    "apple": {
+        "version": "0.1.0",
+        "copyright": "TODO year and owner",
+        "categories": [
+            "TODO_CATEGORY"
+        ],
+        "info": {
+            "pt-BR": {
+                "title": "{{PROJECT_NAME}}",
+                "subtitle": "TODO subtítulo",
+                "description": "TODO: o que o app faz, para quem, e por que confiar nele.",
+                "keywords": [
+                    "TODO"
+                ],
+                "releaseNotes": "Primeira versão.",
+                "promoText": "TODO: uma frase que pode mudar sem nova versão.",
+                "marketingUrl": "https://{{DOMAIN}}",
+                "supportUrl": "https://{{DOMAIN}}",
+                "privacyPolicyUrl": "https://{{DOMAIN}}/privacy"
+            },
+            "en-US": {
+                "title": "{{PROJECT_NAME}}",
+                "subtitle": "TODO subtitle",
+                "description": "TODO: what the app does, for whom, and why to trust it.",
+                "keywords": [
+                    "TODO"
+                ],
+                "releaseNotes": "First version.",
+                "promoText": "TODO: one line that can change without a new version.",
+                "marketingUrl": "https://{{DOMAIN}}",
+                "supportUrl": "https://{{DOMAIN}}",
+                "privacyPolicyUrl": "https://{{DOMAIN}}/privacy"
+            },
+            "es-MX": {
+                "title": "{{PROJECT_NAME}}",
+                "subtitle": "TODO subtítulo",
+                "description": "TODO: qué hace la app, para quién, y por qué confiar en ella.",
+                "keywords": [
+                    "TODO"
+                ],
+                "releaseNotes": "Primera versión.",
+                "promoText": "TODO: una frase que puede cambiar sin nueva versión.",
+                "marketingUrl": "https://{{DOMAIN}}",
+                "supportUrl": "https://{{DOMAIN}}",
+                "privacyPolicyUrl": "https://{{DOMAIN}}/privacy"
+            }
+        },
+        "release": {
+            "automaticRelease": false,
+            "phasedRelease": true
+        },
+        "review": {
+            "firstName": "TODO",
+            "lastName": "TODO",
+            "email": "TODO",
+            "phone": "TODO",
+            "demoRequired": false,
+            "notes": "TODO: how a reviewer reaches every screen, and a test account when the app has a login."
+        }
+    }
+}

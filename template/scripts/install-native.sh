@@ -27,7 +27,8 @@ echo "==> Installing native modules..."
 # PascalCase) — not the slug. Auto-detect by looking for the .xcodeproj.
 IOS_DEST=""
 if [[ -d "$APP_DIR/ios" ]]; then
-    XCODEPROJ=$(find "$APP_DIR/ios" -maxdepth 2 -name '*.xcodeproj' -type d | head -n1 || true)
+    # Not ios/Pods/Pods.xcodeproj, which is at the same depth.
+    XCODEPROJ=$(find "$APP_DIR/ios" -maxdepth 2 -name '*.xcodeproj' -type d -not -path '*/Pods/*' | head -n1 || true)
     if [[ -n "$XCODEPROJ" ]]; then
         IOS_PROJECT_NAME=$(basename "$XCODEPROJ" .xcodeproj)
         IOS_DEST="$APP_DIR/ios/$IOS_PROJECT_NAME"

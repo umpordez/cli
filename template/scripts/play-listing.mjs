@@ -1,0 +1,454 @@
+#!/usr/bin/env node
+/*
+ * play-listing: the Google Play listing through the Play Developer
+ * API, every language in one edit. No fastlane, no dependency: the
+ * service account key signs its own token.
+ *
+ *   node scripts/play-listing.mjs             send the listing
+ *   node scripts/play-listing.mjs --dry       say what would be sent
+ *   node scripts/play-listing.mjs --check     print what Play has now
+ *   node scripts/play-listing.mjs --notes 12  release notes of the
+ *                                             build with versionCode 12
+ *
+ * What goes, from mobile/{{PROJECT_SLUG}}/:
+ *
+ * - texts: fastlane/metadata/android/<locale>/title.txt,
+ *   short_description.txt and full_description.txt;
+ * - images: screenshots/store/android/<language>/ (phone),
+ *   androidtablet/<language>/ (7" and 10" tablet) and
+ *   feature-graphic/<language>.png, all made by ./scripts/shots.sh,
+ *   and assets/icon.png at 512 px. A kind with no file here is left
+ *   as Play has it; one with files is replaced, so a second run sends
+ *   the same set;
+ * - contact e-mail and website: what store.config.json gives Apple
+ *   (apple.review.email, marketingUrl); default language: the app's.
+ *
+ * --check sends nothing: it prints the texts, image counts, contact
+ * and the version codes on each track as Play has them, next to what
+ * is here. --notes writes changelogs/<versionCode>.txt of every locale
+ * on the release that carries that build (release-android.sh calls it
+ * after the upload; --track picks another track than eas.json's).
+ *
+ * The key is the file eas.json names in
+ * submit.production.android.serviceAccountKeyPath. Only the console
+ * can do the rest: category, privacy policy URL, content rating, data
+ * safety, target audience, ads, app access (docs/store.md).
+ */
+
+import { createSign } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+    APP, APP_PATH, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG, appLocales,
+    count, images, language, matchLocale, playLocales, readJson
+} from './store/lib.mjs';
+
+const args = process.argv.slice(2);
+const has = flag => args.includes(flag);
+const value = flag => has(flag) ? args[args.indexOf(flag) + 1] : undefined;
+
+if (has('--help') || has('-h')) {
+    const self = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const doc = self.match(/\/\*([\s\S]*?)\*\//)?.[1] ?? '';
+    console.log(doc.replace(/^ ?\* ?/gm, '').trim());
+    process.exit(0);
+}
+
+const API = 'https://androidpublisher.googleapis.com';
+const ICON = join(APP, 'assets', 'icon.png');
+const ICON_SIZE = 512;
+const RETRIES = 3;
+const JSON_BODY = { 'Content-Type': 'application/json' };
+// Play's name for each kind of image, and what --check calls it.
+const KINDS = {
+    icon: 'icon',
+    featureGraphic: 'feature graphic',
+    phoneScreenshots: 'phone',
+    sevenInchScreenshots: '7" tablet',
+    tenInchScreenshots: '10" tablet'
+};
+const TEXTS = {
+    title: ['title', 30],
+    shortDescription: ['short_description', 80],
+    fullDescription: ['full_description', 4000]
+};
+
+const android = readJson(join(APP, 'eas.json'))
+    .submit?.production?.android ?? {};
+const packageName = android.applicationId
+    ?? readJson(join(APP, 'app.json')).expo.android.package;
+const keyFile = resolve(
+    APP, android.serviceAccountKeyPath ?? './google-play-key.json'
+);
+const here = file => relative(REPO, file);
+
+// ── What is here ────────────────────────────────────────────────────
+
+function graphic(locale) {
+    const dir = join(SHOTS, 'feature-graphic');
+    return [locale, language(locale), 'feature-graphic']
+        .map(name => join(dir, `${name}.png`))
+        .filter(existsSync)
+        .slice(0, 1);
+}
+
+/** Texts and image files of one Play locale. */
+function listing(locale) {
+    const tablet = images('androidtablet', locale);
+    return {
+        texts: Object.fromEntries(Object.entries(TEXTS).map(
+            ([field, [name]]) => [field, readFileSync(
+                join(PLAY_LISTING, locale, `${name}.txt`), 'utf8'
+            ).trim()]
+        )),
+        images: {
+            icon: existsSync(ICON) ? [ICON] : [],
+            featureGraphic: graphic(locale),
+            phoneScreenshots: images('android', locale),
+            sevenInchScreenshots: tablet,
+            tenInchScreenshots: tablet
+        }
+    };
+}
+
+/** Who to write to and where the app lives, as Apple has them. */
+function details(locales) {
+    const { apple = {} } = existsSync(STORE_CONFIG)
+        ? readJson(STORE_CONFIG)
+        : {};
+    const email = apple.review?.email;
+    const website = Object.values(apple.info ?? {})[0]?.marketingUrl;
+    return {
+        defaultLanguage: matchLocale(locales, appLocales()[0])
+            ?? locales[0],
+        // A placeholder is not an address: Play keeps what it has.
+        ...(email?.includes('@') ? { contactEmail: email } : {}),
+        ...(website ? { contactWebsite: website } : {})
+    };
+}
+
+/** The store icon: the app's own, at the size Play takes. */
+async function storeIcon() {
+    // The app's image library (a devDependency): no `sips`, so this
+    // runs on Linux and Windows too. It draws on an opaque canvas.
+    const { dataUri, renderPng } = await import('./shots/lib.mjs');
+    return renderPng(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_SIZE}" `
+        + `height="${ICON_SIZE}"><image width="${ICON_SIZE}" `
+        + `height="${ICON_SIZE}" href="${dataUri(readFileSync(ICON))}"/>`
+        + '</svg>'
+    );
+}
+
+function counts(byKind) {
+    return Object.entries(KINDS)
+        .map(([kind, name]) => `${name} ${byKind[kind]}`).join(', ');
+}
+
+function dry(locales) {
+    console.log(`${packageName}, key ${here(keyFile)}`
+        + (existsSync(keyFile) ? '' : ' (not there yet)'));
+    for (const locale of locales) {
+        const { texts, images: files } = listing(locale);
+        console.log(`  ${locale}: "${texts.title}"`);
+        console.log(`    ${Object.entries(TEXTS).map(([field, [name, max]]) =>
+            `${name} ${count(texts[field])}/${max}`).join(', ')}`);
+        console.log(`    ${counts(Object.fromEntries(Object.entries(files)
+            .map(([kind, list]) => [kind, list.length])))}`);
+    }
+    console.log(`  details: ${JSON.stringify(details(locales))}`);
+    console.log('Nothing sent. A kind of image with 0 files is left as '
+        + 'Play has it.');
+}
+
+// ── The API ─────────────────────────────────────────────────────────
+
+// What Google answers, and what to do about it. The first that
+// matches: a disabled API also says "permission denied".
+const HINTS = [
+    [/has not been used in project|it is disabled|accessNotConfigured/i,
+        'Turn on the "Google Play Android Developer API" in the Google '
+        + 'Cloud project of the service account, wait a few minutes and '
+        + 'run this again.'],
+    [/caller does not have permission|permissionDenied/i,
+        'The service account has no access to this app. Play Console → '
+        + 'Users and permissions → invite the client_email of the key '
+        + 'file, with the permissions of this app to edit the store '
+        + 'presence and manage releases. It can take some hours to '
+        + 'apply.'],
+    [/package not found|applicationNotFound|no application was found/i,
+        `Play has no app with the package ${packageName} yet. Create `
+        + 'the app in the Play Console and upload its first .aab by '
+        + 'hand (Testing → Internal testing): the package exists for '
+        + 'the API only after that upload.'],
+    [/invalid_grant|invalid_client/i,
+        'Google refused the key: it was deleted or replaced, or this '
+        + 'machine\'s clock is wrong. Make a new JSON key for the '
+        + 'service account and save it over the file.']
+];
+
+function explain(what, status, body) {
+    const hint = HINTS.find(([pattern]) => pattern.test(body))?.[1];
+    return `${what}: ${status} ${body.slice(0, 600)}`
+        + (hint ? `\n\n${hint}` : '');
+}
+
+/** One request, tried again when Google's side fails (5xx). */
+async function request(what, url, options) {
+    for (let attempt = 1; ; attempt += 1) {
+        let response = null;
+        let body = '';
+        try {
+            response = await fetch(url, options);
+            body = await response.text();
+        } catch (err) {
+            // No answer at all: the network, or Google's side.
+            response = null;
+            body = `${err.message} ${err.cause?.message ?? ''}`;
+        }
+        if (response?.ok) {
+            return body ? JSON.parse(body) : {};
+        }
+        const status = response?.status ?? 'no answer';
+        if ((response && status < 500) || attempt > RETRIES) {
+            throw new Error(explain(what, status, body));
+        }
+        console.log(`  ${what}: ${status}, trying again (${attempt})`);
+        await new Promise(done => setTimeout(done, attempt * 2000));
+    }
+}
+
+async function token() {
+    const key = readJson(keyFile);
+    const now = Math.floor(Date.now() / 1000);
+    const base64url = data =>
+        Buffer.from(JSON.stringify(data)).toString('base64url');
+    const claim = `${base64url({ alg: 'RS256', typ: 'JWT' })}.`
+        + base64url({
+            iss: key.client_email,
+            scope: 'https://www.googleapis.com/auth/androidpublisher',
+            aud: key.token_uri,
+            iat: now,
+            exp: now + 600
+        });
+    const signature = createSign('RSA-SHA256').update(claim)
+        .sign(key.private_key, 'base64url');
+    const data = await request('token', key.token_uri, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            assertion: `${claim}.${signature}`
+        })
+    });
+    return data.access_token;
+}
+
+/**
+ * Runs `work` inside one edit: `call(method, path, body, headers)`
+ * with paths relative to the edit, and `upload` for image bytes.
+ * Commits when `work` returns true; an edit that is not committed is
+ * dropped, so a failure halfway leaves the listing as it was.
+ */
+async function withEdit(work) {
+    const bearer = { Authorization: `Bearer ${await token()}` };
+    const app = `/androidpublisher/v3/applications/${packageName}`;
+    const api = (method, url, body, headers = {}) =>
+        request(`${method} ${url.split(packageName)[1]}`, url, {
+            method, body, headers: { ...bearer, ...headers }
+        });
+    const { id } = await api('POST', `${API}${app}/edits`);
+    const edit = `${API}${app}/edits/${id}`;
+    const call = (method, path, body, headers) =>
+        api(method, `${edit}${path}`, body, headers);
+    const upload = (path, bytes, type) => api(
+        'POST', `${API}/upload${app}/edits/${id}${path}?uploadType=media`,
+        bytes, { 'Content-Type': type }
+    );
+    let isCommitted = false;
+    try {
+        if (await work(call, upload)) {
+            await commit(api, edit);
+            isCommitted = true;
+        }
+    } finally {
+        if (!isCommitted) {
+            await api('DELETE', edit).catch(err => {
+                console.error(`The edit stays open: ${err.message}`);
+            });
+        }
+    }
+}
+
+async function commit(api, edit) {
+    try {
+        await api('POST', `${edit}:commit`);
+    } catch (err) {
+        // An app with a rejected or pending change takes the edit
+        // only when told a person will send it for review.
+        if (!/changesNotSentForReview/.test(err.message)) {
+            throw err;
+        }
+        await api('POST', `${edit}:commit?changesNotSentForReview=true`);
+        console.log('Saved, not sent for review: Play Console → '
+            + 'Publishing overview → send the changes.');
+    }
+}
+
+async function send(locales) {
+    const icon = existsSync(ICON) ? await storeIcon() : null;
+    await withEdit(async (call, upload) => {
+        const current = (await call('GET', '/listings')).listings ?? [];
+        for (const locale of locales) {
+            const { texts, images: files } = listing(locale);
+            await call('PUT', `/listings/${locale}`, JSON.stringify({
+                language: locale,
+                ...texts,
+                // Not ours to send, and a PUT without it erases it.
+                video: current.find(l => l.language === locale)?.video
+            }), JSON_BODY);
+
+            const sent = {};
+            for (const [kind, list] of Object.entries(files)) {
+                sent[kind] = list.length || 'kept';
+                if (!list.length) {
+                    continue;
+                }
+                await call('DELETE', `/listings/${locale}/${kind}`);
+                for (const file of list) {
+                    await upload(
+                        `/listings/${locale}/${kind}`,
+                        file === ICON ? icon : readFileSync(file),
+                        /\.jpe?g$/i.test(file) ? 'image/jpeg' : 'image/png'
+                    );
+                }
+            }
+            console.log(`  ${locale}: texts, ${counts(sent)}`);
+        }
+        // After the listings: the default language needs its own.
+        await call(
+            'PATCH', '/details', JSON.stringify(details(locales)), JSON_BODY
+        );
+        return true;
+    });
+    console.log(`Play listing of ${packageName} sent. To see what Play `
+        + 'has: node scripts/play-listing.mjs --check');
+}
+
+async function check(locales) {
+    await withEdit(async call => {
+        const info = await call('GET', '/details');
+        console.log(`${packageName} on Google Play`);
+        console.log(`  default language ${info.defaultLanguage}, contact `
+            + `${info.contactEmail ?? '(no e-mail)'}, `
+            + `${info.contactWebsite ?? '(no website)'}`);
+
+        const { listings = [] } = await call('GET', '/listings');
+        for (const remote of listings) {
+            const local = locales.includes(remote.language)
+                ? listing(remote.language)
+                : null;
+            console.log(`  ${remote.language}: "${remote.title}"`);
+            console.log(`    ${Object.entries(TEXTS).map(
+                ([field, [name, max]]) =>
+                    `${name} ${count(remote[field] ?? '')}/${max}`
+                    + (local && local.texts[field] !== remote[field]
+                        ? ' (differs from the file)' : '')
+            ).join(', ')}`);
+            const found = {};
+            for (const kind of Object.keys(KINDS)) {
+                const { images: list = [] } = await call(
+                    'GET', `/listings/${remote.language}/${kind}`
+                );
+                const mine = local?.images[kind].length;
+                found[kind] = list.length
+                    + (mine && mine !== list.length ? ` (${mine} here)` : '');
+            }
+            console.log(`    ${counts(found)}`);
+        }
+        const absent = locales
+            .filter(locale => !listings.some(l => l.language === locale));
+        if (absent.length) {
+            console.log(`  not on Play yet: ${absent.join(', ')}`);
+        }
+
+        const { tracks = [] } = await call('GET', '/tracks');
+        console.log('  tracks');
+        for (const { track, releases = [] } of tracks) {
+            const builds = releases.map(release =>
+                `${(release.versionCodes ?? []).join('+') || 'no build'} `
+                + `${release.name ? `"${release.name}" ` : ''}`
+                + `(${release.status}, notes in `
+                + `${(release.releaseNotes ?? []).length} languages)`);
+            console.log(`    ${track}: ${builds.join(', ') || 'no release'}`);
+        }
+        return false;
+    });
+}
+
+async function notes(locales, versionCode) {
+    const track = value('--track') ?? android.track ?? 'internal';
+    const releaseNotes = locales
+        .map(locale => [locale, join(
+            PLAY_LISTING, locale, 'changelogs', `${versionCode}.txt`
+        )])
+        .filter(([, file]) => existsSync(file))
+        .map(([locale, file]) => ({
+            language: locale, text: readFileSync(file, 'utf8').trim()
+        }));
+    if (!/^\d+$/.test(versionCode ?? '') || !releaseNotes.length) {
+        throw new Error(`No changelogs/${versionCode}.txt in `
+            + `${APP_PATH}/fastlane/metadata/android/<locale>/. `
+            + 'Usage: play-listing.mjs --notes <versionCode>');
+    }
+    await withEdit(async call => {
+        const current = await call('GET', `/tracks/${track}`);
+        const release = (current.releases ?? []).find(
+            r => (r.versionCodes ?? []).includes(versionCode)
+        );
+        if (!release) {
+            throw new Error(`No release with versionCode ${versionCode} `
+                + `on the ${track} track: upload the build first.`);
+        }
+        release.releaseNotes = releaseNotes;
+        await call(
+            'PUT', `/tracks/${track}`, JSON.stringify(current), JSON_BODY
+        );
+        return true;
+    });
+    console.log(`Release notes of ${versionCode} on ${track}: `
+        + releaseNotes.map(note => note.language).join(', '));
+}
+
+async function main() {
+    const locales = playLocales();
+    if (!locales.length) {
+        throw new Error(`No locale in ${here(PLAY_LISTING)}/`);
+    }
+    if (has('--dry')) {
+        dry(locales);
+        return;
+    }
+    if (!existsSync(keyFile)) {
+        throw new Error(
+            `No service account key at ${here(keyFile)} (eas.json → `
+            + 'submit.production.android.serviceAccountKeyPath).\n\n'
+            + 'Google Cloud → IAM → Service accounts → Keys → add a JSON '
+            + 'key, save it there (it is git-ignored), and invite the '
+            + 'account in Play Console → Users and permissions.'
+        );
+    }
+    if (has('--check')) {
+        await check(locales);
+    } else if (has('--notes')) {
+        await notes(locales, value('--notes'));
+    } else {
+        await send(locales);
+    }
+}
+
+main().catch(err => {
+    console.error(err.message);
+    process.exit(1);
+});

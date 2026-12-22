@@ -1,6 +1,7 @@
 #!/bin/bash
 # Bump version across every file that holds it: package.json, app.json,
-# android/app/build.gradle, ios/Info.plist, ios/<slug>.xcodeproj.
+# store.config.json (the App Store version `eas metadata:push` edits),
+# android/app/build.gradle, ios/Info.plist, ios/<name>.xcodeproj.
 # App extensions on iOS (Widget targets, Live Activity, etc.) MUST share
 # the parent app's CFBundleVersion or codesigning fails — this script
 # walks ios/* looking for any extra Info.plist files and updates them too.
@@ -78,6 +79,15 @@ echo "  package.json -> $VERSION"
 "${SED_INPLACE[@]}" "s/\"buildNumber\": \"[^\"]*\"/\"buildNumber\": \"$BUILD\"/" "$APP_DIR/app.json"
 echo "  app.json -> $VERSION (versionCode and ios.buildNumber $BUILD)"
 
+# store.config.json: the App Store version `eas metadata:push` edits.
+# Without it the push sends an empty version and Apple refuses it
+# ("You must provide a value for the attribute 'versionString'"). Only
+# the first "version" of the file: apple.version.
+if [ -f "$APP_DIR/store.config.json" ]; then
+    "${SED_INPLACE[@]}" "1,/\"version\": \"[^\"]*\"/s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" "$APP_DIR/store.config.json"
+    echo "  store.config.json -> $VERSION"
+fi
+
 # android/app/build.gradle (only after expo prebuild has run)
 if [ -f "$APP_DIR/android/app/build.gradle" ]; then
     "${SED_INPLACE[@]}" "s/versionCode [0-9]*/versionCode $BUILD/" "$APP_DIR/android/app/build.gradle"
@@ -93,8 +103,10 @@ if [ -d "$APP_DIR/ios" ]; then
         echo "  $plist -> $VERSION (build $BUILD)"
     done < <(find "$APP_DIR/ios" -name 'Info.plist' -not -path '*/build/*' -not -path '*/Pods/*')
 
-    # ios/<slug>.xcodeproj/project.pbxproj
-    PBXPROJ=$(find "$APP_DIR/ios" -name 'project.pbxproj' -not -path '*/build/*' | head -n1 || true)
+    # ios/<name>.xcodeproj/project.pbxproj. Not the Pods project:
+    # `pod install` writes that one, and picking it leaves the app at
+    # the old version with every pod at the new one.
+    PBXPROJ=$(find "$APP_DIR/ios" -name 'project.pbxproj' -not -path '*/build/*' -not -path '*/Pods/*' | head -n1 || true)
     if [ -n "$PBXPROJ" ]; then
         "${SED_INPLACE[@]}" "s/MARKETING_VERSION = [^;]*/MARKETING_VERSION = $VERSION/" "$PBXPROJ"
         "${SED_INPLACE[@]}" "s/CURRENT_PROJECT_VERSION = [0-9]*/CURRENT_PROJECT_VERSION = $BUILD/" "$PBXPROJ"
@@ -104,3 +116,21 @@ fi
 
 echo ""
 echo "Done. Bumped to $VERSION / build $BUILD."
+
+# What a release of this build still needs, where the store kit is.
+PLAY_LISTING="$APP_DIR/fastlane/metadata/android"
+if [ -d "$PLAY_LISTING" ]; then
+    echo ""
+    echo "Before the build:"
+    echo "  - CHANGELOG.md: a dated [$VERSION] section"
+    echo "  - What's New: store.config.json -> releaseNotes, per locale"
+    for dir in "$PLAY_LISTING"/*/; do
+        if [ ! -s "${dir}changelogs/$BUILD.txt" ]; then
+            echo "  - Play notes: ${dir#"$APP_DIR"/}changelogs/$BUILD.txt"
+        fi
+    done
+    if [ -d "$APP_DIR/ios" ]; then
+        echo "  - cd mobile/{{PROJECT_SLUG}}/ios && pod install"
+    fi
+    echo "  - ./scripts/release.sh"
+fi

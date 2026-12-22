@@ -21,7 +21,10 @@
  * raw template names (`{{PROJECT_SLUG}}` included).
  */
 
+import { LANGUAGES } from './languages.mjs';
+
 const MOBILE = 'mobile/{{PROJECT_SLUG}}';
+const PLAY_LISTING = `${MOBILE}/fastlane/metadata/android`;
 
 /** Mobile app with the on-device-only starter (no login, no API). */
 export function isLocalApp(details) {
@@ -203,10 +206,20 @@ export const LAYERS = [
         include: [`${MOBILE}/src/services/fetch-api.ts`]
     },
     {
-        // Screenshot captions and mockup copy in the project's languages.
+        // Store listings, screenshot captions and mockup copy in the
+        // project's languages.
         name: 'store-kit',
         when: d => !!d.components.mobile && d.storeKit !== false,
+        exclude: details => Object.entries(LANGUAGES)
+            .filter(([code]) => !details.locales.includes(code))
+            .map(([, language]) => `${PLAY_LISTING}/${language.play}`),
         patch: {
+            [`${MOBILE}/store.config.json`]: (json, details) => {
+                json.apple.info = Object.fromEntries(
+                    details.locales.map(code => LANGUAGES[code].apple)
+                        .map(locale => [locale, json.apple.info[locale]])
+                );
+            },
             'scripts/shots/texts.json': (json, details) => {
                 const keep = byLocale => Object.fromEntries(
                     details.locales
@@ -230,17 +243,24 @@ export const LAYERS = [
         exclude: [
             `${MOBILE}/CHANGELOG.md`,
             `${MOBILE}/eas.json`,
+            `${MOBILE}/fastlane`,
+            `${MOBILE}/store.config.json`,
             'scripts/appstore-resize.sh',
             'scripts/build-android.sh',
+            'scripts/check-store.mjs',
             'scripts/extract-play-key.js',
             'scripts/frame-shots.mjs',
             'scripts/gen-mockups.mjs',
+            'scripts/play-listing.mjs',
             'scripts/release-android.sh',
             'scripts/release-preflight.sh',
+            'scripts/release.sh',
             'scripts/screenshots-capture.sh',
             'scripts/screenshots.flow.yaml',
             'scripts/shots',
-            'scripts/shots.sh'
+            'scripts/shots.sh',
+            'scripts/store',
+            'scripts/store-screenshots.mjs'
         ],
         patch: {
             [`${MOBILE}/package.json`]: json => {
