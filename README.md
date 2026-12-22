@@ -179,8 +179,8 @@ job-manager mcp --help          # what to paste in the AI app
 `job-manager mcp` speaks MCP over stdio, and `--http` on 127.0.0.1 for
 the apps that connect to an address. It starts with three tools over
 `items` (find, add, change; none deletes), one prompt, a "Your AI app"
-page with the config to copy, and no new dependency: the protocol is
-one file. A new tool is one entry in `server/tools.ts`. The two pieces
+page with the config to copy, and one new dependency: the official MCP
+SDK. A new tool is one entry in `server/tools.ts`. The two pieces
 are independent: a project can have the worker, MCP, both or neither.
 
 #### MCP server
@@ -192,8 +192,9 @@ umpordez add mcp                                  # or later, in the project
 cd weather && ./install.sh && ./dev.sh            # http://127.0.0.1:5860/mcp
 ```
 
-The project gets `mcp/`, a package whose command (`weather-mcp`) speaks
-MCP over stdio and, with `--http`, Streamable HTTP. One registry feeds
+The project gets `mcp/`, a package on the official SDK
+(`@modelcontextprotocol/sdk`) whose command (`weather-mcp`) speaks MCP
+over stdio and, with `--http`, Streamable HTTP. One registry feeds
 both. A tool is a folder (`src/tools/<name>/tool.ts` and its test) and
 one line in `src/registry.ts`; three examples show a pure tool, one
 that reads through a service and one that fails with an error a model
@@ -201,13 +202,18 @@ can act on, next to a resource and a prompt. Inputs and outputs are
 zod schemas, results go out as text and `structuredContent`, what is
 read from outside is marked untrusted, and nothing deletes or returns
 a secret. HTTP is closed until configured: 127.0.0.1, `Host` and
-`Origin` checked, a bearer token (required to listen anywhere else), a
-body limit, no CORS unless listed, `/health`. The protocol is the same
-dependency-free files the local web app runs; the official MCP client
-is a devDependency that the tests connect over both transports. With a
-server in the project the package also gets a client of its public API
-and a first tool over it. The generated README has the config to paste
-in Claude Desktop, Claude Code or Cursor. `--mcp-port` picks the port.
+`Origin` checked, a body limit, no CORS unless listed, `/health`. Two
+ways in, both off until set and one of them required to serve more than
+this computer: a bearer token, or OAuth as a resource server (JWT
+access tokens of your authorization server, checked against its JWKS,
+with the protected-resource metadata and the 401 that points at it).
+The package is ready for `npm publish`, and the deploy kit hosts it:
+`mcp.<domain>` in nginx, a hardened systemd unit, a token written by
+`setup.sh`, `umpordez build` and `deploy.sh`. The local web app runs
+the same three runtime files. With a server in the project the package
+also gets a client of its public API and a first tool over it. The
+generated README has the config to paste in Claude Desktop, Claude Code
+or Cursor. `--mcp-port` picks the port.
 
 #### Local app
 

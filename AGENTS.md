@@ -93,11 +93,18 @@ gets as `mcp/`: with `--preset mcp` it is the whole project, with
 `hasMcpServer()`; the flags `mcpServer`, `mcpOnly` and `mcpApi` in the
 docs and scripts). Its documentation is the `MCP server` section of
 the template's `README.md` and `AGENTS.md`: the package has no
-markdown of its own. `src/protocol/` is MCP itself and exists once: the
-`local-web-mcp` layer ships the same files as `server/mcp/protocol/`
-through `reuse`, so they import only each other and zod, take no
-placeholder, and pass both lint configs. A change there needs the
-tests of both generated projects (`mcp/` and a `local-web --mcp`).
+markdown of its own. The protocol is the official SDK, used as little
+as possible; `src/server.ts`, `src/http.ts` and `src/tool.ts`
+(`MCP_RUNTIME` in `layers.mjs`) are what puts it to use and exist once:
+the `local-web-mcp` layer ships the same files as `server/mcp/runtime/`
+through `reuse`, and adds the SDK to that package with the version of
+`template/mcp/package.json`. So they import only each other and
+packages, take no placeholder, and pass both lint configs. A change
+there needs the tests of both generated projects (`mcp/` and a
+`local-web --mcp`). `src/auth.ts` (the token and OAuth, with `jose`)
+is of the package only. In production it is one more unit and one more
+host of the deploy kit (`mcpServer` blocks in `misc/` and the two
+scripts), and `umpordez build` copies what its `files` lists.
 The `mcp-api` layer is what the package gains next to a server: it
 replaces `registry.ts`, `tools/kit.ts` and `.env.sample`, and
 `tests/mcp.test.mjs` keeps each one the base file plus its own lines.

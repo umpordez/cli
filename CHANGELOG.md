@@ -3,6 +3,26 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## [Unreleased]
+
+- **MCP server, as a kind of project** — `--preset mcp`, `--mcp` next
+  to any preset, `umpordez add mcp`: the project gets `mcp/`, a
+  package on the official SDK (`@modelcontextprotocol/sdk`) with a
+  folder per tool, a registry, a resource and a prompt, over stdio and
+  Streamable HTTP. HTTP is closed until configured, with two ways in:
+  a bearer token, or OAuth as a resource server (JWT access tokens
+  checked against the issuer's JWKS, protected-resource metadata, the
+  401 that points at it). Ready for `npm publish`, and hosted by the
+  deploy kit: `mcp.<domain>` in nginx, a hardened systemd unit, a
+  token written by `setup.sh`; `umpordez build` and `deploy.sh` know
+  it, and `umpordez set prod-mcp-port` moves it.
+- **MCP of a local web app runs on the SDK too** — the protocol
+  written by hand is gone: `server/mcp/runtime/` is the same three
+  files the kind has, and the package gains the SDK as a dependency.
+  Over HTTP it no longer hands out a session id, and each request
+  needs `Accept: application/json, text/event-stream`, as the
+  specification asks.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in
