@@ -43,6 +43,15 @@ if [ -d ui/site ]; then
     echo ""
 fi
 
+#: if mcpServer
+if [ -d mcp ]; then
+    echo "Installing MCP server dependencies..."
+    (cd mcp && npm install)
+    echo "MCP server dependencies installed"
+    echo ""
+fi
+#: end
+
 if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
     echo "Installing mobile dependencies..."
     (cd "mobile/{{PROJECT_SLUG}}" && npm install)
@@ -89,6 +98,15 @@ elif [ -d ui/site ]; then
     echo "ui/site/.env already exists"
 fi
 
+#: if mcpServer
+if [ -d mcp ] && [ ! -f mcp/.env ]; then
+    cp mcp/.env.sample mcp/.env
+    echo "Created mcp/.env"
+elif [ -d mcp ]; then
+    echo "mcp/.env already exists"
+fi
+#: end
+
 echo ""
 echo "======================="
 echo "Installation Complete!"
@@ -99,6 +117,12 @@ if [ -d server ]; then
     echo "  2. ./seed.sh       (create db + migrate + seed admin)"
     echo "  3. ./dev.sh        (start all services)"
 fi
+#: if mcpServer
+if [ -d mcp ]; then
+    echo "  MCP server: ./dev.sh serves http://127.0.0.1:{{MCP_PORT}}/mcp,"
+    echo "     and README.md has what to paste in an AI app."
+fi
+#: end
 if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
     echo "  Run the app (first time builds it, needs Xcode / Android Studio):"
     echo "     cd mobile/{{PROJECT_SLUG}} && npm run ios    (or: npm run android)"

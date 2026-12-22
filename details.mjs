@@ -48,8 +48,19 @@ export const PRESETS = {
     saas: {
         label: 'Full SaaS — everything above, store kit included',
         details: { components: componentsForPreset('everything') }
+    },
+    mcp: {
+        label: 'MCP server — tools for AI apps, over stdio and HTTP',
+        details: {
+            components: { server: false, adminUi: false, site: false,
+                          mobile: false, mcp: true }
+        }
     }
 };
+
+export function isMcpOnly(c) {
+    return !!c.mcp && !c.server && !c.adminUi && !c.site && !c.mobile;
+}
 
 export function slugify(text) {
     return text
@@ -185,6 +196,9 @@ export const FLAGS = {
 export function presetName(details) {
     if (details.components.localWeb) {
         return 'local-web';
+    }
+    if (isMcpOnly(details.components)) {
+        return 'mcp';
     }
     return details.mobileStarter === 'local'
         ? 'local'

@@ -49,10 +49,17 @@ async function runCreate(args) {
         if (!wanted) {
             continue;
         }
-        if (!given.components?.localWeb) {
+        if (given.components?.localWeb) {
+            given[piece] = true;
+            continue;
+        }
+        if (piece !== 'mcp') {
             fail(`--${piece} needs --preset local-web`);
         }
-        given[piece] = true;
+        if (!given.components) {
+            fail('--mcp needs --preset');
+        }
+        given.components = { ...given.components, mcp: true };
     }
     if (yes && !given.name) {
         fail('--yes needs --name');
@@ -81,8 +88,8 @@ const COMMANDS = {
             '--yes  no questions: defaults for the rest (preset: local)',
             '--worker  with --preset local-web: a second process for '
                 + 'what runs on its own',
-            '--mcp  with --preset local-web: an MCP server, for your AI '
-                + 'app to work on the data',
+            '--mcp  an MCP server next to the preset; with local-web, '
+                + 'one for your AI app to work on the data',
             Object.keys(FLAGS).map(f => `--${f}`).join(' '),
             `--languages takes ${Object.keys(LANGUAGES).join(',')}`
                 + ' — the first is the default',

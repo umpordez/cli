@@ -23,6 +23,9 @@ changing it.
 <!-- if site -->
 | `ui/site/` | Public site (Express + EJS), port {{SITE_PORT}} | [ui/site/AGENTS.md](./ui/site/AGENTS.md) |
 <!-- end -->
+<!-- if mcpServer -->
+| `mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} | [mcp/AGENTS.md](./mcp/AGENTS.md) |
+<!-- end -->
 <!-- if mobile -->
 | `mobile/{{PROJECT_SLUG}}/` | Mobile app (Expo) | [AGENTS.md](./mobile/{{PROJECT_SLUG}}/AGENTS.md) |
 | `scripts/` | Build, run, icons, versions, database | [docs/scripts.md](./docs/scripts.md) |
@@ -79,6 +82,9 @@ Before finishing a change, run in each package you touched:
 <!-- if mobile -->
 | `mobile/{{PROJECT_SLUG}}/` | `npm run typecheck && npm run lint && npm test` |
 <!-- end -->
+<!-- if mcpServer -->
+| `mcp/` | `npm run typecheck && npm run lint && npm test` |
+<!-- end -->
 
 ## Rules that apply everywhere
 
@@ -117,6 +123,7 @@ that night. It now expires ten minutes after it is sent, and asking
 for a new one cancels the old. Codes already sent keep their day.
 ```
 
+<!-- if !mcpOnly -->
 ## Languages
 
 This project speaks {{LOCALE_LIST}}. Every app keeps its texts in
@@ -127,6 +134,17 @@ key, added to every file in that folder.
 To add a language: `umpordez add <code>` if the CLI ships it (run
 `umpordez add` to list them), otherwise copy a locale file and register
 it in the `index.ts` next to it.
+<!-- end -->
+<!-- if mcpServer -->
+
+## MCP
+
+What an AI app reads from `mcp/` is English, whatever the languages of
+the project: tool descriptions, errors and the guide are written for a
+model. Everything a tool reads from outside (a file, a page, a row a
+person wrote) goes back marked with `untrusted()`, and no tool deletes
+or gives a secret.
+<!-- end -->
 <!-- if server -->
 
 ## Data model
@@ -147,7 +165,7 @@ remembers how; don't edit it by hand: `umpordez set` changes it.
 
 ```bash
 umpordez update .        # get template fixes; asks about edited files
-umpordez add <piece>     # server | admin | site | mobile | store | language
+umpordez add <piece>     # server | admin | site | mobile | store | mcp | language
 umpordez set <key> <v>   # domain | name | color | bundle-id | languages…
 ```
 

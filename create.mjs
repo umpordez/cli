@@ -34,7 +34,7 @@ import { cyan, dim, green, red, yellow } from './colors.mjs';
 // "Custom": one question per piece, skipping what earlier answers
 // already decided. Returns details, like a preset.
 async function promptComponents() {
-    const { mobile, server, adminUi = false, site, ...rest } =
+    const { mobile, server, adminUi = false, site, mcp, ...rest } =
         await inquirer.prompt([
             confirm('mobile', 'Mobile app? (Expo + SQLite)'),
             confirm('server', 'Server API? (Express + PostgreSQL: login, '
@@ -44,6 +44,8 @@ async function promptComponents() {
                 when: a => a.server
             },
             confirm('site', 'Public site? (landing page with SEO)'),
+            confirm('mcp', 'MCP server? (tools for AI apps, over stdio '
+                + 'and HTTP)', false),
             {
                 type: 'select',
                 name: 'appLanding',
@@ -70,7 +72,7 @@ async function promptComponents() {
             }
         ]);
 
-    if (!mobile && !server && !site) {
+    if (!mobile && !server && !site && !mcp) {
         console.log(red('  Pick at least one piece.'));
         return promptComponents();
     }
@@ -79,7 +81,9 @@ async function promptComponents() {
         ? await inquirer.prompt(MOBILE_EXTRAS)
         : {};
     return {
-        components: { server, adminUi, site, mobile }, ...rest, ...extras
+        components: { server, adminUi, site, mobile, mcp },
+        ...rest,
+        ...extras
     };
 }
 
@@ -223,8 +227,12 @@ const GROUPS = {
     },
     ports: {
         label: 'Ports',
-        when: d => d.components.server || d.components.site,
+        when: d => d.components.server || d.components.site
+            || d.components.mcp,
         questions: d => [
+            ...(!d.components.mcp ? [] : [
+                ask(d, 'mcpPort', 'MCP port (for --http):'),
+            ]),
             ...(!d.components.server ? [] : [
                 ask(d, 'apiPort', 'Admin API port:'),
                 ask(d, 'siteApiPort', 'Site API port:'),
@@ -501,7 +509,8 @@ function showSummary(details) {
         [c.adminUi, 'admin webapp'],
         [c.site, details.appLanding ? 'app landing page' : 'site'],
         [c.mobile, 'mobile'],
-        [c.localWeb, 'local web app']
+        [c.localWeb, 'local web app'],
+        [c.mcp, 'MCP server']
     ])));
     row('Name', cyan(details.name));
     row('Description', details.description || dim('(none)'));
@@ -533,6 +542,9 @@ function showSummary(details) {
             [c.adminUi, `admin ${details.adminUiPort}`],
             [c.site, `site ${details.sitePort}`]
         ]));
+    }
+    if (c.mcp) {
+        row('MCP', `stdio, and HTTP on 127.0.0.1:${details.mcpPort}`);
     }
     if (c.mobile) {
         row('App ids', `${details.iosBundleId} ${dim('(iOS)')}, `
@@ -667,7 +679,7 @@ export async function createProject(given = {}, { yes = false } = {}) {
 
 function showNextSteps({
     components: c, slug, outputDir, storeKit,
-    adminUiPort, apiPort, sitePort, webPort
+    adminUiPort, apiPort, sitePort, webPort, mcpPort
 }) {
     const steps = [[`cd ${outputDir}`]];
     if (c.localWeb) {
@@ -680,7 +692,7 @@ function showNextSteps({
         if (c.server) {
             steps.push(['./seed.sh', '(creates the PostgreSQL db)']);
         }
-        steps.push(c.server || c.site
+        steps.push(c.server || c.site || !c.mobile
             ? ['./dev.sh']
             : [`cd mobile/${slug} && npm run ios`, '(or: npm run android)']);
     }
@@ -696,6 +708,8 @@ function showNextSteps({
         [c.server, 'API', url(apiPort)],
         [c.site, 'Site', url(sitePort)],
         [c.localWeb, 'App', url(webPort)],
+        [c.mcp, 'MCP', `${url(mcpPort)}/mcp, or the command `
+            + `${slug}-mcp: README.md has what to paste in an AI app`],
         [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
         [c.mobile && storeKit, 'First release',
             'docs/releases/0.1.0.md, a checklist up to the stores'],

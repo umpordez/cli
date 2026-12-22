@@ -182,6 +182,9 @@ export function includesForComponents(c) {
             includes.push('scripts');
         }
     }
+    if (c.mcp) {
+        includes.push('mcp');
+    }
     return includes;
 }
 

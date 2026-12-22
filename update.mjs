@@ -92,6 +92,8 @@ export function detailsFromManifest(manifest) {
 const NEVER_OVERWRITE = new Set([
     'server/.env',
     'ui/site/.env',
+    'mcp/.env',
+    'mcp/package-lock.json',
     'package-lock.json',
     'server/package-lock.json',
     'ui/admin/package-lock.json',

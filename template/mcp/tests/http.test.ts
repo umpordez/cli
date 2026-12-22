@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { test, type TestContext } from 'node:test';
+import { makeMcp, NAME } from '../src/app.js';
+import { readConfig } from '../src/config.js';
+import { listen, makeHttpServer } from '../src/http-server.js';
+import { sameToken } from '../src/protocol/http.js';
+
+const TOKEN = 'a-token-of-the-test-that-is-long-enough';
+const SITE = 'https://app.example.com';
+
+const hello = {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: {
+        protocolVersion: '2025-06-18', capabilities: {},
+        clientInfo: { name: 'test', version: '1' }
+    }
+};
+
+interface Asked {
+    method?: string;
+    path?: string;
+    headers?: Record<string, string>;
+    body?: string;
+}
+
+async function serving(
+    t: TestContext, env: Record<string, string> = {}
+): Promise<(asked?: Asked) => Promise<Response>> {
+    t.mock.method(console, 'warn', () => {});
+    const config = readConfig(env);
+    const server = makeHttpServer(makeMcp(config), NAME, config);
+    const port = await listen(server, '127.0.0.1', 0);
+    t.after(() => {
+        server.close();
+        server.closeAllConnections();
+    });
+    return ({
+        method = 'POST', path = '/mcp', headers = {},
+        body = JSON.stringify(hello)
+    } = {}) => fetch(`http://127.0.0.1:${port}${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: method === 'POST' ? body : undefined
+    });
+}
+
+test('http: with no token set, this computer gets in', async t => {
+    const ask = await serving(t);
+
+    const first = await ask();
+    assert.equal(first.status, 200);
+    assert.ok(first.headers.get('mcp-session-id'));
+    assert.equal(first.headers.get('access-control-allow-origin'), null);
+    assert.equal(first.headers.get('cache-control'), 'no-store');
+    const { result } = await first.json() as {
+        result: { serverInfo: { name: string } };
+    };
+    assert.equal(result.serverInfo.name, NAME);
+
+    const noted = await ask({ body: JSON.stringify({
+        jsonrpc: '2.0', method: 'notifications/initialized'
+    }) });
+    assert.equal(noted.status, 202);
+});
+
+test('http: /health says who answers, and nothing else', async t => {
+    const ask = await serving(t, { {{ENV_PREFIX}}_MCP_TOKEN: TOKEN });
+    const health = await ask({ method: 'GET', path: '/health' });
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { ok: true, app: NAME });
+    assert.equal((await ask({ method: 'GET', path: '/' })).status, 404);
+});
+
+test('http: with a token set, only who sends it gets in', async t => {
+    const ask = await serving(t, { {{ENV_PREFIX}}_MCP_TOKEN: TOKEN });
+    const bearer = (token: string) =>
+        ({ headers: { Authorization: `Bearer ${token}` } });
+
+    const none = await ask();
+    assert.equal(none.status, 401);
+    assert.equal(none.headers.get('www-authenticate'), 'Bearer');
+    assert.deepEqual(await none.json(), {
+        ok: false, code: 'unauthorized', detail: 'A bearer token is needed'
+    });
+    assert.equal((await ask(bearer(`${TOKEN}x`))).status, 401);
+    assert.equal((await ask(bearer(TOKEN.slice(0, -1)))).status, 401);
+    assert.equal((await ask({
+        headers: { Authorization: `Basic ${TOKEN}` }
+    })).status, 401);
+    assert.equal((await ask(bearer(TOKEN))).status, 200);
+
+    assert.ok(sameToken(TOKEN, TOKEN));
+    assert.ok(!sameToken('', TOKEN));
+});
+
+test('http: a page of another site is refused, a listed one gets CORS',
+    async t => {
+        const ask = await serving(t, {
+            {{ENV_PREFIX}}_MCP_ALLOWED_ORIGINS: SITE
+        });
+
+        const evil = await ask({ headers: { Origin: 'https://evil.example' } });
+        assert.equal(evil.status, 403);
+        assert.equal(evil.headers.get('access-control-allow-origin'), null);
+        assert.equal(
+            (await ask({ headers: { Origin: 'null' } })).status, 403
+        );
+        assert.equal((await ask({
+            method: 'GET', path: '/health',
+            headers: { Origin: 'https://evil.example' }
+        })).status, 403);
+
+        const local = await ask({
+            headers: { Origin: 'http://localhost:5173' }
+        });
+        assert.equal(local.status, 200);
+        assert.equal(local.headers.get('access-control-allow-origin'), null);
+
+        const listed = await ask({ headers: { Origin: SITE } });
+        assert.equal(listed.status, 200);
+        assert.equal(listed.headers.get('access-control-allow-origin'), SITE);
+        assert.equal(listed.headers.get('vary'), 'Origin');
+        const preflight = await ask({
+            method: 'OPTIONS', headers: { Origin: SITE }
+        });
+        assert.equal(preflight.status, 204);
+        assert.match(
+            preflight.headers.get('access-control-allow-headers') ?? '',
+            /Authorization/
+        );
+    });
+
+test('http: a domain of someone else that points here is refused',
+    async t => {
+        const ask = await serving(t, {
+            {{ENV_PREFIX}}_MCP_ALLOWED_HOSTS: 'mcp.example.com'
+        });
+        const address = (await ask({ method: 'GET', path: '/health' })).url;
+        const withHost = (host: string) => new Promise<number>(done => {
+            http.request(address, { headers: { Host: host } },
+                response => {
+                    response.resume();
+                    done(response.statusCode ?? 0);
+                }).end();
+        });
+
+        assert.equal(await withHost('evil.example'), 403);
+        assert.equal(await withHost('mcp.example.com'), 200);
+        assert.equal(await withHost('mcp.example.com:8443'), 200);
+        assert.equal(await withHost('localhost:1'), 200);
+    });
+
+test('http: only a JSON POST of a fair size is read', async t => {
+    const ask = await serving(t, { {{ENV_PREFIX}}_MCP_MAX_BODY_KB: '1' });
+
+    const stream = await ask({ method: 'GET' });
+    assert.equal(stream.status, 405);
+    assert.equal(stream.headers.get('allow'), 'POST');
+    assert.equal((await ask({ method: 'DELETE' })).status, 405);
+
+    assert.equal((await ask({
+        headers: { 'Content-Type': 'text/plain' }
+    })).status, 415);
+    assert.equal((await ask({
+        body: JSON.stringify({ ...hello, padding: 'x'.repeat(2048) })
+    })).status, 413);
+
+    const broken = await ask({ body: '{ not json' });
+    assert.equal(broken.status, 400);
+    const { error } = await broken.json() as { error: { code: number } };
+    assert.equal(error.code, -32700);
+
+    assert.equal((await ask({
+        headers: { 'MCP-Protocol-Version': '1999-01-01' }
+    })).status, 400);
+});

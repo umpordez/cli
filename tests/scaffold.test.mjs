@@ -176,8 +176,10 @@ function localeFiles(dir) {
 
 describe('languages', () => {
     const ALL = Object.keys(LANGUAGES);
+    const WITH_TEXTS = Object.keys(PRESETS)
+        .filter(preset => preset !== 'mcp');
 
-    for (const preset of Object.keys(PRESETS)) {
+    for (const preset of WITH_TEXTS) {
         it(`${preset}: every app ships every language`, async () => {
             const p = await scaffold(preset, `${preset}-all`, {
                 locales: ALL
@@ -498,7 +500,7 @@ describe('add', () => {
         assert.ok(p.has('web/src/mcp/i18n/locales/es.ts'));
     });
 
-    for (const piece of ['worker', 'mcp']) {
+    for (const piece of ['worker']) {
         it(`${piece} is only for local-web`, async () => {
             const p = await scaffold('local', `no-${piece}`);
             const before = snapshot(p.dir);
@@ -1083,7 +1085,8 @@ describe('import bans', () => {
     const SIDES = {
         saas: ['server', 'ui/admin', 'ui/site', APP],
         local: [APP],
-        'local-web': ['server', 'web', 'shared']
+        'local-web': ['server', 'web', 'shared'],
+        mcp: ['mcp']
     };
     // Shared code never imports a screen; these are who may.
     const KNOWS_SCREENS = /\/(pages|routes)\/|\/(router|app)\.tsx$/;
@@ -1267,6 +1270,28 @@ describe('import bans', () => {
             ['apps/shared/x.ts', '#api/create-app.js', /main API/],
             ['apps/api/routes/x.ts', '#core/db.js'],
             ['core/models/x.ts', 'knex']
+        ],
+        'mcp mcp': [
+            ['src/x.ts', '../../server/core/db.js', /package/],
+            ['tests/x.test.ts', '../../server/core/db.js', /package/],
+            ['src/tools/x/tool.ts', '../../services/notes.js', /kit/],
+            ['src/tools/x/tool.ts', '../read_note/tool.js', /another tool/],
+            ['src/tools/x/parts/y.ts', '../../read_note/tool.js', /kit/],
+            ['src/tools/x/tool.ts', '../registry.js', /another tool/],
+            ['src/tools/kit.ts', '../registry.js', /never the reverse/],
+            ['src/services/x.ts', '../registry.js', /never the reverse/],
+            ['src/services/x.ts', '../http-server.js', /never the reverse/],
+            ['src/prompts/x.ts', '../app.js', /never the reverse/],
+            ['src/errors.ts', './main.js', /never the reverse/],
+            ['src/protocol/x.ts', '../errors.js', /MCP itself/],
+            ['src/protocol/x.ts', './server.js'],
+            ['src/tools/x/tool.ts', '../kit.js'],
+            ['src/tools/x/tool.test.ts', '../testing.js'],
+            ['src/tools/x/tool.test.ts', './tool.js'],
+            ['src/services/x.ts', '../errors.js'],
+            ['src/registry.ts', './tools/x/tool.js'],
+            ['src/app.ts', './registry.js'],
+            ['tests/x.test.ts', '../src/app.js']
         ],
         'local-web ': [
             ['server/x.ts', '../web/src/main', /UI/],
