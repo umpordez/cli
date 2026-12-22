@@ -78,14 +78,13 @@ const changePasswordSchema = z.object({
     current_password: z.string()
         .min(1, 'passwordRequired' satisfies ErrorKey),
     new_password: passwordField,
-    // Sent by an app, so its own session survives the change.
     refreshToken: z.string().optional()
 });
 
 const avatarUpload = createS3Upload({
     folder: 'avatars',
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'],
-    maxFileSize: 2 * 1024 * 1024, // 2MB
+    maxFileSize: 2 * 1024 * 1024,
 });
 
 async function resolveAvatarUrl(
@@ -115,10 +114,6 @@ async function userWithAvatar(user: UserRow) {
     };
 }
 
-// Mobile clients want both pieces returned in the JSON body so they can
-// store them in AsyncStorage; web clients keep using the httpOnly cookie.
-// Setting both is harmless — the cookie flows naturally to the browser
-// and the body fields are simply ignored by web callers.
 async function issueMobileTokens(
     req: Request,
     userId: string
@@ -206,12 +201,6 @@ async function handleRefresh(
     });
 }
 
-// ── OAuth: Apple (mobile native flow) ────────────────────────────────
-//
-// Mobile sends the id_token from `expo-apple-authentication` plus the
-// optional first/last name (Apple only sends these on first sign-in).
-// We verify the token against Apple's JWKS, find-or-create the user,
-// and return JWT + refresh.
 const appleMobileSchema = z.object({
     id_token: z.string().min(10),
     firstName: z.string().nullable().optional(),
@@ -265,14 +254,6 @@ async function handleAppleMobile(
         refreshToken: tokens.refreshToken
     });
 }
-
-// ── OAuth: Google (server-side flow with deep-link redirect) ─────────
-//
-// 1. Mobile opens /api/auth/google/app via WebBrowser.
-// 2. We redirect to Google with state encoding the deep-link target.
-// 3. Google redirects back to /api/auth/google/callback with ?code=...
-// 4. We exchange code → id_token → find-or-create user → mint tokens.
-// 5. We redirect to `<scheme>://auth?token=...&refreshToken=...`.
 
 function googleAuthUrl(state: string): string {
     const params = new URLSearchParams({
@@ -485,8 +466,6 @@ async function handleChangePassword(
         refreshToken
     );
 
-    // Every JWT of the user just stopped working, this request's
-    // too: whoever changed the password stays in with a new one.
     const token = req.context.auth.generateToken(req.user!.id);
     setAuthCookie(res, token);
     res.json({
@@ -503,7 +482,6 @@ async function handleUploadAvatar(req: Request, res: Response): Promise<void> {
         throw new ValidationError('fileMissing');
     }
 
-    // Delete old avatar from S3 if exists
     const currentUser = await req.context.user.findById(req.user!.id);
     if (currentUser.avatar_key) {
         try {
@@ -532,7 +510,6 @@ async function handleDeleteAvatar(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, user: await userWithAvatar(user) });
 }
 
-// Limits are in #shared/middlewares/rate-limit.ts.
 router.post('/login', loginLimit, buildHandler(handleLogin));
 router.post('/signup', signupLimit, buildHandler(handleSignup));
 router.post('/logout', buildHandler(handleLogout));

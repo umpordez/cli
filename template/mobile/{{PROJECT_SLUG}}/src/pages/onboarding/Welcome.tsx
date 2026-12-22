@@ -16,8 +16,6 @@ import { OnboardingStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Welcome'>;
 
-// Three pillars — labels resolved via i18n, accent colors stay
-// constant so the visual identity doesn't shift across locales.
 const PILLAR_KEYS = [
     { key: 'discover' as const, accent: '#6EE7B7' },
     { key: 'decide'   as const, accent: '#60A5FA' },
@@ -56,7 +54,6 @@ export default function WelcomeScreen({ navigation }: Props) {
                     s.content,
                     {
                         opacity: fade,
-                        // Reduce motion: the fade alone.
                         transform: reduceMotion
                             ? []
                             : [{ translateY: slide }]

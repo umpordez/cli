@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-/**
- * frame-shots — raw app screenshots → branded, captioned images at the
- * exact sizes App Store Connect and Google Play ask for, plus the Play
- * feature graphic. No design tool: each frame is an SVG (brand
- * gradient, caption, the screen with rounded corners and a shadow)
- * rendered by @resvg/resvg-js into an opaque PNG (stores reject alpha).
- *
- *   node scripts/frame-shots.mjs                    everything
- *   node scripts/frame-shots.mjs --preset=iphone69  one preset (or a,b)
- *   node scripts/frame-shots.mjs --locale=en        one language
- *   node scripts/frame-shots.mjs --only=01,03       some screens
- *   node scripts/frame-shots.mjs --feature          feature graphic only
- *   node scripts/frame-shots.mjs --source=mock      gen-mockups.mjs set
- *   node scripts/frame-shots.mjs --selftest         demo frames, no raw
- *
- * Sizes and store rules: PRESETS in scripts/shots/lib.mjs. Then
- * `node scripts/shots/check.mjs` lists and checks what came out.
- *
- * In:  mobile/{{PROJECT_SLUG}}/screenshots/raw*\/<locale>/NN-name.png
- * Out: mobile/{{PROJECT_SLUG}}/screenshots/store/<preset>/<locale>/
- * (--source=mock reads and writes under screenshots/mock/ instead.)
- *
- * NN is the store order and the caption key in scripts/shots/texts.json.
- */
 
 import {
     existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
@@ -36,11 +12,8 @@ import {
 const NAME = '{{PROJECT_NAME}}';
 const BRAND_TOP = '{{PRIMARY_COLOR_DARK}}';
 const BRAND_BOT = '{{PRIMARY_COLOR}}';
-// Put your brand font first (its files in assets/fonts). Static fonts
-// only: resvg draws variable ones (like Inter) at a single weight.
 const FONT = "'Helvetica Neue', Arial, 'DejaVu Sans', sans-serif";
 
-// Dark captions on a light brand color, white ones otherwise.
 function luminance(hex) {
     const [r, g, b] = [1, 3, 5].map(i => {
         const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -68,7 +41,6 @@ function wrap(text, maxChars) {
     return lines;
 }
 
-/** Shrinks the font until the text fits in two lines. */
 function fit(text, width, size, charW) {
     let lines = wrap(text, Math.floor(width / (size * charW)));
     while (lines.length > 2) {
@@ -87,7 +59,6 @@ const background = (w, h, x2 = 0, y2 = 1) => `
   </defs>
   <rect width="${w}" height="${h}" fill="url(#bg)"/>`;
 
-/** Sizes scale with the canvas width, so every preset looks alike. */
 function frameSvg(preset, caption, raw) {
     const { w, h } = preset;
     const u = w / 1320;
@@ -126,8 +97,6 @@ function frameSvg(preset, caption, raw) {
     const shotTop = y + gap;
     let shotW = w - side * 2;
     let shotH = shotW * rh / rw;
-    // Bottom of the screen may bleed off the canvas a little: it reads
-    // as a device held up, and keeps the screen large.
     const room = (h - shotTop) * (preset.bleed ?? 1.04);
     if (shotH > room) {
         shotH = room;
@@ -152,12 +121,6 @@ function frameSvg(preset, caption, raw) {
 </svg>`;
 }
 
-// ── Google Play feature graphic (1024×500) ──────────────────────────
-// Brand gradient, the app icon and the name. No claims or prices: Play
-// rejects them on this image. feature-graphic.png carries
-// "feature": { "tagline" } of scripts/shots/texts.json; with
-// "taglines" by language, each language also gets <locale>.png for
-// its own Play listing.
 function featureGraphic(root) {
     const dir = join(root, 'feature-graphic');
     mkdirSync(dir, { recursive: true });
@@ -209,13 +172,11 @@ function caption(key, locale) {
     return byLocale[locale] ?? byLocale[appLocales()[0]] ?? null;
 }
 
-// A set counts once it holds screens of its own, beyond a 00 recreation.
 function hasShots(dir) {
     return localeDirs(dir).some(l => readdirSync(join(dir, l))
         .some(f => /^\d\d-.*\.png$/.test(f) && !f.startsWith('00')));
 }
 
-// The <locale>/ folders of a set (not .DS_Store and other files).
 function localeDirs(dir) {
     if (!existsSync(dir)) {
         return [];

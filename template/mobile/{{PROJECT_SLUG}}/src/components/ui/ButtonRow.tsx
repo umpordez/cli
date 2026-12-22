@@ -28,16 +28,12 @@ interface ButtonLike {
 interface Props {
     children: ReactNode;
     gap?: number;
-    // Always stack, whatever the labels.
     stack?: boolean;
     style?: StyleProp<ViewStyle>;
 }
 
-// Average glyph width of the bold UI font, as a share of its size.
-// Generous on purpose: a stacked pair looks fine, a wrapped label not.
 const GLYPH = 0.6;
 const ICON = 18 + 8;
-// Width of children that are not Buttons (an IconButton, say).
 const FIXED = 48;
 
 function isSolid(el: ReactElement<ButtonLike>): boolean {
@@ -48,11 +44,6 @@ function isSolid(el: ReactElement<ButtonLike>): boolean {
     return v === 'primary' || v === 'gradient';
 }
 
-/**
- * Lays 2–3 buttons out in an equal-width row when every label fits on
- * one line, and stacks them full width (main action on top) when any
- * would wrap. Measures by a character budget: simple and predictable.
- */
 export default function ButtonRow({
     children,
     gap = 10,
@@ -60,7 +51,6 @@ export default function ButtonRow({
     style
 }: Props) {
     const window = useWindowDimensions();
-    // Until laid out, guess the usual screen padding.
     const [width, setWidth] = useState(window.width - 40);
 
     const items = Children.toArray(children)

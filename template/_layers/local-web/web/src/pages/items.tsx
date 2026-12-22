@@ -34,7 +34,6 @@ export default function ItemsPage() {
     const [status, setStatus] = useState<Status>();
     const { data } = useItems({ ...paging.filters, status });
     const remove = useDeleteItem();
-    // 'new' or the item being edited; null when the form is closed.
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
 
     const all = data && Object.values(data.counts).reduce((sum, n) => sum + n, 0);
@@ -156,7 +155,6 @@ export default function ItemsPage() {
     );
 }
 
-/** Changes the status right in the table. */
 function StatusSelect({ item }: { item: Item }) {
     const { t } = useTranslation();
     const save = useSaveItem();
@@ -183,7 +181,6 @@ const EMPTY: ItemInput = {
     name: '', status: STATUSES[0], notes: '', due_on: null
 };
 
-// Mounts with its dialog, so it always starts clean.
 function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
     const { t } = useTranslation();
     const notesId = useId();

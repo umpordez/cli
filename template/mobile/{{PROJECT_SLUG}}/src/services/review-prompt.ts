@@ -1,17 +1,3 @@
-/**
- * The store rating: the system review sheet at a happy moment, and
- * the store page behind "Rate the app" in the settings.
- *
- *   noteHappyMoment();  // a goal reached, a list finished
- *   noteTrouble();      // an error the person saw (error toasts
- *                       // already call it)
- *
- * Call noteHappyMoment() where your app made someone's day better;
- * the rules in ./review-prompt-plan.ts decide whether to ask. There
- * is no "rate us" screen of our own: when the platform can't show its
- * sheet, nothing happens, and the stores may also show nothing.
- */
-
 import { Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as StoreReview from 'expo-store-review';
@@ -25,7 +11,6 @@ import {
 } from './review-prompt-plan';
 
 const KEY = '@{{PROJECT_SLUG}}:review-prompt';
-// A beat after the result, so the person has seen it.
 const ASK_DELAY_MS = 1500;
 
 let happyAt: number | null = null;
@@ -54,7 +39,6 @@ function due(history: ReviewHistory): boolean {
     });
 }
 
-/** On start: remembers the first day the app was opened. */
 export async function initReviewPrompt(): Promise<void> {
     const history = await load();
     if (history.firstSeen) {
@@ -67,12 +51,10 @@ export async function initReviewPrompt(): Promise<void> {
     }
 }
 
-/** Something went wrong: no ask for a while. */
 export function noteTrouble(): void {
     troubleAt = Date.now();
 }
 
-/** A good result the person can feel: asks, if the rules allow. */
 export function noteHappyMoment(): void {
     happyAt = Date.now();
     maybeAskForReview().catch(err => {
@@ -82,7 +64,6 @@ export function noteHappyMoment(): void {
 
 async function show(): Promise<void> {
     try {
-        // Checked again: an error may have come while waiting.
         const history = await load();
         if (!due(history)) {
             return;
@@ -116,10 +97,6 @@ async function maybeAskForReview(): Promise<void> {
     }, ASK_DELAY_MS);
 }
 
-/**
- * The app's page in this platform's store, or null while its id in
- * src/config.ts is empty: the "Rate the app" row hides itself.
- */
 export function storePageUrl(): string | null {
     const { appStoreId, playPackage } = config.store;
     if (Platform.OS === 'ios' && appStoreId) {
@@ -133,7 +110,6 @@ export function storePageUrl(): string | null {
     return null;
 }
 
-/** Opens the store page, where a rating can always be left. */
 export async function openStorePage(): Promise<void> {
     const url = storePageUrl();
     if (!url) {

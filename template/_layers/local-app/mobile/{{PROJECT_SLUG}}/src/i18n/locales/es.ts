@@ -1,5 +1,4 @@
 export default {
-    // Used by components/ui, Sheet, the dialogs and the toasts.
     common: {
         back: 'Volver',
         close: 'Cerrar',
@@ -29,14 +28,12 @@ export default {
         about: 'Acerca de',
         rateApp: 'Valorar la app'
     },
-    // Used by components/ThemePicker.
     theme: {
         skin: 'Color',
         light: 'Claro',
         dark: 'Oscuro',
         system: 'Sistema'
     },
-    // Used by components/LanguagePicker.
     profile: {
         languagePicker: {
             title: 'idioma',

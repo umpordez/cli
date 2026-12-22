@@ -26,18 +26,14 @@ interface Props {
     children?: ReactNode;
     title?: string;
     subtitle?: string;
-    // Shows a back arrow (stack screens).
     back?: boolean;
     right?: ReactNode;
     scroll?: boolean;
-    // Sticky area under the scroll view (e.g. the main button).
     footer?: ReactNode;
     contentStyle?: StyleProp<ViewStyle>;
-    // While data loads: a spinner instead of a blank page.
     loading?: boolean;
 }
 
-/** Page frame: safe area, header, scrolling body, optional footer. */
 export default function Screen({
     children,
     title,
@@ -53,11 +49,7 @@ export default function Screen({
     const navigation = useNavigation();
     const { t } = useTranslation();
     const insets = useSafeAreaInsets();
-    // Inside the tabs the tab bar already sits above the home
-    // indicator; stack screens must keep clear of it themselves.
     const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
-    // With the keyboard up the home indicator is covered: the inset
-    // would only leave a gap above the keys.
     const [keyboard, setKeyboard] = useState(false);
     useEffect(() => {
         const show = Keyboard.addListener(
@@ -74,8 +66,6 @@ export default function Screen({
         };
     }, []);
     const bottomInset = inTabs || keyboard ? 0 : insets.bottom;
-    // On a tablet the page stays a centered column: header, body and
-    // footer share it, so they line up.
     const { column } = useLayout();
     const inColumn: ViewStyle = {
         width: '100%',
@@ -135,8 +125,6 @@ export default function Screen({
 
     const pad: ViewStyle = {
         paddingHorizontal: 20,
-        // Without a header the first line (a greeting, a big title)
-        // would touch the status bar.
         paddingTop: header ? 4 : 12,
         paddingBottom: footer ? 20 : 32 + bottomInset
     };
@@ -147,7 +135,6 @@ export default function Screen({
             edges={['top', 'left', 'right']}
         >
             {header}
-            {/* Inputs stay above the keyboard. */}
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}

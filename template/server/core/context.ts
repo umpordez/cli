@@ -20,11 +20,6 @@ class Context {
     user: UserModel;
     account: AccountModel;
 
-    // Add new models here as the project grows:
-    // company: CompanyModel;
-    // employee: EmployeeModel;
-    // document: DocumentModel;
-
     constructor(locale: Locale = DEFAULT_LOCALE) {
         this.locale = locale;
         this.t = translator(locale);
@@ -57,7 +52,6 @@ class Context {
         }
     }
 
-    /** For the status endpoints: 503 when PostgreSQL doesn't answer. */
     async pingDatabase(): Promise<void> {
         try {
             await db.knex.raw('SELECT 1');

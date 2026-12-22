@@ -9,8 +9,6 @@ import {
 
 export interface CreateUserData {
     email: string;
-    // Null for OAuth-only users (Apple / Google) — they have no
-    // password to bcrypt-hash and authenticate via provider tokens.
     password: string | null;
     name: string;
     role?: string;
@@ -124,11 +122,6 @@ class UserModel extends BaseModel {
         return user;
     }
 
-    /**
-     * Set the premium state for a user. Called from the IAP route
-     * after server-side receipt validation succeeds (or from
-     * /api/iap/simulate during dev). Returns the updated row.
-     */
     async setPremium(
         userId: string,
         args: {
@@ -154,10 +147,6 @@ class UserModel extends BaseModel {
         return this.findById(userId);
     }
 
-    /**
-     * Read just the premium fields. Used by /api/iap/status which
-     * is hit on every foreground transition by the mobile app.
-     */
     async getPremiumStatus(userId: string): Promise<{
         is_premium: boolean;
         premium_until: string | null;
@@ -294,7 +283,6 @@ class UserModel extends BaseModel {
             await this.knex('users').where({ id }).update(updateData);
         }
 
-        // A password set by an admin also signs the user out everywhere.
         if (data.password) {
             await this.context.auth.revokeSessions(id);
         }

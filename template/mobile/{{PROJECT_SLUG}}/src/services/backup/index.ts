@@ -1,27 +1,3 @@
-/**
- * Cloud backup. Uploads/downloads user-scoped tables as JSON via
- * server-issued presigned S3 URLs. Server is *not* in the data path
- * — once the URL is signed, the device talks directly to S3.
- *
- * Two-phase upload (atomic from the user's POV):
- *   1. POST /api/backup/upload-url    → presigned PUT to staging key
- *   2. PUT  s3://staging                ← upload directly
- *   3. POST /api/backup/promote        → server moves staging → real
- *
- * The previous backup survives if the upload fails between steps.
- *
- * Restore:
- *   1. GET /api/backup/download-url    → presigned GET
- *   2. GET s3://real                    ← download directly
- *   3. importUserTables(json)           ← apply locally in a tx
- *
- * Triggers (wired by AuthContext + Routes):
- *   - on login (premium user) — restoreFromCloud, bump dataVersion
- *   - on signOut (premium user) — backupToCloud BEFORE clearAuth
- *   - on cold-start + foreground (premium user) — backupToCloud,
- *     throttled to once per hour
- */
-
 import { fetchApi } from '../fetch-api';
 import { exportUserTables, importUserTables } from './export';
 
@@ -114,7 +90,6 @@ export async function restoreFromCloud(
         { token }
     );
     if (!urlData.ok || !urlData.url) {
-        // No backup yet on the server — first login from this user.
         return null;
     }
 

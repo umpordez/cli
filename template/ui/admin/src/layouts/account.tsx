@@ -18,7 +18,6 @@ import type { Account, Role } from '@/lib/types';
 
 interface AccountContextType {
     account: Account;
-    /** Role of the signed-in user in this account. */
     role: Role;
     reload: () => Promise<void>;
 }

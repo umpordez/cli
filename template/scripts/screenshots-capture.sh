@@ -1,32 +1,36 @@
 #!/usr/bin/env bash
-#
-# screenshots-capture — run the Maestro flow for every language of the
-# app on one simulator / emulator.
-#
-# The app must already be installed: scripts/shots.sh does it all
-# (devices, build, capture, frame, check). The flow CLEARS the app's
-# data: never run it on a simulator you use for testing.
-#
-# Usage:
-#   ./scripts/screenshots-capture.sh phone           # iPhone  → raw/
-#   ./scripts/screenshots-capture.sh tablet          # iPad    → raw-tablet/
-#   ./scripts/screenshots-capture.sh android         # phone   → raw-android/
-#   ./scripts/screenshots-capture.sh androidtablet   # tablet  → raw-androidtablet/
-#   ./scripts/screenshots-capture.sh phone en        # one language only
-#
-# Resumable: a language that finished gets a .done file next to its
-# PNGs and is skipped next time, unless FRESH=1 or it is named. A
-# language that fails is tried once more, then the others go on;
-# Maestro's log and its last screen are in screenshots/.logs/.
-#
-# Environment:
-#   MAESTRO_DEVICE=<udid|serial>   which device (default: the booted one)
-#   SEED=1                         open the demo-data link first
-#   FRESH=1                        shoot the finished languages again
-#   NO_FRAME=1                     skip frame-shots.mjs at the end
-#
-# Raw PNGs land in mobile/{{PROJECT_SLUG}}/screenshots/<raw>/<locale>/.
 set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+
+screenshots-capture — run the Maestro flow for every language of the
+app on one simulator / emulator.
+
+The app must already be installed: scripts/shots.sh does it all
+(devices, build, capture, frame, check). The flow CLEARS the app's
+data: never run it on a simulator you use for testing.
+
+Usage:
+  ./scripts/screenshots-capture.sh phone           # iPhone  → raw/
+  ./scripts/screenshots-capture.sh tablet          # iPad    → raw-tablet/
+  ./scripts/screenshots-capture.sh android         # phone   → raw-android/
+  ./scripts/screenshots-capture.sh androidtablet   # tablet  → raw-androidtablet/
+  ./scripts/screenshots-capture.sh phone en        # one language only
+
+Resumable: a language that finished gets a .done file next to its
+PNGs and is skipped next time, unless FRESH=1 or it is named. A
+language that fails is tried once more, then the others go on;
+Maestro's log and its last screen are in screenshots/.logs/.
+
+Environment:
+  MAESTRO_DEVICE=<udid|serial>   which device (default: the booted one)
+  SEED=1                         open the demo-data link first
+  FRESH=1                        shoot the finished languages again
+  NO_FRAME=1                     skip frame-shots.mjs at the end
+
+HELP
+}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
@@ -39,7 +43,7 @@ case "$GROUP" in
     android)       RAW=raw-android ;;
     androidtablet) RAW=raw-androidtablet ;;
     -h|--help)
-        sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
+        usage
         exit 0
         ;;
     *)
@@ -61,8 +65,6 @@ fi
 
 cd "$APP_DIR"
 
-# The app's languages, the default first: src/i18n/locales/<code>.ts,
-# or a <code>/ folder when the texts are split by feature.
 DEFAULT=$(sed -n "s/.*DEFAULT_LOCALE = '\([^']*\)'.*/\1/p" \
     src/i18n/locales/index.ts)
 LOCALES=("$DEFAULT")
@@ -100,7 +102,6 @@ ios_udid() {
         | grep -Eo '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}' | head -1
 }
 
-# pt-BR → pt_BR, en → en_US, es → es_ES
 apple_locale() {
     local code="$1"
     if [[ "$code" == *-* ]]; then
@@ -112,9 +113,6 @@ apple_locale() {
     fi
 }
 
-# The device in the target language (so system texts and the first
-# screen match), light appearance, and a clean status bar: 9:41, full
-# battery and signal.
 prepare_ios() {
     local locale="$1" udid
     udid=$(ios_udid)
@@ -126,7 +124,6 @@ prepare_ios() {
         "(\"$locale\")"
     xcrun simctl spawn "$udid" defaults write -g AppleLocale \
         "$(apple_locale "$locale")"
-    # SpringBoard only picks the new language up after a reboot.
     xcrun simctl shutdown "$udid"
     xcrun simctl boot "$udid"
     xcrun simctl bootstatus "$udid" -b >/dev/null
@@ -137,11 +134,6 @@ prepare_ios() {
         --batteryState discharging --batteryLevel 100
 }
 
-# Android: light mode, no system animations (steadier shots), media
-# volume up (no "muted" toast), and SystemUI demo mode: 9:41, full
-# battery, no notification icons. The language is switched by the
-# flow, with the in-app picker: Play images can't change the system
-# one without root.
 prepare_android() {
     local adb_=(adb)
     if [[ -n "${MAESTRO_DEVICE:-}" ]]; then
@@ -167,12 +159,9 @@ prepare_android() {
         -e visible false >/dev/null
 }
 
-# One language, start to finish. Returns non-zero when Maestro fails
-# or saves nothing.
 capture() {
     local locale="$1" out="screenshots/$RAW/$1"
     local logs="screenshots/.logs/$GROUP/$locale"
-    # A fresh set: renamed or removed screens don't linger.
     mkdir -p "$out"
     find "$out" -name '[0-9][0-9]-*.png' -delete
     rm -f "$out/.done"
@@ -197,8 +186,6 @@ capture() {
         echo "    the flow saved no screenshot" >&2
         return 1
     fi
-    # iPadOS draws a window grabber in the bottom-right corner: paint
-    # it out, it's system chrome and not the app.
     if [[ "$GROUP" == tablet ]]; then
         node ../../scripts/shots/clean-ipad-corner.mjs "$out"
     fi

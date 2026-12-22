@@ -4,24 +4,12 @@ import { Button, IconBadge, Screen, T } from '@/components/ui';
 import { useTheme } from '@/contexts/ThemeContext';
 import { noteHappyMoment } from '@/services/review-prompt';
 
-/**
- * The center-tab CTA screen. Replace this with the primary action of
- * your product: start a session, create an entry, scan something.
- *
- * Free for everyone. Premium gates apply to specific *features* of
- * the action, not the action itself: keep the front door open so
- * people get value before they pay.
- */
 export default function ActionScreen() {
     const { colors } = useTheme();
     const { t } = useTranslation();
 
-    // Where your product's main flow starts.
     function handleStart() {
         console.info('[action] start');
-        // Move this to where the flow ends well (a goal reached, a
-        // session finished): it is the moment a store rating may be
-        // asked for, by the rules in services/review-prompt-plan.ts.
         noteHappyMoment();
     }
 

@@ -28,7 +28,6 @@ const task: ConsoleTask = {
             return;
         }
 
-        // Also creates their account, as the owner.
         const user = await context.user.create({
             email,
             password,

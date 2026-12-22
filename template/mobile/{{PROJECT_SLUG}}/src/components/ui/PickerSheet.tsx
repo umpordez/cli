@@ -8,9 +8,7 @@ import T from './Text';
 export interface PickerOption<V extends string> {
     value: V;
     label: string;
-    // A second line: what the option means.
     caption?: string;
-    // Before the label: a flag, a swatch, an icon.
     left?: ReactNode;
 }
 
@@ -22,15 +20,9 @@ interface Props<V extends string> {
     value: V;
     onPick: (value: V) => void;
     onClose: () => void;
-    // Each option gets `<testID>-<value>`.
     testID?: string;
 }
 
-/**
- * Picks one thing from a list, in a bottom sheet: for a choice made
- * rarely (language, skin, a unit). One made all the time, or between
- * two or three short words, reads better as a `Segmented`.
- */
 export default function PickerSheet<V extends string>({
     visible,
     title,

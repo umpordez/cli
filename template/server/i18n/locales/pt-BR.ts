@@ -1,6 +1,4 @@
 export default {
-    // Thrown by key: `throw new ConflictError('emailInUse')`. The error
-    // handler translates them to the language of the request.
     errors: {
         internal: 'Erro interno do servidor',
         unauthorized: 'Faça login para continuar',
@@ -75,7 +73,6 @@ export default {
             'Se o email existir, você receberá um link de recuperação',
         passwordChanged: 'Senha alterada com sucesso'
     },
-    // One block per file in emails/.
     emails: {
         hello: 'Olá, {{name}}!',
         footer: 'Este email foi enviado automaticamente. Por favor, não '

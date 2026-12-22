@@ -1,11 +1,3 @@
-/*
- * ReactPackage for AppNotificationsModule. Has to be added to
- * MainApplication.getPackages() — see install-native.sh for the
- * exact line to insert.
- *
- * Replace `package <ANDROID_PACKAGE>` with your reverse-DNS package.
- */
-
 package <ANDROID_PACKAGE>
 
 import com.facebook.react.ReactPackage

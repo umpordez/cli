@@ -53,10 +53,6 @@
     --radius-sm: calc(var(--radius) - 4px);
 }
 
-/*
-  Tailwind v4 changed the default border color to `currentcolor`;
-  restore the v3 behavior of defaulting to the theme border color.
-*/
 @layer base {
     *,
     ::after,
@@ -82,7 +78,6 @@
         @apply bg-background text-foreground;
     }
 
-    /* Whoever moves with the keyboard always sees where they are. */
     :focus-visible {
         outline: 2px solid var(--color-ring);
         outline-offset: 2px;

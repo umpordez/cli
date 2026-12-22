@@ -1,6 +1,3 @@
-# Sub-flow: get past the first-run screens, if they show. Each step is
-# optional, so the flow keeps working when you add or drop a step.
-# testIDs live in src/pages/onboarding/*.tsx.
 appId: ${APP_ID}
 ---
 - tapOn:

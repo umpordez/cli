@@ -1,25 +1,3 @@
-/*
- * AppNotificationsModule — custom-native local notifications with
- * cold-start tap dispatch.
- *
- * Lifecycle:
- *   1. MainActivity.onCreate / onNewIntent inspect the launch intent
- *      and call AppNotificationsModule.notifyTap(...) when an extra
- *      flagged "from-notification" is present. This works whether
- *      the app was killed (onCreate) or backgrounded (onNewIntent).
- *   2. notifyTap writes the payload to SharedPreferences AND emits
- *      a DeviceEventEmitter event 'appNotificationTapped' so any
- *      JS that's already running picks it up immediately.
- *   3. JS calls consumePending() on cold-start AND from the
- *      DeviceEventEmitter listener. The pref slot is cleared on read.
- *
- * After expo prebuild, copy this file to:
- *   android/app/src/main/java/<package-path>/AppNotificationsModule.kt
- *
- * Replace `package <ANDROID_PACKAGE>` with your actual reverse-DNS
- * package (matches `android.package` in app.json).
- */
-
 package <ANDROID_PACKAGE>
 
 import android.app.AlarmManager
@@ -50,7 +28,6 @@ class AppNotificationsModule(reactContext: ReactApplicationContext)
         private const val K_PENDING_BODY  = "pending_body"
         private const val K_PENDING_DATA  = "pending_data_json"
 
-        // Called by MainActivity on tap.
         fun notifyTap(
             ctx: Context,
             reactCtx: ReactApplicationContext?,
@@ -67,9 +44,6 @@ class AppNotificationsModule(reactContext: ReactApplicationContext)
                 .putString(K_PENDING_DATA,  data)
                 .apply()
 
-            // Emit immediately for any already-running JS. The cold-
-            // start case is covered by JS calling consumePending()
-            // after initDb() — that reads from the same prefs.
             reactCtx?.let { rc ->
                 if (rc.hasActiveCatalystInstance()) {
                     rc.getJSModule(
@@ -104,9 +78,6 @@ class AppNotificationsModule(reactContext: ReactApplicationContext)
 
     @ReactMethod
     fun requestPermission(promise: Promise) {
-        // Android 13+ requires runtime POST_NOTIFICATIONS permission.
-        // The cleanest path is a JS-side prompt via PermissionsAndroid
-        // — this method just reports whatever the OS thinks now.
         promise.resolve(currentStatus())
     }
 
@@ -155,16 +126,11 @@ class AppNotificationsModule(reactContext: ReactApplicationContext)
 
         val am = reactApplicationContext
             .getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        // setExactAndAllowWhileIdle is the strongest delivery
-        // guarantee Android offers without a foreground service.
-        // Falls back gracefully on older OS versions.
         try {
             am.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP, fireAt, pi
             )
         } catch (e: SecurityException) {
-            // SCHEDULE_EXACT_ALARM denied (Android 12+). Use the
-            // best-effort variant.
             am.set(AlarmManager.RTC_WAKEUP, fireAt, pi)
         }
         promise.resolve(null)
@@ -189,9 +155,6 @@ class AppNotificationsModule(reactContext: ReactApplicationContext)
 
     @ReactMethod
     fun cancelAll(promise: Promise) {
-        // Best-effort. Without a registry of scheduled IDs we can't
-        // cancel one-by-one. App callers that need this should keep
-        // their own list of IDs and call cancel() on each.
         promise.resolve(null)
     }
 

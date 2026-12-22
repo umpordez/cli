@@ -82,9 +82,6 @@ async function handleStatus(
 ): Promise<void> {
     const row = await req.context.user.getPremiumStatus(req.user!.id);
 
-    // If premium_until is set and elapsed, lazily expire here. Cheaper
-    // than a cron — the only place expiry matters is when a client
-    // actually asks for status.
     if (
         row.is_premium
         && row.premium_until
@@ -111,11 +108,6 @@ const simulateSchema = z.object({
     active: z.boolean()
 });
 
-/**
- * Dev-only endpoint to flip premium without going through the store.
- * Useful for QA and for the "Simulate Premium" toggle on a debug
- * screen. Production builds should remove this — see the env gate.
- */
 async function handleSimulate(
     req: Request,
     res: Response

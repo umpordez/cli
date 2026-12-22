@@ -1,14 +1,3 @@
-/**
- * Asset cache. Server hands out presigned S3 URLs; we cache them in
- * memory for ~55 minutes (the server expires them at 60 min) so a
- * given asset only triggers one server round-trip per session.
- *
- * For *bytes-on-disk* caching of large media, layer expo-file-system
- * on top of `getAssetUrl` — download once, then check the file before
- * re-resolving. This module is intentionally URL-only so the simple
- * case (image, small audio) works without any disk management.
- */
-
 import { fetchApi } from '../fetch-api';
 import { signedHeaders } from './signing';
 
@@ -38,11 +27,6 @@ async function fetchPresigned(contentPath: string): Promise<string> {
     return res.url;
 }
 
-/**
- * Resolve a content path to a streaming-ready S3 URL. Cached for ~55
- * minutes per session. Retries once on transient failures (network or
- * 5xx) — permanent failures (4xx) bubble up immediately.
- */
 export async function getAssetUrl(contentPath: string): Promise<string> {
     const cached = _cache.get(contentPath);
     if (cached && cached.expiresAt > Date.now()) {
@@ -68,7 +52,6 @@ export async function getAssetUrl(contentPath: string): Promise<string> {
     return url;
 }
 
-/** Drop the entire cache. Useful for tests or after a sign-out. */
 export function clearAssetCache(): void {
     _cache.clear();
 }

@@ -1,16 +1,3 @@
-/**
- * Example user-scoped data-access functions backed by the `prefs`
- * table. Mirror this shape for every domain table you add:
- *
- *   1. Read functions don't gate on _signed — let everyone see their
- *      cached data.
- *   2. Write functions call demandSigned() and silently no-op if false.
- *
- * The `prefs` table is intentionally generic — it's a key/value store
- * for "small bag of settings" data. For structured domain data, add a
- * proper table in migrations.ts and write typed accessors here.
- */
-
 import { getDb, demandSigned } from './index';
 
 export async function getPref(key: string): Promise<string | null> {
@@ -54,10 +41,6 @@ export interface ActivityEntry {
     created_at: string;
 }
 
-/**
- * Append an activity-log entry. Use freely — it's an example of a
- * write-heavy user-scoped table that gets backed up on logout.
- */
 export async function logActivity(
     kind: string,
     payload: object | null = null

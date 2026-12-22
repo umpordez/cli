@@ -1,9 +1,5 @@
 import type { Starter } from './protocol/server.js';
 
-// What the AI app is told, and the ways to start that it offers. The
-// tools they name are in ../tools.ts.
-
-/** What it is told once, when it connects. */
 export const GUIDE = `{{PROJECT_NAME}} is the app of one person, on their
 own computer. You work on what it keeps through these tools.
 

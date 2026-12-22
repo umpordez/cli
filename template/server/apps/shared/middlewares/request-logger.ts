@@ -8,7 +8,6 @@ export default function requestLogger(
     next: NextFunction
 ): void {
     const { ip, method } = req;
-    // Reset links and OAuth callbacks carry tokens in the URL.
     const url = redactUrl(req.originalUrl);
     const started = Date.now();
 

@@ -1,8 +1,6 @@
 import { z } from 'zod';
-// It reads .env first.
 import '../env.js';
 
-/** Where its port is set, for the messages that point to it. */
 export const PORT_ENV = '{{ENV_PREFIX}}_WORKER_PORT';
 
 const text = z.string().trim().optional();

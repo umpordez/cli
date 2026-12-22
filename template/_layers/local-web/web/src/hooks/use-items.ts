@@ -14,7 +14,6 @@ export function useItems(filters: ItemFilters) {
     });
 }
 
-/** Creates without an id, changes with one. */
 export function useSaveItem() {
     return useMutation({
         mutationFn: ({ id, ...data }: Partial<ItemInput> & { id?: string }) =>

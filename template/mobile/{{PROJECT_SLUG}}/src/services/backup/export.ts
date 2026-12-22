@@ -8,11 +8,6 @@ export interface BackupPayload {
     tables: Record<string, Record<string, unknown>[]>;
 }
 
-/**
- * Serialize every USER_TABLES row to a plain JSON object. Stable row
- * order (id ASC) so consecutive backups produce byte-identical output
- * when nothing's changed — handy for diffing.
- */
 export async function exportUserTables(): Promise<BackupPayload> {
     const db = await getDb();
     const tables: BackupPayload['tables'] = {};
@@ -23,8 +18,6 @@ export async function exportUserTables(): Promise<BackupPayload> {
                 `SELECT * FROM ${table} ORDER BY id ASC`
             );
         } catch {
-            // Table may not exist yet (e.g. fresh user, migration not
-            // applied). Empty array is a safe default.
             tables[table] = [];
         }
     }
@@ -36,11 +29,6 @@ export async function exportUserTables(): Promise<BackupPayload> {
     };
 }
 
-/**
- * Replace the contents of every USER_TABLES table with the rows from
- * `backup`. One transaction per import so a partial failure leaves
- * everything untouched.
- */
 export async function importUserTables(
     backup: BackupPayload
 ): Promise<void> {

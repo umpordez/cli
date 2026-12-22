@@ -1,10 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
 
-/**
- * The API answers JSON and files, never pages: nothing here should be
- * sniffed as another type, framed, or leak its URLs as a referrer.
- * HSTS is nginx's job (misc/nginx.conf), where TLS ends.
- */
 export default function securityHeaders(
     _req: Request,
     res: Response,

@@ -1,14 +1,5 @@
 #!/bin/bash
 
-# install — install dependencies for every sub-project this preset
-# generated. Each block is guarded on directory existence so the same
-# script runs cleanly across every preset.
-#
-# Flags:
-#   --native   Also run `expo prebuild` and `pod install` for mobile.
-#              Heavy and platform-specific (needs Xcode CLI for iOS).
-#              Skip on first install if you're just kicking the tires.
-
 set -e
 
 WITH_NATIVE=0
@@ -64,9 +55,6 @@ if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
 
         if [[ "$(uname)" == "Darwin" ]]; then
             if [ -d "mobile/{{PROJECT_SLUG}}/ios" ]; then
-                # Strip AppleDouble `._*` files (exFAT/NTFS/network
-                # volumes) so pod install doesn't choke on a
-                # `._Foo.podspec`. No-op on APFS.
                 ./scripts/clean-appledouble.sh "mobile/{{PROJECT_SLUG}}"
                 echo "Installing iOS pods..."
                 (cd "mobile/{{PROJECT_SLUG}}/ios" && pod install)

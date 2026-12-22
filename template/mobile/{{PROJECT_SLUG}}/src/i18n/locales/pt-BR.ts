@@ -228,7 +228,6 @@ export default {
             'conta gratuita ativa. toque em "fazer upgrade" para '
             + 'desbloquear recursos premium.'
     },
-    // Used by components/ThemePicker.
     theme: {
         skin: 'cor',
         light: 'claro',

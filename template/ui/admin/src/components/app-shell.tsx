@@ -32,12 +32,10 @@ export interface NavSection {
 }
 
 interface AppShellProps {
-    /** Top of the sidebar: where you are, and a link out of it. */
     brand: { icon: ReactNode; title: string; subtitle: string; href: string };
     sections: NavSection[];
 }
 
-/** Sidebar + header around the routed page. */
 export function AppShell({ brand, sections }: AppShellProps) {
     return (
         <SidebarProvider>
@@ -45,7 +43,6 @@ export function AppShell({ brand, sections }: AppShellProps) {
             <AppSidebar brand={brand} sections={sections} />
             <SidebarInset className="min-w-0">
                 <AppHeader />
-                {/* SidebarInset is the <main>. */}
                 <div id={MAIN_ID} tabIndex={-1} className="flex-1 p-4 sm:p-6 outline-none">
                     <Outlet />
                 </div>
@@ -56,8 +53,6 @@ export function AppShell({ brand, sections }: AppShellProps) {
 
 const MAIN_ID = 'main';
 
-// First stop of the Tab key, off screen until then: jumps over the
-// menu, straight to the page.
 function SkipToContent() {
     const { t } = useTranslation();
     return (
@@ -74,7 +69,6 @@ function AppSidebar({ brand, sections }: AppShellProps) {
     const { pathname } = useLocation();
     const { setOpenMobile } = useSidebar();
 
-    // On a phone the menu covers the page: picking one closes it.
     useEffect(() => {
         setOpenMobile(false);
     }, [pathname, setOpenMobile]);

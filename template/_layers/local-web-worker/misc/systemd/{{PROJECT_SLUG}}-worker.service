@@ -1,15 +1,3 @@
-# {{PROJECT_SLUG}}: the worker
-#
-# A service of its own: restarting the site never cuts a run.
-#
-# Setup, with "npm install -g {{PROJECT_SLUG}}" done and the .env of
-# .env.sample saved as ~/.config/{{PROJECT_SLUG}}/env:
-#   1. Copy to ~/.config/systemd/user/{{PROJECT_SLUG}}-worker.service
-#   2. systemctl --user daemon-reload
-#   3. systemctl --user enable --now {{PROJECT_SLUG}}-worker
-#
-# Logs: journalctl --user -u {{PROJECT_SLUG}}-worker -f
-
 [Unit]
 Description={{PROJECT_SLUG}}: the worker
 

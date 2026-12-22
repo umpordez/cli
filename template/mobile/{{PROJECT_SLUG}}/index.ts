@@ -1,5 +1,3 @@
-// Polyfill browser globals that Metro / third-party packages expect but
-// don't exist in the React Native / Hermes environment.
 if (typeof globalThis.location === 'undefined') {
     globalThis.location = {
         protocol: 'https:',
@@ -24,10 +22,6 @@ import { createElement, ComponentType } from 'react';
 import { ScrollView, Text } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 
-// Boot-crash catcher: if ANY module in the app's import graph
-// throws at load time, render the error on screen instead of
-// hanging forever on the native splash. In Release there is no
-// red box — without this, a load-time crash is invisible.
 let App: ComponentType;
 try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -37,7 +31,7 @@ try {
         ? `${err.message}\n\n${err.stack ?? ''}`
         : String(err);
     App = function BootError() {
-        SplashScreen.hideAsync().catch(() => { /* best-effort */ });
+        SplashScreen.hideAsync().catch(() => {  });
         return createElement(
             ScrollView,
             {
@@ -68,7 +62,4 @@ try {
     };
 }
 
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately.
 registerRootComponent(App);

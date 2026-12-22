@@ -1,10 +1,5 @@
 import type { ErrorKey } from '#root/i18n/index.js';
 
-/**
- * Errors the client gets to see. `message` is a key of `errors` in
- * i18n/locales: the error handler translates it to the language of the
- * request, and logs keep the stable key.
- */
 export class AppError extends Error {
     statusCode: number;
 

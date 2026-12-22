@@ -1,12 +1,3 @@
-/**
- * i18n for everything the API says to a person: error messages,
- * success messages and emails.
- *
- * Clients send `Accept-Language`; the context middleware turns it into
- * `context.locale` and `context.t`, so routes and models translate
- * with `context.t('messages.x')`. Errors don't even need that: throw
- * them by key and the error handler translates.
- */
 import i18next from 'i18next';
 import {
     DEFAULT_LOCALE,
@@ -31,7 +22,6 @@ declare module 'i18next' {
 
 export type ErrorKey = keyof Messages['errors'];
 
-/** `t` bound to a language. */
 export function translator(locale: Locale) {
     return i18next.getFixedT(locale);
 }

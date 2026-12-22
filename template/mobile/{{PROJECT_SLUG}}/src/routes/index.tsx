@@ -55,14 +55,10 @@ const AuthStackNav = createNativeStackNavigator<AuthStackParamList>();
 const AppStackNav  = createNativeStackNavigator<AppStackParamList>();
 const TabsNav      = createBottomTabNavigator<MainTabsParamList>();
 
-// iOS: each native screen owns the status bar, and its default
-// follows the system, not the app's theme: dark text on the dark skin.
 function useStatusBarStyle(): 'light' | 'dark' {
     const { colors } = useTheme();
     return colors.statusBar === 'light-content' ? 'light' : 'dark';
 }
-
-// ── Stacks ────────────────────────────────────────────────────────────
 
 function OnboardingStack() {
     const statusBarStyle = useStatusBarStyle();
@@ -123,10 +119,6 @@ function AuthStack() {
     );
 }
 
-// Center tab — overlapping CTA button. Sticks above the tab bar
-// because that's the canonical product-app pattern for "primary
-// action" (Tranqs, Strava, Instagram, etc.). Lift via negative top
-// + a soft shadow tinted with the primary color.
 function CenterButton() {
     const { colors } = useTheme();
     return (
@@ -177,7 +169,6 @@ function MainTabs() {
         <TabsNav.Navigator
             screenOptions={({ route }) => ({
                 headerShown: false,
-                // Stable ids for e2e and screenshot flows (any language).
                 tabBarButtonTestID: `tab-${route.name}`,
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.textMuted,
@@ -267,9 +258,6 @@ const tabStyles = StyleSheet.create({
     }
 });
 
-// AppStack hosts the tab navigator and the AuthStack as a modal.
-// `navigation.navigate('AuthStack')` from anywhere inside MainTabs
-// presents the auth flow without unmounting the tab tree.
 function AppStack() {
     const { colors } = useTheme();
     const statusBarStyle = useStatusBarStyle();
@@ -297,11 +285,6 @@ function AppStack() {
     );
 }
 
-// ── Cross-cutting concerns ────────────────────────────────────────────
-
-// Re-check premium status on every foreground transition — catches
-// cancellations the user did externally (App Store / Play Store /
-// settings). Apple and Google never push us a webhook so we poll.
 function PremiumStatusRefresher() {
     const { refreshPremiumStatus, signed } = useAuth();
     const ref = useRef(refreshPremiumStatus);
@@ -324,9 +307,6 @@ function PremiumStatusRefresher() {
     return null;
 }
 
-// Premium-gated cloud backup. Runs silently on cold-start and on every
-// foreground return. Throttled to once per hour. Errors are swallowed
-// — backup is best-effort and must never block the UI.
 const AUTO_BACKUP_INTERVAL_MS = 60 * 60 * 1000;
 let _lastAutoBackupAt = 0;
 
@@ -367,8 +347,6 @@ function useAutoBackup() {
         return () => sub.remove();
     }, [tryBackup]);
 }
-
-// ── Root ──────────────────────────────────────────────────────────────
 
 export default function Routes() {
     const { loading, hasCompletedOnboarding } = useAuth();
@@ -423,8 +401,6 @@ export default function Routes() {
             <NavigationContainer
                 ref={navigationRef}
                 onReady={() => {
-                    // The first screen is mounted: fade the splash
-                    // into it (a no-op after the AnimatedSplash).
                     hideSplash();
                     flushPendingTarget();
                 }}

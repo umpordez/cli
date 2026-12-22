@@ -5,7 +5,6 @@ _user.json
 user.json
 settings.local.json
 
-# Secrets and signing: never in git, whatever the folder
 .env
 .env.*
 !.env.sample
@@ -22,7 +21,6 @@ credentials.json
 id_rsa*
 id_ed25519*
 
-# Built apps, packages and local data
 *.ipa
 *.aab
 *.apk
@@ -32,10 +30,8 @@ id_ed25519*
 *.dump
 dump*.sql
 
-# A link counts too: `node_modules/` only matches a folder
 node_modules
 
-# Editors and agents, per machine
 .idea/
 .claude/settings.local.json
 .claude/worktrees/

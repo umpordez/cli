@@ -4,9 +4,6 @@ import {
     fixesFor, isFixable, isRefused, type Found
 } from '../server/console/database-setup.js';
 
-// What the first run offers when there is no PostgreSQL to open. Only
-// the choice is tested: nothing is installed and no database is needed.
-
 const MAC: Found = {
     platform: 'darwin', user: 'sam', brew: true, formula: '', apt: false,
     server: false, docker: 'missing', container: false
@@ -36,7 +33,6 @@ test('database: docker keeps the password out of the screen', () => {
     assert.ok(!docker.commands[0].join(' ').includes('secret'));
     assert.equal(docker.env?.POSTGRES_PASSWORD, 'secret');
     assert.match(docker.db!, /^postgres:\/\/postgres:secret@127\.0\.0\.1:/);
-    // Made before: it is started, and comes first.
     const [[start]] = commands({ ...MAC, docker: 'running', container: true });
     assert.match(start, /^docker start \S+-db$/);
 });

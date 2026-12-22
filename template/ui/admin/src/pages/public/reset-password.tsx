@@ -16,7 +16,6 @@ export default function ResetPasswordPage() {
     const [confirm, setConfirm] = useState('');
     const [mismatch, setMismatch] = useState(false);
 
-    // Fails when the token is unknown, used or expired.
     const check = useQuery({
         queryKey: ['reset-password', token],
         queryFn: () => fetchApi(`reset-password/${token}`),

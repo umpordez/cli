@@ -58,7 +58,6 @@ function PhotoSection() {
 
     function handleChange(e: ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
-        // Lets the same file be picked again.
         e.target.value = '';
         if (!file) {
             return;

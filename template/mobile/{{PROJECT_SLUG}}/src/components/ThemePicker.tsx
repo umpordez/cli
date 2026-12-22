@@ -7,17 +7,11 @@ import { Card, PickerSheet, Row, Segmented } from './ui';
 
 const MODES: ThemeMode[] = ['light', 'dark', 'system'];
 
-/**
- * The skin, from a sheet like the language, and light / dark / system
- * right there: three short words read better side by side. Both are
- * saved.
- */
 export default function ThemePicker() {
     const { t } = useTranslation();
     const { isDark, mode, setMode, skin, setSkin } = useTheme();
     const [skinsOpen, setSkinsOpen] = useState<boolean>(false);
 
-    // The skin as it looks in the current mode.
     function swatch(s: Skin) {
         const p = isDark ? s.dark : s.light;
         return (

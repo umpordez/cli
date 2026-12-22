@@ -7,10 +7,8 @@ import { handleError, listen, makeApp, notFound } from './http.js';
 import { ROOT, VERSION } from './root.js';
 import { itemRoutes } from './routes/items.js';
 
-/** What `/api/health` says, so `doctor` knows who has the port. */
 export const APP = '{{PROJECT_SLUG}}';
 
-/** The API, without the web app. */
 export function makeApi(db: Knex): Express {
     const app = makeApp();
 
@@ -30,7 +28,6 @@ export function makeApi(db: Knex): Express {
 export async function startServer({ db, port, dev = false }: {
     db: Knex;
     port: number;
-    /** Serves web/ through Vite, with hot reload. */
     dev?: boolean;
 }): Promise<{ port: number; server: http.Server }> {
     const app = makeApi(db);

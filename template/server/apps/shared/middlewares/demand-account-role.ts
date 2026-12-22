@@ -1,12 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ForbiddenError } from '#core/errors.js';
 
-/**
- * Goes after demandAccountAccess: only these roles of the account get
- * through. Platform admins always do.
- *
- *   router.post('/members', demandAccountRole('owner', 'manager'), …)
- */
 export default function demandAccountRole(
     ...roles: ('owner' | 'manager' | 'user')[]
 ) {

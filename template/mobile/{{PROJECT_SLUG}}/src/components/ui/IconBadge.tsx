@@ -7,7 +7,6 @@ interface Props {
     size?: number;
 }
 
-/** A rounded square holding an icon: list rows, category tiles. */
 export default function IconBadge({
     children,
     background,

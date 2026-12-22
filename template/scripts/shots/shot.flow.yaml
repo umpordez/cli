@@ -1,7 +1,3 @@
-# Sub-flow: save screen NAME once it is still. Waits for animations
-# to end and for anything with a testID starting with "loading",
-# "spinner" or "toast" to go away (give yours one of those names), then
-# saves screenshots/${OUT}/${NAME}.png.
 appId: ${APP_ID}
 ---
 - waitForAnimationToEnd:

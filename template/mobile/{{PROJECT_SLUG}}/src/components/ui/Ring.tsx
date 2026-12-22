@@ -4,7 +4,6 @@ import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/contexts/ThemeContext';
 
 interface Props {
-    // 0..1
     value: number;
     size?: number;
     stroke?: number;
@@ -13,7 +12,6 @@ interface Props {
     children?: ReactNode;
 }
 
-/** Circular progress (a goal, a score). */
 export default function Ring({
     value,
     size = 72,
@@ -44,8 +42,6 @@ export default function Ring({
                         r={r}
                         stroke={color ?? colors.primary}
                         strokeWidth={stroke}
-                        // A round cap on a near-empty arc draws a dot that
-                        // reads as progress; butt caps until it is visible.
                         strokeLinecap={v * c > stroke ? 'round' : 'butt'}
                         strokeDasharray={`${c} ${c}`}
                         strokeDashoffset={c * (1 - v)}

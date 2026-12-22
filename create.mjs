@@ -27,12 +27,6 @@ import {
 import { writeInitialManifest } from './update.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
-// ─── Questions ───────────────────────────────────────────────────────────────
-// The flow is gradual: what to build → name → summary. Everything else
-// has a default and is only asked when the user picks "Customize".
-
-// "Custom": one question per piece, skipping what earlier answers
-// already decided. Returns details, like a preset.
 async function promptComponents() {
     const { mobile, server, adminUi = false, site, mcp, ...rest } =
         await inquirer.prompt([
@@ -55,7 +49,6 @@ async function promptComponents() {
                     { name: 'App store (download buttons + pricing)',
                         value: true }
                 ],
-                // Without one of them there is only one that fits.
                 when: a => a.site && a.mobile && a.adminUi
             },
             {
@@ -103,14 +96,12 @@ const MCP = confirm(
     false
 );
 
-// Email + password always ships.
 const MOBILE_EXTRAS = [
     confirm('authApple', 'Sign-in with Apple?'),
     confirm('authGoogle', 'Sign-in with Google?'),
     confirm('iap', 'In-app purchases?')
 ];
 
-// Input question for one detail, defaulting to its current value.
 function ask(details, name, message, extra = {}) {
     return {
         type: 'input',
@@ -122,7 +113,6 @@ function ask(details, name, message, extra = {}) {
     };
 }
 
-// "Customize" menu. Each group asks only about what the project ships.
 const GROUPS = {
     identity: {
         label: 'Names & output (slug, description, domain, directory)',
@@ -210,7 +200,6 @@ const GROUPS = {
             ask(d, 'webPort', 'Port:'),
             { ...WORKER, default: d.worker },
             ask(d, 'workerPort', 'Worker port:', {
-                // It follows a port that was just changed.
                 default: a => a.webPort === d.webPort
                     ? d.workerPort
                     : String(+a.webPort + 1),
@@ -266,7 +255,6 @@ const GROUPS = {
     },
 };
 
-// What to build. Returns the part of the details a preset decides.
 async function promptKind() {
     const { kind } = await inquirer.prompt([{
         type: 'select',
@@ -285,8 +273,6 @@ async function promptKind() {
         : PRESETS[kind].details;
 }
 
-// Asks one menu round of customizations. Keeps only what actually
-// changed, so untouched values keep following the slug / domain.
 async function customize(answers) {
     const current = resolveDetails(answers);
     const { groups } = await inquirer.prompt([{
@@ -312,7 +298,6 @@ async function customize(answers) {
     return next;
 }
 
-// Every app ships translated; the first language is the default.
 async function promptLocales(current = DEFAULT_LOCALES) {
     const choice = code => ({ name: LANGUAGES[code].name, value: code });
     const { locales } = await inquirer.prompt([{
@@ -337,10 +322,6 @@ async function promptLocales(current = DEFAULT_LOCALES) {
     return parseLocales([first, ...locales]);
 }
 
-/**
- * Interactive flow. `given` are the answers that came as flags; those
- * questions are skipped. Returns null when the user cancels.
- */
 async function promptProjectDetails(given) {
     let answers = given.components
         ? given
@@ -391,22 +372,12 @@ async function promptProjectDetails(given) {
     }
 }
 
-// Filesystems that can't store extended attributes or symlinks. On
-// macOS these make the OS scatter AppleDouble `._*` sidecar files next
-// to everything npm installs — CocoaPods then fails parsing a
-// `._Foo.podspec` during `expo prebuild`, and node_modules symlinks
-// break. Generating an Expo project on one of these is a trap, so we
-// warn before doing it.
 const NON_NATIVE_FS = new Set([
     'exfat', 'msdos', 'fat32', 'vfat',
     'ntfs', 'ntfs-3g', 'fuseblk',
     'smbfs', 'cifs', 'nfs', 'afpfs', 'webdav',
 ]);
 
-// Resolve the filesystem type backing `targetPath`. The output dir
-// usually doesn't exist yet, so we walk up to the nearest existing
-// ancestor, then match it against the longest mount point in `mount`.
-// Returns { mountPoint, fsType } or null (non-darwin, or undetectable).
 function volumeInfo(targetPath) {
     if (process.platform !== 'darwin') {
         return null;
@@ -424,7 +395,6 @@ function volumeInfo(targetPath) {
         return null;
     }
 
-    // Lines look like: `/dev/disk10s1 on /Volumes/big (exfat, local, …)`
     let best = null;
     for (const line of mounts.split('\n')) {
         const m = line.match(/ on (.+?) \(([^,)]+)/);
@@ -443,10 +413,6 @@ function volumeInfo(targetPath) {
     return best;
 }
 
-// Warn (and confirm) before generating a mobile project onto a
-// filesystem macOS can't build native code on. Returns true to
-// proceed, false to abort. Only meaningful when a mobile app is part
-// of the project — the acute failure is CocoaPods + `expo prebuild`.
 async function confirmFilesystem(outputDir, components, yes) {
     if (!components.mobile) {
         return true;
@@ -562,17 +528,10 @@ function showSummary(details) {
     console.log('');
 }
 
-/**
- * Generate a project on disk. No prompts — this is what the
- * interactive flow, `--yes` and the tests all end up calling.
- */
 export async function scaffoldProject(resolved) {
     const details = { ...resolved };
     const projectDir = path.resolve(details.outputDir);
 
-    // Lift the random secrets into details so the manifest persists
-    // them — otherwise `umpordez update` would mint fresh ones and
-    // overwrite working .env values on every run.
     const replacements = buildReplacements(details);
     details.contentSecret = replacements['{{CONTENT_SECRET}}'];
     details.jwtTokenSecret = replacements['{{JWT_TOKEN_SECRET}}'];
@@ -586,9 +545,6 @@ export async function scaffoldProject(resolved) {
         green('[1/3]') + ` Template files... ${dim(`(${files.size})`)}`
     );
 
-    // The template ships NO icon PNGs — they're produced per project
-    // from the primary color + first letter of the name. Without them
-    // expo prebuild and the splash break, so a failure here is fatal.
     const written = [...files.keys()];
     if (details.components.mobile) {
         const icons = await generateIcons({
@@ -612,8 +568,6 @@ export async function scaffoldProject(resolved) {
         written.push(...images.map(p => path.relative(projectDir, p)));
     }
 
-    // `umpordez update` / `add` read the manifest to know which files
-    // are user-edited vs untouched.
     await writeInitialManifest({
         projectDir,
         preset: presetName(details),
@@ -624,13 +578,6 @@ export async function scaffoldProject(resolved) {
     console.log(green('[3/3]') + ' Manifest + git init...');
 }
 
-/**
- * `umpordez create`.
- *
- * @param {object} [given] - answers that came as flags
- * @param {object} [opts]
- * @param {boolean} [opts.yes] - no prompts: defaults for the rest
- */
 export async function createProject(given = {}, { yes = false } = {}) {
     const details = yes
         ? resolveDetails(given.components

@@ -1,31 +1,36 @@
 #!/bin/bash
-# release-preflight — local checks before a store build. Reads only:
-# never builds, uploads or changes a file of the project.
-#
-# Usage (from anywhere):
-#   ./scripts/release-preflight.sh            # everything
-#   ./scripts/release-preflight.sh --quick    # skip 1 and 2 (slow)
-#
-# Checks, in order:
-#   1. typecheck, lint and tests of the app
-#   2. `expo install --check`: native packages match the Expo SDK
-#   3. the same version and build number in package.json, app.json,
-#      store.config.json (apple.version) and, once they exist,
-#      android/ and ios/ (pbxproj, Info.plist)
-#   4. CHANGELOG.md has a dated `## [<version>] - YYYY-MM-DD` section
-#   5. store listings: check-store.mjs (limits, languages, screenshots
-#      the config lists are on disk), Play release notes for this
-#      versionCode in every locale, the Play service account key
-#      eas.json names is there (only that it exists)
-#   6. no TODO placeholder left in app.json, eas.json,
-#      store.config.json and the Play listing
-#   7. info: git working tree clean
-#
-# PASS, FAIL, WARN or SKIP per check, each SKIP with its reason (no
-# ios/ before the first prebuild, for example).
-# Exit code: 0 when nothing FAILed, 1 otherwise.
 
 set -u
+
+usage() {
+    cat <<'HELP'
+release-preflight — local checks before a store build. Reads only:
+never builds, uploads or changes a file of the project.
+
+Usage (from anywhere):
+  ./scripts/release-preflight.sh            # everything
+  ./scripts/release-preflight.sh --quick    # skip 1 and 2 (slow)
+
+Checks, in order:
+  1. typecheck, lint and tests of the app
+  2. `expo install --check`: native packages match the Expo SDK
+  3. the same version and build number in package.json, app.json,
+     store.config.json (apple.version) and, once they exist,
+     android/ and ios/ (pbxproj, Info.plist)
+  4. CHANGELOG.md has a dated `## [<version>] - YYYY-MM-DD` section
+  5. store listings: check-store.mjs (limits, languages, screenshots
+     the config lists are on disk), Play release notes for this
+     versionCode in every locale, the Play service account key
+     eas.json names is there (only that it exists)
+  6. no TODO placeholder left in app.json, eas.json,
+     store.config.json and the Play listing
+  7. info: git working tree clean
+
+PASS, FAIL, WARN or SKIP per check, each SKIP with its reason (no
+ios/ before the first prebuild, for example).
+Exit code: 0 when nothing FAILed, 1 otherwise.
+HELP
+}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -40,9 +45,7 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         -h|--help)
-            # The whole leading comment, however long it grows.
-            awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
-                 NR > 1 { exit }' "$0"
+            usage
             exit 0
             ;;
         *)
@@ -72,7 +75,7 @@ color() {
         *) echo "$YELLOW" ;;
     esac
 }
-record() { # name result note
+record() {
     NAMES+=("$1"); RESULTS+=("$2"); NOTES+=("${3:-}")
     if [ "$2" = "FAIL" ]; then
         FAILS=$((FAILS + 1))
@@ -80,7 +83,6 @@ record() { # name result note
     echo -e "    $(color "$2")$2${NC} $1 ${3:-}"
 }
 step() { echo -e "\n${BLUE}==> $1${NC}"; }
-# run <name> <logfile> <cmd...>: PASS/FAIL by exit code, log in $TMP
 run() {
     local name="$1" log="$TMP/$2"
     shift 2
@@ -91,8 +93,7 @@ run() {
         tail -15 "$log" | sed 's/^/      /'
     fi
 }
-# A value read from a JSON file, or nothing: never "undefined".
-json() { # file expression
+json() {
     node -e '
         const value = eval("(j => j." + process.argv[2] + ")")(
             JSON.parse(require("fs").readFileSync(process.argv[1]))
@@ -102,15 +103,12 @@ json() { # file expression
         }
     ' "$1" "$2" 2>/dev/null
 }
-# What a person reads: a value that is missing says so.
 show() { echo "${1:-(missing)}"; }
-# Every distinct value of a pbxproj setting, in one line.
-pbx_values() { # file setting
+pbx_values() {
     sed -nE "s/.*$2 = \"?([^\";]+)\"?;.*/\1/p" "$1" \
         | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
-# 1. typecheck, lint, tests -----------------------------------------
 step "1. $APP: typecheck, lint, tests"
 if [ $QUICK -eq 1 ]; then
     record "typecheck, lint, tests" SKIP "(--quick)"
@@ -123,19 +121,16 @@ else
     run "tests" test.log npm test --silent
 fi
 
-# 2. native package versions ----------------------------------------
 step "2. Native packages match the Expo SDK"
 if [ $QUICK -eq 1 ]; then
     record "expo install --check" SKIP "(--quick)"
 elif [ ! -x "$M/node_modules/.bin/expo" ]; then
     record "expo install --check" SKIP "(no node_modules)"
 else
-    # CI=1: it answers with an exit code and never asks to fix.
     run "expo install --check" expo-check.log \
         env CI=1 node_modules/.bin/expo install --check
 fi
 
-# 3. versions --------------------------------------------------------
 step "3. Version and build number in every file"
 pkg_v=$(json "$M/package.json" version)
 app_v=$(json "$M/app.json" expo.version)
@@ -146,8 +141,6 @@ echo "    app.json       $(show "$app_v")" \
     "(ios build $(show "$ios_b"), android code $(show "$and_c"))"
 
 
-# The App Store version `eas metadata:push` edits. Empty or old, Apple
-# refuses the push or the texts land on the wrong version.
 store_v=$(json "$M/store.config.json" apple.version)
 if [ ! -f "$M/store.config.json" ]; then
     record "store.config.json agrees" SKIP "(no store.config.json)"
@@ -209,8 +202,6 @@ else
     if [ "$px_v" != "$app_v" ] || [ "$px_b" != "$ios_b" ]; then
         ios_ok=0
     fi
-    # App and every extension. A value like $(MARKETING_VERSION)
-    # follows the pbxproj, which was just checked.
     while IFS= read -r plist; do
         pl_v=$(grep -A1 '<key>CFBundleShortVersionString</key>' \
             "$plist" | sed -nE 's/.*<string>(.*)<\/string>.*/\1/p')
@@ -237,7 +228,6 @@ else
     fi
 fi
 
-# 4. changelog -------------------------------------------------------
 step "4. Changelog"
 log="$M/CHANGELOG.md"
 version="${app_v:-$pkg_v}"
@@ -256,7 +246,6 @@ else
         "(move [Unreleased] under ## [$version] - YYYY-MM-DD)"
 fi
 
-# 5. store listings --------------------------------------------------
 step "5. Store listings"
 play="$M/fastlane/metadata/android"
 if [ ! -f "$SCRIPT_DIR/check-store.mjs" ]; then
@@ -281,7 +270,6 @@ else
             "(missing in:$missing)"
     fi
 fi
-# Only that the file is there: it is never read here.
 key=$(json "$M/eas.json" \
     'submit?.production?.android?.serviceAccountKeyPath')
 if [ -z "$key" ]; then
@@ -293,7 +281,6 @@ else
         "($APP/${key#./} is missing: only the first upload goes without)"
 fi
 
-# 6. placeholders ----------------------------------------------------
 step "6. TODO placeholders the stores would see"
 files=("$M/app.json")
 for file in "$M/eas.json" "$M/store.config.json" "$play"; do
@@ -310,7 +297,6 @@ else
     echo "$hits" | sed "s|$M/||; s/^/      /" | cut -c1-120
 fi
 
-# 7. git tree --------------------------------------------------------
 step "7. Git working tree"
 if ! git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     record "git tree clean" SKIP "(not a git repository)"
@@ -325,7 +311,6 @@ else
     fi
 fi
 
-# summary ------------------------------------------------------------
 echo ""
 echo "================ release preflight summary ================"
 for i in "${!NAMES[@]}"; do
@@ -338,7 +323,6 @@ if [ $FAILS -gt 0 ]; then
     echo -e "${RED}$FAILS check(s) failed: not ready to release${NC}"
     exit 1
 fi
-# This version's own go/no-go when it has one.
 next="docs/releases/$version.md"
 if [ -z "$version" ] || [ ! -f "$ROOT/$next" ]; then
     next="docs/releases/README.md"

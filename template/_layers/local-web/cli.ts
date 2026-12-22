@@ -21,11 +21,9 @@ import { DESCRIPTION, VERSION } from './server/root.js';
 
 const DB_ENV = '{{ENV_PREFIX}}_DATABASE_URL';
 const PORT_ENV = '{{ENV_PREFIX}}_PORT';
-// A new command: its name here, a line in help() and its `if` in main().
 const COMMANDS = [
     'setup', 'status', 'doctor', 'help', ...EXTRAS.map(({ name }) => name)
 ];
-// What the shell gets back: 0 is fine, 1 is something that failed.
 const BAD_USAGE = 2;
 
 const help = (): string => `${bold(`{{PROJECT_SLUG}} ${VERSION}`)}
@@ -60,21 +58,15 @@ function readFlags() {
             db: { type: 'string', default: env.database },
             open: { type: 'boolean', default: true },
             json: { type: 'boolean', default: false },
-            // Serves web/ through Vite, with hot reload.
             dev: { type: 'boolean', default: false },
             version: { type: 'boolean', short: 'v' },
             help: { type: 'boolean', short: 'h' },
-            // The ones of the pieces: see `flags` in server/extra.ts.
             ...Object.fromEntries(EXTRAS.flatMap(({ flags = [] }) => flags)
                 .map(flag => [flag, { type: 'boolean' as const }]))
         }
     });
 }
 
-/**
- * What to do about the errors someone will run into. The same ones are
- * in the README, under "If something breaks".
- */
 function explain(err: unknown, port?: string): string {
     const { code, message } = err as NodeJS.ErrnoException;
     switch (code) {
@@ -111,18 +103,12 @@ function explain(err: unknown, port?: string): string {
     }
 }
 
-/** Unknown commands and flags: nothing was done. */
 function refuse(message: string): never {
     console.error(`${paint('red', message, process.stderr)}\n`
         + 'To see what there is: {{PROJECT_SLUG}} --help');
     process.exit(BAD_USAGE);
 }
 
-/**
- * Opens the database, and when there is none to open, helps to get one.
- * An address given by hand is not replaced: what is wrong with it is
- * for the person to see.
- */
 async function connect(
     given?: string
 ): Promise<{ db: Knex; url: string | undefined }> {
@@ -138,17 +124,14 @@ async function connect(
     }
 }
 
-/** A database as it is: nothing is created, and nothing migrated. */
 function look(url: string | undefined): Knex {
     return knex({
         client: 'pg',
         connection: connectionTo(url),
-        // It also throws what it would write here.
         log: { warn() {}, error() {} }
     });
 }
 
-/** No such database, table or column: it is `notSetUp`. */
 function unready(err: unknown): unknown {
     const { code = '' } = err as { code?: string };
     return ['3D000', '42P01', '42703'].includes(code)
@@ -156,10 +139,6 @@ function unready(err: unknown): unknown {
         : err;
 }
 
-/**
- * For the commands that only look: no database and no table is created
- * here. A database that is not ready says so, as `notSetUp`.
- */
 async function peek<T>(
     given: string | undefined, read: (db: Knex) => Promise<T>
 ): Promise<T> {
@@ -173,7 +152,6 @@ async function peek<T>(
     }
 }
 
-/** `doctor`: 1 when something has to be fixed before it runs. */
 async function doctor(
     flags: { db?: string; port: string; json: boolean }
 ): Promise<void> {
@@ -201,7 +179,6 @@ async function doctor(
     process.exitCode = failed ? 1 : 0;
 }
 
-/** `status`: the numbers, with nothing started. */
 async function status(
     flags: { db?: string; port: string; json: boolean }
 ): Promise<void> {
@@ -218,7 +195,6 @@ async function status(
         ].join('\n'));
 }
 
-/** `setup`: the first run, without the site. */
 async function setup(given?: string): Promise<void> {
     const { db, url } = await connect(given);
     await db.destroy();
@@ -233,7 +209,6 @@ async function main(): Promise<void> {
     try {
         parsed = readFlags();
     } catch (err) {
-        // "Unknown option '--x'. To specify a positional argument…"
         refuse((err as Error).message.split('. ')[0].replace(/\.?$/, '.'));
     }
     const { values: flags, positionals: [command] } = parsed;
@@ -247,7 +222,6 @@ async function main(): Promise<void> {
         return;
     }
 
-    // Before the database: a typo should not create one.
     if (command && !COMMANDS.includes(command)) {
         const meant = closest(command, COMMANDS);
         refuse(`Unknown command "${command}".`
@@ -272,7 +246,6 @@ async function main(): Promise<void> {
                     ? { db: look(url), url }
                     : await connect(flags.db),
                 {
-                    // parseArgs() has no types for flags it gets in a list.
                     flags: Object.fromEntries((extra.flags ?? []).map(flag => [
                         flag, !!(flags as Record<string, unknown>)[flag]
                     ])),
@@ -291,7 +264,6 @@ async function main(): Promise<void> {
         });
         await Promise.all(EXTRAS.map(extra => extra.start(opened)));
         const address = `http://localhost:${port}`;
-        // First, so that it loads while the terminal says the rest.
         const opening = flags.open ? open(address) : null;
 
         const notice = flags.dev ? null : updateNotice();

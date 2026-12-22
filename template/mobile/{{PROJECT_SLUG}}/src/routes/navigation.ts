@@ -1,10 +1,3 @@
-/**
- * Navigation from outside a screen (a notification tap, a deep link).
- * The ref is given to the NavigationContainer in ./index.tsx.
- *
- *     openWhenReady(nav => nav.navigate('Thing', { id }));
- */
-
 import {
     createNavigationContainerRef,
     NavigationContainerRefWithCurrent
@@ -19,7 +12,6 @@ export const navigationRef: Nav =
 
 let pending: Target | null = null;
 
-/** Opens a screen now, or as soon as navigation is ready. */
 export function openWhenReady(target: Target): void {
     if (!navigationRef.isReady()) {
         pending = target;
@@ -32,7 +24,6 @@ export function openWhenReady(target: Target): void {
     }
 }
 
-/** NavigationContainer onReady: a tap that cold-started the app. */
 export function flushPendingTarget(): void {
     if (pending) {
         const target = pending;

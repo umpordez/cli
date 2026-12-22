@@ -7,11 +7,9 @@ interface Props {
     children: ReactNode;
     onPress?: () => void;
     style?: StyleProp<ViewStyle>;
-    // 'hero' = brand gradient, white text inside.
     variant?: 'default' | 'soft' | 'hero' | 'outline';
     padded?: boolean;
     accessibilityLabel?: string;
-    // For e2e and screenshot flows.
     testID?: string;
 }
 

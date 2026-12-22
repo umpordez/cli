@@ -1,5 +1,3 @@
-# Sub-flow: turn the dark theme on, from the tab with the theme picker
-# (TAB). The light / dark / system buttons are "theme-<mode>".
 appId: ${APP_ID}
 ---
 - runFlow:

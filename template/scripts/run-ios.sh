@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-#
-# run-ios — build and run on iOS without opening Xcode.
-#
-# Default: physical device if connected, otherwise simulator.
-#
-# Usage:
-#   ./scripts/run-ios.sh                     # auto
-#   ./scripts/run-ios.sh --simulator         # force simulator
-#   ./scripts/run-ios.sh --device            # interactive device picker
-#   ./scripts/run-ios.sh --device "iPhone X" # specific device by name
-#   ./scripts/run-ios.sh --clean             # wipe ios/build first
 
 set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+
+run-ios — build and run on iOS without opening Xcode.
+
+Default: physical device if connected, otherwise simulator.
+
+Usage:
+  ./scripts/run-ios.sh                     # auto
+  ./scripts/run-ios.sh --simulator         # force simulator
+  ./scripts/run-ios.sh --device            # interactive device picker
+  ./scripts/run-ios.sh --device "iPhone X" # specific device by name
+  ./scripts/run-ios.sh --clean             # wipe ios/build first
+HELP
+}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
@@ -40,7 +45,7 @@ while [[ $# -gt 0 ]]; do
             fi
             ;;
         -h|--help)
-            sed -n '2,15p' "$0" | sed 's/^# \?//'
+            usage
             exit 0
             ;;
         *)
@@ -53,9 +58,6 @@ done
 
 cd "$APP_DIR"
 
-# Strip macOS AppleDouble `._*` files so the pod install triggered by
-# `expo run:ios` doesn't choke on `._Foo.podspec` (exFAT/NTFS/network
-# volumes). No-op on APFS. See scripts/clean-appledouble.sh.
 "$SCRIPT_DIR/clean-appledouble.sh" "$APP_DIR"
 
 if [[ $CLEAN -eq 1 ]]; then
@@ -63,7 +65,6 @@ if [[ $CLEAN -eq 1 ]]; then
     rm -rf ios/build
 fi
 
-# Auto-detect: is a physical device attached?
 has_device() {
     xcrun xctrace list devices 2>&1 \
         | grep -v -E 'Simulator|^==|^$' \

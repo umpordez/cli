@@ -15,36 +15,20 @@ export interface Column<T> {
     className?: string;
 }
 
-/**
- * Searchable, paginated table:
- *
- *   const paging = usePagedSearch();
- *   const { data, error, refetch } = useThings(paging.filters);
- *   <DataTable paging={paging} data={data} error={error}
- *       onRetry={refetch} columns={[...]} ... />
- *
- * It draws its own loading, empty, "nothing matches" and error states.
- * A column that doesn't fit a phone hides there: `hidden sm:table-cell`.
- */
 export function DataTable<T extends { id: string }>({
     paging, data, error, onRetry, columns, count, searchPlaceholder, empty
 }: {
     paging: PagedSearch;
-    /** undefined while the first page loads. */
     data: Page<T> | undefined;
-    /** What the query threw, if it failed. */
     error?: unknown;
     onRetry?: () => void;
     columns: Column<T>[];
-    /** "12 users", next to the page buttons. */
     count: string;
     searchPlaceholder: string;
-    /** Said when there is nothing to list yet. */
     empty: ReactNode;
 }) {
     const { t } = useTranslation();
     const { search, setSearch, filters, setPage } = paging;
-    // With rows on screen, a failed refresh is not worth hiding them.
     const failed = !!error && !data;
 
     return (
@@ -56,7 +40,6 @@ export function DataTable<T extends { id: string }>({
                 className="sm:max-w-sm"
             />
 
-            {/* Too wide for the screen: the table scrolls, not the page. */}
             <div className="border rounded-lg overflow-x-auto">
                 <table className="w-full text-sm" aria-busy={!data && !failed}>
                     <thead>

@@ -1,8 +1,47 @@
 import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 
+const noComments = {
+    rules: {
+        "no-comments": {
+            meta: {
+                type: "suggestion",
+                schema: [],
+                messages: {
+                    found: "No comments. Say it in the code or in "
+                        + "the commit."
+                }
+            },
+            create(context) {
+                const kept = new RegExp("eslint-|@ts-(expect-error"
+                    + "|ignore|nocheck)|^/\\s*<|@type\\s*\\{"
+                    + "|^\\s*global\\s");
+                return {
+                    Program() {
+                        const all = context.sourceCode
+                            .getAllComments();
+                        for (const c of all) {
+                            if (c.type === "Shebang"
+                                || kept.test(c.value)) {
+                                continue;
+                            }
+                            context.report({
+                                loc: c.loc, messageId: "found"
+                            });
+                        }
+                    }
+                };
+            }
+        }
+    }
+};
+
 export default [
     ...tseslint.configs.recommended,
+    {
+        plugins: { local: noComments },
+        rules: { "local/no-comments": "error" }
+    },
     {
         files: ["**/*.{ts,tsx}"],
         plugins: {
@@ -12,16 +51,11 @@ export default [
             "@stylistic/indent": ["error", 4],
             "@stylistic/semi": ["error", "always"],
             "@stylistic/max-len": ["error", { "code": 80 }],
-            // Underscore prefix = intentionally unused (e.g. the
-            // mandatory 4th arg of an Express error handler).
             "@typescript-eslint/no-unused-vars": ["error", {
                 "argsIgnorePattern": "^_",
                 "varsIgnorePattern": "^_"
             }],
             "curly": ["error", "all"],
-            // The packages of the project never import each other,
-            // and no file here is deep enough to climb two folders
-            // and still be in the site.
             "no-restricted-imports": ["error", {
                 "patterns": [{
                     "regex": "^(\\.\\./)+(server|mobile|admin)/",

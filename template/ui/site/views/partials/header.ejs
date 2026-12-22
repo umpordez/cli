@@ -24,8 +24,6 @@
         <%= t('nav.skip') %>
     </a>
 
-    <%# hrefFor(), never urlForLocale(): that one is THIS page in a
-        language, so a link built on it broke outside the home. %>
     <% const navLinks = [
         { href: hrefFor('/#features'), text: t('nav.features') },
         { href: hrefFor('/#how-it-works'), text: t('nav.howItWorks') },
@@ -47,7 +45,6 @@
                 </div>
 
                 <div class="flex items-center gap-2 sm:gap-3">
-                    <%# This page in the other languages: /about → /en/about. %>
                     <% if (localeOptions.length > 1) { %>
                     <details data-menu class="relative">
                         <summary class="inline-flex items-center gap-1 px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-xs font-bold tracking-wide">

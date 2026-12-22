@@ -1,44 +1,8 @@
 #!/usr/bin/env node
-/*
- * play-listing: the Google Play listing through the Play Developer
- * API, every language in one edit. No fastlane, no dependency: the
- * service account key signs its own token.
- *
- *   node scripts/play-listing.mjs             send the listing
- *   node scripts/play-listing.mjs --dry       say what would be sent
- *   node scripts/play-listing.mjs --check     print what Play has now
- *   node scripts/play-listing.mjs --notes 12  release notes of the
- *                                             build with versionCode 12
- *
- * What goes, from mobile/{{PROJECT_SLUG}}/:
- *
- * - texts: fastlane/metadata/android/<locale>/title.txt,
- *   short_description.txt and full_description.txt;
- * - images: screenshots/store/android/<language>/ (phone),
- *   androidtablet/<language>/ (7" and 10" tablet) and
- *   feature-graphic/<language>.png, all made by ./scripts/shots.sh,
- *   and assets/icon.png at 512 px. A kind with no file here is left
- *   as Play has it; one with files is replaced, so a second run sends
- *   the same set;
- * - contact e-mail and website: what store.config.json gives Apple
- *   (apple.review.email, marketingUrl); default language: the app's.
- *
- * --check sends nothing: it prints the texts, image counts, contact
- * and the version codes on each track as Play has them, next to what
- * is here. --notes writes changelogs/<versionCode>.txt of every locale
- * on the release that carries that build (release-android.sh calls it
- * after the upload; --track picks another track than eas.json's).
- *
- * The key is the file eas.json names in
- * submit.production.android.serviceAccountKeyPath. Only the console
- * can do the rest: category, privacy policy URL, content rating, data
- * safety, target audience, ads, app access (docs/store.md).
- */
 
 import { createSign } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
     APP, APP_PATH, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG, appLocales,
     count, images, language, matchLocale, playLocales, readJson
@@ -48,10 +12,42 @@ const args = process.argv.slice(2);
 const has = flag => args.includes(flag);
 const value = flag => has(flag) ? args[args.indexOf(flag) + 1] : undefined;
 
+const HELP = `play-listing: the Google Play listing through the Play Developer
+API, every language in one edit. No fastlane, no dependency: the
+service account key signs its own token.
+
+  node scripts/play-listing.mjs             send the listing
+  node scripts/play-listing.mjs --dry       say what would be sent
+  node scripts/play-listing.mjs --check     print what Play has now
+  node scripts/play-listing.mjs --notes 12  release notes of the
+                                            build with versionCode 12
+
+What goes, from mobile/{{PROJECT_SLUG}}/:
+
+- texts: fastlane/metadata/android/<locale>/title.txt,
+  short_description.txt and full_description.txt;
+- images: screenshots/store/android/<language>/ (phone),
+  androidtablet/<language>/ (7" and 10" tablet) and
+  feature-graphic/<language>.png, all made by ./scripts/shots.sh,
+  and assets/icon.png at 512 px. A kind with no file here is left
+  as Play has it; one with files is replaced, so a second run sends
+  the same set;
+- contact e-mail and website: what store.config.json gives Apple
+  (apple.review.email, marketingUrl); default language: the app's.
+
+--check sends nothing: it prints the texts, image counts, contact
+and the version codes on each track as Play has them, next to what
+is here. --notes writes changelogs/<versionCode>.txt of every locale
+on the release that carries that build (release-android.sh calls it
+after the upload; --track picks another track than eas.json's).
+
+The key is the file eas.json names in
+submit.production.android.serviceAccountKeyPath. Only the console
+can do the rest: category, privacy policy URL, content rating, data
+safety, target audience, ads, app access (docs/store.md).`;
+
 if (has('--help') || has('-h')) {
-    const self = readFileSync(fileURLToPath(import.meta.url), 'utf8');
-    const doc = self.match(/\/\*([\s\S]*?)\*\//)?.[1] ?? '';
-    console.log(doc.replace(/^ ?\* ?/gm, '').trim());
+    console.log(HELP);
     process.exit(0);
 }
 
@@ -60,7 +56,6 @@ const ICON = join(APP, 'assets', 'icon.png');
 const ICON_SIZE = 512;
 const RETRIES = 3;
 const JSON_BODY = { 'Content-Type': 'application/json' };
-// Play's name for each kind of image, and what --check calls it.
 const KINDS = {
     icon: 'icon',
     featureGraphic: 'feature graphic',
@@ -83,8 +78,6 @@ const keyFile = resolve(
 );
 const here = file => relative(REPO, file);
 
-// ── What is here ────────────────────────────────────────────────────
-
 function graphic(locale) {
     const dir = join(SHOTS, 'feature-graphic');
     return [locale, language(locale), 'feature-graphic']
@@ -93,7 +86,6 @@ function graphic(locale) {
         .slice(0, 1);
 }
 
-/** Texts and image files of one Play locale. */
 function listing(locale) {
     const tablet = images('androidtablet', locale);
     return {
@@ -112,7 +104,6 @@ function listing(locale) {
     };
 }
 
-/** Who to write to and where the app lives, as Apple has them. */
 function details(locales) {
     const { apple = {} } = existsSync(STORE_CONFIG)
         ? readJson(STORE_CONFIG)
@@ -122,16 +113,12 @@ function details(locales) {
     return {
         defaultLanguage: matchLocale(locales, appLocales()[0])
             ?? locales[0],
-        // A placeholder is not an address: Play keeps what it has.
         ...(email?.includes('@') ? { contactEmail: email } : {}),
         ...(website ? { contactWebsite: website } : {})
     };
 }
 
-/** The store icon: the app's own, at the size Play takes. */
 async function storeIcon() {
-    // The app's image library (a devDependency): no `sips`, so this
-    // runs on Linux and Windows too. It draws on an opaque canvas.
     const { dataUri, renderPng } = await import('./shots/lib.mjs');
     return renderPng(
         `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_SIZE}" `
@@ -162,10 +149,6 @@ function dry(locales) {
         + 'Play has it.');
 }
 
-// ── The API ─────────────────────────────────────────────────────────
-
-// What Google answers, and what to do about it. The first that
-// matches: a disabled API also says "permission denied".
 const HINTS = [
     [/has not been used in project|it is disabled|accessNotConfigured/i,
         'Turn on the "Google Play Android Developer API" in the Google '
@@ -194,7 +177,6 @@ function explain(what, status, body) {
         + (hint ? `\n\n${hint}` : '');
 }
 
-/** One request, tried again when Google's side fails (5xx). */
 async function request(what, url, options) {
     for (let attempt = 1; ; attempt += 1) {
         let response = null;
@@ -203,7 +185,6 @@ async function request(what, url, options) {
             response = await fetch(url, options);
             body = await response.text();
         } catch (err) {
-            // No answer at all: the network, or Google's side.
             response = null;
             body = `${err.message} ${err.cause?.message ?? ''}`;
         }
@@ -245,12 +226,6 @@ async function token() {
     return data.access_token;
 }
 
-/**
- * Runs `work` inside one edit: `call(method, path, body, headers)`
- * with paths relative to the edit, and `upload` for image bytes.
- * Commits when `work` returns true; an edit that is not committed is
- * dropped, so a failure halfway leaves the listing as it was.
- */
 async function withEdit(work) {
     const bearer = { Authorization: `Bearer ${await token()}` };
     const app = `/androidpublisher/v3/applications/${packageName}`;
@@ -285,8 +260,6 @@ async function commit(api, edit) {
     try {
         await api('POST', `${edit}:commit`);
     } catch (err) {
-        // An app with a rejected or pending change takes the edit
-        // only when told a person will send it for review.
         if (!/changesNotSentForReview/.test(err.message)) {
             throw err;
         }
@@ -305,7 +278,6 @@ async function send(locales) {
             await call('PUT', `/listings/${locale}`, JSON.stringify({
                 language: locale,
                 ...texts,
-                // Not ours to send, and a PUT without it erases it.
                 video: current.find(l => l.language === locale)?.video
             }), JSON_BODY);
 
@@ -326,7 +298,6 @@ async function send(locales) {
             }
             console.log(`  ${locale}: texts, ${counts(sent)}`);
         }
-        // After the listings: the default language needs its own.
         await call(
             'PATCH', '/details', JSON.stringify(details(locales)), JSON_BODY
         );

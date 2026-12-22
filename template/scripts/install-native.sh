@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-#
-# install-native — copy native modules from `native/` into the
-# expo-prebuilt `ios/` and `android/` directories, and print the
-# remaining manual patches.
-#
-# Run AFTER `./scripts/prebuild.sh`. Re-run any time you sync new
-# code into native/.
 
 set -euo pipefail
 
@@ -22,12 +15,8 @@ fi
 
 echo "==> Installing native modules..."
 
-# ── iOS ─────────────────────────────────────────────────────────────
-# Expo names the iOS project after `expo.name` from app.json (often
-# PascalCase) — not the slug. Auto-detect by looking for the .xcodeproj.
 IOS_DEST=""
 if [[ -d "$APP_DIR/ios" ]]; then
-    # Not ios/Pods/Pods.xcodeproj, which is at the same depth.
     XCODEPROJ=$(find "$APP_DIR/ios" -maxdepth 2 -name '*.xcodeproj' -type d -not -path '*/Pods/*' | head -n1 || true)
     if [[ -n "$XCODEPROJ" ]]; then
         IOS_PROJECT_NAME=$(basename "$XCODEPROJ" .xcodeproj)
@@ -43,16 +32,12 @@ else
     echo "  iOS: skipping ($IOS_DEST not found — run prebuild first)" >&2
 fi
 
-# ── Android ─────────────────────────────────────────────────────────
 ANDROID_PKG_PATH="${ANDROID_PACKAGE//.//}"
 ANDROID_DEST="$APP_DIR/android/app/src/main/java/$ANDROID_PKG_PATH"
 
 if [[ -d "$ANDROID_DEST" ]]; then
     echo "  Android: copying to $ANDROID_DEST"
     cp "$APP_DIR/native/android/"*.kt "$ANDROID_DEST/"
-    # Substitute <ANDROID_PACKAGE> placeholder in the copied files.
-    # Substitute <ANDROID_PACKAGE> across every Kotlin file we copied
-    # — Module + Package + Receiver all need it.
     for f in "$ANDROID_DEST/"AppNotification*.kt; do
         "${SED_INPLACE[@]}" "s|<ANDROID_PACKAGE>|$ANDROID_PACKAGE|g" "$f"
     done
@@ -60,7 +45,6 @@ else
     echo "  Android: skipping ($ANDROID_DEST not found — run prebuild first)" >&2
 fi
 
-# ── Manual patches ──────────────────────────────────────────────────
 cat <<'PATCH'
 
 ==> Manual patches needed (the install script never edits AppDelegate

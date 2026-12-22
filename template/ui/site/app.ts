@@ -25,9 +25,6 @@ app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Changes when the CSS is rebuilt. A URL that carries it (`?v=`) can
-// stay in the browser for a year; every other file is checked again
-// after a day.
 const cssFile = path.join(publicDir, 'css/output.css');
 const assetVersion = fs.existsSync(cssFile)
     ? Math.round(fs.statSync(cssFile).mtimeMs).toString(36)
@@ -35,8 +32,6 @@ const assetVersion = fs.existsSync(cssFile)
 
 app.use(express.static(publicDir, {
     maxAge: isProduction ? '1d' : 0,
-    // Without this '/css' and '/css/' would redirect to each other,
-    // since localeMiddleware removes the slash at the end.
     redirect: false,
     setHeaders: res => {
         if (isProduction && res.req.query.v) {
@@ -49,9 +44,6 @@ app.use(express.static(publicDir, {
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
-// The icon is drawn from the project's color and first letter:
-// views/icon.ejs. Replace both routes with a file in public/ once
-// there is a logo.
 app.get('/favicon.svg', (_req, res) => {
     res.type('image/svg+xml')
         .set('Cache-Control', 'public, max-age=86400')
@@ -61,13 +53,8 @@ app.get('/favicon.ico', (_req, res) => {
     res.redirect(301, '/favicon.svg');
 });
 
-// Before the routes: it strips the language prefix from req.url.
 app.use(localeMiddleware);
 
-// Store listings of the mobile app, set in .env once it is live. With
-// them the pages get the store buttons and, on the iPhone, Safari's
-// Smart App Banner. The Apple link has no country on purpose: it
-// sends each visitor to their own store.
 const appStoreId = /^\d+$/.test(process.env.APP_STORE_ID ?? '')
     ? process.env.APP_STORE_ID
     : '';
@@ -75,7 +62,6 @@ const playStoreId = /^[\w.]+$/.test(process.env.PLAY_STORE_ID ?? '')
     ? process.env.PLAY_STORE_ID
     : '';
 
-// App-wide locals available in every template.
 app.use((_req, res, next) => {
     res.locals.baseAdminUrl = process.env.BASE_ADMIN_URL
         ?? 'http://localhost:{{ADMIN_UI_PORT}}';
@@ -89,8 +75,6 @@ app.use((_req, res, next) => {
     next();
 });
 
-// Shown at the top of the legal pages. Change it whenever their text
-// in i18n/locales/ changes: both stores expect a dated policy.
 const LEGAL_UPDATED_ON = '2026-12-22';
 
 function legalPage(doc: 'privacy' | 'terms'): RequestHandler {
@@ -110,20 +94,12 @@ function legalPage(doc: 'privacy' | 'terms'): RequestHandler {
     };
 }
 
-// Pages — add new ones below. Each renders a single template, in
-// every language.
 app.get('/', (_req, res) => {
     res.render('pages/home');
 });
-// `/privacy` is the address to give the app stores: it never changes
-// and answers in the default language.
 app.get('/privacy', legalPage('privacy'));
 app.get('/terms', legalPage('terms'));
-//
-//   app.get('/pricing', (_req, res) => res.render('pages/pricing'));
-//   app.get('/contact', (_req, res) => res.render('pages/contact'));
 
-// Addresses these pages had before, kept so old links still arrive.
 const MOVED: Record<string, string> = {
     '/privacidade': '/privacy',
     '/termos': '/terms'
@@ -135,9 +111,6 @@ for (const [from, to] of Object.entries(MOVED)) {
     });
 }
 
-// Per-locale sitemap. Lists every page in every supported locale so
-// search engines discover both versions of every URL. Update the
-// `paths` array whenever you add a public page above.
 const PUBLIC_PATHS = ['/', '/privacy', '/terms'];
 
 app.get('/sitemap.xml', (_req, res) => {
@@ -164,19 +137,16 @@ app.get('/sitemap.xml', (_req, res) => {
     );
 });
 
-// robots.txt — points at the sitemap so crawlers find it.
 app.get('/robots.txt', (_req, res) => {
     res.type('text/plain').send(
         `User-agent: *\nAllow: /\nSitemap: ${siteUrl()}/sitemap.xml\n`
     );
 });
 
-// 404 — render the not-found template in the requested locale.
 app.use((_req, res) => {
     res.status(404).render('pages/not-found', {
         title: `${res.locals.t('notFound.title')} · {{PROJECT_NAME}}`,
         noindex: true,
-        // This page exists in no language: the menu goes home.
         localeOptions: localeOptions('/', res.locals.locale)
     });
 });

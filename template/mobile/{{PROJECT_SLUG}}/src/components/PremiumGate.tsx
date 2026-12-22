@@ -13,14 +13,6 @@ interface Props {
     description?: string;
 }
 
-/**
- * Renders `children` if the user is premium; otherwise a gentle
- * paywall card with an "Upgrade" button. Wrap any premium feature in
- * this: it keeps the gating out of the feature's own code.
- *
- * Headline and description default to the texts under `premiumGate.*`,
- * so most callers don't pass them.
- */
 export default function PremiumGate({
     children,
     onUpgrade,
@@ -31,8 +23,6 @@ export default function PremiumGate({
     const { colors } = useTheme();
     const { t } = useTranslation();
 
-    // Projects scaffolded without in-app purchases have nothing to
-    // sell: every feature renders unlocked.
     if (!config.iap || user?.is_premium) {
         return <>{children}</>;
     }

@@ -21,7 +21,6 @@ const filters = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(20)
 });
 
-/** Mounted on /api/items. Express 5 forwards what a handler throws. */
 export function itemRoutes(db: Knex): Router {
     const router = Router();
     const items = new ItemModel(db);

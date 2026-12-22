@@ -1,39 +1,18 @@
-/**
- * When to ask for a store rating: pure rules for the system review
- * sheet (./review-prompt.ts shows it). No React, no Expo, relative
- * imports only, so `node --test` runs it.
- *
- * The rules:
- * - only at a happy moment, in the last few minutes;
- * - never right after an error, nor when one came after the good
- *   result;
- * - never in the first 3 days;
- * - at most once every 90 days and 3 times in 365 days.
- * The stores add their own limits and may show nothing at all.
- */
-
 import { today } from '../utils/date';
 
 export const REVIEW_RULES = {
-    // Days since the app was first opened before the first ask.
     minDays: 3,
-    // Days between two asks.
     gapDays: 90,
-    // Asks in any 365 days.
     perYear: 3,
-    // How long a good result stays "just now".
     happyMs: 30 * 60 * 1000,
-    // How long an error keeps the ask away.
     quietMs: 10 * 60 * 1000
 };
 
-/** What is saved between runs. Days are local 'YYYY-MM-DD'. */
 export interface ReviewHistory {
     firstSeen: string | null;
     asks: string[];
 }
 
-/** This run of the app: times in ms, null when it didn't happen. */
 export interface ReviewMoment {
     now: number;
     happyAt: number | null;
@@ -42,7 +21,6 @@ export interface ReviewMoment {
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Saved history, repaired: anything unexpected is dropped. */
 export function withReviewDefaults(saved: unknown): ReviewHistory {
     if (!saved || typeof saved !== 'object') {
         return { firstSeen: null, asks: [] };
@@ -59,7 +37,6 @@ export function withReviewDefaults(saved: unknown): ReviewHistory {
     return { firstSeen, asks };
 }
 
-/** Whole days from `a` to `b`, both 'YYYY-MM-DD'. */
 export function daysBetween(a: string, b: string): number {
     const [ay, am, ad] = a.split('-').map(Number);
     const [by, bm, bd] = b.split('-').map(Number);
@@ -67,7 +44,6 @@ export function daysBetween(a: string, b: string): number {
     return Math.round(ms / (24 * 60 * 60 * 1000));
 }
 
-/** Whether to show the system review sheet now. */
 export function shouldAskForReview(
     history: ReviewHistory,
     moment: ReviewMoment,
@@ -102,7 +78,6 @@ export function shouldAskForReview(
     return lastYear.length < rules.perYear;
 }
 
-/** The history after an ask today; asks older than a year go. */
 export function recordAsk(
     history: ReviewHistory,
     day: string

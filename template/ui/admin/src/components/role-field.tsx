@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/components/field';
 import type { Role } from '@/lib/types';
 
-/** Select with the translated name of each role. */
 export function RoleField<R extends Role>({ roles, ...props }: {
     label: ReactNode;
     roles: readonly R[];

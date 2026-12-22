@@ -1,24 +1,29 @@
 #!/bin/bash
-# release — the one command of a store release: runs the preflight,
-# then says what comes next for each store, with this version's
-# numbers. It sends nothing unless a flag asks for it.
-#
-# Usage (from anywhere):
-#   ./scripts/release.sh             # preflight, then the next steps
-#   ./scripts/release.sh --quick     # the preflight without its slow
-#                                    # checks (typecheck, lint, tests)
-#   ./scripts/release.sh --listing   # then send texts and images to
-#                                    # both stores: `eas metadata:push`
-#                                    # and play-listing.mjs
-#   ./scripts/release.sh --android   # then build the .aab and send it
-#                                    # to the Play internal track
-#                                    # (release-android.sh)
-#
-# A failed preflight stops everything. Never done from here: the iOS
-# archive and its upload (Xcode), sending a version for review, and
-# promoting a Play release to production. Those are yours.
 
 set -u
+
+usage() {
+    cat <<'HELP'
+release — the one command of a store release: runs the preflight,
+then says what comes next for each store, with this version's
+numbers. It sends nothing unless a flag asks for it.
+
+Usage (from anywhere):
+  ./scripts/release.sh             # preflight, then the next steps
+  ./scripts/release.sh --quick     # the preflight without its slow
+                                   # checks (typecheck, lint, tests)
+  ./scripts/release.sh --listing   # then send texts and images to
+                                   # both stores: `eas metadata:push`
+                                   # and play-listing.mjs
+  ./scripts/release.sh --android   # then build the .aab and send it
+                                   # to the Play internal track
+                                   # (release-android.sh)
+
+A failed preflight stops everything. Never done from here: the iOS
+archive and its upload (Xcode), sending a version for review, and
+promoting a Play release to production. Those are yours.
+HELP
+}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP="mobile/{{PROJECT_SLUG}}"
@@ -33,9 +38,7 @@ while [ $# -gt 0 ]; do
         --listing) LISTING=1 ;;
         --android) ANDROID=1 ;;
         -h|--help)
-            # The whole leading comment, however long it grows.
-            awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next }
-                 NR > 1 { exit }' "$0"
+            usage
             exit 0
             ;;
         *)
@@ -47,7 +50,6 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-# ${arr[@]+…}: an empty array is "unbound" for the bash 3.2 of macOS.
 if ! "$SCRIPT_DIR/release-preflight.sh" ${PREFLIGHT[@]+"${PREFLIGHT[@]}"}
 then
     echo ""
@@ -55,7 +57,7 @@ then
     exit 1
 fi
 
-field() { # expression over app.json's expo
+field() {
     node -p "require('$M/app.json').expo.$1" 2>/dev/null
 }
 VERSION="$(field version)"
@@ -65,8 +67,6 @@ CODE="$(field android.versionCode)"
 if [ $LISTING -eq 1 ]; then
     echo ""
     echo "==> App Store listing (eas metadata:push)"
-    # eas answers "Run this command inside a project directory" from
-    # anywhere but the app folder, and uploads screenshots from 28 on.
     major="$(eas --version 2>/dev/null \
         | sed -nE 's|^eas-cli/([0-9]+)\..*|\1|p')"
     if [ -z "$major" ]; then

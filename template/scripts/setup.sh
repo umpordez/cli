@@ -1,37 +1,43 @@
 #!/bin/bash
-#
-# setup: prepares the production server for {{PROJECT_NAME}}.
-#
-#   ./scripts/setup.sh
-#   BUILDS_REPO=git@github.com:me/{{PROJECT_SLUG}}-builds.git ./scripts/setup.sh
-#
-# Run it ON THE SERVER, as a user with sudo, from a clone of this
-# repository. It creates /apps/{{PROJECT_SLUG}}, clones the builds
-# repository, installs the systemd units and the log rotation, gets
-# the TLS certificate and installs the nginx site. Safe to run again:
-# what is already there stays, and a file it replaces is first copied
-# to /apps/{{PROJECT_SLUG}}/backup. Run it again whenever misc/
-# changes. Deploys after this: ./scripts/deploy.sh.
-#
-# It never leaves nginx unable to reload: it stops before touching
-# anything when `nginx -t` already fails, and puts the previous site
-# file back when the new one does not pass.
-#
-# Needs on the server: node (the version in .nvmrc), git, nginx,
-# certbot with the nginx plugin, and an SSH key that reads the builds
-# repository. DNS: every host it lists at the start must already point
-# at this server, or it stops before asking for the certificate.
-#
-# Variables:
-#   BUILDS_REPO    git URL of the builds repository, for the first
-#                  clone. Saved in the project by
-#                  `umpordez set builds-repo <git url>`.
-#   SERVICE_USER   the user the services run as. Default: {{SERVER_USER}}
-#                  when this server has that user, otherwise you.
-#   NODE_BIN       the path of node. Default: {{NODE_PATH}} when it
-#                  is there, otherwise the node in your PATH.
 
 set -e
+
+usage() {
+    cat <<'HELP'
+
+setup: prepares the production server for {{PROJECT_NAME}}.
+
+  ./scripts/setup.sh
+  BUILDS_REPO=git@github.com:me/{{PROJECT_SLUG}}-builds.git ./scripts/setup.sh
+
+Run it ON THE SERVER, as a user with sudo, from a clone of this
+repository. It creates /apps/{{PROJECT_SLUG}}, clones the builds
+repository, installs the systemd units and the log rotation, gets
+the TLS certificate and installs the nginx site. Safe to run again:
+what is already there stays, and a file it replaces is first copied
+to /apps/{{PROJECT_SLUG}}/backup. Run it again whenever misc/
+changes. Deploys after this: ./scripts/deploy.sh.
+
+It never leaves nginx unable to reload: it stops before touching
+anything when `nginx -t` already fails, and puts the previous site
+file back when the new one does not pass.
+
+Needs on the server: node (the version in .nvmrc), git, nginx,
+certbot with the nginx plugin, and an SSH key that reads the builds
+repository. DNS: every host it lists at the start must already point
+at this server, or it stops before asking for the certificate.
+
+Variables:
+  BUILDS_REPO    git URL of the builds repository, for the first
+                 clone. Saved in the project by
+                 `umpordez set builds-repo <git url>`.
+  SERVICE_USER   the user the services run as. Default: {{SERVER_USER}}
+                 when this server has that user, otherwise you.
+  NODE_BIN       the path of node. Default: {{NODE_PATH}} when it
+                 is there, otherwise the node in your PATH.
+
+HELP
+}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -40,7 +46,7 @@ MISC_DIR="$REPO_DIR/misc"
 for arg in "$@"; do
     case "$arg" in
         -h|--help)
-            sed -n '2,/^set -e/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+            usage
             exit 0
             ;;
         *)
@@ -53,7 +59,6 @@ done
 APP_DIR="/apps/{{PROJECT_SLUG}}"
 BUILDS_DIR="$APP_DIR/builds"
 DOMAIN="{{DOMAIN}}"
-# Every host of misc/nginx.conf: one certificate covers them all.
 HOSTS="{{HOSTS}}"
 BUILDS_REPO="${BUILDS_REPO:-{{BUILDS_REPO}}}"
 UNITS="{{UNITS}}"
@@ -74,9 +79,6 @@ for tool in git nginx certbot openssl; do
     fi
 done
 
-# The units are written for {{SERVER_USER}} and {{NODE_PATH}}. A
-# server that has both takes them as they are; another one gets its
-# own in their place.
 UNIT_USER="{{SERVER_USER}}"
 UNIT_NODE="{{NODE_PATH}}"
 if [ -z "$SERVICE_USER" ]; then
@@ -120,8 +122,6 @@ echo "User:    $SERVICE_USER"
 echo "Node:    $NODE_BIN ($("$NODE_BIN" --version))"
 echo ""
 
-# Before anything else: a server whose nginx is already broken stays
-# as it is. Nothing here would fix it, and a reload would fail anyway.
 NGINX_SITE="/etc/nginx/sites-available/$DOMAIN"
 NGINX_LINK="/etc/nginx/sites-enabled/$DOMAIN"
 CERT_DIR="/etc/letsencrypt/live/$DOMAIN"
@@ -138,8 +138,6 @@ if ! sudo nginx -t >/dev/null 2>&1; then
         "this server can reload."
 fi
 
-# As the user of the services. Without sudo when that is you, so git
-# keeps your SSH agent.
 as_user() {
     if [ "$SERVICE_USER" = "$(id -un)" ]; then
         "$@"
@@ -153,7 +151,6 @@ sudo mkdir -p "$APP_DIR/log" "$APP_DIR/backup"
 sudo chown "$SERVICE_USER:$SERVICE_GROUP" \
     "$APP_DIR" "$APP_DIR/log" "$APP_DIR/backup"
 
-# Copies a system file that is about to change to the backup folder.
 STAMP="$(date +%Y%m%d-%H%M%S)"
 keep_copy() {
     if sudo test -f "$1"; then
@@ -178,10 +175,6 @@ else
 fi
 
 #: if server
-# The server's .env: secrets and what changes without a new unit. It
-# starts from server/.env.sample with the production addresses and a
-# new JWT secret; the passwords are yours to fill in. An existing one
-# is never touched.
 ENV_FILE="$BUILDS_DIR/server/.env"
 if [ -f "$ENV_FILE" ]; then
     echo "==> $ENV_FILE is there, left as it is"
@@ -212,8 +205,6 @@ for unit in $UNITS; do
     source_file="$MISC_DIR/systemd/$unit.service"
     target="/etc/systemd/system/$unit.service"
     rendered="$(mktemp)"
-    # Only the three lines of the user and of node, and only when this
-    # server's are not the ones of the file: then sed changes nothing.
     sed -e "s|^User=.*|User=$SERVICE_USER|" \
         -e "s|^Group=.*|Group=$SERVICE_GROUP|" \
         -e "s|^ExecStart=[^ ]*|ExecStart=$NODE_BIN|" \
@@ -235,10 +226,6 @@ for unit in $UNITS; do
     rm -f "$rendered"
 done
 sudo systemctl daemon-reload
-# Enabled, not started: there may be no build yet, and deploy.sh
-# starts them. One that is running with a unit that just changed (a
-# port, say) restarts now, before nginx is pointed at the new one.
-# shellcheck disable=SC2086
 sudo systemctl enable $UNITS
 for unit in $CHANGED; do
     if systemctl is-active --quiet "$unit"; then
@@ -252,11 +239,6 @@ sed "s|^\( *\)su .*|\1su $SERVICE_USER $SERVICE_GROUP|" \
     "$MISC_DIR/logrotate.conf" \
     | sudo tee "/etc/logrotate.d/{{PROJECT_SLUG}}" >/dev/null
 
-# ─── nginx ───────────────────────────────────────────────────────────
-# The site file is named after the domain, as the other sites of a
-# server usually are. Older versions of this kit named it after the
-# project: that one takes the new name, so the two never answer for
-# the same hosts.
 OLD_SITE="/etc/nginx/sites-available/{{PROJECT_SLUG}}"
 if sudo test -f "$OLD_SITE" && ! sudo test -e "$NGINX_SITE" \
         && sudo grep -q "server_name.*$DOMAIN" "$OLD_SITE"; then
@@ -267,9 +249,6 @@ if sudo test -f "$OLD_SITE" && ! sudo test -e "$NGINX_SITE" \
     sudo ln -sf "$NGINX_SITE" "$NGINX_LINK"
 fi
 
-# Puts a file of misc/ in place as the site. When nginx refuses the
-# result, what was there before comes back (or nothing, when there was
-# nothing), so the other sites of the server keep reloading.
 install_site() {
     local previous=""
     if sudo test -f "$NGINX_SITE"; then
@@ -299,7 +278,6 @@ install_site() {
     echo "    $(basename "$1"): installed as $NGINX_SITE"
 }
 
-# The names the certificate of this server already covers.
 covered() {
     sudo openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -text \
         | grep -o 'DNS:[^, ]*' | cut -d: -f2
@@ -317,8 +295,6 @@ else
 fi
 
 if [ -n "$MISSING" ]; then
-    # One name that does not resolve fails the whole request, and
-    # five failures in an hour lock the name out for that hour.
     for host in $MISSING; do
         if ! getent hosts "$host" >/dev/null 2>&1; then
             fail "$host has no DNS record yet." \
@@ -327,8 +303,6 @@ if [ -n "$MISSING" ]; then
         fi
     done
 
-    # misc/nginx.conf names the certificate, so nginx refuses it while
-    # there is none. Until then the site is the port 80 one.
     if ! sudo test -f "$CERT_DIR/fullchain.pem"; then
         echo "==> No certificate yet: the port 80 site goes up first"
         install_site "$MISC_DIR/nginx-http.conf"
@@ -339,13 +313,9 @@ if [ -n "$MISSING" ]; then
     for host in $HOSTS; do
         NAMES="$NAMES -d $host"
     done
-    # certonly: certbot gets the certificate and edits no nginx file.
-    # shellcheck disable=SC2086
     sudo certbot certonly --nginx --cert-name "$DOMAIN" --expand $NAMES
 fi
 
-# misc/nginx.conf reads these three. certbot's nginx plugin writes the
-# last two the first time it runs on a server.
 for f in "$CERT_DIR/fullchain.pem" \
         /etc/letsencrypt/options-ssl-nginx.conf \
         /etc/letsencrypt/ssl-dhparams.pem; do

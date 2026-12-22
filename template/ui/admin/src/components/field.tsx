@@ -5,15 +5,12 @@ import { cn } from '@/lib/utils';
 
 interface FieldProps {
     label: ReactNode;
-    /** Help under the field, always there. */
     hint?: ReactNode;
-    /** What is wrong with the value; shown in place of the hint. */
     error?: ReactNode;
 }
 
 const SELECT = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm';
 
-// Screen readers hear the hint or the error together with the label.
 function Note({ id, hint, error }: Pick<FieldProps, 'hint' | 'error'> & {
     id: string;
 }) {
@@ -31,7 +28,6 @@ function Note({ id, hint, error }: Pick<FieldProps, 'hint' | 'error'> & {
     );
 }
 
-/** Label + input, with an optional hint and error. */
 export function Field({ label, hint, error, className, ...props }:
     ComponentProps<'input'> & FieldProps
 ) {
@@ -52,7 +48,6 @@ export function Field({ label, hint, error, className, ...props }:
     );
 }
 
-/** Label + select, with an optional hint and error. */
 export function SelectField<T extends string>({
     label, hint, error, options, value, onChange
 }: FieldProps & {

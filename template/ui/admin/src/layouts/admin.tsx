@@ -17,7 +17,6 @@ function AdminLayoutInner() {
         if (loading || allowed) {
             return;
         }
-        // Signed in but not an admin: a login would change nothing.
         navigate(user ? '/user/select-account' : loginUrl(), {
             replace: true
         });

@@ -32,10 +32,6 @@ type EmailTemplate = Exclude<
     keyof Messages['emails'], 'hello' | 'footer'
 >;
 
-/**
- * Render emails/<name>.html inside emails/_template.html. Templates are
- * lodash: `<%- x %>` escapes, `<%= x %>` doesn't.
- */
 export function renderEmail(
     name: EmailTemplate,
     variables: Record<string, unknown>,

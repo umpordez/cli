@@ -17,8 +17,6 @@ import {
 import { restoreFromCloud, backupToCloud } from '../services/backup';
 import { fetchPremiumStatus } from '../services/iap';
 
-// AsyncStorage key namespace — all auth-scoped keys live under this prefix so
-// `clearAuth` can list-and-remove without missing one.
 const KEYS = {
     token:           '@{{PROJECT_SLUG}}:token',
     refresh:         '@{{PROJECT_SLUG}}:refresh_token',
@@ -59,22 +57,11 @@ interface AuthContextValue {
     }) => Promise<AuthResult>;
     activatePremium: (updatedUser: ApiUser) => Promise<void>;
     refreshPremiumStatus: () => Promise<void>;
-    /**
-     * Mark onboarding done. Persists the answers so screens / server
-     * can read them later. Flips the route gate so the next render
-     * shows the main tabs instead of the onboarding stack.
-     */
     completeOnboarding: (data?: Record<string, unknown>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Single-flight guard for refresh token rotation.
-// Refresh tokens are rotated server-side on every successful refresh: the old
-// RT is deleted. If two callers raced with the same RT, the second would hit
-// the server with a now-deleted token, get 401, and we'd clearAuth → false
-// logout. This guard makes concurrent callers share one in-flight Promise so
-// only one request actually hits /api/auth/refresh.
 let _refreshInFlight: Promise<RefreshOutcome> | null = null;
 
 type RefreshOutcome = 'ok' | 'invalid' | 'network';
@@ -93,8 +80,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function loadStorage() {
         try {
-            // Always run migrations first — tables must exist before
-            // any sync runs and before any UI tries to read.
             await initDb();
 
             const [
@@ -113,8 +98,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setHasCompletedOnboarding(true);
             }
 
-            // Restore cached session immediately so the UI doesn't flash to
-            // the auth stack on every cold start.
             if (storedUser) {
                 setUser(JSON.parse(storedUser) as ApiUser);
                 if (storedToken) {
@@ -127,10 +110,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 return;
             }
 
-            // Background-refresh against the server: if it confirms the token
-            // is invalid AND we have a refresh token, rotate; otherwise keep
-            // the cached session alive (network errors shouldn't log users
-            // out).
             void refreshSessionInBackground(storedToken, storedRefresh);
         } catch (err) {
             console.warn('[auth] loadStorage error:', err);
@@ -144,7 +123,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         storedRefresh: string | null
     ) {
         if (!storedToken) {
-            // No access token but maybe a refresh token — try rotating.
             if (storedRefresh) {
                 const result = await doRefresh(storedRefresh);
                 if (result === 'invalid') {
@@ -167,7 +145,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (status === 401 || status === 403) {
                 invalid = true;
             } else {
-                // Network / 5xx — keep cached session, don't log the user out
                 return;
             }
         }
@@ -190,7 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(userData);
         AsyncStorage
             .setItem(KEYS.user, JSON.stringify(userData))
-            .catch(() => { /* persistence is best-effort */ });
+            .catch(() => {  });
     }
 
     async function doRefresh(refreshToken: string): Promise<RefreshOutcome> {
@@ -223,18 +200,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         userToken: string,
         userRefreshToken?: string | null
     ) {
-        // If the incoming user differs from the last account that signed in
-        // on this device, wipe user-scoped SQLite data BEFORE initDb runs
-        // again so the new account starts from a known-empty baseline.
-        // Same-user re-login keeps local history intact — that's why we
-        // don't clear on logout, only on user-switch.
         const prevUserId = await AsyncStorage.getItem(KEYS.lastUserId);
         const nextUserId = userData?.id != null ? String(userData.id) : null;
         if (prevUserId && nextUserId && prevUserId !== nextUserId) {
             await clearUserData();
         }
 
-        // Re-init now that the gate is open and tables (re)exist.
         setDbSigned(true);
         try {
             await initDb();
@@ -257,9 +228,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(userToken);
         setUser(userData);
 
-        // Premium users: pull the latest cloud backup. Bumping
-        // dataVersion lets every screen re-render its useFocusEffect
-        // queries to pick up restored rows.
         if (userData.is_premium && !userToken.startsWith('mock_')) {
             restoreFromCloud(userToken)
                 .then((res) => {
@@ -277,20 +245,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     async function clearAuth() {
-        // Close the write gate FIRST so any in-flight render that fires
-        // off a write between here and the table drop is rejected by
-        // demandSigned(). Order matters — flipping after clearUserData
-        // leaves a window where the just-logged-out user can re-create
-        // rows in tables we just dropped.
         setDbSigned(false);
         try {
             await clearUserData();
         } catch (err) {
             console.warn('[auth] clearUserData error:', err);
         }
-        // Clear onboarding state too: signing out should send the next
-        // person back through Welcome → Onboarding → FirstAction.
-        // Onboarding is per-account, not per-device.
         await AsyncStorage.multiRemove([
             KEYS.token,
             KEYS.refresh,
@@ -304,10 +264,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setHasCompletedOnboarding(false);
     }
 
-    // ── Sign in / out ─────────────────────────────────────────────────────
-
-    // An error with a status came from the API, already translated.
-    // Without one, the request never got there.
     function failure(err: unknown): AuthResult {
         const { status, message } = err as ApiError;
         return {
@@ -357,11 +313,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }
 
-    /**
-     * Accept a token + (optional) refresh token from an external auth flow
-     * (Google web-OAuth, deep link, etc.) and hydrate the session.
-     * The token is verified by hitting /api/auth — same path as cold-start.
-     */
     function continueWithToken(jwt: string, refreshToken?: string | null) {
         return authenticate(api.me(jwt).then(data => ({
             ...data,
@@ -373,9 +324,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function signOut(): Promise<void> {
         try {
             if (token) {
-                // Premium: best-effort backup before we wipe locally.
-                // We swallow errors — a failed backup shouldn't block
-                // the user's logout intention.
                 if (user?.is_premium && !token.startsWith('mock_')) {
                     try {
                         const fresh =
@@ -400,13 +348,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }
 
-    // ── Token freshness ───────────────────────────────────────────────────
-
-    /**
-     * Returns a valid access token, refreshing proactively if it expires
-     * within 5 minutes. Use this before any authenticated API call instead
-     * of reading `token` directly. Returns null if no session.
-     */
     async function ensureFreshToken(): Promise<string | null> {
         const current = token;
         if (!current) {
@@ -424,7 +365,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 }
             }
         } catch {
-            // Couldn't decode — fall through to refresh.
         }
 
         const stored = await AsyncStorage.getItem(KEYS.refresh);
@@ -457,11 +397,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setHasCompletedOnboarding(true);
     }
 
-    /**
-     * Apply a user object that came back from /api/iap/validate. The
-     * server has already confirmed premium with Apple/Google, so we
-     * trust it and just persist locally.
-     */
     async function activatePremium(updatedUser: ApiUser): Promise<void> {
         const merged: ApiUser = {
             ...(user ?? {}),
@@ -472,13 +407,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await AsyncStorage.setItem(KEYS.user, JSON.stringify(merged));
     }
 
-    /**
-     * Re-check premium status against the server. Catches the case
-     * where the user cancelled their subscription externally (App
-     * Store / Play Store / website) — Apple and Google never push us
-     * a notification, so we have to poll. Routes runs this on every
-     * foreground transition.
-     */
     async function refreshPremiumStatus(): Promise<void> {
         if (!token || token.startsWith('mock_')) {
             return;
@@ -498,7 +426,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(merged);
         AsyncStorage
             .setItem(KEYS.user, JSON.stringify(merged))
-            .catch(() => { /* persistence is best-effort */ });
+            .catch(() => {  });
     }
 
     return (

@@ -2,11 +2,9 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 
-/** Centered column of the signed-out pages; a form when it submits. */
 export function AuthPage({ title, subtitle, submit, loading, onSubmit, children, footer }: {
     title: string;
     subtitle: string;
-    /** Button label. */
     submit?: string;
     loading?: boolean;
     onSubmit?: () => void;

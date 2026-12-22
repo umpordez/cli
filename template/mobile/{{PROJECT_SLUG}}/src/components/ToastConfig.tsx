@@ -1,12 +1,3 @@
-/**
- * Toasts in the app's look: a card with a tone icon, the same radius
- * and shadow family as dialogs and sheets. Quiet confirmations
- * ("Saved", "Copied") and the undo snackbar:
- *
- *     showToast('success', t('things.saved'));
- *     showUndo(t('things.deleted'), () => restoreThing(thing));
- */
-
 import { Pressable, View } from 'react-native';
 import Toast, { ToastConfigParams } from 'react-native-toast-message';
 import {
@@ -35,26 +26,19 @@ interface ToastProps {
     undo?: UndoProps;
 }
 
-// Long enough to read and reach the button, short enough to forget.
 const UNDO_MS = 5000;
 
-/** A calm toast: success after a save, error when a write failed. */
 export function showToast(
     type: 'success' | 'error' | 'info',
     text1: string,
     text2?: string
 ) {
     if (type === 'error') {
-        // Nobody is asked for a rating right after an error.
         noteTrouble();
     }
     Toast.show({ type, text1, text2 });
 }
 
-/**
- * Did it already, offers to take it back: better than asking first
- * for anything that can be restored (deleting an item, clearing a mark).
- */
 export function showUndo(message: string, onUndo: () => void) {
     haptic('success');
     const props: UndoProps = {

@@ -1,40 +1,45 @@
 #!/usr/bin/env bash
-#
-# shots — store screenshots in one command: start the simulators and
-# emulators, build the app, capture every language, frame the images
-# at the store sizes and check them.
-#
-# Usage:
-#   ./scripts/shots.sh                 everything this machine can shoot
-#   ./scripts/shots.sh ios             iPhone 6.9" (+ iPad 13" when
-#                                      app.json supportsTablet)
-#   ./scripts/shots.sh play            Android phone + tablet
-#   ./scripts/shots.sh phone [locale]  one device: phone | tablet |
-#                                      android | androidtablet
-#   ./scripts/shots.sh --build         rebuild the app first (after a
-#                                      code change), shoot everything again
-#   ./scripts/shots.sh --fresh         shoot again what is already done
-#   ./scripts/shots.sh --seed          demo data (docs/screenshots.md)
-#   ./scripts/shots.sh --mock          no simulator: drawn mockups
-#   ./scripts/shots.sh --check         only list and check store/
-#   ./scripts/shots.sh clean           free the disk: delete the devices
-#                                      and builds this script made
-#   ./scripts/shots.sh --clean         the same, after the run
-#
-# Resumable: each language that finishes on a device is kept, so after
-# a failure the same command picks up where it stopped.
-#
-# It uses devices of its own, created on first use, because the flow
-# wipes the app's data: simulators "{{PROJECT_SLUG}} shots iPhone" and
-# "… iPad", emulators {{PROJECT_SLUG}}_shots_phone and _tablet. Other
-# models: SHOTS_IPHONE / SHOTS_IPAD (xcrun simctl list devicetypes),
-# SHOTS_AVD / SHOTS_AVD_TABLET (emulator -list-avds). SHOTS_HEADLESS=1
-# runs the emulators without a window.
-#
-# Upload-ready files: mobile/{{PROJECT_SLUG}}/screenshots/store/.
-# The App Store sets are then listed in store.config.json, so
-# `eas metadata:push` sends them; play-listing.mjs sends Play's.
 set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+
+shots — store screenshots in one command: start the simulators and
+emulators, build the app, capture every language, frame the images
+at the store sizes and check them.
+
+Usage:
+  ./scripts/shots.sh                 everything this machine can shoot
+  ./scripts/shots.sh ios             iPhone 6.9" (+ iPad 13" when
+                                     app.json supportsTablet)
+  ./scripts/shots.sh play            Android phone + tablet
+  ./scripts/shots.sh phone [locale]  one device: phone | tablet |
+                                     android | androidtablet
+  ./scripts/shots.sh --build         rebuild the app first (after a
+                                     code change), shoot everything again
+  ./scripts/shots.sh --fresh         shoot again what is already done
+  ./scripts/shots.sh --seed          demo data (docs/screenshots.md)
+  ./scripts/shots.sh --mock          no simulator: drawn mockups
+  ./scripts/shots.sh --check         only list and check store/
+  ./scripts/shots.sh clean           free the disk: delete the devices
+                                     and builds this script made
+  ./scripts/shots.sh --clean         the same, after the run
+
+Resumable: each language that finishes on a device is kept, so after
+a failure the same command picks up where it stopped.
+
+It uses devices of its own, created on first use, because the flow
+wipes the app's data: simulators "{{PROJECT_SLUG}} shots iPhone" and
+"… iPad", emulators {{PROJECT_SLUG}}_shots_phone and _tablet. Other
+models: SHOTS_IPHONE / SHOTS_IPAD (xcrun simctl list devicetypes),
+SHOTS_AVD / SHOTS_AVD_TABLET (emulator -list-avds). SHOTS_HEADLESS=1
+runs the emulators without a window.
+
+Upload-ready files: mobile/{{PROJECT_SLUG}}/screenshots/store/.
+The App Store sets are then listed in store.config.json, so
+`eas metadata:push` sends them; play-listing.mjs sends Play's.
+HELP
+}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
@@ -68,7 +73,7 @@ while [[ $# -gt 0 ]]; do
         --seed) SEED=1 ;;
         --check) CHECK=1 ;;
         -h|--help)
-            sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'
+            usage
             exit 0
             ;;
         -*)
@@ -89,8 +94,6 @@ if [[ $MOCK -eq 1 ]]; then
     node "$SCRIPT_DIR/frame-shots.mjs" --source=mock
     exec node "$SCRIPT_DIR/shots/check.mjs" --source=mock
 fi
-
-# ── Which devices ───────────────────────────────────────────────────
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 if [[ ! -d "$SDK" && -d "$HOME/Android/Sdk" ]]; then
@@ -113,7 +116,6 @@ has_android() {
 
 ios_devices() {
     echo phone
-    # iPad screenshots only when the app runs on iPad (app.json).
     if grep -Eq '"supportsTablet": *true' "$APP_DIR/app.json"; then
         echo tablet
     fi
@@ -148,8 +150,6 @@ if [[ ${#GROUPS_[@]} -eq 0 && $CLEAN_ONLY -eq 0 ]]; then
     exit 1
 fi
 
-# A build made for screenshots knows whether it answers the demo-data
-# link (EXPO_PUBLIC_SHOTS): one made without it is built again.
 stamp() {
     echo "$SHOTS_DIR/.build-$1"
 }
@@ -162,8 +162,6 @@ needs_build() {
 }
 
 mkdir -p "$SHOTS_DIR"
-
-# ── iOS ─────────────────────────────────────────────────────────────
 
 ios_simulator() {
     local model="$1" label="$2" name udid type runtime
@@ -178,7 +176,6 @@ ios_simulator() {
         | grep -Eo '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}' \
         | head -1 || true)
     if [[ -z "$udid" ]]; then
-        # Newest device type whose name starts with the model.
         type=$(xcrun simctl list devicetypes \
             | grep -F "$model" \
             | grep -Eo 'com\.apple\.CoreSimulator\.SimDeviceType\.[^)]+' \
@@ -206,7 +203,6 @@ ios_simulator() {
     fi
     xcrun simctl boot "$udid" 2>/dev/null || true
     xcrun simctl bootstatus "$udid" -b >/dev/null
-    # Show it (the capture works without the window too).
     open -a Simulator --args -CurrentDeviceUDID "$udid" 2>/dev/null \
         || open "$(xcode-select -p)/Applications/Simulator.app" \
             --args -CurrentDeviceUDID "$udid" 2>/dev/null \
@@ -214,7 +210,6 @@ ios_simulator() {
     echo "$udid"
 }
 
-# Built once (Release, no dev menu); other simulators get a copy.
 IOS_APP=""
 IOS_BUILD="$APP_DIR/ios/build/shots"
 ios_install() {
@@ -228,7 +223,6 @@ ios_install() {
             >/dev/null 2>&1; then
             return
         fi
-        # Built before (for the iPhone, when this is the iPad)?
         IOS_APP=$(find "$IOS_BUILD/Build/Products/Release-iphonesimulator" \
             -maxdepth 1 -name '*.app' 2>/dev/null | head -1 || true)
         if [[ -n "$IOS_APP" ]]; then
@@ -240,9 +234,6 @@ ios_install() {
     xcrun simctl install "$udid" "$IOS_APP"
 }
 
-# Release build (no dev menu) into ios/build/shots, the same folder
-# every time: Xcode's own DerivedData would keep another copy of
-# several GB. ./scripts/shots.sh clean removes it.
 ios_build() {
     local udid="$1" workspace scheme log
     log="$SHOTS_DIR/.logs/xcodebuild.log"
@@ -274,12 +265,8 @@ ios_build() {
     echo "seed=$SEED" > "$(stamp ios)"
 }
 
-# ── Android ─────────────────────────────────────────────────────────
-
 AVD_HOME="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
 
-# Writes an AVD by hand (what avdmanager does), from the newest system
-# image installed for this machine's CPU: no cmdline-tools needed.
 create_avd() {
     local name="$1" kind="$2" abi arch image api tag w h dpi
     if [[ "$(uname -m)" == arm64 || "$(uname -m)" == aarch64 ]]; then
@@ -311,9 +298,9 @@ EOF
     fi
     tag=$(echo "$image" | cut -d/ -f3)
     if [[ "$kind" == tablet ]]; then
-        w=1600; h=2560; dpi=320    # Pixel Tablet, portrait
+        w=1600; h=2560; dpi=320
     else
-        w=1080; h=2400; dpi=420    # Pixel 7 class
+        w=1080; h=2400; dpi=420
     fi
     mkdir -p "$AVD_HOME/$name.avd"
     cat > "$AVD_HOME/$name.ini" <<EOF
@@ -350,13 +337,10 @@ hw.sdCard=no
 showDeviceFrame=no
 fastboot.forceColdBoot=no
 EOF
-    # Only emulators with this mark are deleted by `shots.sh clean`.
     touch "$AVD_HOME/$name.avd/.made-by-shots"
     echo "    created emulator $name ($image, ${w}×${h})" >&2
 }
 
-# Starts (or reuses) the emulator for `phone` or `tablet` on a fixed
-# port, so its serial is known: emulator-5570 / emulator-5572.
 android_device() {
     local kind="$1" avd port serial log i
     if [[ "$kind" == tablet ]]; then
@@ -407,8 +391,6 @@ android_device() {
     exit 1
 }
 
-# Built once (release variant, signed with the debug key: fine for
-# screenshots); other emulators get the same APK.
 ANDROID_APK=""
 android_install() {
     local serial="$1"
@@ -437,12 +419,6 @@ android_install() {
     ANDROID_APK=$(find "$apk_dir" -name '*.apk' 2>/dev/null \
         | head -1 || true)
 }
-
-# ── Clean ───────────────────────────────────────────────────────────
-# Deletes only what this script makes: its simulators and emulators
-# (an emulator only when it carries the .made-by-shots mark), the
-# shots build, the Android build outputs and the logs. Keeps the
-# screenshots themselves (raw*/, store/).
 
 FREED=0
 
@@ -484,13 +460,11 @@ clean_up() {
             FREED=$((FREED + size))
             echo "    deleted simulator '$name' ($(human "$size"))"
         done
-        # Simulators whose iOS version was uninstalled: dead weight.
         xcrun simctl delete unavailable 2>/dev/null || true
     fi
     remove "$IOS_BUILD"
     remove "$APP_DIR/android/app/build" "$APP_DIR/android/build" \
         "$APP_DIR/android/.gradle"
-    # Gradle builds every native library inside node_modules too.
     remove "$APP_DIR"/node_modules/*/android/build \
         "$APP_DIR"/node_modules/@*/*/android/build
     for kind in phone tablet; do
@@ -504,8 +478,6 @@ clean_up() {
     done
     remove "$SHOTS_DIR/.logs" "$(stamp ios)" "$(stamp android)"
     echo "Freed $(human "$FREED"). Kept the screenshots (raw*/, store/)."
-    # Xcode's DerivedData for this app comes from `npm run ios` (and
-    # shots runs before 1.12): not ours to delete, but worth knowing.
     for dd in "$HOME"/Library/Developer/Xcode/DerivedData/"$(basename \
         "$(find "$APP_DIR/ios" -maxdepth 1 -name '*.xcworkspace' \
             2>/dev/null | head -1)" .xcworkspace)"-*; do
@@ -519,8 +491,6 @@ if [[ $CLEAN_ONLY -eq 1 ]]; then
     clean_up
     exit 0
 fi
-
-# ── Capture ─────────────────────────────────────────────────────────
 
 FAILED=()
 for group in "${GROUPS_[@]}"; do
@@ -555,7 +525,6 @@ echo "==> Framing"
 node "$SCRIPT_DIR/frame-shots.mjs"
 CHECKED=0
 node "$SCRIPT_DIR/shots/check.mjs" || CHECKED=1
-# The App Store sets go into store.config.json, for `eas metadata:push`.
 echo ""
 echo "==> App Store screenshots in store.config.json"
 node "$SCRIPT_DIR/store-screenshots.mjs" || CHECKED=1

@@ -8,17 +8,6 @@ function reportError(err: unknown): void {
     showToast('error', i18n.t('errors.generic'));
 }
 
-/**
- * Read from a service and keep the screen in sync with the database.
- *
- *   const { data, mutate, reload } = useQuery(listItems);
- *   mutate(() => createItem('x'));   // write, then re-read
- *   reload();                        // something else wrote
- *
- * Re-reads whenever the screen gains focus. `load` must be stable: a
- * service function, or wrapped in useCallback. `mutate` resolves to
- * false when the write failed (the user already saw a toast).
- */
 export function useQuery<T>(load: () => Promise<T>) {
     const [data, setData] = useState<T | null>(null);
 

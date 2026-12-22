@@ -43,7 +43,6 @@ export default function HomeScreen() {
     async function handleAdd() {
         const value = title.trim();
         if (!value) {
-            // "Done" on an empty field means done typing.
             Keyboard.dismiss();
             return;
         }
@@ -52,7 +51,6 @@ export default function HomeScreen() {
         }
     }
 
-    // It can come back, so no "are you sure?": delete, then offer undo.
     async function handleDelete(item: Item) {
         if (await mutate(() => deleteItem(item.id))) {
             showUndo(t('home.deleted'), () => {
@@ -63,9 +61,6 @@ export default function HomeScreen() {
 
     async function handleToggle(item: Item) {
         const saved = await mutate(() => setItemDone(item.id, !item.done));
-        // The happy moment of this starter: the last item of a real
-        // list gets its check. Move the call to yours; the rules in
-        // services/review-prompt-plan.ts decide whether to ask.
         if (saved && !item.done && total >= 3 && done === total - 1) {
             noteHappyMoment();
         }
@@ -162,7 +157,6 @@ export default function HomeScreen() {
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 showsVerticalScrollIndicator={false}
-                // Only once loaded: no flash of "nothing here" at boot.
                 ListEmptyComponent={items ? (
                     <EmptyState
                         icon={(

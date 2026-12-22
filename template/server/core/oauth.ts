@@ -1,14 +1,3 @@
-/**
- * OAuth provider verification — Apple Sign-In + Google.
- *
- * Both providers issue id_tokens (signed JWTs). We verify them by
- * fetching the issuer's public JWKS, matching `kid` in the JWT header
- * to a key, and verifying the RS256 signature.
- *
- * No external SDK — keeps the dependency footprint small and the
- * verification logic auditable. Cache the JWKS for 24h.
- */
-
 import https from 'node:https';
 import crypto from 'node:crypto';
 
@@ -92,9 +81,6 @@ function base64UrlDecode(input: string): Buffer {
 }
 
 function jwkToPem(jwk: Jwk): string {
-    // Cast through unknown — node's JsonWebKey type has an index
-    // signature for [key: string], which our minimal Jwk shape
-    // doesn't (intentionally; we only consume the fields we trust).
     const key = crypto.createPublicKey({
         key: jwk as unknown as crypto.webcrypto.JsonWebKey,
         format: 'jwk'
@@ -221,11 +207,6 @@ export async function verifyGoogleIdToken(
     };
 }
 
-/**
- * Exchange an authorization code for tokens (server-side OAuth flow).
- * Used by /api/auth/google/callback when the browser redirects back
- * with `?code=...`.
- */
 export async function exchangeGoogleCode(args: {
     code: string;
     clientId: string;

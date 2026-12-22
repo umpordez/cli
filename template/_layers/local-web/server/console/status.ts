@@ -3,24 +3,16 @@ import { STATUSES, type Status as ItemStatus } from '../../shared/items.js';
 import { whoIsOn } from './checks.js';
 import { ago, count, dim } from './terminal.js';
 
-// Where things stand, in a few lines: what the `status` command says,
-// with nothing started.
-
 export interface Status {
-    /** How many items there are in each status. */
     items: Record<ItemStatus, number>;
-    /** When one was last created or changed. */
     changed: Date | null;
-    /** The site answers on its port. */
     up: boolean;
 }
 
-// The terminal speaks English: see "Rules" in AGENTS.md.
 const NAMES: Record<ItemStatus, string> = {
     todo: 'to do', doing: 'doing', done: 'done'
 };
 
-/** One query and one request: nothing waits for this. */
 export async function readStatus(db: Knex, port: number): Promise<Status> {
     const [{ rows }, who] = await Promise.all([
         db.raw<{
@@ -43,7 +35,6 @@ export async function readStatus(db: Knex, port: number): Promise<Status> {
     };
 }
 
-/** One line of `status`: what it is about, and how it stands. */
 export const statusLine = (name: string, text: string): string =>
     `  ${dim(name.padEnd(9))}${text}`;
 

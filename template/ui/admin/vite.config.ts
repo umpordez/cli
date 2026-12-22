@@ -15,8 +15,6 @@ export default defineConfig({
     build: {
         rolldownOptions: {
             output: {
-                // React changes a few times a year, the app every day:
-                // in its own file, browsers keep it across deploys.
                 codeSplitting: {
                     groups: [{
                         name: 'react',

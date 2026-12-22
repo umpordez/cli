@@ -11,8 +11,6 @@ import { ago, closest, hasColor } from '../server/console/terminal.js';
 import { isNewer } from '../server/console/update.js';
 import { ROOT } from '../server/root.js';
 
-// None of these needs a database.
-
 const STATUS: Status = {
     items: { todo: 0, doing: 0, done: 0 }, changed: null, up: false
 };

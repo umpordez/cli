@@ -18,12 +18,10 @@ export interface User {
 }
 
 export interface SaveUserData {
-    /** Absent when creating. */
     id?: string;
     name: string;
     email: string;
     role: Role;
-    /** Optional when editing: absent keeps the current one. */
     password?: string;
 }
 

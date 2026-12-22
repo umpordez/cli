@@ -176,7 +176,6 @@ function UserAccounts({ accounts }: { accounts: User['accounts'] }) {
     );
 }
 
-// Mounts with the dialog, so it always starts from `user`.
 function UserForm({ user, onClose }: {
     user: User | null;
     onClose: () => void;

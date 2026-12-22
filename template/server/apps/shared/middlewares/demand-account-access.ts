@@ -19,7 +19,6 @@ export default async function demandAccountAccess(
         throw new ValidationError('accountIdRequired');
     }
 
-    // Admins get role "admin" on every account.
     const userAccount = req.user.role === 'admin'
         ? { role: 'admin' }
         : await req.context.user.getAccount(

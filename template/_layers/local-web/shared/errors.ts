@@ -1,4 +1,3 @@
-/** Every code has a text in web/src/i18n/locales, under `errors`. */
 export const ERROR_CODES = [
     'invalid',
     'notFound',

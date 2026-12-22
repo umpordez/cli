@@ -18,9 +18,6 @@ import { ROOT, VERSION } from '../server/root.js';
 import { makeTools } from '../server/tools.js';
 import { LOCALES, resources } from '../web/src/i18n/locales/index.js';
 
-// Only the test of the real tools opens a database: the others list
-// them, or run ones that are made up. It is one of its own: the tests
-// of items run at the same time, and count what is in theirs.
 const DATABASE = `${process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test'}_mcp`;
 
@@ -38,7 +35,6 @@ const gone = tool({
     }
 });
 
-/** Answers when it is stopped, and never before. */
 const slow = tool({
     name: 'slow', about: 'Waits',
     input: z.object({}),
@@ -57,7 +53,6 @@ const hello = ask(1, 'initialize', {
     clientInfo: { name: 'test', version: '1' }
 });
 
-/** What a tool answered, as the AI app gets it. */
 function told(reply: Reply | null): { text: string; isError: boolean } {
     const { content: [{ text }], isError } = reply?.result as {
         content: { text: string }[]; isError: boolean;
@@ -78,7 +73,6 @@ test('mcp: says who it is, in the version the app speaks', async () => {
     assert.deepEqual(Object.keys(result.capabilities), ['tools', 'prompts']);
     assert.match(result.instructions, /find_items/);
 
-    // One it does not know is answered with the newest it does.
     const next = await mcp.receive(ask(2, 'initialize', {
         protocolVersion: '2099-01-01'
     })) as { result: { protocolVersion: string } };
@@ -91,7 +85,6 @@ test('mcp: says who it is, in the version the app speaks', async () => {
 });
 
 test('mcp: every tool of the app is listed, with what it takes', async () => {
-    // Never connected to: listing asks nothing of the database.
     const none = knex({ client: 'pg', connection: { database: 'none' } });
     const tools = makeTools(none);
     const { result } = await makeMcp(tools).receive(ask(1, 'tools/list')) as {
@@ -111,7 +104,6 @@ test('mcp: every tool of the app is listed, with what it takes', async () => {
         assert.ok(one.inputSchema.properties, one.name);
         assert.ok(!('$schema' in one.inputSchema), one.name);
         assert.ok(one.description.length > 40, one.name);
-        // What an AI app can do, on the page of the web app.
         for (const locale of LOCALES) {
             const texts: Record<string, string> =
                 resources[locale].translation.mcp.tools;
@@ -121,14 +113,12 @@ test('mcp: every tool of the app is listed, with what it takes', async () => {
     const [find, add] = result.tools;
     assert.equal(find.annotations.readOnlyHint, true);
     assert.equal(add.annotations.readOnlyHint, false);
-    // What has a default is not asked of who calls.
     assert.deepEqual(find.inputSchema.required ?? [], []);
     assert.deepEqual(add.inputSchema.required, ['name']);
     await none.destroy();
 });
 
 test('mcp: a tool runs, and one that fails says what to do', async t => {
-    // What fails is also logged, where the errors go.
     t.mock.method(console, 'error', () => {});
     const mcp = fakes();
     const call = (id: number, name: string, input: object) =>
@@ -213,7 +203,6 @@ test('mcp over stdio: one answer per line, and nothing else', async t => {
 
 test('mcp over http: a POST per message, from this computer only',
     async t => {
-        // What it refuses, it also logs.
         t.mock.method(console, 'warn', () => {});
         const server = http.createServer(makeMcpHttp(fakes()));
         const port = await listen(server, 0);
@@ -241,15 +230,12 @@ test('mcp over http: a POST per message, from this computer only',
             }), { 'MCP-Protocol-Version': '2025-06-18' });
             assert.equal(told(await called.json()).text, '10');
 
-            // A page of another site, open in the browser here.
             const page = await post(hello, { Origin: 'https://evil.example' });
             assert.equal(page.status, 403);
             const local = await post(hello, {
                 Origin: 'http://localhost:{{WEB_PORT}}'
             });
             assert.equal(local.status, 200);
-            // A domain of someone else that points here. fetch() does
-            // not let the Host be another.
             const rebound = await new Promise(done => http.request(
                 `${url}/mcp`,
                 { method: 'POST', headers: { Host: 'evil.example' } },
@@ -267,7 +253,6 @@ test('mcp over http: a POST per message, from this computer only',
             server.close();
             server.closeAllConnections();
         }
-        // Nobody there is an answer too.
         assert.ok(!await isMcpUp(port));
     });
 
@@ -300,7 +285,6 @@ test('the tools of items: add, find, change', async t => {
     assert.equal(found.total, 1);
     assert.deepEqual(found.counts, { todo: 0, doing: 1, done: 0 });
 
-    // As the AI app gets it: why, and what to do next.
     const { text: why, isError } = told(await makeMcp(tools).receive(
         ask(1, 'tools/call', {
             name: 'change_item',
@@ -313,7 +297,6 @@ test('the tools of items: add, find, change', async t => {
 
 test('{{PROJECT_SLUG}} mcp: starts with no database, and prints only '
     + 'the protocol', async () => {
-    // Port 1 never answers: the server is up all the same.
     const child = spawn(process.execPath, [
         '--import', 'tsx', 'cli.ts', 'mcp',
         '--db', 'postgres://127.0.0.1:1/none'

@@ -1,12 +1,3 @@
-/*
- * Receives the AlarmManager broadcast when a scheduled notification
- * fires, builds + posts the system Notification, and packs the
- * "tap-launches-app" PendingIntent so MainActivity sees the payload
- * via getIntent().getExtras() on next launch.
- *
- * Replace `package <ANDROID_PACKAGE>` with your reverse-DNS package.
- */
-
 package <ANDROID_PACKAGE>
 
 import android.app.NotificationManager
@@ -24,9 +15,6 @@ class AppNotificationReceiver : BroadcastReceiver() {
         val body  = intent.getStringExtra("body")  ?: return
         val data  = intent.getStringExtra("data")  ?: ""
 
-        // Build the launch intent. The extras we set here will be
-        // visible to MainActivity.onCreate / onNewIntent and routed
-        // to AppNotificationsModule.notifyTap there.
         val launchIntent = Intent(
             ctx, ctx.packageManager
                 .getLaunchIntentForPackage(ctx.packageName)?.component?.run {

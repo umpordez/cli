@@ -8,17 +8,12 @@ import type { Messages } from './i18n/locales/index';
 import { useMcp } from './use-mcp';
 
 const COMMAND = '{{PROJECT_SLUG}} mcp';
-// As most AI apps keep it. The same is in `{{PROJECT_SLUG}} mcp --help`.
 const CONFIG = JSON.stringify({
     mcpServers: {
         '{{PROJECT_SLUG}}': { command: '{{PROJECT_SLUG}}', args: ['mcp'] }
     }
 }, null, 2);
 
-/**
- * How the AI app the person already uses gets to this one, and what it
- * can do once there.
- */
 export default function McpPage() {
     const { t } = useTranslation();
     const { data: mcp } = useMcp();
@@ -64,7 +59,6 @@ function Tools({ tools }: Pick<McpInfo, 'tools'>) {
                 {tools.map(({ name, changes }) => (
                     <li key={name} className="flex items-baseline gap-3 py-1.5">
                         <span className="min-w-0 flex-1">
-                            {/* A new one shows by its name until it has a text. */}
                             {t(`mcp.tools.${name as keyof Messages['tools']}`, {
                                 defaultValue: name
                             })}
@@ -83,7 +77,6 @@ function Tools({ tools }: Pick<McpInfo, 'tools'>) {
     );
 }
 
-/** Something to paste somewhere else, as it is. */
 function Code({ text }: { text: string }) {
     const { t } = useTranslation();
 

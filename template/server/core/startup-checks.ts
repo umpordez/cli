@@ -1,13 +1,7 @@
-/**
- * Checks that run once, after the server is listening. They only log:
- * a failing check never takes the server down.
- */
 import Context from './context.js';
 import logger from './logger.js';
 import { loadConfig } from './config.js';
 
-// What seed.sh creates. Both are in the repository, so in production
-// this pair lets anyone who read it sign in as platform admin.
 const SEED_ADMIN_EMAIL = '{{ADMIN_EMAIL}}';
 const SEED_ADMIN_PASSWORD = '{{ADMIN_PASSWORD}}';
 

@@ -12,7 +12,6 @@ const SYSTEM_DARK = '(prefers-color-scheme: dark)';
 
 interface ThemeProviderState {
     theme: Theme;
-    /** What is on the screen: 'system' already decided. */
     isDark: boolean;
     setTheme: (theme: Theme) => void;
 }
@@ -43,7 +42,6 @@ export function ThemeProvider({
     );
     const isDark = theme === 'system' ? systemDark : theme === 'dark';
 
-    // The computer may change at sunset, with the page open.
     useEffect(() => {
         const query = window.matchMedia(SYSTEM_DARK);
         const follow = () => setSystemDark(query.matches);

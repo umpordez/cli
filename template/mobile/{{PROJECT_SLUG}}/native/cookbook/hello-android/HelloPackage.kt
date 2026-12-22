@@ -1,14 +1,3 @@
-/*
- * HelloPackage — registers HelloModule with the React Native bridge.
- *
- * This is the boilerplate every Kotlin module needs. To wire it up,
- * add a single line to MainApplication.kt's `getPackages()`:
- *
- *     packages.add(HelloPackage())
- *
- * Replace `package <ANDROID_PACKAGE>` with your reverse-DNS.
- */
-
 package <ANDROID_PACKAGE>
 
 import com.facebook.react.ReactPackage

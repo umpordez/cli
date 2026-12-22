@@ -1,36 +1,3 @@
-# {{PROJECT_NAME}}: the public site (ui/site), on port {{PROD_SITE_PORT}}
-#
-# Valid as it is: copy it and start it.
-#   sudo cp misc/systemd/{{PROJECT_SLUG}}-site.service /etc/systemd/system/
-#   sudo systemctl daemon-reload
-#   sudo systemctl enable --now {{PROJECT_SLUG}}-site
-# scripts/setup.sh does the same, and puts the user and the path of
-# node of the server in the place of the ones below when they differ.
-#
-# User and node are details of the project (umpordez set server-user,
-# umpordez set node-path). When they are not the ones of the server,
-# the unit does not start: journalctl -u {{PROJECT_SLUG}}-site shows
-# status=217/USER for the user and status=203/EXEC for node.
-#
-# The production values are here, so the site comes up right with no
-# .env at all: without them it would listen on the development port
-# and nginx would answer 502. A value set here wins over the .env
-# (dotenv never replaces what is already set). The .env next to
-# app.js, /apps/{{PROJECT_SLUG}}/builds/ui/site/.env, is for what
-# changes without a new unit: ui/site/.env.sample lists the keys.
-#
-# The port is in two places that have to agree: here and the upstream
-# of misc/nginx.conf. `umpordez set site-port` moves both.
-#
-# Memory: sized for a small server shared with other sites (1 GB or
-# less). The site rests around 80 MB; V8's heap is capped at 96 MB,
-# the unit is slowed down at 150 MB and killed (then restarted) at
-# 200 MB, so a leak here never takes the others down. On a server of
-# its own, raise the three numbers together or remove them.
-#
-#   systemctl status {{PROJECT_SLUG}}-site
-#   tail -f /apps/{{PROJECT_SLUG}}/log/site.log
-
 [Unit]
 Description={{PROJECT_NAME}} public site
 After=network.target

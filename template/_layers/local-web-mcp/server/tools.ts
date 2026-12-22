@@ -7,18 +7,11 @@ import { tool, type Tool } from './mcp/protocol/tool.js';
 import { ItemModel } from './models/items.js';
 import { itemInput } from './routes/items.js';
 
-// What an AI can do here. The AI app the person connects over MCP gets
-// this list, and the page of the app shows it: a tool added here is in
-// both. There is no tool that deletes: what an AI changed by mistake is
-// changed back, and what is gone is not.
-
-// What to do about a failure, for an AI that reads only this line.
 const NEXT: Partial<Record<ErrorCode, string>> = {
     notFound: 'Ids come from find_items, never from memory: call it first',
     invalid: 'The input does not have the shape this tool takes'
 };
 
-/** A failure in one line: its code, why, and what to do next. */
 export function failure(err: unknown): string {
     if (err instanceof ZodError) {
         return `invalid: ${prettifyError(err)}\n${NEXT.invalid}`;
@@ -32,7 +25,6 @@ export function failure(err: unknown): string {
 
 const id = z.uuid().describe('of an item, as find_items gives it');
 
-/** Every tool, over this database. A new one is one entry here. */
 export function makeTools(db: Knex): Tool[] {
     const items = new ItemModel(db);
 

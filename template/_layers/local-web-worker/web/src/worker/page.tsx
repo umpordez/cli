@@ -39,7 +39,6 @@ export default function WorkerPage() {
     );
 }
 
-/** "in 4 minutes" */
 function formatIn(date: string, now: number): string {
     const minutes = Math.round((new Date(date).getTime() - now) / 60_000);
     return new Intl.RelativeTimeFormat(getCurrentLocale(), { numeric: 'auto' })

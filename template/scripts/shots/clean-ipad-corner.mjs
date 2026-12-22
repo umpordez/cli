@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * clean-ipad-corner — iPadOS draws a window grabber (a small grey arc)
- * in the bottom-right corner of every app, and simulator screenshots
- * keep it. It is system chrome, so it goes: each row of the corner
- * square takes the pixel just left of it (tab bars and sheets are flat
- * there, so the fix doesn't show).
- *
- *   node scripts/shots/clean-ipad-corner.mjs <dir|file.png> [...]
- *
- * screenshots-capture.sh runs it after every `tablet` capture.
- */
 
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

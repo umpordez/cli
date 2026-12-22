@@ -1,31 +1,3 @@
-/**
- * The app's own dialogs, instead of the system Alert: same colors,
- * type and buttons as the rest of the app.
- *
- *     const dialog = useDialog();
- *     const ok = await dialog.confirm({
- *         title: t('things.deleteTitle'),          // a question
- *         message: t('things.deleteText'),         // what happens
- *         confirmLabel: t('things.deleteConfirm'), // a verb
- *         destructive: true
- *     });
- *     await dialog.alert({ title, message });
- *     const choice = await dialog.choose({ title, actions: [...] });
- *
- * How to write one (iOS HIG, Material, NN/g):
- * - Don't ask when it can be undone: do it and offer `showUndo()`
- *   (components/ToastConfig). Confirm only what can't come back.
- * - Title asks the question ("Reset all progress?"); the message says
- *   what is lost, `details` lists it when there are several things.
- * - Buttons are verbs that repeat the title ("Reset progress",
- *   "Delete list"), never "OK"/"Yes". Cancel stays "Cancel".
- * - `destructive` paints the action red and buzzes once. The safe way
- *   out is always there: Cancel, backdrop tap and Android back never
- *   run the action.
- *
- * One dialog at a time; later calls wait in a queue.
- */
-
 import {
     ComponentRef,
     createContext,
@@ -58,7 +30,6 @@ export type DialogTone = 'default' | 'danger' | 'success' | 'warning';
 
 export interface DialogAction<V extends string = string> {
     value: V;
-    // A verb: "Export first", "Reset progress".
     label: string;
     variant?: 'gradient' | 'primary' | 'secondary' | 'ghost' | 'danger';
 }
@@ -66,20 +37,14 @@ export interface DialogAction<V extends string = string> {
 interface BaseOptions {
     title: string;
     message?: string;
-    // Short lines shown as a list under the message: what is lost, or
-    // what stays.
     details?: string[];
-    // An icon shown in a soft circle above the title.
     icon?: ReactNode;
     tone?: DialogTone;
 }
 
 export interface ConfirmOptions extends BaseOptions {
-    // A verb naming the action ("Delete list"); defaults to "Confirm".
     confirmLabel?: string;
     cancelLabel?: string;
-    // The action can't be undone: red button, warning haptic. Implied
-    // by tone 'danger'.
     destructive?: boolean;
 }
 
@@ -88,7 +53,6 @@ export interface AlertOptions extends BaseOptions {
 }
 
 export interface ChooseOptions<V extends string> extends BaseOptions {
-    // Shown stacked, first on top. Cancel is added at the end.
     actions: DialogAction<V>[];
     cancelLabel?: string;
 }
@@ -96,7 +60,6 @@ export interface ChooseOptions<V extends string> extends BaseOptions {
 export interface DialogApi {
     confirm: (o: ConfirmOptions) => Promise<boolean>;
     alert: (o: AlertOptions) => Promise<void>;
-    // Resolves with the action's value, or null when cancelled.
     choose: <V extends string>(o: ChooseOptions<V>) => Promise<V | null>;
 }
 
@@ -124,8 +87,6 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     const queue = useRef<Pending[]>([]);
     const ids = useRef(0);
     const [current, setCurrent] = useState<Pending | null>(null);
-    // Mirrors `current` so opening never shifts the queue inside a
-    // state updater (StrictMode runs those twice).
     const shown = useRef<Pending | null>(null);
 
     const showNext = useCallback(() => {
@@ -183,8 +144,6 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         }
     }), [open, t]);
 
-    // Called after the close animation, so the next dialog (or the
-    // screen change the caller makes) doesn't jump over this one.
     const settle = useCallback((p: Pending, value: string | null) => {
         p.resolve(value);
         showNext();
@@ -230,8 +189,6 @@ function DialogView({
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true
         }).start(() => {
-            // Screen readers start on the question, not on whatever
-            // was focused behind the dialog.
             if (titleRef.current) {
                 AccessibilityInfo.sendAccessibilityEvent(
                     titleRef.current,
@@ -241,7 +198,6 @@ function DialogView({
         });
     }, [anim, warn]);
 
-    // A double tap or a tap during the fade must not answer twice.
     const close = (value: string | null) => {
         if (closing.current) {
             return;
@@ -269,7 +225,6 @@ function DialogView({
         warning: colors.warningLight
     }[tone];
 
-    // Dismissing means "cancel"; an alert has only OK, so it means OK.
     const dismiss = () => close(cancel !== null ? null : 'ok');
     const details = options.details ?? [];
 
@@ -324,8 +279,6 @@ function DialogView({
                         }]
                     }}
                 >
-                    {/* Long texts and big Dynamic Type scroll; the
-                        buttons stay put below. */}
                     <ScrollView
                         style={{ flexShrink: 1 }}
                         contentContainerStyle={{

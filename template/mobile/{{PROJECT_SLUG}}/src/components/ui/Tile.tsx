@@ -8,18 +8,13 @@ import T from './Text';
 interface Props {
     title: string;
     subtitle?: string;
-    // Receives the ink of the tile, so the icon matches its text.
     icon: (color: string) => ReactNode;
     onPress: () => void;
-    // 'hero': the one main action, on the brand gradient, full width.
-    // Default: a compact tile for a grid of secondary actions.
     variant?: 'default' | 'hero';
-    // Tint of the icon badge of a default tile.
     tone?: 'primary' | 'accent' | 'success' | 'warning';
     testID?: string;
 }
 
-/** A big tap target that starts something: icon, short title, a line. */
 export default function Tile({
     title,
     subtitle,
@@ -75,7 +70,6 @@ export default function Tile({
             accessibilityLabel={title}
             accessibilityHint={subtitle}
             style={({ pressed }) => ({
-                // Two default tiles share a row; a hero takes it all.
                 flexGrow: 1,
                 flexBasis: hero ? '100%' : '45%',
                 borderRadius: 20,

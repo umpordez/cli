@@ -16,9 +16,6 @@ import logger from '#core/logger.js';
 
 const router = express.Router();
 
-// All backups live under user/<userId>/. The mobile client never sees
-// these keys — only the presigned URLs we hand back. Keep them
-// predictable on the server so we can promote staging → canonical.
 function realKey(userId: string): string {
     return `user/${userId}/data.json`;
 }
@@ -46,9 +43,6 @@ async function handleUploadUrl(
     req: Request,
     res: Response
 ): Promise<void> {
-    // Always issue a URL for the staging key — never the real key.
-    // The two-phase flow guarantees the previous backup survives a
-    // failed mid-upload.
     const url = await generatePutUrl(stagingKey(req.user!.id), {
         expiresIn: URL_TTL_S,
         contentType: 'application/json'
@@ -71,8 +65,6 @@ async function handlePromote(
         throw new AppError('backupFailed');
     }
 
-    // Best-effort cleanup — if delete fails, the next upload will
-    // overwrite the staging key anyway. Don't surface to the client.
     deleteFromS3(src).catch(err => {
         logger.error('{backup} staging delete failed', err);
     });
@@ -86,8 +78,6 @@ async function handleDownloadUrl(
 ): Promise<void> {
     const head = await headS3Object(realKey(req.user!.id));
     if (!head) {
-        // No backup — the mobile client treats this as "first login,
-        // nothing to restore" so just say so explicitly.
         res.json({ ok: false, message: 'No backup found.' });
         return;
     }

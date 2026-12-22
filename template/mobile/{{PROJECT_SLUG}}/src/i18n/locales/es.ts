@@ -226,7 +226,6 @@ export default {
             'cuenta gratuita activa. toca "mejorar plan" para desbloquear '
             + 'funciones premium.'
     },
-    // Used by components/ThemePicker.
     theme: {
         skin: 'color',
         light: 'claro',
