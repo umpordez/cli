@@ -64,7 +64,7 @@ and `misc/nginx.conf` before copying them.
 On your machine:
 
 ```bash
-mkdir ../builds && (cd ../builds && git init && git remote add origin <builds repository>)
+umpordez builds ../builds <builds repository>
 umpordez build . ../builds
 ```
 

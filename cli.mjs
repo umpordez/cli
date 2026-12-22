@@ -4,7 +4,7 @@ import figlet from 'figlet';
 import { createRequire } from 'node:module';
 
 import { createProject } from './create.mjs';
-import { buildProject, buildDeps } from './build.mjs';
+import { buildDeps, buildProject, startBuilds } from './build.mjs';
 import { generateIcons } from './icons.mjs';
 import { updateProject } from './update.mjs';
 import { addToProject, PIECES } from './add.mjs';
@@ -116,10 +116,23 @@ const COMMANDS = {
             '--yes takes the template version of every edited file.'
         ]
     },
+    builds: {
+        args: '<builds> [git url]',
+        about: 'Start the builds repository',
+        more: () => [
+            'The folder, git, the remote and a first commit with a',
+            'README, .gitignore (.env) and build-number. Builds that',
+            'are already on the remote are taken first. Safe to repeat.',
+            'e.g. umpordez builds ../builds git@github.com:me/app-builds.git'
+        ]
+    },
     build: {
         args: '<app> <builds>',
         about: 'Build for production',
-        more: () => ['e.g. umpordez build ../app ../builds']
+        more: () => [
+            'Starts the builds repository when it is not one yet.',
+            'e.g. umpordez build ../app ../builds'
+        ]
     },
     'build-deps': {
         args: '<builds>',
@@ -266,6 +279,19 @@ async function runIcons(args) {
     console.log('');
 }
 
+async function runBuilds(args) {
+    const [buildDir, remote] = args.slice(1);
+    if (!buildDir) {
+        console.log(red('Usage: umpordez builds <build-dir> [git url]'));
+        console.log('');
+        console.log(dim('  Example:'));
+        console.log(`  ${green('$')} umpordez builds ../builds `
+            + 'git@github.com:me/app-builds.git');
+        process.exit(1);
+    }
+    await startBuilds(buildDir, remote);
+}
+
 async function runBuildDeps(args) {
     const buildDir = args[1];
 
@@ -308,6 +334,8 @@ if (args.includes('--help') || args.includes('-h')) {
     });
 } else if (command === 'build') {
     await runBuild(args);
+} else if (command === 'builds') {
+    await runBuilds(args);
 } else if (command === 'build-deps') {
     await runBuildDeps(args);
 } else if (command === 'icons') {

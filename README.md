@@ -329,6 +329,7 @@ umpordez                          create a new project
 umpordez create [flags]           same; flags skip questions
 umpordez add <piece> [path]       grow a project (server, admin, site, mobile, store, es...)
 umpordez set <key> <value> [path] change a detail (domain, name, color, bundle-id...)
+umpordez builds <builds> [url]    start the builds repository (git, remote, first commit)
 umpordez build <app> <builds>     compile for production
 umpordez build-deps <builds>      install prod deps on target machine
 umpordez icons [--from logo.png]  generate the mobile icon set

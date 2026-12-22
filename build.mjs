@@ -13,17 +13,203 @@ function runSilent(cmd, cwd) {
 }
 
 // `git add .` runs in the builds repo, on the server too, where the
-// real .env lives: it must never be committed.
+// real .env lives: it must never be committed. Nor what a Mac leaves.
+const IGNORED = ['.env', '.DS_Store'];
+
 function ignoreEnvFiles(buildDir) {
     const file = path.join(buildDir, '.gitignore');
     const lines = fs.existsSync(file)
         ? fs.readFileSync(file, 'utf-8').split('\n')
         : [];
-    if (lines.some(line => line.trim() === '.env')) {
+    const missing = IGNORED
+        .filter(name => !lines.some(line => line.trim() === name));
+    if (missing.length === 0) {
         return;
     }
     const kept = lines.join('\n').trimEnd();
-    fs.writeFileSync(file, `${kept ? `${kept}\n` : ''}.env\n`);
+    fs.writeFileSync(
+        file, `${kept ? `${kept}\n` : ''}${missing.join('\n')}\n`
+    );
+}
+
+// The packages whose lockfile is not the one of the last build: their
+// node_modules, kept from one build to the next, are now stale.
+function changedDeps(appDir, buildDir) {
+    return [['server', 'server'], ['ui/site', 'ui/site']]
+        .filter(([from, to]) => {
+            const source = path.join(appDir, from, 'package-lock.json');
+            const built = path.join(buildDir, to, 'package-lock.json');
+            return fs.existsSync(source) && fs.existsSync(built)
+                && !fs.readFileSync(source).equals(fs.readFileSync(built));
+        })
+        .map(([from]) => from);
+}
+
+// Which commit of the project a build came from, in the builds.
+function writeSource(appDir, buildDir) {
+    const commit = tryGit('rev-parse HEAD', appDir);
+    if (!commit) {
+        return;
+    }
+    fs.writeFileSync(path.join(buildDir, 'source-commit'), `${commit}\n`);
+    const dirty = (tryGit('status --porcelain', appDir) || '')
+        .split('\n').filter(Boolean).length;
+    if (dirty) {
+        console.log(red(`  ${dirty} uncommitted path(s) went into this `
+            + 'build: source-commit does not describe all of it.'));
+    }
+}
+
+// ─── builds ──────────────────────────────────────────────────────────────────
+// The builds repository: its own git repository next to the project,
+// which the server pulls. Every command here goes through it.
+
+function git(args, cwd) {
+    return execSync(`git ${args}`, {
+        cwd, stdio: ['ignore', 'pipe', 'ignore'],
+        // A build can stage thousands of paths.
+        maxBuffer: 64 * 1024 * 1024
+    }).toString().trim();
+}
+
+function tryGit(args, cwd) {
+    try {
+        return git(args, cwd);
+    } catch {
+        // Not a repository, no such ref, no remote: the caller asks.
+        return null;
+    }
+}
+
+const isRepo = dir => fs.existsSync(path.join(dir, '.git'));
+const hasCommits = dir => tryGit('rev-parse --verify HEAD', dir) !== null;
+const originOf = dir => tryGit('remote get-url origin', dir);
+const branchOf = dir => tryGit('symbolic-ref --short HEAD', dir) || 'main';
+
+const BUILDS_README = name => `# ${name} builds
+
+What runs in production: the compiled output of the project, one
+commit and one tag per build. Nobody edits this by hand.
+
+- \`umpordez build <app> <builds>\` on your machine writes a build
+  here, commits it as \`build: #<n>\`, tags it \`<n>\` and pushes.
+- \`umpordez build-deps <builds>\` on the server pulls it and
+  installs the production dependencies.
+- \`build-number\` is the last build. To go back, check out its tag.
+- \`.env\` files live on the server only and are ignored here.
+`;
+
+// A pull only when there is something to pull from: a new repository
+// has no upstream, and `git pull` fails on it.
+function pullBuilds(buildDir) {
+    if (!isRepo(buildDir) || !hasCommits(buildDir)) {
+        return;
+    }
+    if (tryGit('rev-parse --abbrev-ref @{u}', buildDir) === null) {
+        return;
+    }
+    console.log(dim('  Pulling builds repo...'));
+    runSilent('git pull --ff-only', buildDir);
+}
+
+// One push with the branch and its tags. A push can be refused while
+// the remote already has the commit, so the remote is what is asked.
+function pushBuilds(buildDir) {
+    if (!originOf(buildDir)) {
+        console.log(dim('  No remote yet, so nothing was pushed. Add one:'));
+        console.log(dim(`  umpordez builds ${buildDir} <git url>`));
+        return false;
+    }
+    const branch = branchOf(buildDir);
+    try {
+        run(`git push --follow-tags -u origin "${branch}"`, buildDir);
+    } catch {
+        // Asked below.
+    }
+    const local = git('rev-parse HEAD', buildDir);
+    const remote = (tryGit(
+        `ls-remote origin "refs/heads/${branch}"`, buildDir
+    ) || '').split(/\s/)[0];
+    if (local !== remote) {
+        console.log(red(`  ${branch} did not reach the remote.`));
+        console.log(dim(`  Fix the access and run: git push -u origin ${branch}`));
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Makes `buildDir` a builds repository: the folder, git, the remote,
+ * and a first commit with what every builds repository has. Safe to
+ * run again: what is there stays.
+ */
+export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
+    buildDir = path.resolve(buildDir);
+    const say = quiet ? () => {} : text => console.log(text);
+
+    fs.mkdirSync(buildDir, { recursive: true });
+    if (!isRepo(buildDir)) {
+        run('git init -q -b main', buildDir);
+        say(dim(`  git repository created in ${buildDir}`));
+    }
+
+    const origin = originOf(buildDir);
+    if (remote && !origin) {
+        run(`git remote add origin "${remote}"`, buildDir);
+    } else if (remote && origin !== remote) {
+        say(red(`  origin is ${origin}, not ${remote}.`));
+        say(dim('  To change it: git remote set-url origin <git url>'));
+    }
+
+    // Builds that are already on the remote come first: a first commit
+    // made here would not go on top of them.
+    if (!hasCommits(buildDir) && originOf(buildDir)) {
+        const heads = tryGit('ls-remote --heads origin', buildDir);
+        const [first] = (heads || '').split('\n').filter(Boolean);
+        if (first) {
+            const branch = first.split('refs/heads/')[1];
+            run(`git pull -q origin "${branch}"`, buildDir);
+            run(`git branch -q -M "${branch}"`, buildDir);
+            say(dim(`  Took the builds that were on the remote (${branch}).`));
+        }
+    }
+
+    ignoreEnvFiles(buildDir);
+    const readme = path.join(buildDir, 'README.md');
+    if (!fs.existsSync(readme)) {
+        const name = path.basename(path.dirname(buildDir));
+        fs.writeFileSync(readme, BUILDS_README(name));
+    }
+    const number = path.join(buildDir, 'build-number');
+    if (!fs.existsSync(number)) {
+        fs.writeFileSync(number, '0');
+    }
+
+    if (git('status --porcelain', buildDir)) {
+        run('git add .', buildDir);
+        run(`git commit -q -m "builds: ${hasCommits(buildDir)
+            ? 'what every builds repository has'
+            : 'start'}"`, buildDir);
+    }
+    return buildDir;
+}
+
+/** `umpordez builds <dir> [git url]` */
+export async function startBuilds(buildDir, remote) {
+    console.log('');
+    console.log(green.bold('=== umpordez builds ==='));
+    console.log('');
+    buildDir = await initBuilds(buildDir, remote);
+    const pushed = pushBuilds(buildDir);
+    console.log('');
+    console.log(`  ${chalk.bold('Builds:')}  ${cyan(buildDir)}`);
+    console.log(`  ${chalk.bold('Remote:')}  `
+        + (originOf(buildDir) ? cyan(originOf(buildDir)) : dim('none yet')));
+    console.log('');
+    console.log(dim(pushed
+        ? '  Ready. Next: umpordez build <app> ' + buildDir
+        : '  Ready here. It reaches the server once it is pushed.'));
+    console.log('');
 }
 
 // ─── build ───────────────────────────────────────────────────────────────────
@@ -39,12 +225,6 @@ export async function buildProject(appDir, buildDir) {
         process.exit(1);
     }
 
-    if (!fs.existsSync(buildDir)) {
-        console.log(red(`Build directory not found: ${buildDir}`));
-        console.log(dim('Create it first: mkdir -p ' + buildDir));
-        process.exit(1);
-    }
-
     console.log('');
     console.log(green.bold('=== umpordez build ==='));
     console.log('');
@@ -52,13 +232,11 @@ export async function buildProject(appDir, buildDir) {
     console.log(`  ${chalk.bold('Output:')}  ${cyan(buildDir)}`);
     console.log('');
 
-    // Pull builds repo if git
-    if (fs.existsSync(path.join(buildDir, '.git'))) {
-        console.log(dim('  Pulling builds repo...'));
-        runSilent('git pull', buildDir);
-    }
+    // A first build starts the repository; then what the remote has.
+    await initBuilds(buildDir);
+    pullBuilds(buildDir);
 
-    ignoreEnvFiles(buildDir);
+    const depsChanged = changedDeps(appDir, buildDir);
 
     // Bump build number
     const buildNumberFile = path.join(buildDir, 'build-number');
@@ -260,12 +438,27 @@ export async function buildProject(appDir, buildDir) {
     // ─── Version & Git ───────────────────────────────────────────
 
     fs.writeFileSync(buildNumberFile, String(nextNumber), 'utf-8');
+    writeSource(appDir, buildDir);
 
     if (fs.existsSync(path.join(buildDir, '.git'))) {
         console.log(dim('  Committing build...'));
 
+        run('git add -A .', buildDir);
+        // The dependencies the server installed are in the builds: a
+        // build that takes them away leaves production without them.
+        const gone = git(
+            'diff --cached --name-only --diff-filter=D', buildDir
+        ).split('\n').filter(file => file.includes('node_modules/'));
+        if (gone.length) {
+            run('git reset -q', buildDir);
+            console.log(red(`  This build would delete ${gone.length} `
+                + 'file(s) under node_modules. Nothing was committed.'));
+            console.log(dim(`  To put them back: git -C ${buildDir} `
+                + 'checkout -- .'));
+            process.exit(1);
+        }
+
         try {
-            run('git add .', buildDir);
             run(
                 `git commit -m "build: #${nextNumber}"`,
                 buildDir,
@@ -274,21 +467,14 @@ export async function buildProject(appDir, buildDir) {
             // nothing to commit
         }
 
-        // Tag if doesn't exist
-        try {
-            execSync(
-                `git rev-parse "${nextNumber}"`,
-                { cwd: buildDir, stdio: 'ignore' },
-            );
-        } catch {
+        if (tryGit(`rev-parse "refs/tags/${nextNumber}"`, buildDir) === null) {
             run(
                 `git tag -a "${nextNumber}" -m "#${nextNumber}"`,
                 buildDir,
             );
-            run('git push origin --tags', buildDir);
         }
 
-        run('git push', buildDir);
+        pushBuilds(buildDir);
     }
 
     console.log('');
@@ -298,7 +484,13 @@ export async function buildProject(appDir, buildDir) {
     console.log(`  ${chalk.bold('Site UI:')}   ${cyan(path.join(buildDir, 'ui', 'site'))}`);
     console.log(`  ${chalk.bold('Server:')}    ${cyan(path.join(buildDir, 'server'))}`);
     console.log('');
-    console.log(dim('  Next: run umpordez build-deps on the target machine'));
+    if (depsChanged.length) {
+        console.log(red(`  Dependencies changed in: ${depsChanged.join(', ')}`));
+        console.log(dim('  Run umpordez build-deps on the server BEFORE the'));
+        console.log(dim('  restart, or it starts with the old node_modules.'));
+    } else {
+        console.log(dim('  Next: run umpordez build-deps on the target machine'));
+    }
     console.log('');
 }
 
@@ -321,11 +513,7 @@ export async function buildDeps(buildDir) {
     console.log(`  ${chalk.bold('Output:')}  ${cyan(buildDir)}`);
     console.log('');
 
-    // Pull builds repo if git
-    if (fs.existsSync(path.join(buildDir, '.git'))) {
-        console.log(dim('  Pulling builds repo...'));
-        runSilent('git pull', buildDir);
-    }
+    pullBuilds(buildDir);
     ignoreEnvFiles(buildDir);
 
     let step = 1;
