@@ -5,6 +5,14 @@ import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import {
+    changePasswordLimit,
+    forgotPasswordLimit,
+    loginLimit,
+    resetPasswordLimit,
+    signupLimit,
+    tokenLimit
+} from '#shared/middlewares/rate-limit.js';
+import {
     emailField,
     nameField,
     passwordField
@@ -69,7 +77,9 @@ const updateProfileSchema = z.object({
 const changePasswordSchema = z.object({
     current_password: z.string()
         .min(1, 'passwordRequired' satisfies ErrorKey),
-    new_password: passwordField
+    new_password: passwordField,
+    // Sent by an app, so its own session survives the change.
+    refreshToken: z.string().optional()
 });
 
 const avatarUpload = createS3Upload({
@@ -466,16 +476,23 @@ async function handleChangePassword(
     req: Request,
     res: Response
 ): Promise<void> {
-    const { current_password, new_password } =
+    const { current_password, new_password, refreshToken } =
         changePasswordSchema.parse(req.body);
     await req.context.auth.changePassword(
         req.user!.id,
         current_password,
-        new_password
+        new_password,
+        refreshToken
     );
+
+    // Every JWT of the user just stopped working, this request's
+    // too: whoever changed the password stays in with a new one.
+    const token = req.context.auth.generateToken(req.user!.id);
+    setAuthCookie(res, token);
     res.json({
         ok: true,
-        message: req.context.t('messages.passwordChanged')
+        message: req.context.t('messages.passwordChanged'),
+        token
     });
 }
 
@@ -515,16 +532,37 @@ async function handleDeleteAvatar(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, user: await userWithAvatar(user) });
 }
 
-router.post('/login', buildHandler(handleLogin));
-router.post('/signup', buildHandler(handleSignup));
+// Limits are in #shared/middlewares/rate-limit.ts.
+router.post('/login', loginLimit, buildHandler(handleLogin));
+router.post('/signup', signupLimit, buildHandler(handleSignup));
 router.post('/logout', buildHandler(handleLogout));
-router.post('/auth/refresh', buildHandler(handleRefresh));
-router.post('/auth/apple/mobile', buildHandler(handleAppleMobile));
+router.post('/auth/refresh', tokenLimit, buildHandler(handleRefresh));
+router.post(
+    '/auth/apple/mobile',
+    tokenLimit,
+    buildHandler(handleAppleMobile)
+);
 router.get('/auth/google/app', buildHandler(handleGoogleAppRedirect));
-router.get('/auth/google/callback', buildHandler(handleGoogleCallback));
-router.post('/forgot-password', buildHandler(handleForgotPassword));
-router.get('/reset-password/:token', buildHandler(handleValidateResetToken));
-router.post('/reset-password/:token', buildHandler(handleResetPassword));
+router.get(
+    '/auth/google/callback',
+    tokenLimit,
+    buildHandler(handleGoogleCallback)
+);
+router.post(
+    '/forgot-password',
+    forgotPasswordLimit,
+    buildHandler(handleForgotPassword)
+);
+router.get(
+    '/reset-password/:token',
+    resetPasswordLimit,
+    buildHandler(handleValidateResetToken)
+);
+router.post(
+    '/reset-password/:token',
+    resetPasswordLimit,
+    buildHandler(handleResetPassword)
+);
 
 router.get(
     '/auth',
@@ -548,6 +586,7 @@ router.post(
     '/user/change-password',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
+    changePasswordLimit,
     buildHandler(handleChangePassword)
 );
 router.post(

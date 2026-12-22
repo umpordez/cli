@@ -9,13 +9,16 @@ server/
 ├── apps/
 │   ├── api/routes/       main API, port {{API_PORT}}, one file per resource
 │   ├── site-api/routes/  public API, port {{SITE_API_PORT}}, no login
-│   └── shared/           middlewares, buildHandler, shared zod fields
+│   └── shared/           middlewares, buildHandler, shared zod fields,
+│                         http.ts (the stack both APIs are built from)
 ├── core/
 │   ├── context.ts        every model, created fresh on each request
 │   ├── models/           one class per entity: the only place with SQL
 │   ├── errors.ts         ValidationError, NotFoundError…
 │   ├── email.ts, s3.ts, oauth.ts, content.ts, logger.ts
-│   └── env.ts            loads .env, imported first by entry points
+│   ├── redact.ts         hides tokens and passwords in the logs
+│   ├── env.ts            loads .env, imported first by entry points
+│   └── config.ts         checks .env at boot, refuses to start if wrong
 ├── i18n/locales/         errors, messages and emails in each language
 ├── emails/               HTML templates (texts come from i18n)
 ├── migrations/           raw SQL
@@ -38,12 +41,15 @@ npm run console                          # list the tasks
 npm run console -- --task=seed-admin --email=… --password=…
 ```
 
-Tests that touch the database use the one in `.env`.
+Tests that touch the database use the one in `.env`, migrated. HTTP
+tests call `createApp()` with supertest, without a port; import
+`#tests/helpers.js` for users that are deleted at the end.
 
 ## Life of a request
 
 ```
-context (language, models) → cookies, json, log
+security headers, CORS → context (language, models) → log
+  → cookies, json → rate limit (public routes)
   → trySetUserByToken → demandUser → demandAccountAccess → demandAccountRole
   → handler → model → database
   ↘ anything thrown → error-handler: log, translate, answer
@@ -72,6 +78,14 @@ context (language, models) → cookies, json, log
 - **Files on S3:** save the key, never the URL. Send
   `generateSignedUrl(key)` to clients.
 - **New endpoint?** Add it to `docs/api.md`; `npm test` checks.
+- **Public route that writes?** Give it a limit from
+  `#shared/middlewares/rate-limit.js`.
+- **Never log a token, password or request body.** URLs go through
+  `redactUrl()`; the logger hides keys like `password` and `token`.
+- **New variable in `.env`?** Add it to `.env.sample`, and to the
+  schema in `core/config.ts` when the server can't run without it.
+- **`app.ts` only listens.** The app is built in `create-app.ts`;
+  both APIs share the stack in `apps/shared/http.ts`.
 
 ## Login
 
@@ -80,6 +94,10 @@ One JWT, two ways to send it, both read by `try-set-user-by-token`:
 - **Browsers:** `auth_token`, an httpOnly cookie.
 - **Mobile apps:** `Authorization: Bearer <token>`, plus a refresh token
   that works once: each use returns a new pair.
+
+Refresh and reset tokens are saved hashed (sha256). Resetting or
+changing a password calls `auth.revokeSessions()`: refresh tokens are
+deleted and older JWTs are refused.
 
 ## Routes used only by the full mobile app
 

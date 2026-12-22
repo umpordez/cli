@@ -54,7 +54,13 @@ export default {
         backupFailed: 'Could not finish the backup',
         purchaseNotVerified: 'Could not verify the purchase',
         purchaseInactive: 'Purchase is inactive or expired',
-        simulationDisabled: 'Simulation is not available in production'
+        simulationDisabled: 'Simulation is not available in production',
+
+        tooManyRequests: 'Too many attempts. Wait a moment and try again',
+        payloadTooLarge: 'Too much data in one request',
+        fileTooLarge: 'The file is too large',
+        bodyInvalid: 'The request body is not valid JSON',
+        databaseDown: 'Service unavailable. Try again in a moment'
     },
     messages: {
         signupExistingUser:

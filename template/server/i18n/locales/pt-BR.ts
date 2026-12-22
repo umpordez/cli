@@ -57,7 +57,15 @@ export default {
         backupFailed: 'Falha ao consolidar backup',
         purchaseNotVerified: 'Não foi possível validar a compra',
         purchaseInactive: 'Compra inativa ou expirada',
-        simulationDisabled: 'Simulação não disponível em produção'
+        simulationDisabled: 'Simulação não disponível em produção',
+
+        tooManyRequests:
+            'Muitas tentativas. Aguarde um instante e tente de novo',
+        payloadTooLarge: 'Dados demais em uma única requisição',
+        fileTooLarge: 'O arquivo é grande demais',
+        bodyInvalid: 'O corpo da requisição não é um JSON válido',
+        databaseDown:
+            'Serviço indisponível. Tente de novo em instantes'
     },
     messages: {
         signupExistingUser:

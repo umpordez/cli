@@ -59,7 +59,15 @@ export default {
         backupFailed: 'No se pudo completar la copia de seguridad',
         purchaseNotVerified: 'No se pudo validar la compra',
         purchaseInactive: 'Compra inactiva o caducada',
-        simulationDisabled: 'Simulación no disponible en producción'
+        simulationDisabled: 'Simulación no disponible en producción',
+
+        tooManyRequests:
+            'Demasiados intentos. Espera un momento e inténtalo de nuevo',
+        payloadTooLarge: 'Demasiados datos en una sola solicitud',
+        fileTooLarge: 'El archivo es demasiado grande',
+        bodyInvalid: 'El cuerpo de la solicitud no es un JSON válido',
+        databaseDown:
+            'Servicio no disponible. Inténtalo de nuevo en un momento'
     },
     messages: {
         signupExistingUser:

@@ -1,4 +1,5 @@
 import util from 'node:util';
+import { redact } from './redact.js';
 
 const isTTYout = Boolean(process.stdout.isTTY);
 const isTTYerr = Boolean(process.stderr.isTTY);
@@ -34,7 +35,9 @@ function fmt(data?: LoggerData): string {
             { depth: 4, colors: isTTYout }
         );
     }
-    return ' ' + util.inspect(data, { depth: 4, colors: isTTYout });
+    return ' ' + util.inspect(
+        redact(data), { depth: 4, colors: isTTYout }
+    );
 }
 
 const logger = {

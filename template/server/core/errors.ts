@@ -44,3 +44,9 @@ export class ConflictError extends AppError {
         super(key, 409);
     }
 }
+
+export class TooManyRequestsError extends AppError {
+    constructor(key: ErrorKey = 'tooManyRequests') {
+        super(key, 429);
+    }
+}

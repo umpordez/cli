@@ -2,7 +2,9 @@ import AuthModel from './models/auth.js';
 import UserModel from './models/user.js';
 import AccountModel from './models/account.js';
 import BaseModel from './models/base.js';
-import Db from './db.js';
+import { db } from './db.js';
+import { AppError } from './errors.js';
+import logger from './logger.js';
 import {
     DEFAULT_LOCALE,
     translator,
@@ -32,7 +34,6 @@ class Context {
     }
 
     async knexTransaction(fn: () => Promise<void>): Promise<void> {
-        const db = new Db();
         const { knex } = db;
 
         try {
@@ -53,6 +54,16 @@ class Context {
                     model.knex = knex;
                 }
             }
+        }
+    }
+
+    /** For the status endpoints: 503 when PostgreSQL doesn't answer. */
+    async pingDatabase(): Promise<void> {
+        try {
+            await db.knex.raw('SELECT 1');
+        } catch (err) {
+            logger.error('{db} ping failed', err);
+            throw new AppError('databaseDown', 503);
         }
     }
 }

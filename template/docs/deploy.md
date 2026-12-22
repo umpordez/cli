@@ -88,6 +88,7 @@ the development values:
 | `SITE_DOMAIN` | `https://{{DOMAIN}}` |
 | `BASE_API_URL` | `https://api.{{DOMAIN}}` |
 | `BASE_SITE_API_URL` | `https://api-site.{{DOMAIN}}` |
+| `TRUST_PROXY` | `1`: nginx is in front, and the rate limits need the visitor's address |
 | `COOKIE_DOMAIN` | `.{{DOMAIN}}`, so the login cookie reaches the API |
 | `DB_*` | the role and database created above |
 | `JWT_TOKEN_SECRET` | a new one: `openssl rand -hex 32`. Never the development one |
@@ -162,6 +163,7 @@ restart: the build never touches that file.
 ## After every deploy
 
 ```bash
+curl -fsS https://api.{{DOMAIN}}/api/status      # 503 when the database is down
 curl -fsS https://api-site.{{DOMAIN}}/site/health
 <!-- if site -->
 curl -fsS -o /dev/null -w '%{http_code}\n' https://{{DOMAIN}}/

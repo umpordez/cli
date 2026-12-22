@@ -294,6 +294,11 @@ class UserModel extends BaseModel {
             await this.knex('users').where({ id }).update(updateData);
         }
 
+        // A password set by an admin also signs the user out everywhere.
+        if (data.password) {
+            await this.context.auth.revokeSessions(id);
+        }
+
         logger.info(`{user} admin-updated user_id=${id}`);
 
         return this.findById(id);

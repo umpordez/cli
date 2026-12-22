@@ -4,7 +4,9 @@ import { buildHandler } from '#shared/utils.js';
 
 const router = express.Router();
 
-async function handleHealthCheck(_req: Request, res: Response): Promise<void> {
+// For uptime monitors: 503 when the database doesn't answer.
+async function handleHealthCheck(req: Request, res: Response): Promise<void> {
+    await req.context.pingDatabase();
     res.json({ ok: true, message: 'Site API is running' });
 }
 

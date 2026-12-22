@@ -8,8 +8,10 @@ import makeBackupRoute from './backup.js';
 import makeContentRoute from './content.js';
 import makeIapRoute from './iap.js';
 import makeHealthRoute from './health.js';
+import makeStatusRoute from './status.js';
 
 export default function makeRoutes(app: Express): void {
+    makeStatusRoute(app);
     makeAuthRoute(app);
     makeUserRoute(app);
     makeAccountRoute(app);

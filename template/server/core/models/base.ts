@@ -1,8 +1,6 @@
 import type { Knex } from 'knex';
-import Db from '#core/db.js';
+import { db, type default as Db } from '#core/db.js';
 import type Context from '#core/context.js';
-
-const db = new Db();
 
 class BaseModel {
     knex: Knex;

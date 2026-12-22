@@ -56,7 +56,10 @@ translated `message` to show:
 | 403 | Signed in, but not allowed |
 | 404 | Not found |
 | 409 | Conflict, like a repeated email |
+| 413 | Body over 10 MB (`payloadTooLarge`) or file over the limit of its route (`fileTooLarge`) |
+| 429 | Too many attempts (`tooManyRequests`); the `Retry-After` header has the seconds to wait |
 | 500 | Our fault (`internal`); details only in the server log |
+| 503 | The database doesn't answer (`databaseDown`) |
 
 All the codes: `errors` in `server/i18n/locales/`.
 
@@ -70,6 +73,14 @@ User    = { id, name, email, role: 'admin' | 'user', avatar_url: string | null }
 Account = { id, name, status: 'active' | 'inactive' | 'suspended' }
 Tokens  = { token, refreshToken }
 ```
+
+## Status
+
+`routes/status.ts`
+
+| Endpoint | Access | Send | Get |
+|---|---|---|---|
+| `GET /api/status` | public | | 200 when the API and its database answer, 503 when the database doesn't. For uptime monitors |
 
 ## Login and signup
 
@@ -90,6 +101,19 @@ Tokens  = { token, refreshToken }
   signing in.
 - **A refresh token works once.** Save the new pair right away, and
   share one refresh between simultaneous requests.
+- **A new password signs the user out everywhere.** After a reset or a
+  change, older tokens and refresh tokens answer 401.
+- **Limits**, in `apps/shared/middlewares/rate-limit.ts`. Past one, the
+  answer is 429:
+
+| Endpoint | Per IP | Per email |
+|---|---|---|
+| login, wrong passwords only | 20 a minute | 5 a minute |
+| signup | 10 an hour | 5 an hour |
+| forgot-password | 5 a minute | 5 an hour |
+| reset-password | 10 a minute | |
+| refresh, Apple and Google | 60 a minute | |
+| change-password | 5 a minute per user | |
 
 ### Apple and Google
 
@@ -110,7 +134,7 @@ They need `APPLE_BUNDLE_ID` and `GOOGLE_*` in `server/.env`.
 | `GET /api/auth` | user | `?account=<id>` (optional) | `user: User`; with `account`, also `account: Account` and the `role` in it |
 | `GET /api/user/accounts` | user | | `accounts: { account: Account, role }[]` |
 | `POST /api/user/update-profile` | user | `name`, `email` | `user` |
-| `POST /api/user/change-password` | user | `current_password`, `new_password` (6+) | `message` |
+| `POST /api/user/change-password` | user | `current_password`, `new_password` (6+), `refreshToken?` | `message`, a new `token`, cookie. Every other session ends; the app that sends its `refreshToken` keeps it |
 | `POST /api/user/avatar` | user | form field `avatar`: JPG, PNG or WebP up to 2 MB | `user: User` |
 | `DELETE /api/user/avatar` | user | | `user: User` |
 
@@ -221,5 +245,7 @@ implement it before selling.
 
 | Endpoint | Access | Send | Get |
 |---|---|---|---|
-| `GET /site/health` | public | | `message` |
+| `GET /site/health` | public | | `message`; 503 when the database doesn't answer |
 | `GET /site/info` | public | | `accounts: { id, name }[]`: up to 10 active accounts. It's an example: remove it if your customer list is private |
+
+Writes here are limited to 60 a minute per IP, since nobody signs in.

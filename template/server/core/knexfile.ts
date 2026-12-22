@@ -18,7 +18,9 @@ const config = {
     pool: {
         min: 2,
         max: 10
-    }
+    },
+    // With the database down, fail in seconds instead of knex's minute.
+    acquireConnectionTimeout: 10000
 };
 
 export default config;

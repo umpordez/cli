@@ -1,12 +1,15 @@
 import type { Request, Response, NextFunction } from 'express';
 import logger from '#core/logger.js';
+import { redactUrl } from '#core/redact.js';
 
 export default function requestLogger(
     req: Request,
     res: Response,
     next: NextFunction
 ): void {
-    const { ip, method, url } = req;
+    const { ip, method } = req;
+    // Reset links and OAuth callbacks carry tokens in the URL.
+    const url = redactUrl(req.originalUrl);
     const started = Date.now();
 
     const userId = req.user?.id;

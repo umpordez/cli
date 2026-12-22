@@ -197,6 +197,20 @@ Pick the chain in `makeEndpoint`. Each step needs the ones above it.
 | `demandAccountAccess` | Member of `:accountId`; sets `req.accountId` and `req.accountRole` |
 | `demandAccountRole('owner', …)` | Has one of these roles in the account |
 
+## Routes anyone can call
+
+A public route that writes, sends email or checks a secret gets a
+limit from `apps/shared/middlewares/rate-limit.ts`, by IP and, when
+the body has one, by email:
+
+```ts
+router.post('/login', loginLimit, buildHandler(handleLogin));
+```
+
+The counters are in memory, one set per process. Behind nginx the
+client IP comes from `X-Forwarded-For`: `TRUST_PROXY` in `.env` says
+how many proxies are in front.
+
 ## More than one write
 
 ```ts
@@ -234,3 +248,38 @@ router.post('/', upload.single('file'), buildHandler(async (req, res) => {
 One-off jobs with access to the models. Copy
 `server/console/tasks/example.ts`, register it in `console/index.ts`
 and run `npm run console -- --task=my-task`.
+
+## Configuration and secrets
+
+- `server/.env` is read and checked once, at boot, by
+  `core/config.ts`. In production a missing or sample
+  `JWT_TOKEN_SECRET`, or a `DOMAIN` that isn't a list of origins,
+  stops the server with the reason. Add what your code needs to its
+  schema.
+- Logs go through `core/redact.ts`: tokens in URLs and the values of
+  keys like `password` or `token` come out as `[redacted]`. Never log
+  a request body or a token by hand.
+- Refresh and reset tokens are saved as a sha256 hash. A password
+  reset or change signs the user out everywhere
+  (`auth.revokeSessions`).
+
+## Tests over HTTP
+
+`createApp()` in `apps/api/create-app.ts` builds the app without
+listening, so a test calls it with supertest. It uses the database of
+`.env`; `tests/helpers.ts` creates users and deletes them at the end.
+
+```ts
+import request from 'supertest';
+import createApp from '#api/create-app.js';
+import { createUser, PASSWORD } from '#tests/helpers.js';
+
+test('products need a login', async () => {
+    const app = createApp();
+    const res = await request(app).get(`/api/account/${id}/products`);
+    assert.equal(res.status, 401);
+});
+```
+
+`createApp({ createContext })` swaps the Context of each request, to
+make a model fail on purpose.

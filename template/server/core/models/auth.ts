@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import BaseModel from './base.js';
 import { sendEmail, isEmailConfigured } from '#core/email.js';
 import logger from '#core/logger.js';
+import { redactUrl } from '#core/redact.js';
 import {
     ValidationError,
     UnauthorizedError,
@@ -12,6 +13,12 @@ import {
 
 const REFRESH_TOKEN_TTL_DAYS = 60;
 const ACCESS_TOKEN_TTL = '7d';
+
+// Refresh and reset tokens are saved hashed, so a leaked database
+// signs nobody in. They are long and random: sha256 needs no salt.
+function hashToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+}
 
 interface OAuthProfile {
     provider: 'google' | 'apple';
@@ -56,9 +63,8 @@ class AuthModel extends BaseModel {
     }
 
     /**
-     * Mint a fresh refresh token, persist it, and return the raw value.
-     * Caller delivers it to the client; server only ever stores the raw
-     * token (rotated on every refresh).
+     * Mint a fresh refresh token and return the raw value, which only
+     * the client keeps: the database gets its hash.
      */
     async issueRefreshToken(
         userId: string,
@@ -70,7 +76,7 @@ class AuthModel extends BaseModel {
         );
         await this.knex('refresh_tokens').insert({
             user_id: userId,
-            token,
+            token_hash: hashToken(token),
             expires_at: expiresAt,
             user_agent: userAgent ?? null
         });
@@ -90,7 +96,7 @@ class AuthModel extends BaseModel {
         refreshToken: string;
     }> {
         const row = await this.knex('refresh_tokens')
-            .where({ token: refreshToken })
+            .where({ token_hash: hashToken(refreshToken) })
             .first();
 
         if (!row) {
@@ -126,8 +132,32 @@ class AuthModel extends BaseModel {
 
     async revokeRefreshToken(refreshToken: string): Promise<void> {
         await this.knex('refresh_tokens')
-            .where({ token: refreshToken })
+            .where({ token_hash: hashToken(refreshToken) })
             .del();
+    }
+
+    /**
+     * Signs the user out everywhere: refresh tokens are deleted and
+     * every JWT issued until now stops working. `keepRefreshToken`
+     * survives, for the device that is changing its own password.
+     */
+    async revokeSessions(
+        userId: string,
+        keepRefreshToken?: string
+    ): Promise<void> {
+        const tokens = this.knex('refresh_tokens')
+            .where({ user_id: userId });
+        if (keepRefreshToken) {
+            tokens.whereNot({ token_hash: hashToken(keepRefreshToken) });
+        }
+        await tokens.del();
+
+        // A JWT only knows the second it was issued in, so cut there:
+        // the login made right after this one has to pass.
+        const revokedOn = new Date(Math.floor(Date.now() / 1000) * 1000);
+        await this.knex('users')
+            .where({ id: userId })
+            .update({ utc_sessions_revoked_on: revokedOn });
     }
 
     /**
@@ -194,11 +224,25 @@ class AuthModel extends BaseModel {
         };
     }
 
-    verifyToken(token: string): { user_id: string } {
+    verifyToken(token: string): { user_id: string; iat: number } {
         return jwt.verify(
             token,
             process.env.JWT_TOKEN_SECRET as string
-        ) as { user_id: string };
+        ) as { user_id: string; iat: number };
+    }
+
+    /** True when `email` is a user whose password is `password`. */
+    async hasPassword(email: string, password: string): Promise<boolean> {
+        const user = await this.knex('users')
+            .select('password_hash')
+            .where({ email: email.toLowerCase().trim() })
+            .first();
+
+        // Apple / Google users have no password to compare with.
+        if (!user?.password_hash) {
+            return false;
+        }
+        return bcrypt.compare(password, user.password_hash);
     }
 
     async login(email: string, password: string): Promise<LoginResult> {
@@ -352,7 +396,7 @@ class AuthModel extends BaseModel {
 
         await this.knex('password_reset_tokens').insert({
             user_id: user.id,
-            token,
+            token_hash: hashToken(token),
             expires_at: expiresAt
         });
 
@@ -361,9 +405,13 @@ class AuthModel extends BaseModel {
         const recoverPasswordUrl = `${baseUiUrl}/recover/${token}`;
 
         if (!isEmailConfigured()) {
+            // The link signs in as the user: only a dev log may show it.
+            const link = process.env.NODE_ENV === 'production'
+                ? redactUrl(recoverPasswordUrl)
+                : recoverPasswordUrl;
             logger.warn(
-                '{auth} email not configured, skipping forgot-password email',
-                { recoverPasswordUrl }
+                '{auth} email not configured, skipping forgot-password '
+                + `email: ${link}`
             );
             return;
         }
@@ -378,7 +426,7 @@ class AuthModel extends BaseModel {
 
     async validateResetToken(token: string): Promise<boolean> {
         const resetToken = await this.knex('password_reset_tokens')
-            .where({ token, used: false })
+            .where({ token_hash: hashToken(token), used: false })
             .where('expires_at', '>', new Date())
             .first();
 
@@ -391,7 +439,7 @@ class AuthModel extends BaseModel {
         }
 
         const resetToken = await this.knex('password_reset_tokens')
-            .where({ token, used: false })
+            .where({ token_hash: hashToken(token), used: false })
             .where('expires_at', '>', new Date())
             .first();
 
@@ -409,13 +457,22 @@ class AuthModel extends BaseModel {
             .where({ id: resetToken.id })
             .update({ used: true });
 
+        // Whoever had the old password, or a stolen session, is out.
+        await this.revokeSessions(resetToken.user_id);
+
         logger.info(`{auth} password reset for user_id=${resetToken.user_id}`);
     }
 
+    /**
+     * Every other session of the user is signed out. The caller's
+     * refresh token survives when sent; its JWT doesn't, so the route
+     * answers with a new one.
+     */
     async changePassword(
         userId: string,
         currentPassword: string,
-        newPassword: string
+        newPassword: string,
+        keepRefreshToken?: string
     ): Promise<void> {
         if (!currentPassword || !newPassword) {
             throw new ValidationError('passwordsRequired');
@@ -446,19 +503,37 @@ class AuthModel extends BaseModel {
             .where({ id: userId })
             .update({ password_hash: newHash });
 
+        await this.revokeSessions(userId, keepRefreshToken);
+
         logger.info(`{auth} password changed for user_id=${userId}`);
     }
 
     async getUserByToken(token: string): Promise<User | null> {
         try {
             const decoded = this.verifyToken(token);
-            const user = await this.knex('users')
-                .select('id', 'email', 'name', 'role', 'utc_created_on')
+            const row = await this.knex('users')
+                .select(
+                    'id', 'email', 'name', 'role', 'utc_created_on',
+                    'utc_sessions_revoked_on'
+                )
                 .where({ id: decoded.user_id })
                 .first();
 
-            return user || null;
-        } catch {
+            if (!row) {
+                return null;
+            }
+
+            // Issued before a password change or reset: signed out.
+            const { utc_sessions_revoked_on: revokedOn, ...user } = row;
+            if (revokedOn && decoded.iat * 1000 < revokedOn.getTime()) {
+                return null;
+            }
+            return user;
+        } catch (err) {
+            // A bad or expired token is routine. Anything else is not.
+            if (!(err instanceof jwt.JsonWebTokenError)) {
+                logger.error('{auth} could not load the token user', err);
+            }
             return null;
         }
     }

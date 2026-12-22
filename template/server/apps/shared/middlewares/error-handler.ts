@@ -1,16 +1,34 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
-import { AppError } from '#core/errors.js';
+import { AppError, ValidationError } from '#core/errors.js';
 import logger from '#core/logger.js';
+import { redactUrl } from '#core/redact.js';
 import type { ErrorKey } from '#root/i18n/index.js';
+
+// body-parser and multer throw their own errors for what is the
+// client's fault. Without this they would all answer 500.
+function clientError(err: Error): AppError | null {
+    const { type, code } = err as { type?: string; code?: string };
+    if (type === 'entity.too.large') {
+        return new AppError('payloadTooLarge', 413);
+    }
+    if (type === 'entity.parse.failed') {
+        return new ValidationError('bodyInvalid');
+    }
+    if (code === 'LIMIT_FILE_SIZE') {
+        return new AppError('fileTooLarge', 413);
+    }
+    return null;
+}
 
 /** The one place where errors are logged, translated and answered. */
 export default function errorHandler(
-    err: Error,
+    thrown: Error,
     req: Request,
     res: Response,
     _next: NextFunction
 ): void {
+    const err = clientError(thrown) ?? thrown;
     const { t } = req.context;
     const translate = (key: string, fallback = key) =>
         t(`errors.${key as ErrorKey}`, fallback);
@@ -21,7 +39,7 @@ export default function errorHandler(
         : err instanceof AppError ? err.statusCode : 500;
     const details = {
         status: String(status),
-        path: req.originalUrl,
+        path: redactUrl(req.originalUrl),
         method: req.method,
         userId: req.user?.id,
         ip: req.ip

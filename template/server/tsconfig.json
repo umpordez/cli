@@ -19,7 +19,8 @@
             "#root/*": ["./*"],
             "#api/*": ["./apps/api/*"],
             "#shared/*": ["./apps/shared/*"],
-            "#core/*": ["./core/*"]
+            "#core/*": ["./core/*"],
+            "#tests/*": ["./tests/*"]
         }
     },
     "include": ["**/*.ts"],
