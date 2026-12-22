@@ -3,6 +3,46 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.15.0
+
+Two rules, for the CLI and for every project it makes: no comments in
+code, and six markdown files at most.
+
+- **No comments.** The template and the CLI have none left: what one
+  said is now a name, or was already in the code. Every generated
+  `eslint.config` (server, admin, site, mobile, local web app) has a
+  `local/no-comments` rule that fails on any comment; directives a
+  tool reads (`eslint-disable`, `@ts-expect-error`) pass.
+- **Scripts print their help from code.** Twelve scripts printed their
+  own header comment as `--help`. Each now has the text in a `usage`
+  function (or a constant, in the two `.mjs`).
+- **Six markdown files.** A project has `README.md` (the
+  documentation, in one file: run it, each app, the API table that a
+  test compares to the routes, scripts, production, releasing the
+  app), `CHANGELOG.md`, `ROADMAP.md`, `AGENTS.md`, `CLAUDE.md` and,
+  with the store kit, `STORE.md`. Gone: `docs/`, `code.md`, the
+  `AGENTS.md`, `CLAUDE.md` and `README.md` of each package, the
+  READMEs of `assets/` and `native/`. Code style and the five
+  structure rules are in `AGENTS.md`, which opens with the two rules.
+- **`CHANGELOG.md` is at the root**, also for the mobile app:
+  `release-preflight.sh` reads it there.
+- **`umpordez update` and the old docs.** `docs/store.md`,
+  `docs/product.md` and the app's `CHANGELOG.md` move to `STORE.md`,
+  `ROADMAP.md` and `CHANGELOG.md`, with what you wrote in them. Those
+  three are the project's: created when missing, updated only while
+  untouched, never overwritten or asked about after that, `--yes`
+  included. Any other doc the template stopped shipping is removed
+  when nobody edited it, with a line that says so; an edited one
+  stays where it is, leaves the manifest and is listed at the end.
+  Nothing a person wrote is deleted.
+- **This repository** follows the same rules: the "What's new"
+  sections of the README are this file now.
+
+What did not change: the CLI itself has no lint, so `npm test` keeps
+its files free of comments. An edited `README.md` or `AGENTS.md` is
+asked about as before, or kept with `--yes`: take the new one to get
+the merged documentation.
+
 ## 1.14.1
 
 Brought back from putting sayk's site on a real server, where the
