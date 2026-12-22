@@ -31,11 +31,16 @@ export function presetNameForComponents(c) {
     return 'custom';
 }
 
+export const STORE_DOC = 'STORE.md';
+export const PROJECT_DOCS = [
+    'README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'ROADMAP.md'
+];
+
 export function includesForComponents(c) {
     if (c.localWeb) {
         return [];
     }
-    const includes = ['docs'];
+    const includes = [];
     if (c.server || c.adminUi || c.site) {
         includes.push('misc', 'scripts');
     }
@@ -62,10 +67,12 @@ export function includesForComponents(c) {
 
 export function rootFilesForComponents(c) {
     if (c.localWeb) {
-        return ['CLAUDE.md', 'code.md'];
+        return ['CLAUDE.md', 'CHANGELOG.md', 'ROADMAP.md'];
     }
-    const files = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'code.md',
-                   'install.sh', 'dev.sh'];
+    const files = [...PROJECT_DOCS, 'install.sh', 'dev.sh'];
+    if (c.mobile) {
+        files.push(STORE_DOC);
+    }
     if (c.server) {
         files.push('seed.sh');
     }

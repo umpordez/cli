@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SERVER = path.resolve(import.meta.dirname, '..', '..');
-const DOC = path.join(SERVER, '..', 'docs', 'api.md');
+const DOC = path.join(SERVER, '..', 'README.md');
 
 function declaredEndpoints(): string[] {
     return ['api', 'site-api'].flatMap(app => {
@@ -22,7 +22,7 @@ function declaredEndpoints(): string[] {
     });
 }
 
-test('docs/api.md lists every endpoint, and only those', () => {
+test('README.md lists every endpoint, and only those', () => {
     const documented = [...fs.readFileSync(DOC, 'utf8').matchAll(
         /^\| `((?:GET|POST|PUT|PATCH|DELETE) [^`]+)`/gm
     )].map(m => m[1]);

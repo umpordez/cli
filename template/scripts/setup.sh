@@ -322,7 +322,7 @@ for f in "$CERT_DIR/fullchain.pem" \
     if ! sudo test -f "$f"; then
         fail "$f is missing: certbot did not finish." \
             "The port 80 site stays in place. Run certbot by hand to" \
-            "see why (docs/deploy.md), then this again."
+            "see why (README.md, Production), then this again."
     fi
 done
 

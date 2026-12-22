@@ -2,6 +2,14 @@
 
 {{PROJECT_DESCRIPTION}}
 
+This file is the documentation: how to run it, how it is built and how
+it ships. What comes next is in [ROADMAP.md](./ROADMAP.md), what
+shipped in [CHANGELOG.md](./CHANGELOG.md),
+<!-- if storeKit -->
+the store listings in [STORE.md](./STORE.md),
+<!-- end -->
+and the rules for writing code here in [AGENTS.md](./AGENTS.md).
+
 ## Run it
 
 <!-- if server -->
@@ -54,252 +62,760 @@ or Android Studio). Later, `./dev.sh` is enough:
 cd mobile/{{PROJECT_SLUG}}
 npm run ios        # or: npm run android
 ```
+
+It is a development build, not an Expo Go app: run it again only after
+adding a native package. On a connected iPhone: `./scripts/run-ios.sh`.
 <!-- end -->
 
 ## What was created
 
-| Folder | What it does | Start at |
-|---|---|---|
+Each app is an npm package of its own. They talk over HTTP and never
+import each other.
+
+| Folder | What it is |
+|---|---|
 <!-- if server -->
-| `server/` | Express + PostgreSQL. Login, accounts with roles, uploads, emails | [AGENTS.md](./server/AGENTS.md) |
+| `server/` | Express + PostgreSQL: two APIs over one `core/`. Login, accounts with roles, uploads, emails |
 <!-- end -->
 <!-- if admin -->
-| `ui/admin/` | React webapp: dashboard, users, accounts, members, profile | [AGENTS.md](./ui/admin/AGENTS.md) |
+| `ui/admin/` | React webapp: dashboard, users, accounts, members, profile |
 <!-- end -->
 <!-- if site -->
-| `ui/site/` | Public site, server-rendered, SEO ready | [AGENTS.md](./ui/site/AGENTS.md) |
-<!-- end -->
-<!-- if mcpServer -->
-| `mcp/` | MCP server: tools, a resource and a prompt for AI apps, over stdio and HTTP | [MCP server](#mcp-server) |
+| `ui/site/` | Public site, rendered on the server, SEO ready |
 <!-- end -->
 <!-- if fullApp -->
-| `mobile/{{PROJECT_SLUG}}/` | Expo app: onboarding, login, offline SQLite, backup, notifications | [README.md](./mobile/{{PROJECT_SLUG}}/README.md) |
+| `mobile/{{PROJECT_SLUG}}/` | Expo app: onboarding, login, offline SQLite, backup, notifications |
 <!-- end -->
 <!-- if localApp -->
-| `mobile/{{PROJECT_SLUG}}/` | Expo app that works offline, data in SQLite on the device | [README.md](./mobile/{{PROJECT_SLUG}}/README.md) |
+| `mobile/{{PROJECT_SLUG}}/` | Expo app that works offline, data in SQLite on the device, no login |
 <!-- end -->
 <!-- if mobile -->
-| `scripts/` | Run on a device, icons, version bump, open the database | [docs/scripts.md](./docs/scripts.md) |
+| `scripts/` | Run on a device, icons, version bump, the database: [Scripts](#scripts) |
 <!-- end -->
 <!-- if deploy !mobile -->
-| `scripts/` | `setup.sh` and `deploy.sh`, for the production server | [docs/deploy.md](./docs/deploy.md) |
+| `scripts/` | `setup.sh` and `deploy.sh`, for the production server |
 <!-- end -->
 <!-- if deploy -->
-| `misc/` | nginx, systemd and log rotation, for production | [docs/deploy.md](./docs/deploy.md) |
+| `misc/` | nginx, systemd and log rotation: [Production](#production) |
 <!-- end -->
 
-<!-- if !mcpOnly -->
-Languages: {{LOCALE_LIST}}, in every app.
-<!-- end -->
-<!-- if mcpServer -->
+Languages: {{LOCALE_LIST}}, in every app. Each one keeps its texts in
+`i18n/locales/<code>.ts`; the default language defines the keys, and
+`tsc` fails when another one is missing a key.
+<!-- if server -->
 
-## MCP server
+## Server
 
-`mcp/` is what AI apps (Claude, ChatGPT, Cursor…) can do with
-{{PROJECT_NAME}}, over the [Model Context Protocol](https://modelcontextprotocol.io).
-One registry, two transports: stdio, for an app that runs the command
-`{{PROJECT_SLUG}}-mcp`, and Streamable HTTP at `/mcp`.
+```
+route  →  model  →  PostgreSQL
+  │         └─ the rules and the SQL, one class per entity
+  └─ reads the request, calls a model, answers
+```
+
+```
+server/
+├── apps/api/routes/       main API, port {{API_PORT}}, one file per resource
+├── apps/site-api/routes/  public API, port {{SITE_API_PORT}}, no login
+├── apps/shared/           middlewares, buildHandler, zod fields, http.ts
+├── core/context.ts        every model, created fresh on each request
+├── core/models/           one class per entity: the only place with SQL
+├── core/                  errors, email, s3, oauth, content, logger,
+│                          redact, env.ts and config.ts (checks .env)
+├── i18n/locales/          errors, messages and emails in each language
+├── emails/                HTML templates (texts come from i18n)
+├── migrations/            raw SQL
+├── console/tasks/         command line tasks
+└── tests/                 node:test
+```
+
+- **Two APIs, one core.** `apps/api` serves signed-in clients and
+  `apps/site-api` the public. For a third one, copy `site-api`.
+- **A `Context` per request** holds the models and the language:
+  `req.context.user.list()` in a route, `this.context.user` in a model.
+- **Many accounts in one database.** A user belongs to accounts with a
+  role in each, and every query on account data filters by
+  `account_id`:
+
+```
+users ── user_in_accounts (role) ── accounts ── your tables (account_id)
+```
+
+| Role | Where | Can |
+|---|---|---|
+| `admin` | `users.role` | Everything, in every account |
+| `owner` | `user_in_accounts.role` | Everything in the account, delete it |
+| `manager` | `user_in_accounts.role` | Settings and members, except owners |
+| `user` | `user_in_accounts.role` | Use the account |
+
+A request goes: security headers and CORS, context, log, body, rate
+limit (public routes), the middlewares below, handler, model. Anything
+thrown reaches the error handler, which logs, translates and answers.
+
+| Middleware | Guarantees |
+|---|---|
+| `trySetUserByToken` | `req.user`, if there is a valid login |
+| `demandUser` | Signed in, or 401 |
+| `demandAdminUser` | Platform admin, or 403 |
+| `demandAccountAccess` | Member of `:accountId`; sets `req.accountId` and `req.accountRole` |
+| `demandAccountRole('owner', …)` | Has one of these roles in the account |
+
+**Login** is one JWT: browsers send it in the httpOnly cookie
+`auth_token`, apps as `Authorization: Bearer <token>` with a refresh
+token that works once (each use returns a new pair). Refresh and reset
+tokens are saved as a sha256 hash, and a new password signs the user
+out everywhere (`auth.revokeSessions`).
 
 ```bash
-cd mcp
-npm run dev          # HTTP on 127.0.0.1:{{MCP_PORT}}, restarts on change
-npm run build        # dist/, what the command runs
-npm start            # stdio, as an AI app starts it
-npm run start:http   # HTTP, built
-npm run typecheck && npm run lint && npm test
+cd server
+npm run dev                  # main API; npm run dev:site-api for the public one
+npm run migrate:make NAME    # then migrate:latest, migrate:rollback
+npm run console              # lists the tasks; -- --task=<name> runs one
+npx tsc --noEmit && npm run lint && npm test
 ```
 
-### Use it from an AI app
+### Add a feature
 
-`./install.sh` built it. `npm link` in `mcp/` gives the command, and
-`{{PROJECT_SLUG}}-mcp --help` says the same as here.
+Products that belong to an account, as an example:
 
-**An app that runs a command** (Claude Desktop, Claude Code, Cursor):
-in its MCP settings,
+1. **Table.** `npm run migrate:make create-products`: raw SQL in
+   `knex.schema.raw`, with `id`, `account_id` (foreign key and index),
+   `utc_created_on`, `utc_updated_on`. Then `npm run migrate:latest`.
+2. **Model.** `core/models/product.ts`, a class that extends
+   `BaseModel`; copy `core/models/account.ts`, which has search and
+   pages. Register it in `core/context.ts`.
+3. **Texts.** Its error keys (`productNotFound`) under `errors` in
+   every file of `i18n/locales/`.
+4. **Route.** `apps/api/routes/product.ts`; copy `routes/account.ts`.
+   A handler parses the body with zod, calls the model and answers
+   `{ ok: true, … }`, wrapped in `buildHandler()`. `makeEndpoint` picks
+   the middlewares. Call it in `routes/index.ts`, add its rows to the
+   [API](#api) table and run `npm test`, which compares the two.
 
-```json
-{
-    "mcpServers": {
-        "{{PROJECT_SLUG}}": { "command": "{{PROJECT_SLUG}}-mcp" }
-    }
-}
-```
+What is already there to use:
 
-Claude Code has a command for it:
-`claude mcp add {{PROJECT_SLUG}} -- {{PROJECT_SLUG}}-mcp`. With no
-`npm link`, the command is `node` and the args are the full path of
-`mcp/bin/{{PROJECT_SLUG}}-mcp.cjs`. Variables go in an `env` object next
-to `command`, or in `mcp/.env`.
+- **A public route that writes** gets a limit from
+  `apps/shared/middlewares/rate-limit.ts`, by IP and by email. The
+  counters are in memory, one set per process; `TRUST_PROXY` in `.env`
+  says how many proxies are in front.
+- **More than one write:** `req.context.knexTransaction(async () => …)`.
+  If anything throws, nothing is saved.
+- **Files:** `createS3Upload({ folder, allowedMimeTypes, maxFileSize })`
+  as a middleware. Save `file.key`; clients get `generateSignedUrl(key)`.
+- **Emails:** a template in `emails/<name>.html`, `emails.<name>` with
+  a `subject` in every language, then `sendEmail(to, '<name>', vars,
+  locale)`.
+- **Console tasks:** copy `console/tasks/example.ts` and register it in
+  `console/index.ts`.
+- **Configuration:** `.env` is read and checked once, at boot, by
+  `core/config.ts`. In production a missing or sample
+  `JWT_TOKEN_SECRET`, or a `DOMAIN` that is not a list of origins,
+  stops the server with the reason. Add what your code needs to its
+  schema and to `.env.sample`.
+- **Logs** go through `core/redact.ts`: tokens in URLs and the values
+  of keys like `password` come out as `[redacted]`.
+- **Tests over HTTP:** `createApp()` (`apps/api/create-app.ts`) builds
+  the app without listening, for supertest. They use the database of
+  `.env`; `tests/helpers.ts` creates users and deletes them at the end.
+  `createApp({ createContext })` swaps the Context, to make a model
+  fail on purpose.
 
-**An app that connects to an address** (Streamable HTTP): start it
-with `npm run start:http`, then
+### API
 
-```json
-{
-    "mcpServers": {
-        "{{PROJECT_SLUG}}": {
-            "type": "http",
-            "url": "http://127.0.0.1:{{MCP_PORT}}/mcp",
-            "headers": { "Authorization": "Bearer <the token>" }
-        }
-    }
-}
-```
+Main API on port {{API_PORT}}, public API on {{SITE_API_PORT}}. The
+code is in `server/apps/*/routes/`, one file per section. Every
+endpoint is in the table below: `npm test` in `server/` fails when one
+is missing or left over.
 
-or `claude mcp add --transport http {{PROJECT_SLUG}} http://127.0.0.1:{{MCP_PORT}}/mcp`.
-The `headers` line is for when a token is set.
+- **Access:** `public` needs no login, `user` is signed in, `member`
+  belongs to `:accountId`, `manager` and `owner` are roles in it,
+  `admin` is `users.role = 'admin'` and passes as owner anywhere.
+- **Language:** send `Accept-Language`; messages and emails come in it.
+- **Success** is `{ "ok": true, … }`. **Errors** carry a status, a
+  stable `code` to use in code and a translated `message`: `{ "ok":
+  false, "code": "emailInUse", "message": "…" }`. All the codes are
+  `errors` in `server/i18n/locales/`. From a form, 400 comes with
+  `fieldInvalid` and `errors: { field, message }[]`; 429 has a
+  `Retry-After` header; 503 is the database not answering.
+- **Lists** take `?page=1&limit=20&search=` (`limit` up to 100) and
+  answer `rows`, `total`, `page`, `limit` and `totalPages`.
 
-### How it is organized
+| Endpoint | Access | Send | Get |
+|---|---|---|---|
+| `GET /api/status` | public | | 200 when the API and its database answer, 503 otherwise |
+| `POST /api/login` | public | `email`, `password` | `user`, `token`, `refreshToken`, cookie |
+| `POST /api/signup` | public | `email`, `password` (6+), `name`, `account_name?` | `user`, `account`, tokens, cookie. An email that already has a user gets a new account and `existingUser: true`, without signing in |
+| `POST /api/logout` | public | `refreshToken?` | clears the cookie, revokes the token |
+| `POST /api/auth/refresh` | public | `refreshToken` | `user`, a new pair of tokens |
+| `POST /api/forgot-password` | public | `email` | `message`; the same when the email does not exist |
+| `GET /api/reset-password/:token` | public | | `ok: false` when expired or used |
+| `POST /api/reset-password/:token` | public | `password` (6+) | `message` |
+| `POST /api/auth/apple/mobile` | public | `id_token`, `firstName?`, `lastName?` | `user`, tokens |
+| `GET /api/auth/google/app` | public | | redirect to Google |
+| `GET /api/auth/google/callback` | public | called by Google | redirect to `{{MOBILE_SCHEME}}://auth?token=…&refreshToken=…`, or `?error=…` |
+| `GET /api/auth` | user | `?account=<id>` (optional) | `user`; with `account`, also `account` and the `role` in it |
+| `GET /api/user/accounts` | user | | `accounts: { account, role }[]` |
+| `POST /api/user/update-profile` | user | `name`, `email` | `user` |
+| `POST /api/user/change-password` | user | `current_password`, `new_password` (6+), `refreshToken?` | `message`, a new `token`, cookie. Every other session ends |
+| `POST /api/user/avatar` | user | form field `avatar`: JPG, PNG or WebP up to 2 MB | `user` |
+| `DELETE /api/user/avatar` | user | | `user` |
+| `GET /api/account/:accountId/dashboard` | member | | `stats: { members }`, `membersByDay` (14 days) |
+| `GET /api/account/:accountId/settings` | member | | `account` |
+| `POST /api/account/:accountId/settings` | manager | `name`, `settings?` (object) | `account` |
+| `DELETE /api/account/:accountId/delete` | owner | | |
+| `GET /api/account/:accountId/members` | member | list parameters | list of `{ id, name, email, role, utc_created_on }` |
+| `POST /api/account/:accountId/members` | manager | `email`, `role?`, `name?`, `password?` | `member`. An email without a user needs `name` and `password` |
+| `POST /api/account/:accountId/members/:userId` | manager | `role` | Only an owner makes or changes an owner |
+| `DELETE /api/account/:accountId/members/:userId` | manager | | An owner cannot be removed |
+| `GET /api/admin/dashboard` | admin | | `stats: { users, accounts }`, `recentUsers`, `recentAccounts`, `usersByDay` |
+| `GET /api/admin/accounts` | admin | list parameters | list of accounts |
+| `GET /api/admin/users` | admin | list parameters | list of users with their `accounts` |
+| `POST /api/admin/users` | admin | `name`, `email`, `password` (6+), `role?` | `user` |
+| `POST /api/admin/users/:id` | admin | `name`, `email`, `role?`, `password?` | `user` |
+| `DELETE /api/admin/users/:id` | admin | | not allowed on yourself |
+| `POST /api/files/upload` | user | form field `file`: PDF, JPG, PNG, Word or Excel up to 10 MB | `file: { key, url, originalName, size, mimetype }` |
+| `GET /api/files/signed-url` | user | `?url=` key or S3 URL | `signedUrl`, valid for 1 hour |
+| `GET /api/files/download/*key` | user | key in the path | the file |
+| `GET /api/backup/info` | user | | `exists`, `size`, `lastModified` |
+| `POST /api/backup/upload-url` | user | | `url` for a `PUT` of the JSON, valid 10 minutes |
+| `POST /api/backup/promote` | user | | the upload becomes the backup |
+| `GET /api/backup/download-url` | user | | `url`, `size`; `ok: false` when there is none |
+| `GET /api/content/version` | public | | `version`, `generatedAt` |
+| `GET /api/content/catalog` | public | | `version`, `generatedAt`, `items` |
+| `POST /api/content/sign` | signature | `path` of the file on S3 | `url` (1 hour), `size` |
+| `POST /api/content/reload` | admin | | `version`; rereads the catalog without a restart |
+| `POST /api/iap/validate` | user | iOS: `platform`, `transactionId`, `originalTransactionId`. Android: `platform`, `purchaseToken`, `productId` | `is_premium`, `user` |
+| `GET /api/iap/status` | user | | `is_premium`, `premium_until` |
+| `POST /api/iap/simulate` | user | `active` (boolean) | `is_premium`, `user`; refused in production |
+| `POST /api/health/sync` | user | `events: { kind, occurredAt, durationMs?, payload? }[]` (up to 500) | `accepted`; only logs for now |
+| `GET /site/health` | public | | `message`; 503 when the database does not answer |
+| `GET /site/info` | public | | `accounts: { id, name }[]`, up to 10. An example: remove it if your customers are private |
 
-```
-src/main.ts               the command: flags, .env, which transport
-src/app.ts                the server: name, version, the registry
-src/registry.ts           every tool, resource and prompt, one line each
-src/config.ts             the environment, parsed with zod
-src/http-server.ts        node:http over protocol/http.ts, from the config
-src/errors.ts             ToolError and the one line a model reads
-src/untrusted.ts          marks a text that came from outside
-src/logger.ts             stderr only, secrets redacted
-src/protocol/             MCP itself: JSON-RPC, stdio, HTTP. Only zod
-src/services/             what tools read from: files, an API
-src/tools/<name>/         tool.ts (schemas + handler) and tool.test.ts
-src/tools/kit.ts          all a tool imports from outside its folder
-src/tools/testing.ts      helpers of the tool tests
-src/resources/, prompts/  one file each
-tests/                    an MCP client over stdio and HTTP, the HTTP rules
-notes/                    the example data of the example tools
-```
-
-### Add a tool
-
-1. Copy a folder of `src/tools/`. `count_words` is pure, `find_notes`
-   reads through a service, `read_note` also fails with a `ToolError`
-   and marks what it read with `untrusted()`.
-2. In `tool.ts`: `name` (snake_case), `about` (for a model that never
-   saw this server: what it does, when to use it, what comes back, what
-   comes next), `input` and `output` as zod schemas, `run`. `changes:
-   true` on a tool that writes: clients are told it is not read-only,
-   and changes run one after the other.
-3. Add it to `tools` in `src/registry.ts`. That is the one line.
-4. `tool.test.ts` next to it. `tests/e2e.test.ts` then checks it as
-   an MCP client sees it: a name, both schemas, a description.
-
-A tool gets what it needs as arguments of its factory
-(`findNotes(notes)`), built once in `makeRegistry()`. What two tools
-need is a service in `src/services/`, exported as a type from
-`src/tools/kit.ts`. A resource is a file in `src/resources/` and a
-prompt one in `src/prompts/`, each with its line in the registry. The
-three examples and `notes/` are there to be deleted.
-
-### HTTP
-
-Closed with nothing set: it listens on 127.0.0.1, refuses a `Host` that
-is not this computer (DNS rebinding) and an `Origin` of another site,
-reads only `application/json` up to 1 MB, sends no CORS header, and
-`GET /health` says `{ ok, app }` and nothing else.
-
-| Variable | Default | What it does |
-|---|---|---|
-| `{{ENV_PREFIX}}_MCP_HOST` | `127.0.0.1` | Where it listens. Anything else needs the token, or it does not start |
-| `{{ENV_PREFIX}}_MCP_PORT` | `{{MCP_PORT}}` | The port |
-| `{{ENV_PREFIX}}_MCP_TOKEN` | none | 32+ characters (`openssl rand -hex 32`). With it, `/mcp` needs `Authorization: Bearer <token>`, compared in constant time |
-| `{{ENV_PREFIX}}_MCP_ALLOWED_HOSTS` | none | Host names it also answers on, with commas: the domain a proxy serves it under |
-| `{{ENV_PREFIX}}_MCP_ALLOWED_ORIGINS` | none | Browser origins that may call it, with commas. Only these get CORS headers |
-| `{{ENV_PREFIX}}_MCP_MAX_BODY_KB` | `1024` | The longest request |
-| `{{ENV_PREFIX}}_MCP_NOTES_DIR` | `notes` | The folder of the example tools |
-| `{{ENV_PREFIX}}_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`, on stderr |
-
-They are read from the environment, then from `mcp/.env`. To serve
-other machines, keep it on 127.0.0.1 behind a proxy that does TLS, set
-the token and the proxy's domain in `ALLOWED_HOSTS`. Each request is
-answered with JSON and nothing is kept between two of them: there is
-no stream and no session to end.
+- Files: save the `key`. Any signed-in user who knows it can read a
+  file sent through `/upload`; for private documents, write a route
+  that checks who owns it.
+- `content/sign` needs `x-content-timestamp` (seconds) and
+  `x-content-signature`, the hex HMAC-SHA256 of `<timestamp>:<path>`
+  with `CONTENT_SECRET`, valid for 5 minutes.
+- `backup`, `content`, `iap` and `health` are used only by the full
+  mobile app: without it, delete those route files, their lines in
+  `routes/index.ts` and their rows here. `core/iap-verify.ts` approves
+  every purchase and refuses to run in production: write it before
+  selling.
+- Limits per minute: login 20 per IP and 5 per email (wrong passwords
+  only), forgot-password 5, reset 10, refresh and social logins 60,
+  writes on the public API 60; signup 10 an hour.
 <!-- end -->
-<!-- if mcpApi -->
+<!-- if admin -->
 
-### The project's data
+## Admin webapp
 
-`mcp/` never imports `server/`: a tool reaches the data through the
-API, as the apps do. `src/services/api.ts` calls the public API
-(`server/apps/site-api/`, at `{{ENV_PREFIX}}_MCP_API_URL`, by default
-`http://localhost:{{SITE_API_PORT}}`), and `api_status` is the example.
-So a tool over a table is an endpoint there first, then
-`api.get('/site/…')` parsed with zod here. What a person wrote in a row
-comes back through `untrusted()`.
+React 19, Vite, Tailwind 4, shadcn/ui, TanStack Query, on port
+{{ADMIN_UI_PORT}}.
+
+```
+ui/admin/src/
+├── router.tsx        every route, grouped by layout, loaded on demand
+├── layouts/          public, user, admin, account: who can enter + menu
+├── pages/            one folder per layout
+├── components/ui/    shadcn/ui as it came
+├── components/       shared pieces, in the table below
+├── hooks/queries/    one file per entity: reads and writes
+├── i18n/             languages, texts, date formats
+└── lib/              fetch-api, return-to, query-keys, types, formatters
+```
+
+| Need | Use |
+|---|---|
+| Page title, box with a title, number card | `PageHeader`, `Section`, `StatCard` (`components/page`) |
+| Nothing to show, a load that failed, loading | `EmptyState`, `ErrorState` with `onRetry`, `Skeleton` |
+| List with search and pages | `usePagedSearch` + `DataTable` |
+| Label + input or select | `Field`, `SelectField`, with `hint` and `error` |
+| What the API refused, per field | `fieldErrors(mutation.error)` (`lib/fetch-api`) |
+| Roles and status | `RoleField`, `RoleBadge`, `StatusBadge` |
+| Form in a modal | `Dialog`, as in `pages/admin/users.tsx` |
+| "Are you sure?", success message | `useConfirm()`, `toast.success(t('…'))` |
+| Dates, money, bars per day | `formatDate`, `formatCurrency`, `BarChart` |
+| Another primitive | `npx shadcn@latest add <name>` |
+
+**Add a page.** The data in `hooks/queries/use-things.ts`, with its key
+in `lib/query-keys.ts` (copy `use-members.ts`). The page in
+`pages/account/things.tsx`: `pages/admin/accounts.tsx` is the smallest
+list, `pages/admin/users.tsx` has create, edit and delete. The route in
+`router.tsx`, the menu entry in its layout, the texts in every file of
+`i18n/locales/`. Colors are the theme's (`bg-primary`,
+`text-muted-foreground`), defined in `src/index.css`.
+
+```bash
+cd ui/admin && npm run dev
+npm run lint && npm run build
+```
 <!-- end -->
+<!-- if site -->
 
-## Documentation
+## Site
 
-Everything is in **[docs/](./docs/README.md)**, and that page is the
-index. The ones you will open first:
+Express + EJS + Tailwind, rendered on the server, on port {{SITE_PORT}}.
 
-- **[docs/product.md](./docs/product.md)**: what this is and who it is
-  for. Fill it in before the first feature.
-<!-- if server -->
-- **[docs/architecture.md](./docs/architecture.md)**: how the code is
-  organized and how to add a feature, step by step.
-- **[docs/api.md](./docs/api.md)**: every endpoint, with request and
-  response.
-<!-- end -->
-<!-- if deploy -->
-- **[docs/deploy.md](./docs/deploy.md)**: the first deploy and every
-  one after.
+```
+ui/site/
+├── app.ts                routes, redirects, sitemap.xml, robots.txt
+├── i18n/index.ts         language from the URL, what views receive
+├── i18n/locales/         the texts, one file per language
+├── views/partials/       head (SEO tags), header (menu) and footer
+├── views/pages/          one file per page
+├── views/icon.ejs        /favicon.svg: the color and the first letter
+├── styles/input.css      Tailwind, theme colors, focus and motion
+└── public/               static files; css/output.css is generated
+```
+
+The default language has no prefix (`/about`), the others use theirs
+(`/en/about`). `localeMiddleware` removes the prefix, so a route is
+written once. Each page has one address: `/about/`, `/EN/about` and
+the default language with its prefix answer a 301 to it. Views
+receive `t()`, `hrefFor('/about')` (another page, in the current
+language), `urlForLocale(locale)` (this page in that language),
+`localeOptions`, `siteUrl`, `jsonLd(data)` and the store links
+(`appStoreUrl`, `playStoreUrl`, empty until set in `.env`). A route can
+pass `title`, `description` and `noindex` to `res.render`.
+
+**Add a page.** `views/pages/about.ejs`, including the header and
+footer like `home.ejs`; its texts in every language; in `app.ts` the
+route and its path in `PUBLIC_PATHS`, which feeds the sitemap. Link to
+it with `hrefFor('/about')`.
+
+**Before going live.** `/privacy` and `/terms` ship with a starter
+text, not legal advice: review `privacy` and `terms` in every language
+and change `LEGAL_UPDATED_ON` in `app.ts`. `public/img/og.png` is what
+a shared link shows: it was drawn from the name and the color, so put a
+1200×630 PNG of the product there (`apple-touch-icon.png`, 180×180, is
+next to it). With a logo, put the files in `public/` and remove the two
+icon routes from `app.ts`.
+
+```bash
+cd ui/site && npm run dev
+npx tsc --noEmit && npm run lint
+```
 <!-- end -->
 <!-- if mobile -->
-- **[docs/mobile.md](./docs/mobile.md)**: the app, from the first build
-  to a release.
+
+## Mobile app
+
+Expo + React Native + TypeScript, in `mobile/{{PROJECT_SLUG}}/`.
+
+```
+<!-- end -->
+<!-- if fullApp -->
+App.tsx                   providers, fonts, splash, content sync
+src/config.ts             API address and what is on (logins, purchases)
+src/routes/               navigation, its types, navigation.ts
+src/pages/                onboarding, auth, main
+src/contexts/             Auth (login, tokens, premium), Theme, Dialog
+src/services/api.ts       every call to the API (fetch-api.ts)
+src/services/db/          SQLite and its migrations
+src/services/             backup, content, iap, health, notifications
+native/, plugins/         Swift and Kotlin sources, Expo config plugins
+<!-- end -->
+<!-- if localApp -->
+App.tsx                   opens the database, then renders the routes
+src/routes/               tabs and stack, typed params, navigation.ts
+src/pages/                Home (example CRUD), Settings
+src/services/db/          SQLite connection and migrations
+src/services/items.ts     the SQL of the `items` table
+src/services/prefs.ts     small JSON values
+src/hooks/useQuery.ts     read from a service, read again after a write
+src/contexts/             Theme (skin + mode), Dialog
+<!-- end -->
+<!-- if mobile -->
+src/theme/                colors.ts: the skins; contrast.ts and its test
+src/components/ui/        T, Screen, Card, Row, Button…: the UI kit
+src/components/           Sheet, ToastConfig, pickers
+src/utils/                date, async, haptics, responsive
+src/i18n/locales/         texts, one file per language
+```
+
+```bash
+cd mobile/{{PROJECT_SLUG}}
+npm run ios                             # or android; npm run start later
+npm run typecheck && npm run lint && npm test
+./scripts/db.sh "SELECT 1"              # from the root: the simulator's
+                                        # database; --path for a GUI
+```
+<!-- end -->
+<!-- if fullApp -->
+
+People use the app without an account; signing in adds sync and
+premium. First time: Welcome, Onboarding, FirstAction. Afterwards five
+tabs (Home, Explore, Action, Library, Profile), with the login as a
+modal opened from Profile or from a `PremiumGate`.
+
+**Add a screen.** `src/pages/main/Thing.tsx`, typed with
+`NativeStackScreenProps<ParamList, 'Thing'>` and built from
+`components/ui`; its params in `src/routes/types.ts`, its entry in
+`src/routes/index.tsx`, its texts in every language.
+
+**Add data.** A table in `src/services/db/migrations.ts`, listed in
+`USER_TABLES` (the user's: erased on logout, saved in the backup) or
+`SHARED_TABLES` (a cache that can be downloaded again); a folder in
+`src/services/` with the reads and writes; calls to the API in
+`services/api.ts`.
+<!-- end -->
+<!-- if fullApp server -->
+
+**Login.** Email and password work out of the box; the rest needs
+setup in `server/.env`.
+<!-- end -->
+<!-- if fullApp server apple -->
+Apple: `APPLE_BUNDLE_ID={{IOS_BUNDLE_ID}}`, and the "Sign in with
+Apple" capability in Xcode and in the Apple Developer portal.
+<!-- end -->
+<!-- if fullApp server google -->
+Google: a *Web* OAuth client in the Google Cloud console, with the
+redirect address `http://localhost:{{API_PORT}}/api/auth/google/callback`
+(and the production one) added to it, then `GOOGLE_WEB_CLIENT_ID`,
+`GOOGLE_WEB_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and
+`MOBILE_SCHEME={{MOBILE_SCHEME}}`. The API talks to Google and returns
+through `{{MOBILE_SCHEME}}://auth`; the secret never enters the app.
+<!-- end -->
+<!-- if fullApp iap -->
+
+**Purchases.** Create the products in both stores with the ids in
+`src/services/iap`, and wrap what is paid in `<PremiumGate>`.
+<!-- end -->
+<!-- if fullApp iap server -->
+Write `server/core/iap-verify.ts` before selling; to test without a
+store, `POST /api/iap/simulate`.
+<!-- end -->
+<!-- if fullApp !iap -->
+
+**Purchases are off** (`IAP_ENABLED` in `src/config.ts`), so
+`PremiumGate` shows everything unlocked. To turn them on:
+`npx expo install expo-iap`, add `"expo-iap"` to the plugins and
+`com.android.vending.BILLING` to the Android permissions in `app.json`,
+load it with `try/require` in `src/services/iap/index.ts` and set
+`IAP_ENABLED` to `true`.
+<!-- end -->
+<!-- if localApp -->
+
+**Add a table.** A migration appended to
+`src/services/db/migrations.ts`, a service copied from
+`src/services/items.ts`, and in the screen
+`const { data, mutate } = useQuery(listThings);`.
+
+**Add a screen.** `src/pages/Thing.tsx`, copied from `Home.tsx`; its
+params in `src/routes/types.ts`, its entry in `src/routes/index.tsx`,
+its texts in every language.
+<!-- end -->
+<!-- if mobile -->
+
+**Look.** People pick a skin and light, dark or system in the settings.
+The skins are in `src/theme/colors.ts`; the first one comes from the
+project color, which `umpordez set color <hex>` changes everywhere.
+Icons: `./scripts/generate-icons.sh` (from the color) or
+`./scripts/generate-icons.sh logo.png` (from a 1024×1024 image; on
+Android keep the subject inside the central 66%). `npm test` checks
+every skin and mode against WCAG 2.2. On an Android tablet the pages
+stay a centered column; the iPad runs the iPhone layout while
+`ios.supportsTablet` is `false` in `app.json`.
+
+**Ratings.** The app asks for a store rating with the system sheet,
+only where you call `noteHappyMoment()`
+(`src/services/review-prompt.ts`): not in the first 3 days, not after
+an error, 90 days apart, 3 a year. "Rate the app" in the settings shows
+once `APP_STORE_ID` (the number in App Store Connect → App Information
+→ Apple ID) and `PLAY_PACKAGE` are filled in `src/config.ts`.
+
+**Native code.** `ios/` and `android/` are generated by
+`./scripts/prebuild.sh` and are yours from then on. A bare
+`expo prebuild` recreates both and deletes what you wrote there; the
+script never does, unless you pass `--recreate`. Expo decides the
+version of every native package: `npx expo install <pkg>` to add one,
+`npx expo install --check` to verify. A package whose native side Expo
+Go lacks is loaded with `try/require`.
+<!-- end -->
+<!-- if fullApp -->
+Notifications use our own Swift and Kotlin (`native/`), because a tap
+on a cold start has to be kept before JavaScript is up: after the first
+prebuild run `./scripts/install-native.sh`, which copies the sources
+and prints the edits to make by hand in `AppDelegate.swift`,
+`MainActivity.kt`, `MainApplication.kt` and `AndroidManifest.xml`.
+`native/cookbook/` has a minimal module for each platform and the
+attributes of a Live Activity, which needs iOS 16.1, a widget extension
+target and an App Group shared with the app. Signing: pick the team in
+Xcode and turn on the same capabilities (Sign in with Apple, HealthKit,
+Push) for `{{IOS_BUNDLE_ID}}` in the Apple Developer portal; on
+Android, a release keystore referenced in `android/app/build.gradle`,
+its passwords in `~/.gradle/gradle.properties`. `SPLASH_ANIMATED` in
+`src/config.ts` turns the animated opening on.
+<!-- end -->
+<!-- if mobile -->
+
+**Android.** `app.json` blocks three permissions the app does not use
+(shared storage, drawing over other apps): remove one from
+`android.blockedPermissions` when a package needs it. Code shrinking
+(R8) is off; turn it on in the `expo-build-properties` entry only when
+you can test the release build on a phone, screen by screen.
+
+## Scripts
+
+All in `scripts/`, run from the project root. Each one has `--help`.
+
+| Script | What it does |
+|---|---|
+| `prebuild.sh` | `expo prebuild` that never deletes native code. Before any native build |
+<!-- end -->
+<!-- if fullApp -->
+| `install-native.sh` | Copies `native/` into `ios/` and `android/`, prints the edits to make by hand |
+<!-- end -->
+<!-- if mobile -->
+| `run-ios.sh` | Build and run on iOS without Xcode: `--simulator`, `--device "Name"`, `--clean` |
+| `bump-version.sh` | Moves the version in every file that holds it: `patch`, `minor`, `major` or `<version> <build>` |
+| `db.sh` | The app's SQLite database on the booted simulator |
+| `generate-icons.sh` | The icon and splash set, from the color or from a PNG |
 <!-- end -->
 <!-- if storeKit -->
-- **[docs/store.md](./docs/store.md)** and
-  **[docs/releases/](./docs/releases/README.md)**: the store listing,
-  and a go/no-go checklist for the first release.
+| `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits |
+| `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones |
+| `check-store.mjs` | Limits, keywords, languages and files of the listings |
+| `play-listing.mjs` | The Play listing through its API: `--dry`, `--check`, `--notes <versionCode>` |
+| `build-android.sh`, `release-android.sh` | The `.aab` (or `--apk --install`); build, submit to the internal track, release notes |
+| `shots.sh` and `shots/` | Store screenshots in every language: [STORE.md](./STORE.md#screenshots) |
 <!-- end -->
-- **[code.md](./code.md)**: code standards.
-- **[AGENTS.md](./AGENTS.md)**: the guide for Claude and other coding
-  agents. Each app has its own next to the code.
+<!-- if deploy mobile -->
+| `setup.sh`, `deploy.sh` | The production server: [Production](#production) |
+<!-- end -->
+<!-- if deploy -->
+
+## Production
+
+Compiled on your machine, pushed as a build, pulled and started on the
+server. One Linux machine with Node, nginx and certbot is enough.
+<!-- end -->
+<!-- if deploy server -->
+It also needs PostgreSQL, an SMTP account and an S3 bucket.
+<!-- end -->
+<!-- if deploy -->
+
+```bash
+umpordez builds ../builds <git url>   # once: starts the builds repository
+umpordez build . ../builds            # your machine: compile, number, tag, push
+./scripts/setup.sh                    # the server, once and when misc/ changes
+./scripts/deploy.sh                   # the server: pull, install, restart, check
+./scripts/deploy.sh --build 12        # go back to build 12
+```
+
+| Host | Serves | Unit |
+|---|---|---|
+<!-- end -->
+<!-- if site -->
+| `{{DOMAIN}}` | `ui/site`, port {{PROD_SITE_PORT}} | `{{PROJECT_SLUG}}-site` |
+<!-- end -->
+<!-- if admin -->
+| `app.{{DOMAIN}}` | the admin webapp, static files nginx reads from the builds | none |
+<!-- end -->
+<!-- if server -->
+| `api.{{DOMAIN}}` | `server/apps/api`, port {{PROD_API_PORT}} | `{{PROJECT_SLUG}}-api` |
+| `api-site.{{DOMAIN}}` | `server/apps/site-api`, port {{PROD_SITE_API_PORT}} | `{{PROJECT_SLUG}}-site-api` |
+<!-- end -->
+<!-- if deploy -->
+
+On the server everything is under `/apps/{{PROJECT_SLUG}}`: `builds/`
+(the builds repository), `log/` (rotated weekly or at 10 MB) and
+`backup/` (what `setup.sh` replaced). `misc/` holds what is installed:
+`nginx-http.conf` (port 80 only), `nginx.conf` (the real site),
+`systemd/` and `logrotate.conf`.
+
+Three rules, each from a deploy that went wrong:
+
+1. **The certificate comes before the file that names it.** nginx
+   refuses a site whose certificate does not exist, and then no site
+   of the server reloads. So `nginx-http.conf` goes in first, the
+   certificate is asked with `certbot certonly`, and only then
+   `nginx.conf`. `nginx -t` runs before any reload.
+2. **A unit is valid as it is.** It has a real user and path of node
+   (today `{{SERVER_USER}}` and `{{NODE_PATH}}`), so copying one by
+   hand works. `setup.sh` writes the server's own only when they
+   differ.
+3. **What must be right for a service to come up is in its unit:**
+   production mode, the port nginx points at and, for a site, its
+   public address. They win over `.env`, which is for secrets.
+
+Details of the project, changed on your machine before a build:
+`umpordez set server-user <user>`, `node-path <path>`,
+`builds-repo <git url>`, `prod-site-port <port>` (also `prod-api-port`,
+`prod-site-api-port`, for a server shared with other projects).
+
+**First deploy.** A DNS record for every host in the table and no
+other (one name that does not resolve fails the whole certificate), a
+private git repository for the builds with a deploy key on the server,
+the ports free.
+<!-- end -->
+<!-- if deploy server -->
+A PostgreSQL role and database:
+`sudo -u postgres createuser --pwprompt {{DB_USER}}`, then
+`sudo -u postgres createdb --owner {{DB_USER}} {{DB_NAME}}`.
+<!-- end -->
+<!-- if deploy -->
+Then one build pushed, and on the server:
+
+```bash
+git clone <this repository> ~/{{PROJECT_SLUG}} && cd ~/{{PROJECT_SLUG}}
+./scripts/setup.sh
+<!-- end -->
+<!-- if deploy server -->
+nano /apps/{{PROJECT_SLUG}}/builds/server/.env    # DB_*, EMAIL_*, AWS_*, S3_BUCKET
+<!-- end -->
+<!-- if deploy -->
+./scripts/deploy.sh
+<!-- end -->
+<!-- if deploy server -->
+cd /apps/{{PROJECT_SLUG}}/builds/server
+node console/index.js --task=seed-admin --email=<you> --password=<a real one>
+<!-- end -->
+<!-- if deploy -->
+```
+
+`setup.sh` can run again: what is there stays. It checks DNS before
+asking for the certificate and puts the previous nginx file back when
+`nginx -t` fails.
+<!-- end -->
+<!-- if deploy server -->
+It writes `builds/server/.env` (mode 600) from `.env.sample` with the
+production addresses (`https://app.`, `api.`, `api-site.{{DOMAIN}}`),
+`TRUST_PROXY=1`, `COOKIE_DOMAIN=.{{DOMAIN}}` and a new
+`JWT_TOKEN_SECRET`; the rest is yours. No build touches a `.env`: a new
+key in `.env.sample` is added on the server before the deploy.
+<!-- end -->
+<!-- if deploy server fullApp -->
+`CONTENT_SECRET` there is the value the app was built with, and
+`GOOGLE_REDIRECT_URI` the `https://api.{{DOMAIN}}` one.
+<!-- end -->
+<!-- if deploy site mobile -->
+Once the app is published, `APP_STORE_ID` and `PLAY_STORE_ID` go in
+`/apps/{{PROJECT_SLUG}}/builds/ui/site/.env`, then
+`sudo systemctl restart {{PROJECT_SLUG}}-site`.
+<!-- end -->
+<!-- if deploy -->
+
+**Every deploy after.** `umpordez build . ../builds` on your machine,
+then on the server `cd ~/{{PROJECT_SLUG}} && git pull &&
+./scripts/deploy.sh` (and `./scripts/setup.sh` first when `misc/`
+changed). It installs dependencies only when a lockfile changed,
+<!-- end -->
+<!-- if deploy server -->
+runs the migrations,
+<!-- end -->
+<!-- if deploy -->
+restarts the units and fetches every address, from the process and
+through nginx; it ends with an error, saying where to look, when one is
+not a 200. `--local` skips the public half.
+<!-- end -->
+<!-- if deploy server -->
+Before a migration that deletes or rewrites data:
+`pg_dump {{DB_NAME}} | gzip > ~/{{DB_NAME}}-$(date +%F-%H%M).sql.gz`.
+Going back with `--build <n>` runs no migration: roll back first
+(`./knex.sh migrate:rollback` in the builds, while the newer build is
+checked out), or restore the dump.
+<!-- end -->
+<!-- if deploy -->
+
+**When it does not come up.**
+
+| It says | What happened |
+|---|---|
+| `nginx -t`: cannot load certificate | `nginx.conf` went in before the certificate. `sudo rm /etc/nginx/sites-enabled/{{DOMAIN}}`, `sudo nginx -t`, then `./scripts/setup.sh` |
+| certbot fails for one name | No DNS record, or it points elsewhere (`getent hosts <name>`). Five failures in an hour lock the name out. By hand: `sudo certbot certonly --nginx --cert-name {{DOMAIN}} {{CERTBOT_NAMES}}` |
+| A unit ends with `status=217/USER` or `203/EXEC` | Its user or its path of node does not exist on this server: `./scripts/setup.sh`, or `umpordez set server-user` and `node-path` |
+| The process answers and the public address does not | nginx points at another port, or the installed site is not `misc/nginx.conf`: `sudo nginx -T`, then `./scripts/setup.sh` |
+<!-- end -->
+<!-- if deploy site -->
+| The site runs and nginx answers 502 | It came up on the wrong port: the installed unit is an older copy. `systemctl show {{PROJECT_SLUG}}-site -p Environment`, then `setup.sh` and `deploy.sh` |
+<!-- end -->
+<!-- if deploy server -->
+| An API unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/api.log` names the keys of `.env` that are missing or still the sample |
+| `/api/status` answers 503 | The database does not answer: `DB_*` in `.env`, `systemctl status postgresql` |
+<!-- end -->
+<!-- if deploy -->
+
+Logs: `tail -f /apps/{{PROJECT_SLUG}}/log/*.log`, and
+`journalctl -u '{{PROJECT_SLUG}}-*'`. The units assume a small server
+shared with other sites, so each one has a memory cap
+(`MemoryHigh`, `MemoryMax` and the V8 heap, in its file): a leak
+restarts that process and never takes the others down. nginx does TLS,
+the redirect to HTTPS and HSTS, and passes every path to the apps
+(`/robots.txt` and `/sitemap.xml` are routes, not files).
+<!-- end -->
+<!-- if mobile -->
+
+## Release the app
+
+<!-- end -->
+<!-- if storeKit -->
+`./scripts/release.sh` checks, then says what is next for each store
+with the version's numbers. Nothing is sent without a flag, and
+nothing here sends a version for review. The order, as it works:
+
+1. **Bump.** `./scripts/bump-version.sh patch|minor|major`, or
+   `<version> <build>`. To replace a build that was uploaded, bump only
+   the build: a version code Play has seen can never be used again.
+2. **Texts.** Move `[Unreleased]` of [CHANGELOG.md](./CHANGELOG.md)
+   under `## [<version>] - <date>`. Write What's New in
+   `store.config.json` (`releaseNotes`, per locale) and the Play notes
+   in `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`.
+3. **Pods.** `cd mobile/{{PROJECT_SLUG}}/ios && pod install`, after a
+   bump or a new native package.
+4. **Check.** `./scripts/release.sh` runs the preflight and stops when
+   a check fails.
+5. **iOS build.** Open the `.xcworkspace` in Xcode, never the
+   `.xcodeproj` (that one fails with "Expo.modulemap not found"):
+   Product → Archive → Distribute App. Or `eas build --platform ios`.
+6. **App Store listing.** `./scripts/release.sh --listing`. Answer the
+   age rating in App Store Connect, attach the build, send for review.
+7. **Android build.** `./scripts/release.sh --android`: the `.aab`,
+   the internal track, the release notes. The first release of a new
+   app is uploaded by hand in the Play Console.
+8. **Play listing.** It went with `--listing`;
+   `node scripts/play-listing.mjs --check` shows what Play has. Promote
+   the internal release to production in the console.
+
+Translated iOS permission texts (Expo's `locales/<code>.json`) go under
+the `"ios"` key of each file: at the top level the Android release
+build stops at `lintVitalRelease`. The listings, the screenshots, what
+only the consoles do and the checklist of a first release are in
+[STORE.md](./STORE.md).
+<!-- end -->
+<!-- if mobile !storeKit -->
+`./scripts/bump-version.sh patch` updates the version everywhere it is
+written. iOS: archive in Xcode from the `.xcworkspace`, or
+`eas build --platform ios`. Android: `eas build --platform android`.
+`umpordez add store` brings the store listings as files, the
+screenshots and the release scripts.
+<!-- end -->
 
 ## Make it yours
 
 | I want to… | Go to |
 |---|---|
 <!-- if server -->
-| Add a table and its endpoints | [docs/architecture.md](./docs/architecture.md#add-a-feature) |
+| Add a table and its endpoints | [Add a feature](#add-a-feature) |
 | Change the email texts | `server/i18n/locales/`, key `emails` |
 | Configure email, S3 or logins | `server/.env` |
 <!-- end -->
 <!-- if admin -->
-| Add an admin page | [ui/admin/AGENTS.md](./ui/admin/AGENTS.md#add-a-page) |
-| Change the admin colors | `ui/admin/src/index.css` |
+| Add an admin page | [Admin webapp](#admin-webapp) |
 <!-- end -->
 <!-- if site -->
-| Change the site texts | `ui/site/i18n/locales/` |
-| Add a site page | [ui/site/AGENTS.md](./ui/site/AGENTS.md#add-a-page) |
+| Change the site texts or add a page | [Site](#site) |
 <!-- end -->
 <!-- if mobile -->
-| Add an app screen | [the app's AGENTS.md](./mobile/{{PROJECT_SLUG}}/AGENTS.md#add-a-screen) |
-| Change the app icon | `./scripts/generate-icons.sh logo.png` |
+| Add an app screen, change the icon | [Mobile app](#mobile-app) |
 <!-- end -->
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
 | Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
 
-Grow the project with the same CLI that created it. Files you edited
-are kept:
+Grow the project with the CLI that created it. Files you edited are
+kept:
 
 ```bash
-umpordez add server|admin|site|mobile|store|mcp
+umpordez add server|admin|site|mobile|store
 umpordez update .     # get fixes from newer template versions
 ```
-<!-- if deploy -->
-
-## Production
-
-```bash
-umpordez build . ../builds      # compile and push, on your machine
-./scripts/setup.sh              # on the server, once: nginx, certificate, units
-./scripts/deploy.sh             # on the server: pull, install, restart, check
-```
-
-The first deploy step by step, production values, going back to a
-build and what to do when it does not come up:
-[docs/deploy.md](./docs/deploy.md).
-<!-- end -->

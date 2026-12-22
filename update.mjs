@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import {
+    STORE_DOC,
     buildReplacements,
     componentsForPreset,
     wantsAppLanding
@@ -65,14 +66,15 @@ function isGeneratedAsset(rel) {
 }
 
 const MOVED = {
-    'doc/api.md': 'docs/api.md',
-    'architecture.md': 'docs/architecture.md',
-    'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'docs/store.md',
-    'mobile/{{PROJECT_SLUG}}/docs/store-copy.md': 'docs/store-copy.md',
-    'mobile/{{PROJECT_SLUG}}/docs/screenshots.md': 'docs/screenshots.md',
-    'mobile/{{PROJECT_SLUG}}/docs/releases.md': 'docs/releases/README.md',
-    'scripts/README.md': 'docs/scripts.md'
+    'mobile/{{PROJECT_SLUG}}/CHANGELOG.md': 'CHANGELOG.md',
+    'docs/store.md': 'STORE.md',
+    'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'STORE.md',
+    'docs/product.md': 'ROADMAP.md'
 };
+
+const FILLED_IN_BY_THE_PROJECT = new Set([
+    'CHANGELOG.md', 'ROADMAP.md', STORE_DOC
+]);
 
 async function applyMoves(projectDir, hashes, template, slug) {
     const moved = [];
@@ -328,7 +330,8 @@ export async function updateProject(projectDirArg, opts = {}) {
             continue;
         }
 
-        if (oldHash === templateHash) {
+        if (oldHash === templateHash
+            || FILLED_IN_BY_THE_PROJECT.has(rel)) {
             skipped++;
             continue;
         }
@@ -359,6 +362,7 @@ export async function updateProject(projectDirArg, opts = {}) {
     }
 
     const removed = [];
+    const dropped = [];
     for (const rel of Object.keys(oldHashes)) {
         if (template.has(rel)) {
             continue;
@@ -384,10 +388,25 @@ export async function updateProject(projectDirArg, opts = {}) {
             console.log(
                 dim('  =') + ` ${rel} ` + dim('(kept; template dropped)')
             );
+            dropped.push(rel);
         }
     }
 
     await pruneEmptyDirs(projectDir, [...moved, ...removed]);
+    if (dropped.length) {
+        console.log('');
+        console.log(yellow(
+            '  The template no longer ships these, and you had edited '
+            + 'them.'
+        ));
+        console.log(dim(
+            '  They stay as they are and are yours from now on: '
+            + 'keep, move or delete them.'
+        ));
+        for (const rel of dropped) {
+            console.log(dim(`    ${rel}`));
+        }
+    }
 
     const mobileSlug = details.slug;
     const mobileAssets = path.join(
@@ -455,7 +474,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         + `asked=${asked} removed=${removed.length} moved=${moved.length}`
     ));
     console.log('');
-    return { kept };
+    return { kept, removed, dropped };
 }
 
 function getCurrentTemplateVersion() {

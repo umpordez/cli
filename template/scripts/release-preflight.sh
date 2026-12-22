@@ -229,12 +229,12 @@ else
 fi
 
 step "4. Changelog"
-log="$M/CHANGELOG.md"
+log="$ROOT/CHANGELOG.md"
 version="${app_v:-$pkg_v}"
 if [ -z "$version" ]; then
     record "CHANGELOG.md has the version" FAIL "(no version to look for)"
 elif [ ! -f "$log" ]; then
-    record "CHANGELOG.md has [$version]" FAIL "($APP/CHANGELOG.md missing)"
+    record "CHANGELOG.md has [$version]" FAIL "(CHANGELOG.md missing)"
 elif grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" \
     "$log"; then
     record "CHANGELOG.md has a dated [$version]" PASS
@@ -293,7 +293,7 @@ if [ -z "$hits" ]; then
     record "no TODO in app.json, eas.json and the listings" PASS
 else
     record "no TODO in app.json, eas.json and the listings" FAIL \
-        "($(echo "$hits" | wc -l | tr -d ' ') left: docs/releases)"
+        "($(echo "$hits" | wc -l | tr -d ' ') left: STORE.md)"
     echo "$hits" | sed "s|$M/||; s/^/      /" | cut -c1-120
 fi
 
@@ -323,8 +323,5 @@ if [ $FAILS -gt 0 ]; then
     echo -e "${RED}$FAILS check(s) failed: not ready to release${NC}"
     exit 1
 fi
-next="docs/releases/$version.md"
-if [ -z "$version" ] || [ ! -f "$ROOT/$next" ]; then
-    next="docs/releases/README.md"
-fi
-echo -e "${GREEN}No failures. The steps from here: $next${NC}"
+echo -e "${GREEN}No failures. The steps from here: README.md," \
+    "Release the app${NC}"

@@ -149,9 +149,10 @@ describe('deploy kit', () => {
                 assert.deepEqual(
                     p.list('misc'), [...SHARED, ...units].sort()
                 );
-                for (const rel of [...SCRIPTS, 'docs/deploy.md']) {
+                for (const rel of SCRIPTS) {
                     assert.ok(p.has(rel), rel);
                 }
+                assert.match(p.read('README.md'), /^## Production$/m);
                 assert.equal(
                     p.has('scripts/bump-version.sh'), p.has('mobile')
                 );
@@ -160,13 +161,15 @@ describe('deploy kit', () => {
                 }
 
                 for (const rel of [...p.list('misc'), ...SCRIPTS,
-                    'docs/deploy.md']) {
+                    'README.md']) {
                     const text = p.read(rel);
                     assert.doesNotMatch(text, /\{\{|\}\}/, rel);
                     assert.doesNotMatch(text, /__[A-Z]+__/, rel);
                     assert.doesNotMatch(text, /^\s*#: /m, rel);
                     assert.doesNotMatch(text, /<!-- (if|end)/, rel);
-                    assert.doesNotMatch(text, /\n{3,}/, rel);
+                    assert.doesNotMatch(
+                        text.replace(/^# .+\n+/, ''), /\n{3,}/, rel
+                    );
                 }
                 for (const rel of SCRIPTS) {
                     execFileSync('bash', ['-n', path.join(p.dir, rel)]);
@@ -244,10 +247,10 @@ describe('deploy kit', () => {
             }
             assert.doesNotMatch(full, /location[^{]*(robots|sitemap)/);
 
-            const docs = p.read('docs/deploy.md');
+            const docs = p.read('README.md');
             assert.ok(docs.includes(
                 `certbot certonly --nginx --cert-name ${DOMAIN} `
-                + hosts.map(host => `-d ${host}`).join(' ') + '\n'
+                + hosts.map(host => `-d ${host}`).join(' ') + '`'
             ));
             assert.doesNotMatch(docs + full + http, /-d www\./);
             assert.ok(p.read('scripts/setup.sh')
@@ -313,9 +316,12 @@ describe('deploy kit', () => {
             const p = await scaffold(
                 preset, `no-kit-${preset}-${Object.keys(answers)}`, answers
             );
-            for (const rel of [...SHARED, ...SCRIPTS, 'docs/deploy.md']) {
+            for (const rel of [...SHARED, ...SCRIPTS]) {
                 assert.ok(!p.has(rel), `${preset}: ${rel}`);
             }
+            assert.doesNotMatch(
+                p.read('README.md'), /^## Production$|setup\.sh/m, preset
+            );
             for (const rel of p.list('misc')) {
                 const text = p.read(rel);
                 assert.doesNotMatch(text, /\{\{|__[A-Z]+__/, rel);
@@ -400,8 +406,9 @@ describe('deploy kit: add and update', () => {
             assert.ok(!p.has('misc'));
             await addToProject('site', p.dir, { yes: true });
             assert.deepEqual(p.list('misc'), [...SHARED, SITE].sort());
-            assert.ok(p.has('scripts/setup.sh') && p.has('docs/deploy.md'));
-            assert.doesNotMatch(p.read('docs/deploy.md'), /knex|PostgreSQL/);
+            assert.ok(p.has('scripts/setup.sh'));
+            assert.match(p.read('README.md'), /^## Production$/m);
+            assert.doesNotMatch(p.read('README.md'), /knex|PostgreSQL/);
 
             await addToProject('server', p.dir, { yes: true });
             assert.deepEqual(
@@ -409,7 +416,7 @@ describe('deploy kit: add and update', () => {
             );
             assert.match(p.read('misc/nginx.conf'), /api\.meuapp\.com\.br/);
             assert.match(p.read('scripts/deploy.sh'), /knex\.sh/);
-            assert.match(p.read('docs/deploy.md'), /knex\.sh/);
+            assert.match(p.read('README.md'), /knex\.sh/);
         });
 
     it('a production port changes the kit and leaves development alone',
@@ -456,8 +463,7 @@ describe('deploy kit: add and update', () => {
             delete manifest.details[key];
         }
         for (const rel of Object.keys(manifest.files)) {
-            if (/^(misc\/|scripts\/(setup|deploy)\.sh$|docs\/deploy\.md$)/
-                .test(rel)) {
+            if (/^(misc\/|scripts\/(setup|deploy)\.sh$)/.test(rel)) {
                 fs.rmSync(path.join(p.dir, rel));
                 delete manifest.files[rel];
             }
@@ -471,7 +477,7 @@ describe('deploy kit: add and update', () => {
     it('update brings the kit to a project that had none', async () => {
         const p = await scaffold('local', 'kit-update', withSite('local'));
         const fresh = Object.fromEntries(
-            [...p.list('misc'), ...SCRIPTS, 'docs/deploy.md']
+            [...p.list('misc'), ...SCRIPTS]
                 .map(rel => [rel, p.read(rel)])
         );
         await asBefore(p, {});
@@ -489,8 +495,7 @@ describe('deploy kit: add and update', () => {
             const mine = {
                 'misc/nginx.conf': '# mine\n',
                 [SITE]: '[Service]\nUser=ligeiro\n',
-                'scripts/setup.sh': '#!/bin/bash\n# mine\n',
-                'docs/deploy.md': '# mine\n'
+                'scripts/setup.sh': '#!/bin/bash\n# mine\n'
             };
             await asBefore(p, mine);
             const { kept } = await updateProject(p.dir, { yes: true });

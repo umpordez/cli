@@ -27,8 +27,8 @@ restarts the units and fetches what each one serves, first from the
 process and then through nginx. It ends with an error when anything
 is not a 200, and says where to look.
 
---build <n> checks out the tag of that build (docs/deploy.md,
-"Going back").
+--build <n> checks out the tag of that build (README.md,
+"Production").
 #: if server
 It runs no migration: an older build does not have the files of the
 newer ones.
@@ -149,7 +149,7 @@ fi
 if [ ! -f "$SERVER_DIR/.env" ]; then
     fail "$SERVER_DIR/.env is missing." \
         "scripts/setup.sh writes it; server/.env.sample lists every" \
-        "key and docs/deploy.md the production values."
+        "key and README.md (Production) the production values."
 fi
 install_deps "$SERVER_DIR"
 

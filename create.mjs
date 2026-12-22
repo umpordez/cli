@@ -660,14 +660,12 @@ function showNextSteps({
             + `${slug}-mcp: README.md has what to paste in an AI app`],
         [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
         [c.mobile && storeKit, 'First release',
-            'docs/releases/0.1.0.md, a checklist up to the stores'],
+            'STORE.md, a checklist up to the stores'],
         [c.server || c.adminUi || c.site, 'Production',
-            'docs/deploy.md: nginx and systemd in misc/, then '
+            'README.md: nginx and systemd in misc/, then '
             + 'scripts/setup.sh and deploy.sh on the server'],
-        [true, 'Docs', c.localWeb
-            ? 'README.md, and AGENTS.md for coding agents'
-            : 'README.md, docs/ (start at docs/product.md), and '
-                + 'AGENTS.md for coding agents'],
+        [true, 'Docs', 'README.md, ROADMAP.md to fill in, and '
+            + 'AGENTS.md for coding agents'],
         [!c.server && !c.localWeb, 'Grow later', cyan('umpordez add server')]
     ]) {
         if (shows) {
