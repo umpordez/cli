@@ -10,11 +10,13 @@ No login, no cloud: one command opens it in the browser.
 Needs Node 22.12+ and PostgreSQL running locally.
 
 ```bash
-npm install
+npm install     # builds it too
 npm run dev     # http://localhost:{{WEB_PORT}}, reloads as you edit
 ```
 
-The first run creates the database `{{DB_NAME}}` and its tables.
+The first run creates the database `{{DB_NAME}}` and its tables. With no
+PostgreSQL to open, it offers to start it, install it (Homebrew or apt)
+or run it in Docker, and shows each command before running it.
 
 It connects like `psql` does: your system user, on localhost. Another
 login or server goes in `--db` or in an environment variable:
@@ -23,36 +25,72 @@ login or server goes in `--db` or in an environment variable:
 export {{ENV_PREFIX}}_DATABASE_URL=postgres://user:password@localhost/{{DB_NAME}}
 ```
 
+[.env.sample](./.env.sample) has every variable; copy it to `.env`.
+
 ## Use it as a command
 
 ```bash
-npm run build
 npm link                  # once
 {{PROJECT_SLUG}}          # from any folder: starts and opens the browser
 ```
 
-| Option | |
-|---|---|
-| `--port 8080` | Another port |
-| `--db <url>` | Another database |
-| `--no-open` | Don't open the browser |
+```
+{{PROJECT_SLUG}}                open the app
+{{PROJECT_SLUG}} setup          get the database ready, and open nothing
+{{PROJECT_SLUG}} status         where things stand, with nothing started
+{{PROJECT_SLUG}} doctor         checks all that it needs, and changes nothing
+{{PROJECT_SLUG}} --port 6000    use another port
+{{PROJECT_SLUG}} --db <url>     use another PostgreSQL
+{{PROJECT_SLUG}} --no-open      don't open the browser
+```
+
+`status` and `doctor` take `--json`, for a script to read. It leaves
+with 0 when all went well, 1 when something failed and 2 for a command
+or option that does not exist.
 
 After changing the code, `npm run build` again.
 
-To run it with `npx {{PROJECT_SLUG}}` on any machine, publish it:
-`npm publish` builds and sends the code, never your data. The name has
-to be free on npm; change `name` in `package.json` if it isn't.
+### If something breaks
+
+| It says | Do this |
+|---|---|
+| Anything you don't understand | `{{PROJECT_SLUG}} doctor` checks each part and says how to fix it |
+| PostgreSQL is not answering | Run `{{PROJECT_SLUG}} setup` in a terminal, not from a script, and pick one of the options |
+| Port {{WEB_PORT}} is in use | It is probably already open. If not, use `--port 6000` |
+| It has not run with this database yet | Run `{{PROJECT_SLUG}}` once: it creates the tables |
+| PostgreSQL did not allow it | Your user has to own the database: `createdb {{DB_NAME}}`, or another one with `--db` |
+
+`DEBUG=1` shows the whole error.
+
+### Publish it
+
+To run it with `npx {{PROJECT_SLUG}}` on any machine:
+
+```bash
+npm test          # needs PostgreSQL, so publishing does not run it
+npm publish       # checks types and lint, builds, sends the code
+```
+
+It never sends your data. The name has to be free on npm; change `name`
+in `package.json` if it isn't, and add your `license` and `repository`
+there.
+
+Once it comes from npm, it asks there once a day if there is a newer
+version, and says so when it opens. `{{ENV_PREFIX}}_NO_UPDATE_CHECK=1`
+turns that off.
 
 ## What was created
 
 | Path | What it is |
 |---|---|
-| `cli.ts` | The command: options, database, server, browser |
+| `bin/` | What npm runs: checks the Node version, opens `cli.ts` |
+| `cli.ts` | The commands and their options |
 | `server/` | API (Express): `routes/` check the data, `models/` query it |
+| `server/console/` | The terminal: colors, questions, `doctor`, `status` |
 | `web/` | The UI (React, Tailwind) |
 | `shared/` | Types and statuses used by both |
 | `migrations/` | The tables, in `.sql` files that run once each |
-| `tests/` | API tests, on the database `{{DB_NAME}}_test` |
+| `tests/` | API tests on the database `{{DB_NAME}}_test`, and the terminal |
 
 Languages: {{LOCALE_LIST}}.
 
@@ -77,3 +115,6 @@ into what you need.
 ```bash
 pg_dump {{DB_NAME}} > backup.sql
 ```
+
+The address of a database picked on the first run is saved in
+`~/.config/{{PROJECT_SLUG}}/config.json`, which only your user reads.

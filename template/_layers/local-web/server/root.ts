@@ -10,6 +10,11 @@ while (!fs.existsSync(path.join(root, 'package.json'))) {
 
 export const ROOT = root;
 
-export const VERSION: string = JSON.parse(
+const manifest = JSON.parse(
     fs.readFileSync(path.join(root, 'package.json'), 'utf8')
-).version;
+) as { name: string; version: string; description: string };
+
+/** The name on npm, which may not be the name of the command. */
+export const PACKAGE = manifest.name;
+export const VERSION = manifest.version;
+export const DESCRIPTION = manifest.description;

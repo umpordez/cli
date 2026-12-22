@@ -2,11 +2,17 @@
     "name": "{{PROJECT_SLUG}}",
     "version": "0.1.0",
     "description": "{{PROJECT_DESCRIPTION}}",
+    "keywords": [
+        "cli",
+        "self-hosted",
+        "postgresql"
+    ],
     "type": "module",
     "bin": {
-        "{{PROJECT_SLUG}}": "dist/cli.js"
+        "{{PROJECT_SLUG}}": "bin/{{PROJECT_SLUG}}.cjs"
     },
     "files": [
+        "bin",
         "dist",
         "migrations"
     ],
@@ -16,11 +22,12 @@
     "scripts": {
         "dev": "tsx watch --clear-screen=false cli.ts --dev --no-open",
         "build": "rm -rf dist && tsc && vite build web",
-        "start": "node dist/cli.js",
+        "start": "node bin/{{PROJECT_SLUG}}.cjs",
         "typecheck": "tsc --noEmit && tsc -p web",
         "lint": "eslint .",
         "test": "node --import tsx --test \"tests/**/*.test.ts\"",
-        "prepublishOnly": "npm run typecheck && npm run build"
+        "prepare": "npm run build",
+        "prepublishOnly": "npm run typecheck && npm run lint"
     },
     "dependencies": {
         "express": "^5.3.0",

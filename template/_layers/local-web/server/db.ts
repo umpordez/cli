@@ -5,6 +5,9 @@ import pg from 'pg';
 import { ROOT } from './root.js';
 
 const MIGRATIONS = path.join(ROOT, 'migrations');
+// What the lock is called: PostgreSQL turns it into a number, the same
+// for every {{PROJECT_SLUG}} that opens this database.
+const MIGRATING = '{{PROJECT_SLUG}}:migrations';
 
 // A DATE has no time zone: keep "2026-12-31" instead of a Date that
 // can land on the day before.
@@ -26,7 +29,7 @@ const migrationSource: Knex.MigrationSource<string> = {
 };
 
 /** Without a url, PGHOST, PGUSER, PGPASSWORD… apply, as in `psql`. */
-function connectionTo(
+export function connectionTo(
     url: string | undefined, database?: string
 ): { database: string } | { connectionString: string } {
     if (!url) {
@@ -54,6 +57,13 @@ async function createIfMissing(url?: string): Promise<void> {
             await admin.query(
                 `CREATE DATABASE ${pg.escapeIdentifier(client.database!)}`
             );
+        } catch (err) {
+            // 42P04, 23505: another one that started with it was faster.
+            if (!['42P04', '23505'].includes(
+                (err as { code?: string }).code ?? ''
+            )) {
+                throw err;
+            }
         } finally {
             await admin.end();
         }
@@ -67,6 +77,19 @@ async function createIfMissing(url?: string): Promise<void> {
 export async function openDatabase(url?: string): Promise<Knex> {
     await createIfMissing(url);
     const db = knex({ client: 'pg', connection: connectionTo(url) });
-    await db.migrate.latest({ migrationSource });
+    // Two can start together: the second waits for the first.
+    const turn = new pg.Client(connectionTo(url));
+    try {
+        await turn.connect();
+        await turn.query(
+            'SELECT pg_advisory_lock(hashtext($1))', [MIGRATING]
+        );
+        await db.migrate.latest({ migrationSource });
+    } catch (err) {
+        await db.destroy();
+        throw err;
+    } finally {
+        await turn.end();
+    }
     return db;
 }

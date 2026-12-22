@@ -1,6 +1,9 @@
 import { ListTodo } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom';
+import {
+    BrowserRouter, Navigate, NavLink, Route, Routes, useLocation
+} from 'react-router-dom';
+import { ErrorBoundary } from '@/components/error-boundary';
 import { LanguageMenu } from '@/components/language-menu';
 import { ThemeProvider } from '@/components/theme-provider';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -13,18 +16,29 @@ const PAGES = [
     { path: '/items', label: 'nav.items', icon: ListTodo, Page: ItemsPage }
 ] as const;
 
+/** The page of the address, or what went wrong drawing it. */
+function Pages() {
+    const { pathname } = useLocation();
+    return (
+        // The key gives the next page a clean start.
+        <ErrorBoundary key={pathname}>
+            <Routes>
+                {PAGES.map(({ path, Page }) => (
+                    <Route key={path} path={path} element={<Page />} />
+                ))}
+                <Route path="*" element={<Navigate to={PAGES[0].path} replace />} />
+            </Routes>
+        </ErrorBoundary>
+    );
+}
+
 export default function App() {
     return (
         <ThemeProvider defaultTheme="{{DEFAULT_THEME}}">
             <BrowserRouter>
                 <Header />
                 <main className="mx-auto max-w-6xl p-6">
-                    <Routes>
-                        {PAGES.map(({ path, Page }) => (
-                            <Route key={path} path={path} element={<Page />} />
-                        ))}
-                        <Route path="*" element={<Navigate to={PAGES[0].path} replace />} />
-                    </Routes>
+                    <Pages />
                 </main>
             </BrowserRouter>
             <Toaster />

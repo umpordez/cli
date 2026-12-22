@@ -12,7 +12,10 @@ export default {
         previousPage: 'Página anterior',
         nextPage: 'Página siguiente',
         toggleTheme: 'Cambiar tema',
-        language: 'Idioma'
+        language: 'Idioma',
+        close: 'Cerrar',
+        broke: 'Esta página falló.',
+        retry: 'Reintentar'
     },
     nav: {
         items: 'Elementos'

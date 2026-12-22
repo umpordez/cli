@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useDeleteItem, useItems, useSaveItem } from '@/hooks/use-items';
 import { usePagedSearch } from '@/hooks/use-paged-search';
-import { cn, formatCalendarDate } from '@/lib/utils';
+import { cn, formatCalendarDate, formatRelativeDay } from '@/lib/utils';
 import { STATUSES, type Item, type ItemInput, type Status } from '@shared/items';
 
 const STATUS_COLORS: Record<Status, string> = {
@@ -110,7 +110,11 @@ export default function ItemsPage() {
                     {
                         header: t('items.dueOn'),
                         className: 'w-32 hidden sm:table-cell',
-                        cell: item => item.due_on && formatCalendarDate(item.due_on)
+                        cell: item => item.due_on && (
+                            <span title={formatRelativeDay(item.due_on)}>
+                                {formatCalendarDate(item.due_on)}
+                            </span>
+                        )
                     },
                     {
                         header: t('common.actions'),

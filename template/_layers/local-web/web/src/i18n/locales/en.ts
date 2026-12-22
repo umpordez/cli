@@ -12,7 +12,10 @@ export default {
         previousPage: 'Previous page',
         nextPage: 'Next page',
         toggleTheme: 'Toggle theme',
-        language: 'Language'
+        language: 'Language',
+        close: 'Close',
+        broke: 'This page broke.',
+        retry: 'Try again'
     },
     nav: {
         items: 'Items'

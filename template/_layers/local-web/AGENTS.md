@@ -6,16 +6,23 @@ Guide for coding agents (and a quick map for people). `CLAUDE.md` only
 imports this file. Style rules are in [code.md](./code.md).
 
 A local web app in one npm package: the command creates the database if
-needed, migrates, serves the API and the UI on the same port and opens
-the browser. One person uses it, on their own computer, so there is no
+needed (and helps to install PostgreSQL when there is none), migrates,
+serves the API and the UI on the same port and opens the browser. One person uses it, on their own computer, so there is no
 login and no accounts. Don't add them unless asked.
 
 ## Where things are
 
 ```
-cli.ts                    options, start up, error messages
-server/app.ts             Express app, error handler, static files
+bin/{{PROJECT_SLUG}}.cjs  what npm runs: checks Node, opens cli.ts
+cli.ts                    commands, options, start up, error messages
+server/app.ts             Express app, the routes, static files
+server/http.ts            who gets in, errors, where it listens
+server/env.ts             every environment variable (.env.sample)
+server/config.ts          what the first run saved, in ~/.config
 server/db.ts              connection, creates the database, migrations
+server/console/           the terminal: colors and questions
+                          (terminal.ts), doctor (checks.ts), status,
+                          installing PostgreSQL, the npm update notice
 server/routes/<name>.ts   validates with zod, calls the model
 server/models/<name>.ts   the only place with queries (Knex)
 shared/<name>.ts          types and constants of both sides
@@ -36,15 +43,30 @@ npm run typecheck && npm run lint && npm test   # before finishing
 npm run build       # dist/, what the installed command runs
 ```
 
-`npm test` needs PostgreSQL, and uses `{{DB_NAME}}_test`.
+`npm test` needs PostgreSQL, and uses `{{DB_NAME}}_test`. That is why
+`npm publish` runs only `typecheck` and `lint` (`prepublishOnly`) and
+the build (`prepare`, which `npm install` runs too).
+
+The command itself, from `cli.ts` in dev or `dist/` once built:
+
+| Command | Does |
+|---|---|
+| `{{PROJECT_SLUG}}` | Opens the database, serves, opens the browser |
+| `{{PROJECT_SLUG}} setup` | Only the database: creates, migrates, helps to install |
+| `{{PROJECT_SLUG}} status` | Counts from the database, starts nothing; `--json` |
+| `{{PROJECT_SLUG}} doctor` | Node, version, database, tables, site; changes nothing; `--json` |
+
+Exit codes: 0 fine, 1 failed, 2 unknown command or option.
 
 ## API
 
 JSON, always with `ok`. An error has a `code` from `shared/errors.ts`,
-and the UI translates it (`errors.<code>`).
+and the UI translates it (`errors.<code>`). `new HttpError(code, status,
+detail)` adds the reason in words, shown after the translated text.
 
 | Endpoint | Send | Get |
 |---|---|---|
+| `GET /api/health` | | `app`, `version`: how `doctor` knows who has the port |
 | `GET /api/items` | `search`, `status`, `page`, `limit` | `rows`, `total`, `totalPages`, `counts` by status |
 | `POST /api/items` | `name`, `status`, `notes`, `due_on` | `item` |
 | `PATCH /api/items/:id` | any of those fields | `item` |
@@ -60,7 +82,8 @@ and the UI translates it (`errors.<code>`).
 1. Rename the files: `shared/`, `server/routes/`, `server/models/`,
    `tests/`, `web/src/pages/`, `web/src/hooks/use-items.ts` and
    `migrations/0001-items.sql`.
-2. Replace `items`, `item`, `Item` in them, in `server/app.ts` and in
+2. Replace `items`, `item`, `Item` in them, in `server/app.ts`, in
+   `server/console/status.ts` (what `status` counts) and in
    `web/src/app.tsx`. Leave Tailwind's `items-center` alone.
 3. Change the texts in every file of `web/src/i18n/locales/`.
 4. If it already ran, start over: `dropdb {{DB_NAME}}` **erases the
@@ -91,6 +114,28 @@ A new resource also gets its own `shared/`, migration, model, route and
 hook, like `items`, and an `app.use` in `server/app.ts` before the
 `/api` one.
 
+`components/page.tsx` has the parts of a page: `PageHeader`, `Section`
+(a card), `Columns` (two of them side by side), `Stat` (a number) and
+`Tag` (a short fact in color). A page that breaks stops at
+`ErrorBoundary`, with the header still there.
+
+### Add a command
+
+1. Its name in `COMMANDS` (`cli.ts`), a line in `help()` and its `if` in
+   `main()`. A typo of it is then suggested.
+2. `connect()` opens the database, creating what is missing; `peek()` is
+   for a command that only reads. What it prints goes through
+   `server/console/terminal.ts`: `bold`, `dim`, `mark`, `spin`, `ask`,
+   `askSecret`, `confirm`, `choose`.
+3. An error someone will run into gets its sentence in `explain()` and
+   a row in the README, under "If something breaks".
+
+### Add a setting
+
+In the environment: the variable in `server/env.ts` and in
+`.env.sample`. Saved on the computer: a field in `server/config.ts`.
+Anything else belongs in the database.
+
 ## Rules
 
 - A migration that already ran never changes. Add another.
@@ -99,6 +144,11 @@ hook, like `items`, and an `app.use` in `server/app.ts` before the
   network and don't enable CORS.
 - Terminal messages are in English; everything in the UI goes through
   `t()`, in every language: {{LOCALE_LIST}}.
+- `doctor` and `status` only look: they never create a database, a table
+  or a file.
+- The Node version is written in three places that a test keeps equal:
+  `engines`, `bin/{{PROJECT_SLUG}}.cjs` and `NODE` in
+  `server/console/checks.ts`.
 - What the UI imports goes in `devDependencies`: Vite bundles it. Only
   what `cli.ts` and `server/` import goes in `dependencies`.
 

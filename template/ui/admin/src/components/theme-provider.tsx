@@ -8,13 +8,18 @@ import {
 
 type Theme = 'dark' | 'light' | 'system';
 
+const SYSTEM_DARK = '(prefers-color-scheme: dark)';
+
 interface ThemeProviderState {
     theme: Theme;
+    /** What is on the screen: 'system' already decided. */
+    isDark: boolean;
     setTheme: (theme: Theme) => void;
 }
 
 const ThemeProviderContext = createContext<ThemeProviderState>({
     theme: 'system',
+    isDark: false,
     setTheme: () => null
 });
 
@@ -33,22 +38,28 @@ export function ThemeProvider({
         () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
     );
 
+    const [systemDark, setSystemDark] = useState(
+        () => window.matchMedia(SYSTEM_DARK).matches
+    );
+    const isDark = theme === 'system' ? systemDark : theme === 'dark';
+
+    // The computer may change at sunset, with the page open.
+    useEffect(() => {
+        const query = window.matchMedia(SYSTEM_DARK);
+        const follow = () => setSystemDark(query.matches);
+        query.addEventListener('change', follow);
+        return () => query.removeEventListener('change', follow);
+    }, []);
+
     useEffect(() => {
         const root = window.document.documentElement;
-        root.classList.remove('light', 'dark');
-
-        if (theme === 'system') {
-            const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light';
-            root.classList.add(systemTheme);
-        } else {
-            root.classList.add(theme);
-        }
-    }, [theme]);
+        root.classList.toggle('dark', isDark);
+        root.classList.toggle('light', !isDark);
+    }, [isDark]);
 
     const value = {
         theme,
+        isDark,
         setTheme: (newTheme: Theme) => {
             localStorage.setItem(storageKey, newTheme);
             setTheme(newTheme);

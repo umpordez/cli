@@ -20,7 +20,8 @@ export default {
         nextPage: 'Next page',
         toggleTheme: 'Toggle theme',
         toggleMenu: 'Toggle menu',
-        language: 'Language'
+        language: 'Language',
+        close: 'Close'
     },
     roles: {
         admin: 'Administrator',
