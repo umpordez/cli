@@ -3,6 +3,58 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.22.0
+
+- **With a server, the MCP server is an app of it.** `--mcp` and
+  `umpordez add mcp` now give `server/apps/mcp/`, next to `apps/api` and
+  `apps/site-api`: the same build, `.env`, log, errors and models. A tool
+  is a file in `tools/` and gets the same `Context` a route has. Three
+  come as examples: `list_accounts`, `list_members` and
+  `rename_account`. Without a server the project still gets the `mcp/`
+  package, as it was, and a local web app keeps its own piece.
+- **A token for each person, in place of one for everybody.** A tool
+  runs as the person who made the token, in the accounts and with the
+  role they have. A token is kept hashed, shows once, expires in 30, 90
+  or 365 days, only reads unless asked otherwise, and ends when the
+  password changes. It is made in the profile page of the admin, through
+  `/api/user/mcp-tokens`, or with
+  `npm run console -- --task=mcp-token --email=...`.
+- **Light, dark and system in every app, and the language of the
+  browser.** The site had no dark theme, its app landing no light one,
+  and neither followed the browser's language. The admin's login had no
+  theme control. A new project starts on the theme of the system. In the
+  mobile app a forced theme reaches the keyboard and the dialogs too,
+  and the names of the skins are translated.
+- **Colors that can be read.** The project's color and the red of errors
+  change their lightness until they pass 4.5:1 in both themes of the
+  admin.
+- **`umpordez brand` asks.** With no flags, on a terminal, it asks what
+  to change: the style, the mark, the color or a logo of your own.
+  `--logo <file>` checks and saves an SVG or PNG and keeps the one that
+  was there, `--logo none` goes back to the drawn one, and `--color`
+  changes the icon and the theme together. An unknown flag is refused.
+- **English in all that is not a translation**: the sample catalog, the
+  examples, and three errors of the purchases that came out in
+  Portuguese in any language.
+- Fixed: the admin in production called `api.app.<domain>`, a host that
+  does not exist; it calls `api.<domain>`. A `local` app that grew a
+  server did not typecheck.
+- In production the APIs listen on `127.0.0.1` only, behind nginx
+  (`LISTEN_HOST` in the units). A body with a charset or an encoding the
+  server does not know is a 400, no longer a 500.
+- After `umpordez update`:
+  - In a project with a server and `mcp/`, the files you did not edit
+    leave. Move your own tools to `server/apps/mcp/tools/`, run
+    `npm install` and `npm run migrate:latest` in `server/`, and make a
+    token for each person. The shared token, OAuth, stdio and the
+    `<project>-mcp` command are gone there: an app that only takes OAuth
+    gets in with `npm run mcp:tunnel`. On the server, run
+    `scripts/setup.sh` before `scripts/deploy.sh`.
+  - The site and the emails use `contact@` and `support@`, no longer
+    `contato@` and `suporte@`: have the mailboxes, or keep your texts.
+  - An app landing whose theme is `light` turns light: it was always
+    dark. `umpordez set theme dark` keeps it.
+
 ## 1.21.0
 
 - **The plain command starts what the project has, in plain sight.** In
