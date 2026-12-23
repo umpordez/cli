@@ -3,7 +3,7 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
-## Unreleased
+## 1.23.0
 
 - **The MCP server is always in `server/`.** Without the APIs a project
   used to get a package of its own, `mcp/`, with its own log, redaction,
