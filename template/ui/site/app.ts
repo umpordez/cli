@@ -11,6 +11,8 @@ import {
     localeOptions,
     localePath,
     siteUrl,
+    resources,
+    DEFAULT_LOCALE,
     LOCALES
 } from './i18n/index.js';
 
@@ -163,6 +165,25 @@ const onError: ErrorRequestHandler = (err, req, res, _next) => {
 
 app.use(onError);
 
+function starterTexts(value: unknown, key = ''): string[] {
+    if (typeof value === 'string') {
+        return value.includes('TODO') ? [key] : [];
+    }
+    if (typeof value !== 'object' || value === null) {
+        return [];
+    }
+    return Object.entries(value).flatMap(([name, inner]) =>
+        starterTexts(inner, key ? `${key}.${name}` : name)
+    );
+}
+
 app.listen(port, () => {
     console.log(`Site running on http://localhost:${port}`);
+    const starter = starterTexts(resources[DEFAULT_LOCALE].translation);
+    if (starter.length) {
+        console.warn(
+            `[site] ${starter.length} texts of i18n/locales/ still say `
+            + `TODO: ${starter.join(', ')}`
+        );
+    }
 });
