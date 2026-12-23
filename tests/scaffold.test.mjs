@@ -757,7 +757,7 @@ const LOCAL_WEB_PIECES = {
             'server/tools.ts', 'server/mcp/tunnel.ts',
             'tests/mcp.test.ts', 'tests/tunnel.test.ts'
         ],
-        changes: ['package.json'],
+        changes: ['package.json', 'tsconfig.json'],
         env: 'server/mcp/env.ts',
         port: { key: 'mcp-port', name: 'MEU_APP_MCP_PORT', after: 2 }
     }
@@ -845,7 +845,7 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
                     ...its.changes,
                     'server/extras.ts', 'web/src/i18n/extras.ts',
                     'web/src/pages/extras.ts'
-                ]);
+                ].sort());
                 const text = rel =>
                     Buffer.from(grown[rel], 'base64').toString();
                 const base = Buffer.from(plain['.env.sample'], 'base64')
@@ -1449,7 +1449,7 @@ describe('import bans', () => {
         saas: ['server', 'ui/admin', 'ui/site', APP],
         local: [APP],
         'local-web': ['server', 'web', 'shared'],
-        mcp: ['mcp']
+        mcp: ['server']
     };
     const KNOWS_SCREENS = /\/(pages|routes)\/|\/(router|app)\.tsx$/;
 
@@ -1616,6 +1616,8 @@ describe('import bans', () => {
         'web server mcp': [
             ['apps/api/routes/x.ts', '#root/apps/mcp/registry.js',
                 /MCP server/],
+            ['apps/api/routes/x.ts', '#mcp/registry.js', /MCP server/],
+            ['apps/mcp/runtime/x.ts', '#core/context.js', /every project/],
             ['apps/site-api/x.ts', '#root/apps/mcp/registry.js',
                 /MCP server/],
             ['apps/shared/x.ts', '../mcp/registry.js', /MCP server/],
@@ -1626,34 +1628,24 @@ describe('import bans', () => {
             ['apps/mcp/tools/x.ts', '#core/context.js'],
             ['apps/mcp/tools/x.ts', '../runtime/tool.js']
         ],
-        'mcp mcp': [
-            ['src/x.ts', '../../server/core/db.js', /package/],
-            ['tests/x.test.ts', '../../server/core/db.js', /package/],
-            ['src/tools/x/tool.ts', '../../services/notes.js', /kit/],
-            ['src/tools/x/tool.ts', '../read_note/tool.js', /another tool/],
-            ['src/tools/x/parts/y.ts', '../../read_note/tool.js', /kit/],
-            ['src/tools/x/tool.ts', '../registry.js', /another tool/],
-            ['src/tools/kit.ts', '../registry.js', /never the reverse/],
-            ['src/services/x.ts', '../registry.js', /never the reverse/],
-            ['src/services/x.ts', '../config.js', /never the reverse/],
-            ['src/prompts/x.ts', '../main.js', /never the reverse/],
-            ['src/errors.ts', './main.js', /never the reverse/],
-            ['src/auth.ts', './config.js', /never the reverse/],
-            ['src/server.ts', './errors.js', /same in every project/],
-            ['src/http.ts', './config.js', /same in every project/],
-            ['src/tool.ts', './registry.js', /same in every project/],
-            ['src/http.ts', './server.js'],
-            ['src/server.ts', './tool.js'],
-            ['src/auth.ts', './http.js'],
-            ['src/prompts/x.ts', '../server.js'],
-            ['src/tools/x/tool.ts', '../kit.js'],
-            ['src/tools/x/tool.test.ts', '../testing.js'],
-            ['src/tools/x/tool.test.ts', './tool.js'],
-            ['src/services/x.ts', '../errors.js'],
-            ['src/registry.ts', './tools/x/tool.js'],
-            ['src/main.ts', './registry.js'],
-            ['src/config.ts', './auth.js'],
-            ['tests/x.test.ts', '../src/registry.js']
+        'mcp server': [
+            ['core/x.ts', '../../ui/site/app', /package/],
+            ['core/x.ts', '../apps/mcp/registry.js', /HTTP/],
+            ['tests/mcp/x.test.ts', '../../core/notes.js', /alias/],
+            ['apps/mcp/tools/x.ts', '../registry.js', /never the reverse/],
+            ['apps/mcp/tools/x.ts', '#mcp/config.js', /never the reverse/],
+            ['apps/mcp/prompts/x.ts', '../app.js', /never the reverse/],
+            ['apps/mcp/runtime/x.ts', '../config.js', /every project/],
+            ['apps/mcp/runtime/x.ts', '#core/notes.js', /every project/],
+            ['apps/mcp/runtime/tunnel/x.ts', '../errors.js',
+                /every project/],
+            ['apps/mcp/runtime/x.ts', '#core/logger.js'],
+            ['apps/mcp/runtime/x.ts', './server.js'],
+            ['apps/mcp/runtime/tunnel/x.ts', '../http.js'],
+            ['apps/mcp/tools/x.ts', './kit.js'],
+            ['apps/mcp/tools/kit.ts', '#core/notes.js'],
+            ['apps/mcp/registry.ts', './tools/x.js'],
+            ['tests/mcp/x.test.ts', '#mcp/registry.js']
         ],
         'local-web ': [
             ['server/x.ts', '../web/src/main', /UI/],

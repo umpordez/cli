@@ -1,10 +1,10 @@
 [Unit]
 Description={{PROJECT_NAME}} MCP server
-#: if mcpApp
+#: if mcpServer server
 After=network.target postgresql.service
 Wants=network-online.target postgresql.service
 #: end
-#: if mcpPackage
+#: if mcpServer !server
 After=network.target
 Wants=network-online.target
 #: end
@@ -13,7 +13,7 @@ Wants=network-online.target
 Type=simple
 User={{SERVER_USER}}
 Group={{SERVER_USER}}
-#: if mcpApp
+#: if mcpServer server
 WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/server
 Environment=NODE_ENV=production
 Environment=LISTEN_HOST=127.0.0.1
@@ -21,23 +21,23 @@ Environment=MCP_PORT={{PROD_MCP_PORT}}
 Environment=NODE_OPTIONS=--max-old-space-size=256
 ExecStart={{NODE_PATH}} apps/mcp/app.js
 #: end
-#: if mcpPackage
-WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/mcp
+#: if mcpServer !server
+WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/server
 Environment=NODE_ENV=production
 Environment={{ENV_PREFIX}}_MCP_HOST=127.0.0.1
 Environment={{ENV_PREFIX}}_MCP_PORT={{PROD_MCP_PORT}}
 Environment={{ENV_PREFIX}}_MCP_ALLOWED_HOSTS=mcp.{{DOMAIN}}
 Environment=NODE_OPTIONS=--max-old-space-size=96
-ExecStart={{NODE_PATH}} dist/main.js --http
+ExecStart={{NODE_PATH}} dist/apps/mcp/app.js --http
 #: end
 Restart=always
 RestartSec=5
 MemoryAccounting=yes
-#: if mcpApp
+#: if mcpServer server
 MemoryHigh=400M
 MemoryMax=512M
 #: end
-#: if mcpPackage
+#: if mcpServer !server
 MemoryHigh=150M
 MemoryMax=200M
 #: end

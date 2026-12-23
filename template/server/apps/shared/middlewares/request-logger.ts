@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
+import { logCall } from '#core/request-log.js';
 
 export default function requestLogger(
     req: Request,
@@ -27,19 +28,11 @@ export default function requestLogger(
             idsMsg = ` u=${usr}`;
         }
 
-        const msg = `{req} [${ip}] ${method} ${url}${idsMsg}`
-            + ` : ${res.writableFinished
-                ? `http=${res.statusCode}`
-                : 'closed'}`
-            + ` ${Date.now() - started}ms`;
-
-        if (res.statusCode >= 500) {
-            logger.error(msg);
-        } else if (res.statusCode >= 400) {
-            logger.warn(msg);
-        } else {
-            logger.info(msg);
-        }
+        logCall({
+            call: `{req} [${ip}] ${method} ${url}${idsMsg}`,
+            started,
+            status: res.writableFinished ? res.statusCode : undefined
+        });
     });
 
     next();

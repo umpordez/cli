@@ -12,7 +12,7 @@ import {
 } from '../middlewares/mcp-token.js';
 import { partsFor } from '../registry.js';
 import { makeHandler } from '../runtime/http.js';
-import { callName } from '../runtime/request-log.js';
+import { callName } from '../runtime/call-name.js';
 import { makeServer } from '../runtime/server.js';
 
 const router = express.Router();

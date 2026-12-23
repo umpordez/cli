@@ -173,10 +173,18 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     if (piece === 'mcp') {
         const command = hasMcpApp(details)
             ? 'cd server && npm run migrate:latest'
-            : 'cd mcp && npm test';
+            : 'cd server && npm test';
         console.log(`  ${green('>')} ${command}   ${dim(
             '(then README.md: "MCP server")'
         )}`);
+    }
+    if (hasMcpServer(current) && !hasMcpApp(current)
+        && hasMcpApp(details)) {
+        console.log(dim(
+            '  server/.env was of the MCP server alone: add what '
+            + 'server/.env.sample has.\n  A tool of yours in '
+            + 'server/apps/mcp/tools/ is now made with userTool.'
+        ));
     }
     if (details.components.server && !current.components.server) {
         console.log(`  ${green('>')} ./seed.sh   ${dim(

@@ -7,7 +7,7 @@ import { loadConfig } from '#core/config.js';
 import Context from '#core/context.js';
 import { db } from '#core/db.js';
 import { createUser, PASSWORD } from '#tests/helpers.js';
-import { callName, oneLine } from '#root/apps/mcp/runtime/request-log.js';
+import { callName, oneLine } from '#root/apps/mcp/runtime/call-name.js';
 import { makeToken } from './helpers.js';
 
 const app = createApp();

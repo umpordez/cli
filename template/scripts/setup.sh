@@ -84,7 +84,7 @@ UNIT_NODE="{{NODE_PATH}}"
 SERVICE_USER="${SERVICE_USER:-}"
 NODE_BIN="${NODE_BIN:-}"
 ENV_IS_NEW=0
-#: if mcpPackage
+#: if mcpServer !server
 MCP_ENV_IS_NEW=0
 #: end
 if [ -z "$SERVICE_USER" ]; then
@@ -206,15 +206,21 @@ else
 fi
 
 #: end
-#: if mcpPackage
-MCP_ENV_FILE="$BUILDS_DIR/mcp/.env"
+#: if mcpServer !server
+MCP_ENV_FILE="$BUILDS_DIR/server/.env"
+OLD_MCP_ENV_FILE="$BUILDS_DIR/mcp/.env"
 if [ -f "$MCP_ENV_FILE" ]; then
     echo "==> $MCP_ENV_FILE is there, left as it is"
+elif [ -f "$OLD_MCP_ENV_FILE" ]; then
+    echo "==> Copying $OLD_MCP_ENV_FILE to $MCP_ENV_FILE"
+    as_user mkdir -p "$(dirname "$MCP_ENV_FILE")"
+    as_user cp -p "$OLD_MCP_ENV_FILE" "$MCP_ENV_FILE"
+    sudo chmod 600 "$MCP_ENV_FILE"
 else
     echo "==> Writing $MCP_ENV_FILE"
     as_user mkdir -p "$(dirname "$MCP_ENV_FILE")"
     sed -e "s|^{{ENV_PREFIX}}_MCP_TOKEN=.*|{{ENV_PREFIX}}_MCP_TOKEN=$(openssl rand -hex 32)|" \
-        "$REPO_DIR/mcp/.env.sample" \
+        "$REPO_DIR/server/.env.sample" \
         | (umask 077 && as_user tee "$MCP_ENV_FILE" >/dev/null)
     sudo chmod 600 "$MCP_ENV_FILE"
     MCP_ENV_IS_NEW=1
@@ -382,7 +388,7 @@ if [ "$ENV_IS_NEW" = "1" ]; then
     echo "    The server does not start without the database ones."
 fi
 #: end
-#: if mcpPackage
+#: if mcpServer !server
 if [ "$MCP_ENV_IS_NEW" = "1" ]; then
     echo "  - The MCP server asks for the token written in"
     echo "    $MCP_ENV_FILE: an AI app sends it as"
@@ -392,7 +398,7 @@ fi
 #: end
 echo "  - On your machine:  umpordez build . ../builds"
 echo "  - On this server:   ./scripts/deploy.sh"
-#: if mcpApp
+#: if mcpServer server
 if [ -d "$BUILDS_DIR/mcp" ]; then
     echo "  - After that deploy the MCP server is an app of the server"
     echo "    and the token in $BUILDS_DIR/mcp/.env opens nothing:"

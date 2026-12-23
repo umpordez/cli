@@ -23,7 +23,7 @@ else has a default, shown in a summary you can change.
 | `mobile-api` | Mobile app + Express API on your local PostgreSQL |
 | `web`        | API + admin webapp + public site |
 | `saas`       | Everything, store kit included |
-| `mcp`        | An MCP server: tools for AI apps over stdio and HTTP, one folder per tool. `--mcp` gives one to any other preset |
+| `mcp`        | An MCP server: tools for AI apps over stdio and HTTP, one file per tool. `--mcp` gives one to any other preset |
 | _custom_     | Pick the pieces one by one (interactive only) |
 
 Flags skip questions, `--yes` skips all of them:
@@ -40,12 +40,12 @@ umpordez create --preset web --name "My App" --languages en,es --yes
 <project>/
 ├── server/          Admin API + Site API + console (Express,
 │                     TypeScript, PostgreSQL, Knex, Zod); with
-│                     `--mcp`, an MCP server too
+│                     `--mcp`, an MCP server too. With `--mcp` and
+│                     no API: only that, and no database
 ├── ui/admin/        React SPA (Vite, shadcn/ui, Tailwind)
 ├── ui/site/         Public site (Express, EJS, Tailwind, i18n)
 ├── mobile/<slug>/   Expo + React Native: auth, offline SQLite,
 │                     content sync, IAP, push, health data
-├── mcp/             MCP server, with `--mcp` and no server
 ├── scripts/, misc/  Helpers, release and deploy; nginx, systemd,
 │                     logrotate
 ├── README.md        Run it, how each app is built, the API,
@@ -149,11 +149,12 @@ next to the two APIs:
 - `npm run mcp:tunnel` in `server/` lets ChatGPT and claude.ai in the
   browser in, for development.
 
-Without a server it is a package, `mcp/`. Its command (`weather-mcp`)
+Without the APIs, `server/` has only that app over a small `core/`, with
+no database, and can be published to npm. Its command (`weather-mcp`)
 speaks stdio and, with `--http`, Streamable HTTP:
 
-- A tool is a folder (`src/tools/<name>/tool.ts` and its test) and one
-  line in `src/registry.ts`. Three examples come with it, a resource
+- A tool is a file, `apps/mcp/tools/<name>.ts`, its test in
+  `tests/mcp/` and one line in `apps/mcp/registry.ts`. Three examples come with it, a resource
   and a prompt.
 - Inputs and outputs are zod schemas. What is read from outside is
   marked untrusted; nothing deletes or returns a secret.

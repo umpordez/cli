@@ -14,7 +14,7 @@ import {
     isBinary
 } from './render.mjs';
 import { DEFAULT_LOCALES } from './languages.mjs';
-import { hasMcpApp } from './layers.mjs';
+import { hasMcpApp, hasMcpServer } from './layers.mjs';
 import { brandFiles, generateBrand } from './brand.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
@@ -60,13 +60,60 @@ const MOVED = {
     'docs/product.md': 'ROADMAP.md'
 };
 
+const MCP_EXAMPLES = ['count_words', 'find_notes', 'read_note'];
+const MCP_ONLY_MOVED = {
+    'mcp/.env.sample': 'server/.env.sample',
+    'mcp/package.json': 'server/package.json',
+    'mcp/tsconfig.json': 'server/tsconfig.json',
+    'mcp/tsconfig.build.json': 'server/tsconfig.build.json',
+    'mcp/eslint.config.js': 'server/eslint.config.js',
+    'mcp/bin/{{PROJECT_SLUG}}-mcp.cjs': 'server/bin/{{PROJECT_SLUG}}-mcp.cjs',
+    'mcp/notes/welcome.txt': 'server/notes/welcome.txt',
+    'mcp/src/main.ts': 'server/apps/mcp/app.ts',
+    ...Object.fromEntries([
+        'auth', 'config', 'registry', 'untrusted', 'tools/kit',
+        'prompts/summarize-note', 'resources/notes-index'
+    ].map(name => [`mcp/src/${name}.ts`, `server/apps/mcp/${name}.ts`])),
+    'mcp/src/services/notes.ts': 'server/core/notes.ts',
+    'mcp/src/tools/testing.ts': 'server/tests/mcp/helpers.ts',
+    ...Object.fromEntries(MCP_EXAMPLES.flatMap(name => {
+        const file = name.replaceAll('_', '-');
+        return [
+            [`mcp/src/tools/${name}/tool.ts`,
+                `server/apps/mcp/tools/${file}.ts`],
+            [`mcp/src/tools/${name}/tool.test.ts`,
+                `server/tests/mcp/${file}.test.ts`]
+        ];
+    })),
+    ...Object.fromEntries(['config', 'e2e', 'http', 'oauth', 'tunnel'].map(
+        name => [`mcp/tests/${name}.test.ts`,
+            `server/tests/mcp/${name}.test.ts`]
+    ))
+};
+const isMcpAlone = details => hasMcpServer(details) && !hasMcpApp(details);
+
+async function moveMcpEnv(projectDir) {
+    const [from, to] = ['mcp/.env', 'server/.env']
+        .map(rel => path.join(projectDir, rel));
+    if (!fs.existsSync(from) || fs.existsSync(to)) {
+        return;
+    }
+    await fs.promises.mkdir(path.dirname(to), { recursive: true });
+    await fs.promises.rename(from, to);
+    console.log(cyan('  →') + ' mcp/.env → server/.env');
+    await pruneEmptyDirs(projectDir, ['mcp/.env']);
+}
+
 const FILLED_IN_BY_THE_PROJECT = new Set([
     'CHANGELOG.md', 'ROADMAP.md', STORE_DOC
 ]);
 
-async function applyMoves(projectDir, hashes, template, slug) {
+async function applyMoves(projectDir, hashes, template, details) {
+    const { slug } = details;
     const moved = [];
-    for (const [from, to] of Object.entries(MOVED)) {
+    for (const [from, to] of Object.entries({
+        ...MOVED, ...isMcpAlone(details) ? MCP_ONLY_MOVED : {}
+    })) {
         const oldRel = from.replaceAll('{{PROJECT_SLUG}}', slug);
         const newRel = to.replaceAll('{{PROJECT_SLUG}}', slug);
         if (!hashes[oldRel] || hashes[newRel] || !template.has(newRel)
@@ -307,6 +354,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         process.exit(1);
     }
     const oldHashes = { ...manifest.files };
+    const hadMcpPackage = !!oldHashes['mcp/package.json'];
     const details = opts.details ?? detailsFromManifest(manifest);
 
     console.log('');
@@ -320,7 +368,7 @@ export async function updateProject(projectDirArg, opts = {}) {
     const template = await renderTemplate(details);
     const newHashes = {};
     const moved = await applyMoves(
-        projectDir, oldHashes, template, details.slug
+        projectDir, oldHashes, template, details
     );
 
     let acceptAll = !!opts.yes;
@@ -451,7 +499,23 @@ export async function updateProject(projectDirArg, opts = {}) {
         }
     }
 
-    if (oldHashes['mcp/package.json'] && hasMcpApp(details)) {
+    if (hadMcpPackage && isMcpAlone(details)) {
+        await moveMcpEnv(projectDir);
+        console.log('');
+        console.log(yellow(
+            '  The MCP server lives in server/ now: core/ and apps/mcp/.'
+        ));
+        console.log(dim(
+            '  A tool of yours in mcp/src/tools/ moves by hand to '
+            + 'server/apps/mcp/tools/,\n  and a file you had edited still '
+            + 'imports from the old places.\n  Then: npm install, npm run '
+            + 'build and npm link in server/, and an AI app that\n  runs '
+            + 'the file by its path needs the new one. mcp/ can go once '
+            + 'nothing of\n  yours is left in it.'
+        ));
+    }
+
+    if (hadMcpPackage && hasMcpApp(details)) {
         console.log('');
         console.log(yellow(
             '  The MCP server is an app of the server now: '

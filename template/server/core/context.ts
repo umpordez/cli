@@ -1,7 +1,7 @@
 import AuthModel from './models/auth.js';
 import UserModel from './models/user.js';
 import AccountModel from './models/account.js';
-//: if mcpApp
+//: if mcpServer server
 import McpTokenModel from './models/mcp-token.js';
 //: end
 import BaseModel from './models/base.js';
@@ -22,7 +22,7 @@ class Context {
     auth: AuthModel;
     user: UserModel;
     account: AccountModel;
-    //: if mcpApp
+    //: if mcpServer server
     mcpToken: McpTokenModel;
     //: end
 
@@ -32,7 +32,7 @@ class Context {
         this.auth = new AuthModel(this);
         this.user = new UserModel(this);
         this.account = new AccountModel(this);
-        //: if mcpApp
+        //: if mcpServer server
         this.mcpToken = new McpTokenModel(this);
         //: end
     }

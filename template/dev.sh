@@ -29,18 +29,21 @@ if [ -d server ] && [ ! -f server/.env ]; then
     exit 1
 fi
 
+#: if server
 if [ -d server ]; then
     echo "  Admin API   (port {{API_PORT}})"
     (cd server && npm run dev) &
 
     echo "  Site API    (port {{SITE_API_PORT}})"
     (cd server && npm run dev:site-api) &
-#: if mcpApp
-
+fi
+#: end
+#: if mcpServer
+if [ -d server ]; then
     echo "  MCP server  (port {{MCP_PORT}})"
     (cd server && npm run dev:mcp) &
-#: end
 fi
+#: end
 
 if [ -d ui/admin ]; then
     echo "  Admin Panel (port {{ADMIN_UI_PORT}})"
@@ -52,13 +55,6 @@ if [ -d ui/site ]; then
     (cd ui/site && npm run dev) &
 fi
 
-#: if mcpPackage
-if [ -d mcp ]; then
-    echo "  MCP server  (port {{MCP_PORT}})"
-    (cd mcp && npm run dev) &
-fi
-#: end
-
 if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
     echo "  Mobile      (Expo Metro)"
     (cd "mobile/{{PROJECT_SLUG}}" && npm run start) &
@@ -68,24 +64,23 @@ echo ""
 echo "Press Ctrl+C to stop all services"
 echo ""
 
+#: if server
 if [ -d server ]; then
     echo "  Admin API:    http://localhost:{{API_PORT}}"
     echo "  Site API:     http://localhost:{{SITE_API_PORT}}"
-#: if mcpApp
-    echo "  MCP server:   http://localhost:{{MCP_PORT}}/mcp"
-#: end
 fi
+#: end
+#: if mcpServer
+if [ -d server ]; then
+    echo "  MCP server:   http://127.0.0.1:{{MCP_PORT}}/mcp"
+fi
+#: end
 if [ -d ui/admin ]; then
     echo "  Admin Panel:  http://localhost:{{ADMIN_UI_PORT}}"
 fi
 if [ -d ui/site ]; then
     echo "  Site:         http://localhost:{{SITE_PORT}}"
 fi
-#: if mcpPackage
-if [ -d mcp ]; then
-    echo "  MCP server:   http://127.0.0.1:{{MCP_PORT}}/mcp"
-fi
-#: end
 if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
     echo "  Mobile:       Expo Metro UI in this terminal"
 fi

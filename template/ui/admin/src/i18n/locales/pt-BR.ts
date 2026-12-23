@@ -215,7 +215,7 @@ export default {
         newPassword: 'Nova senha',
         passwordChanged: 'Senha alterada com sucesso'
     },
-    //: if mcpApp
+    //: if mcpServer server
     mcpTokens: {
         title: 'Tokens MCP',
         subtitle: 'Deixe um app de IA usar seus dados em seu nome',

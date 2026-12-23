@@ -1,12 +1,12 @@
 import '#core/env.js';
 
-import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '#core/config.js';
 import Context from '#core/context.js';
 import { db } from '#core/db.js';
 import logger from '#core/logger.js';
+import { stateDir } from '#core/state-dir.js';
 import { partsFor } from './registry.js';
 import * as terminal from './runtime/terminal.js';
 import {
@@ -20,8 +20,7 @@ const appFor = (userId: string, email: string): TunnelApp => ({
     name: '{{PROJECT_NAME}}',
     command: `npm run mcp:tunnel -- --email=${email}`,
     folder: path.join(
-        process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'),
-        '{{PROJECT_SLUG}}-mcp', 'tunnel', userId
+        stateDir('{{PROJECT_SLUG}}-mcp'), 'tunnel', userId
     ),
     port: loadConfig().mcpTunnelPort,
     portEnv: 'MCP_TUNNEL_PORT',

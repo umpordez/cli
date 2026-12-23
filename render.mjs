@@ -149,9 +149,10 @@ export async function renderTemplate(details) {
         for (const rel of layer.include ?? []) {
             sources.set(rel, base.get(rel));
         }
-        const { from, to, paths = [] } = layer.reuse ?? {};
-        for (const rel of paths) {
-            sources.set(`${to}/${rel}`, all.get(`${from}/${rel}`));
+        for (const { from, to, paths } of [layer.reuse ?? []].flat()) {
+            for (const rel of paths) {
+                sources.set(`${to}/${rel}`, all.get(`${from}/${rel}`));
+            }
         }
         const prefix = `${LAYERS_DIR}/${layer.name}/`;
         for (const [rel, abs] of all) {

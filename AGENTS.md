@@ -67,7 +67,7 @@ different place) and files in `template/_layers/`.
 
 **Put a line in a shared file for one piece.** A list or an import
 that gains a line or two takes a block, in `.ts`, `.tsx` and `.js`
-files as `//: if mcpApp` and `//: end`, each alone on its line, with
+files as `//: if mcpServer` and `//: end`, each alone on its line, with
 the flags of the docs; `.sample` files take `#: if` and `#: end`.
 Anything longer is a file of its own, in a layer.
 
@@ -118,44 +118,46 @@ under it, steps that skip a number and a sentence cut in the middle.
 Another test checks that links and anchors resolve, that no absent
 piece is mentioned and that no other markdown file exists.
 
-**Change the MCP server.** It has two forms, and the server decides
-(`components.mcp`, `hasMcpServer()`, `hasMcpApp()`; the flags
-`mcpServer` for either, `mcpApp`, `mcpPackage` and `mcpOnly` in the
-docs and scripts):
+**Change the MCP server.** It is always an app of the server,
+`template/server/apps/mcp/`, over `core/`: what another app would need
+too goes in `core/`, once. What differs is what is around it
+(`components.mcp`, `hasMcpServer()`, `hasMcpApp()`; the flag
+`mcpServer`, with `server` or `!server`, in the docs, the scripts and
+the code; `mcpOnly` when the project is nothing else):
 
-- With a server it is an app of it, `template/server/apps/mcp/`,
-  next to `apps/api` and `apps/site-api`, over the same Context and
-  models, with personal tokens and HTTP only. What exists only for it
-  is the list `MCP_APP` in `layers.mjs` (the model, the migration, the
-  routes, the console task, the page of the admin, the tests): the
-  `server-without-mcp` layer excludes it, and a new file of the app
-  that lives outside `apps/mcp` and `tests/mcp` is a new line there.
-  The `server-mcp` layer adds the runtime, the scripts and the SDK.
-  Its lines in shared files are `//: if mcpApp` blocks.
-- Without one it is the package `template/mcp/`, shipped as `mcp/`:
-  the whole project with `--preset mcp`, a piece of it next to a site
-  or a local app. `src/auth.ts` (the token and OAuth, with `jose`) is
-  of the package only.
+- With the APIs it is next to `apps/api` and `apps/site-api`, over the
+  same Context and models, with personal tokens and HTTP only. What
+  exists only for it is the list `MCP_APP` in `layers.mjs` (the model,
+  the migration, the routes, the console task, the page of the admin,
+  the tests): the `server-without-mcp` layer excludes it, and a new file
+  of the app that lives outside `apps/mcp` and `tests/mcp` is a new line
+  there. The `server-mcp` layer adds the scripts, the alias and the SDK.
+  Its lines in shared files are `//: if mcpServer server` blocks.
+- Without them (`--preset mcp`, or next to a site or a local app) the
+  `server-mcp-only` layer takes the APIs and the database away and keeps
+  the files of `MCP_ONLY_KEEPS`: the log, the `.env` and the runtime, the
+  same ones. The layer brings the command (`apps/mcp/app.ts`: stdio and
+  HTTP), a token or OAuth with `jose`, the example tools and a
+  `package.json` that can be published. There `#core/` is `core/` for
+  `tsx` and `tsc` (`paths`) and `dist/core/` once built (`imports`).
 
 Its documentation is the `MCP server` section of the template's
 `README.md` and `AGENTS.md`: neither form has a markdown of its own.
 The protocol is the official SDK, used as little as possible;
-`src/server.ts`, `src/http.ts`, `src/tool.ts`, `src/request-log.ts`
-and `src/tunnel/` (`MCP_RUNTIME` in `layers.mjs`) are what puts it to
-use and exist once, in the package. The `server-mcp` layer ships them,
-and `terminal.ts`, as `server/apps/mcp/runtime/`, and `local-web-mcp`
-as `server/mcp/runtime/`, both through `reuse`, with the SDK in the
-version of `template/mcp/package.json`. So they import only each other
-and packages, take no placeholder, and pass the three lint configs. A
-change there needs the tests of the three generated projects (`mcp/`,
-`web --mcp` and `local-web --mcp`). In production both forms are one
-more unit and one more host of the deploy kit, with `mcpApp` and
-`mcpPackage` blocks in `misc/` and the two scripts where they differ;
-`umpordez build` copies what the `files` of the package lists.
-The suite installs nothing, so after a change: generate, then
-`npm i && npm run typecheck && npm run lint && npm test` in `mcp/`,
-or `npm i && npx tsc --noEmit && npm run lint && npm test` in
-`server/`.
+`apps/mcp/runtime/` (`MCP_RUNTIME` in `layers.mjs`) is what puts it to
+use. It exists once: the two forms ship it, and `local-web-mcp` reuses
+it as `server/mcp/runtime/`, with the SDK in the version of the
+`package.json` of `server-mcp-only`. So it imports only its own files,
+packages, and `#core/logger.js` and `#core/request-log.js`
+(`LOG_CORE`), takes no placeholder, and passes the lint configs. A
+change there needs the tests of three generated projects (`--preset
+mcp`, `web --mcp` and `local-web --mcp`). In production both forms are
+one more unit and one more host of the deploy kit, out of
+`builds/server`; `umpordez build` copies what the `files` of a
+`package.json` lists, when it has them. The suite installs nothing, so
+after a change: generate, then
+`npm i && npx tsc --noEmit && npm run lint && npm test` in `server/`.
+The tests of the APIs need a migrated database.
 
 **Change the deploy kit.** `template/misc/` (nginx before and after
 the certificate, systemd units, logrotate), `template/scripts/setup.sh`
@@ -265,7 +267,7 @@ the `local` and the `saas` presets, their screens and data differ.
 | `mobile-api` | mobile + server |
 | `web` | server + admin + site |
 | `saas` | everything |
-| `mcp` | `mcp/`: an MCP server, stdio and HTTP; `--mcp` or `umpordez add mcp` puts it in any of the others: an app of the server when there is one, the package when not. `local-web` has its own piece |
+| `mcp` | `server/` with `core/` and `apps/mcp/` only, no database: an MCP server, stdio and HTTP; `--mcp` or `umpordez add mcp` puts it in any of the others. `local-web` has its own piece |
 
 **Change an import ban.** The borders of a generated project are the
 `no-restricted-imports` entries of each package's `eslint.config`

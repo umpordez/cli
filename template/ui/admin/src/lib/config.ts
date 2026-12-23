@@ -3,7 +3,7 @@ const isLocalhost = location.hostname === 'localhost';
 export const API_BASE_URL = isLocalhost
     ? 'http://localhost:{{API_PORT}}'
     : 'https://api.{{DOMAIN}}';
-//: if mcpApp
+//: if mcpServer server
 
 export const MCP_URL = isLocalhost
     ? 'http://localhost:{{MCP_PORT}}/mcp'

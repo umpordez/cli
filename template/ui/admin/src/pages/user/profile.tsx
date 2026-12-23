@@ -24,7 +24,7 @@ import {
     useUserAccounts
 } from '@/hooks/queries/use-auth';
 import { useUser } from '@/hooks/use-user';
-//: if mcpApp
+//: if mcpServer server
 import { McpTokensSection } from './mcp-tokens';
 //: end
 
@@ -42,7 +42,7 @@ export default function ProfilePage() {
             <PersonalSection />
             <AccountsSection />
             <PasswordSection />
-            //: if mcpApp
+            //: if mcpServer server
             <McpTokensSection />
             //: end
         </div>

@@ -50,8 +50,6 @@ export function docFlags(details) {
         mcpServer: hasMcpServer(details),
         mcpOnly: hasMcpServer(details) && !c.server && !c.adminUi
             && !c.site && !c.mobile,
-        mcpApp: hasMcpApp(details),
-        mcpPackage: hasMcpServer(details) && !c.server,
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
@@ -83,17 +81,31 @@ const MOBILE_SCRIPTS = fs
     .filter(name => !DEPLOY_SCRIPTS.includes(name) && name !== BRAND_SCRIPT)
     .map(name => `scripts/${name}`);
 
+const MCP_RUNTIME_DIR = 'server/apps/mcp/runtime';
 export const MCP_RUNTIME = [
-    'server.ts', 'http.ts', 'tool.ts', 'request-log.ts',
+    'server.ts', 'http.ts', 'tool.ts', 'call-name.ts',
     ...[
         'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
     ].map(name => `tunnel/${name}.ts`)
 ];
 const MCP_SDK = ['server', 'node'].map(name => `@modelcontextprotocol/${name}`);
 const MCP_CLIENT = '@modelcontextprotocol/client';
-const MCP_PACKAGE = JSON.parse(fs.readFileSync(
-    new URL('./template/mcp/package.json', import.meta.url), 'utf8'
-));
+const MCP_ONLY = 'server-mcp-only';
+const MCP_PACKAGE = JSON.parse(fs.readFileSync(new URL(
+    `./template/_layers/${MCP_ONLY}/server/package.json`, import.meta.url
+), 'utf8'));
+export const LOG_CORE = ['logger.ts', 'redact.ts', 'request-log.ts'];
+const MCP_ONLY_KEEPS = [
+    'server/.prettierrc',
+    'server/eslint.config.js',
+    'server/dirname.ts',
+    ...['env.ts', 'package.ts', 'state-dir.ts', ...LOG_CORE]
+        .map(name => `server/core/${name}`),
+    ...[...MCP_RUNTIME, 'errors.ts', 'terminal.ts']
+        .map(name => `${MCP_RUNTIME_DIR}/${name}`),
+    'server/tests/core/redact.test.ts',
+    'server/tests/mcp/tunnel.test.ts'
+];
 
 const withMcp = (dependencies, names) => Object.fromEntries([
     ...Object.entries(dependencies),
@@ -178,13 +190,21 @@ export const LAYERS = [
     {
         name: 'local-web-mcp',
         when: hasMcp,
-        reuse: {
-            from: 'mcp/src',
+        reuse: [{
+            from: MCP_RUNTIME_DIR,
             to: 'server/mcp/runtime',
             paths: MCP_RUNTIME
-        },
+        }, {
+            from: 'server/core',
+            to: 'server/core',
+            paths: LOG_CORE
+        }],
         patch: {
+            'tsconfig.json': json => {
+                json.compilerOptions.paths = { '#core/*': ['./server/core/*'] };
+            },
             'package.json': json => {
+                json.imports = { '#core/*': './dist/server/core/*' };
                 json.dependencies = withMcp(json.dependencies, MCP_SDK);
                 json.devDependencies = withMcp(
                     json.devDependencies, [MCP_CLIENT]
@@ -198,19 +218,24 @@ export const LAYERS = [
     },
     {
         name: 'server-without-mcp',
-        when: d => !hasMcpApp(d),
+        when: d => !hasMcpServer(d),
         exclude: MCP_APP
+    },
+    {
+        name: MCP_ONLY,
+        when: d => hasMcpServer(d) && !d.components.server,
+        exclude: ['server'],
+        include: MCP_ONLY_KEEPS
     },
     {
         name: 'server-mcp',
         when: hasMcpApp,
-        reuse: {
-            from: 'mcp/src',
-            to: 'server/apps/mcp/runtime',
-            paths: [...MCP_RUNTIME, 'terminal.ts']
-        },
         patch: {
+            'server/tsconfig.json': json => {
+                json.compilerOptions.paths['#mcp/*'] = ['./apps/mcp/*'];
+            },
             'server/package.json': json => {
+                json.imports['#mcp/*'] = './apps/mcp/*';
                 json.scripts = withMcpScripts(json.scripts);
                 json.dependencies = withMcp(json.dependencies, MCP_SDK);
                 json.devDependencies = withMcp(

@@ -1,4 +1,4 @@
-//: if mcpApp
+//: if mcpServer server
 import type { User } from './auth.js';
 //: end
 import BaseModel from './base.js';
@@ -181,7 +181,7 @@ class UserModel extends BaseModel {
         return user;
     }
 
-    //: if mcpApp
+    //: if mcpServer server
     async findByEmail(email: string): Promise<User> {
         const user = await this.users()
             .select('id', 'email', 'name', 'role', 'utc_created_on')

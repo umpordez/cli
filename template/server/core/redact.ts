@@ -1,6 +1,7 @@
 export const REDACTED = '[redacted]';
 
-const SENSITIVE_KEY = /pass|token|secret|signature|authorization|cookie/i;
+const SENSITIVE_KEY = new RegExp('pass|token|secret|signature'
+    + '|authorization|cookie|(api|access|private)[-_]?key', 'i');
 
 const SENSITIVE_PARAM = /^code$|pass|token|secret|signature/i;
 

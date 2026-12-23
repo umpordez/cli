@@ -77,10 +77,10 @@ import each other.
 | Folder | What it is |
 |---|---|
 | `server/` | Express + PostgreSQL: two APIs over one `core/`. Login, accounts with roles, uploads, emails <!-- if server --> |
-| `server/apps/mcp/` | MCP server: what AI apps can do here, as the person who connected them: [MCP server](#mcp-server) <!-- if mcpApp --> |
+| `server/apps/mcp/` | MCP server: what AI apps can do here, as the person who connected them: [MCP server](#mcp-server) <!-- if mcpServer server --> |
 | `ui/admin/` | React webapp: dashboard, users, accounts, members, profile <!-- if admin --> |
 | `ui/site/` | Public site, rendered on the server, SEO ready <!-- if site --> |
-| `mcp/` | MCP server: tools, a resource and a prompt for AI apps, over stdio and HTTP: [MCP server](#mcp-server) <!-- if mcpPackage --> |
+| `server/` | MCP server, `apps/mcp/` over `core/`: tools, a resource and a prompt for AI apps, over stdio and HTTP: [MCP server](#mcp-server) <!-- if mcpServer !server --> |
 | `mobile/{{PROJECT_SLUG}}/` | Expo app: onboarding, login, offline SQLite, backup, notifications <!-- if fullApp --> |
 | `mobile/{{PROJECT_SLUG}}/` | Expo app that works offline, data in SQLite on the device, no login <!-- if localApp --> |
 | `scripts/` | Run on a device, icons, version bump, the database: [Scripts](#scripts) <!-- if mobile --> |
@@ -118,8 +118,8 @@ server/
 ```
 
 - A third API is a copy of `apps/site-api`.
-- The MCP server is one more app over the same `core/`: <!-- if mcpApp -->
-  `apps/mcp/`, in [MCP server](#mcp-server). <!-- if mcpApp -->
+- The MCP server is one more app over the same `core/`: <!-- if mcpServer server -->
+  `apps/mcp/`, in [MCP server](#mcp-server). <!-- if mcpServer server -->
 - A `Context` per request holds the models and the language:
   `req.context.user.list()` in a route, `this.context.user` in a model.
 - Many accounts in one database. A user belongs to accounts with a
@@ -225,16 +225,16 @@ What is already there to use:
 ### API
 
 Main API on port {{API_PORT}}, public API on {{SITE_API_PORT}},
-the MCP server (`POST /mcp`, `GET /health`) on {{MCP_PORT}}, <!-- if mcpApp -->
+the MCP server (`POST /mcp`, `GET /health`) on {{MCP_PORT}}, <!-- if mcpServer server -->
 one file per section in `server/apps/*/routes/`. `npm test` in `server/`
 fails when the table below misses an endpoint or keeps an old one.
 
 - Access: `public` needs no login, `user` is signed in, `member`
   belongs to `:accountId`, `manager` and `owner` are roles in it, and
   `admin` passes as owner anywhere.
-- `MCP token` is a personal token, made for an AI app. It opens <!-- if mcpApp -->
-  `POST /mcp` and nothing of the APIs, and a login does not open <!-- if mcpApp -->
-  `/mcp`: [MCP server](#mcp-server). <!-- if mcpApp -->
+- `MCP token` is a personal token, made for an AI app. It opens <!-- if mcpServer server -->
+  `POST /mcp` and nothing of the APIs, and a login does not open <!-- if mcpServer server -->
+  `/mcp`: [MCP server](#mcp-server). <!-- if mcpServer server -->
 - Language: send `Accept-Language`; messages and emails come in it.
 - Success is `{ "ok": true, … }`. Errors carry a status, a
   stable `code` to use in code and a translated `message`: `{ "ok":
@@ -273,9 +273,9 @@ fails when the table below misses an endpoint or keeps an old one.
 | `POST /api/user/change-password` | user | `current_password`, `new_password` (8 to 72), `refreshToken?` | `message`, a new `token` (or cookie). Every other session ends |
 | `POST /api/user/avatar` | user | form field `avatar`: JPG, PNG or WebP up to 2 MB | `user` |
 | `DELETE /api/user/avatar` | user | | `user` |
-| `GET /api/user/mcp-tokens` | user | | `tokens: { id, name, can_write, expires_at, utc_last_used_on, utc_created_on }[]` <!-- if mcpApp --> |
-| `POST /api/user/mcp-tokens` | user | `name`, `days` (30, 90 or 365), `can_write?` | `token`, only this once, and `mcpToken`, its row in the list <!-- if mcpApp --> |
-| `DELETE /api/user/mcp-tokens/:id` | user | | only a token of yours, and it stops working at once <!-- if mcpApp --> |
+| `GET /api/user/mcp-tokens` | user | | `tokens: { id, name, can_write, expires_at, utc_last_used_on, utc_created_on }[]` <!-- if mcpServer server --> |
+| `POST /api/user/mcp-tokens` | user | `name`, `days` (30, 90 or 365), `can_write?` | `token`, only this once, and `mcpToken`, its row in the list <!-- if mcpServer server --> |
+| `DELETE /api/user/mcp-tokens/:id` | user | | only a token of yours, and it stops working at once <!-- if mcpServer server --> |
 | `GET /api/account/:accountId/dashboard` | member | | `stats: { members }`, `membersByDay` (14 days) |
 | `GET /api/account/:accountId/settings` | member | | `account` |
 | `POST /api/account/:accountId/settings` | manager | `name`, `settings?` (object) | `account` |
@@ -306,8 +306,8 @@ fails when the table below misses an endpoint or keeps an old one.
 | `POST /api/iap/simulate` | user | `active` (boolean) | `is_premium`, `user`; refused in production |
 | `POST /api/health/sync` | user | `events: { kind, occurredAt, durationMs?, payload? }[]` (up to 500) | `accepted`; only logs for now |
 | `GET /site/health` | public | | `message`; 503 when the database does not answer |
-| `POST /mcp` | MCP token | a message of the Model Context Protocol | its answer, one message at a time <!-- if mcpApp --> |
-| `GET /health` | public | | `message`; 503 when the database does not answer <!-- if mcpApp --> |
+| `POST /mcp` | MCP token | a message of the Model Context Protocol | its answer, one message at a time <!-- if mcpServer server --> |
+| `GET /health` | public | | `message`; 503 when the database does not answer <!-- if mcpServer server --> |
 
 - A file belongs to the account it was sent to, and only its members
   read it. Without `AWS_*` and `S3_BUCKET` the file routes answer 503
@@ -321,7 +321,7 @@ fails when the table below misses an endpoint or keeps an old one.
   only), forgot-password 5, reset 10, refresh and social logins 60,
   writes on the public API 60; signup 10 an hour, backups 20 an hour
   per user.
-- New MCP tokens: 20 an hour per user. <!-- if mcpApp -->
+- New MCP tokens: 20 an hour per user. <!-- if mcpServer server -->
 
 <!-- end -->
 <!-- if admin -->
@@ -426,7 +426,7 @@ npx tsc --noEmit && npm run lint
 ## MCP server
 
 <!-- end -->
-<!-- if mcpApp -->
+<!-- if mcpServer server -->
 
 It is what AI apps (Claude, Cursor…) can do with {{PROJECT_NAME}}, over
 the [Model Context Protocol](https://modelcontextprotocol.io): one more
@@ -532,9 +532,9 @@ leave with the password or the tokens: only `--forget` ends it. It listens on th
 `MCP_PORT`, or on `MCP_TUNNEL_PORT`.
 
 <!-- end -->
-<!-- if mcpPackage -->
+<!-- if mcpServer !server -->
 
-`mcp/` is what AI apps (Claude, ChatGPT, Cursor…) can do with
+`server/apps/mcp/` is what AI apps (Claude, ChatGPT, Cursor…) can do with
 {{PROJECT_NAME}}, over the [Model Context Protocol](https://modelcontextprotocol.io).
 It runs on the official SDK, for AI apps of the 2026-07-28 version and
 of the ones before, with one registry and two transports:
@@ -542,52 +542,51 @@ stdio (the command `{{PROJECT_SLUG}}-mcp`) and Streamable HTTP at
 `/mcp`.
 
 ```
-mcp/
-├── src/main.ts            the command: flags, .env, which transport
-├── src/registry.ts        the name, the guide and every tool, resource
-│                          and prompt, one line each
-├── src/server.ts, http.ts the SDK's McpServer from the registry; /mcp,
-│                          /health and who gets in
-├── src/request-log.ts     the line each request leaves in the log
-├── src/tunnel/            the way in for ChatGPT and claude.ai in the
-│                          browser, and its login
-├── src/auth.ts, config.ts a token or OAuth; the environment, with zod
-├── src/services/          what tools read from: files, an API
-├── src/tools/<name>/      tool.ts (schemas + handler) and tool.test.ts
-├── src/tools/kit.ts       all a tool imports from outside its folder
-├── src/resources/         one file each
-├── src/prompts/           one file each
-├── tests/                 an MCP client over stdio and HTTP, the HTTP
-│                          rules, OAuth
-└── notes/                 the example data of the example tools
+server/
+├── apps/mcp/app.ts          the command: flags, .env, which transport
+├── apps/mcp/registry.ts     the name, the guide and every tool, resource
+│                            and prompt, one line each
+├── apps/mcp/tools/<name>.ts one tool each: schemas and what it does
+├── apps/mcp/tools/kit.ts    all a tool imports besides packages
+├── apps/mcp/resources/      one file each
+├── apps/mcp/prompts/        one file each
+├── apps/mcp/auth.ts,        a token or OAuth; the environment, with zod
+│   config.ts
+├── apps/mcp/runtime/        the SDK put to use: /mcp, /health and who
+│                            gets in; the tunnel and its login
+├── core/                    what every app of the server shares: the
+│                            log, the .env, and what tools read from
+├── tests/mcp/               the tools, an MCP client over stdio and
+│                            HTTP, the HTTP rules, OAuth
+└── notes/                   the example data of the example tools
 ```
 
 ```bash
-cd mcp
-npm run dev          # HTTP on 127.0.0.1:{{MCP_PORT}}, restarts on change
+cd server
+npm run dev:mcp      # HTTP on 127.0.0.1:{{MCP_PORT}}, restarts on change
 npm run build        # dist/, what the command runs
 npm start            # stdio, as an AI app starts it
 npm run start:http   # HTTP, built
 npm run typecheck && npm run lint && npm test
 ```
 
-**Add a tool.** Copy a folder of `src/tools/`: `count_words` is pure,
-`find_notes` reads through a service, `read_note` also fails with a
-`ToolError` and marks what it read with `untrusted()`. In `tool.ts`:
+**Add a tool.** Copy a file of `apps/mcp/tools/`: `count-words.ts` is
+pure, `find-notes.ts` reads through `core/`, `read-note.ts` also fails
+with a `ToolError` and marks what it read with `untrusted()`. In it:
 `name` (snake_case), `about` (for a model that never saw this server:
 what it does, when to use it, what comes back, what comes next),
 `input` and `output` as zod schemas, `run`, and `changes: true` on a
-tool that writes. Then its line in `tools` of `src/registry.ts`, and
-`tool.test.ts` next to it; `tests/e2e.test.ts` checks it as an MCP
+tool that writes. Then its line in `tools` of `apps/mcp/registry.ts`,
+and its test in `tests/mcp/`, where `e2e.test.ts` checks it as an MCP
 client sees it. A tool gets what it needs as arguments of its factory
 (`findNotes(notes)`), built once in `makeRegistry()`; what two tools
-need is a service in `src/services/`, exported as a type from
-`src/tools/kit.ts`. A resource is a file in `src/resources/` and a
-prompt one in `src/prompts/`, each with its line in the registry.
+need is a file in `core/`, as `core/notes.ts`, exported as a type
+from `kit.ts`. A resource is a file in `apps/mcp/resources/` and a
+prompt one in `apps/mcp/prompts/`, each with its line in the registry.
 Delete the three examples and `notes/` when you have your own.
 
 **Use it from an AI app.** `./install.sh` built it, and `npm link` in
-`mcp/` gives the command. An app that runs a command (Claude Desktop,
+`server/` gives the command. An app that runs a command (Claude Desktop,
 Claude Code, Cursor), in its MCP settings:
 
 ```json
@@ -600,8 +599,8 @@ Claude Code, Cursor), in its MCP settings:
 
 In Claude Code: `claude mcp add {{PROJECT_SLUG}} -- {{PROJECT_SLUG}}-mcp`.
 With no `npm link`, the command is `node` and the args are the full
-path of `mcp/bin/{{PROJECT_SLUG}}-mcp.cjs`. Variables go in an `env`
-object next to `command`, or in `mcp/.env`. An app that connects to an
+path of `server/bin/{{PROJECT_SLUG}}-mcp.cjs`. Variables go in an `env`
+object next to `command`, or in `server/.env`. An app that connects to an
 address:
 
 ```json
@@ -654,9 +653,9 @@ stream and no session to keep.
 | `{{ENV_PREFIX}}_MCP_ALLOWED_ORIGINS` | none | Browser origins that may call it, with commas. Only these get CORS headers |
 | `{{ENV_PREFIX}}_MCP_MAX_BODY_KB` | `1024` | The longest request |
 | `{{ENV_PREFIX}}_MCP_NOTES_DIR` | `notes` | The folder of the example tools |
-| `{{ENV_PREFIX}}_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`, on stderr. Over HTTP each request is a line of `info`, or `warn` and `error` when it fails; the ones to `/health` only show with `debug` |
+| `DEBUG` | none | With any value, what only matters while looking for a problem is in the log too, as the calls to `/health` |
 
-They are read from the environment, then from `mcp/.env`. A host that
+They are read from the environment, then from `server/.env`. A host that
 is not this computer, or any name in `ALLOWED_HOSTS`, needs the token
 or OAuth, or it does not start; the two together do not start either.
 
@@ -670,7 +669,7 @@ issuer's JWKS (found through its metadata), with that `iss`, that
 `aud` and an `exp` still ahead. The AI app does the rest with the
 authorization server on its own.
 
-**Publish it.** `mcp/` is a package of its own: `npm publish` in it
+**Publish it.** `server/` is a package of its own: `npm publish` in it
 runs the checks and the build first (`prepublishOnly`) and ships
 `bin/`, `dist/` and `notes/`. Then anyone uses it with
 `{ "command": "npx", "args": ["-y", "{{PROJECT_SLUG}}-mcp"] }`.
@@ -902,8 +901,8 @@ umpordez build . ../builds            # your machine: compile, number, tag, push
 | `app.{{DOMAIN}}` | the admin webapp, static files nginx reads from the builds | none <!-- if admin --> |
 | `api.{{DOMAIN}}` | `server/apps/api`, port {{PROD_API_PORT}} | `{{PROJECT_SLUG}}-api` <!-- if server --> |
 | `api-site.{{DOMAIN}}` | `server/apps/site-api`, port {{PROD_SITE_API_PORT}} | `{{PROJECT_SLUG}}-site-api` <!-- if server --> |
-| `mcp.{{DOMAIN}}` | `server/apps/mcp`, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpApp --> |
-| `mcp.{{DOMAIN}}` | `mcp`, over HTTP, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpPackage --> |
+| `mcp.{{DOMAIN}}` | `server/apps/mcp`, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpServer server --> |
+| `mcp.{{DOMAIN}}` | `server/apps/mcp`, over HTTP, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpServer !server --> |
 
 On the server everything is under `/apps/{{PROJECT_SLUG}}`: `builds/`
 (the builds repository), `log/` (rotated weekly or at 10 MB) and
@@ -979,7 +978,7 @@ a new key in `.env.sample` is added on the server before the deploy.
 `GOOGLE_REDIRECT_URI` there is the `https://api.{{DOMAIN}}` one. <!-- if fullApp -->
 
 <!-- end -->
-<!-- if deploy mcpApp -->
+<!-- if deploy mcpServer server -->
 
 The MCP server is the same build with the same `.env`, one more unit.
 An AI app connects to `https://mcp.{{DOMAIN}}/mcp` with a token.
@@ -989,9 +988,9 @@ Make it on the server: <!-- if !admin -->
 `/apps/{{PROJECT_SLUG}}/builds/server`.
 
 <!-- end -->
-<!-- if deploy mcpPackage -->
+<!-- if deploy mcpServer !server -->
 
-It writes `builds/mcp/.env` (mode 600) with a new
+It writes `builds/server/.env` (mode 600) with a new
 `{{ENV_PREFIX}}_MCP_TOKEN`: the MCP server is on the internet, so it
 asks for it. An AI app connects to `https://mcp.{{DOMAIN}}/mcp` with
 `Authorization: Bearer <that token>`. For OAuth, empty the token there
@@ -1042,9 +1041,9 @@ checked out), or restore the dump.
 | The site runs and nginx answers 502 | It came up on the wrong port: the installed unit is an older copy. `systemctl show {{PROJECT_SLUG}}-site -p Environment`, then `setup.sh` and `deploy.sh` <!-- if site --> |
 | An API unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/api.log` names the keys of `.env` that are missing or still the sample <!-- if server --> |
 | `/api/status` answers 503 | The database does not answer: `DB_*` in `.env`, `systemctl status postgresql` <!-- if server --> |
-| The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log` says which variable is wrong: usually no token and no OAuth in `builds/mcp/.env` <!-- if mcpPackage --> |
-| The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log`. It reads the same `builds/server/.env` as the API, so the reason is usually the same one <!-- if mcpApp --> |
-| An AI app gets a 401 from `mcp.{{DOMAIN}}` | Its token expired or was revoked, or the person changed the password: make another <!-- if mcpApp --> |
+| The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log` says which variable is wrong: usually no token and no OAuth in `builds/server/.env` <!-- if mcpServer !server --> |
+| The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log`. It reads the same `builds/server/.env` as the API, so the reason is usually the same one <!-- if mcpServer server --> |
+| An AI app gets a 401 from `mcp.{{DOMAIN}}` | Its token expired or was revoked, or the person changed the password: make another <!-- if mcpServer server --> |
 
 Logs: `tail -f /apps/{{PROJECT_SLUG}}/log/*.log`, and
 `journalctl -u '{{PROJECT_SLUG}}-*'`. Each unit has a memory cap

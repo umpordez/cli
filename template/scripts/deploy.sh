@@ -94,11 +94,17 @@ for unit in $UNITS; do
             "Run scripts/setup.sh on this server first."
     fi
 done
-#: if mcpApp
-if ! grep -q "apps/mcp/app\.js" \
+#: if mcpServer server
+MCP_APP="apps/mcp/app.js"
+#: end
+#: if mcpServer !server
+MCP_APP="dist/apps/mcp/app.js"
+#: end
+#: if mcpServer
+if ! grep -qF " $MCP_APP" \
         "/etc/systemd/system/{{PROJECT_SLUG}}-mcp.service"; then
-    fail "the unit {{PROJECT_SLUG}}-mcp still runs the mcp/ package," \
-        "and the MCP server is now an app of the server." \
+    fail "the unit {{PROJECT_SLUG}}-mcp still runs the MCP server from" \
+        "where it was: it is builds/server/$MCP_APP now." \
         "Run scripts/setup.sh on this server first."
 fi
 #: end
@@ -162,9 +168,9 @@ fi
 install_deps "$SERVER_DIR"
 
 #: end
-#: if mcpApp
-if [ -z "$BUILD" ] && [ ! -f "$SERVER_DIR/apps/mcp/app.js" ]; then
-    fail "$SERVER_DIR/apps/mcp/app.js is missing: no build with the" \
+#: if mcpServer server
+if [ -z "$BUILD" ] && [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
+    fail "$SERVER_DIR/$MCP_APP is missing: no build with the" \
         "MCP server was pushed yet (umpordez build . ../builds)."
 fi
 
@@ -178,17 +184,17 @@ fi
 install_deps "$SITE_DIR"
 
 #: end
-#: if mcpPackage
-MCP_DIR="$BUILDS_DIR/mcp"
-if [ ! -f "$MCP_DIR/dist/main.js" ]; then
-    fail "$MCP_DIR/dist/main.js is missing: no build of the MCP" \
+#: if mcpServer !server
+SERVER_DIR="$BUILDS_DIR/server"
+if [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
+    fail "$SERVER_DIR/$MCP_APP is missing: no build of the MCP" \
         "server was pushed yet (umpordez build . ../builds)."
 fi
-if [ ! -f "$MCP_DIR/.env" ]; then
-    fail "$MCP_DIR/.env is missing." \
+if [ ! -f "$SERVER_DIR/.env" ]; then
+    fail "$SERVER_DIR/.env is missing." \
         "scripts/setup.sh writes it, with the token of the MCP server."
 fi
-install_deps "$MCP_DIR"
+install_deps "$SERVER_DIR"
 
 #: end
 #: if admin
@@ -289,15 +295,15 @@ if ! grep -q "<loc>https://$DOMAIN/" <<<"$SITEMAP"; then
 fi
 
 #: end
-#: if mcpApp
-if [ ! -f "$SERVER_DIR/apps/mcp/app.js" ]; then
+#: if mcpServer server
+if [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
     fail "build $BUILD_NUMBER is from before the MCP server was an app" \
         "of the server: {{PROJECT_SLUG}}-mcp cannot run with it." \
         "The other units were restarted with that build."
 fi
 MCP_PORT_KEY="MCP_PORT"
 #: end
-#: if mcpPackage
+#: if mcpServer !server
 MCP_PORT_KEY="{{ENV_PREFIX}}_MCP_PORT"
 #: end
 #: if mcpServer

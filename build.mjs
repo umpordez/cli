@@ -204,10 +204,14 @@ export async function startBuilds(buildDir, remote) {
     console.log('');
 }
 
+const manifestOf = dir => JSON.parse(
+    fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')
+);
+
 const isPackage = dir => fs.existsSync(path.join(dir, 'package.json'));
 
-function buildMcp(mcpDir, outDir) {
-    run('npm run build', mcpDir);
+function buildPackage(sourceDir, outDir) {
+    run('npm run build', sourceDir);
 
     const stays = ['node_modules', '.env', '.deployed-lock-sha'];
     fs.mkdirSync(outDir, { recursive: true });
@@ -217,13 +221,10 @@ function buildMcp(mcpDir, outDir) {
         }
     }
 
-    const manifest = JSON.parse(
-        fs.readFileSync(path.join(mcpDir, 'package.json'), 'utf-8')
-    );
     for (const name of [
-        ...manifest.files, 'package.json', 'package-lock.json'
+        ...manifestOf(sourceDir).files, 'package.json', 'package-lock.json'
     ]) {
-        const source = path.join(mcpDir, name);
+        const source = path.join(sourceDir, name);
         if (fs.existsSync(source)) {
             fs.cpSync(source, path.join(outDir, name), { recursive: true });
         }
@@ -364,7 +365,10 @@ export async function buildProject(appDir, buildDir) {
     }
 
     const serverDir = path.join(appDir, 'server');
-    if (fs.existsSync(serverDir)) {
+    if (isPackage(serverDir) && manifestOf(serverDir).files) {
+        console.log(green('[3/3]') + ' Building Server...');
+        buildPackage(serverDir, path.join(buildDir, 'server'));
+    } else if (fs.existsSync(serverDir)) {
         console.log(green('[3/3]') + ' Building Server...');
 
         const serverBuildDir = path.join(serverDir, 'build');
@@ -450,7 +454,7 @@ export async function buildProject(appDir, buildDir) {
     const mcpDir = path.join(appDir, 'mcp');
     if (hasMcpPackage(appDir)) {
         console.log(green('[mcp]') + ' Building MCP server...');
-        buildMcp(mcpDir, path.join(buildDir, 'mcp'));
+        buildPackage(mcpDir, path.join(buildDir, 'mcp'));
     }
 
     fs.writeFileSync(buildNumberFile, String(nextNumber), 'utf-8');

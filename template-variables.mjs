@@ -46,7 +46,7 @@ export function includesForComponents(c) {
     if (c.server || c.adminUi || c.site || c.mcp) {
         includes.push('misc', 'scripts');
     }
-    if (c.server) {
+    if (c.server || c.mcp) {
         includes.push('server');
     }
     if (c.adminUi) {
@@ -60,9 +60,6 @@ export function includesForComponents(c) {
         if (!includes.includes('scripts')) {
             includes.push('scripts');
         }
-    }
-    if (c.mcp && !c.server) {
-        includes.push('mcp');
     }
     return includes;
 }

@@ -16,6 +16,9 @@ echo ""
 if [ -d server ]; then
     echo "Installing server dependencies..."
     (cd server && npm install)
+#: if mcpServer !server
+    (cd server && npm run build)
+#: end
     echo "Server dependencies installed"
     echo ""
 fi
@@ -33,15 +36,6 @@ if [ -d ui/site ]; then
     echo "Site UI dependencies installed"
     echo ""
 fi
-
-#: if mcpPackage
-if [ -d mcp ]; then
-    echo "Installing MCP server dependencies..."
-    (cd mcp && npm install && npm run build)
-    echo "MCP server dependencies installed"
-    echo ""
-fi
-#: end
 
 if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
     echo "Installing mobile dependencies..."
@@ -72,6 +66,7 @@ fi
 echo "Setting up environment files..."
 echo ""
 
+#: if server
 if [ -d server ] && [ ! -f server/.env ]; then
     (
         umask 077
@@ -82,6 +77,15 @@ if [ -d server ] && [ ! -f server/.env ]; then
 elif [ -d server ]; then
     echo "server/.env already exists"
 fi
+#: end
+#: if mcpServer !server
+if [ -d server ] && [ ! -f server/.env ]; then
+    cp server/.env.sample server/.env
+    echo "Created server/.env"
+elif [ -d server ]; then
+    echo "server/.env already exists"
+fi
+#: end
 
 if [ -d ui/site ] && [ ! -f ui/site/.env ]; then
     cp ui/site/.env.sample ui/site/.env
@@ -90,28 +94,21 @@ elif [ -d ui/site ]; then
     echo "ui/site/.env already exists"
 fi
 
-#: if mcpPackage
-if [ -d mcp ] && [ ! -f mcp/.env ]; then
-    cp mcp/.env.sample mcp/.env
-    echo "Created mcp/.env"
-elif [ -d mcp ]; then
-    echo "mcp/.env already exists"
-fi
-#: end
-
 echo ""
 echo "======================="
 echo "Installation Complete!"
 echo ""
 echo "Next steps:"
+#: if server
 if [ -d server ]; then
     echo "  1. Edit server/.env with your database credentials"
     echo "  2. ./seed.sh       (create db + migrate + seed admin; prints"
     echo "                     the admin password once)"
     echo "  3. ./dev.sh        (start all services)"
 fi
-#: if mcpPackage
-if [ -d mcp ]; then
+#: end
+#: if mcpServer !server
+if [ -d server ]; then
     echo "  MCP server: ./dev.sh serves http://127.0.0.1:{{MCP_PORT}}/mcp,"
     echo "     and README.md has what to paste in an AI app."
 fi

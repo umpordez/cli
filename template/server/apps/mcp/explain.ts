@@ -1,15 +1,12 @@
 import { ZodError } from 'zod';
 import { AppError } from '#core/errors.js';
-import logger from '#core/logger.js';
+import logger, { type Logger } from '#core/logger.js';
 import {
     DEFAULT_LOCALE,
     translator,
     type ErrorKey
 } from '#root/i18n/index.js';
-import type { Log } from './runtime/request-log.js';
-
-const INTERNAL = 'internal: The server failed while running this. It was '
-    + 'logged. The same call will fail again: tell the person';
+import { INTERNAL } from './runtime/errors.js';
 
 const isRefusal = (err: unknown): err is AppError =>
     err instanceof AppError && err.statusCode < 500;
@@ -27,7 +24,7 @@ export function explain(err: unknown): string {
     return INTERNAL;
 }
 
-export const toolLog: Log = {
+export const toolLog: Logger = {
     ...logger,
     error: (message, err) => {
         if (isRefusal(err)) {

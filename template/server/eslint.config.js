@@ -27,12 +27,23 @@ const SITE_API = from(
     "The public API: what both APIs need lives in apps/shared/."
 );
 
-//: if mcpApp
+//: if mcpServer
 const MCP_APP = from(
-    ["**/mcp/**"],
+    ["\\#mcp/**", "**/mcp/**"],
     "The MCP server: what the APIs need too lives in apps/shared/ "
         + "or in core/."
 );
+const MCP_RUNTIME = {
+    regex: "^#(?!core/(logger|request-log)\\.js$)"
+        + "|^\\.\\./(?!(server|http|tool|call-name)\\.js$)",
+    message: "apps/mcp/runtime/ is the same in every project: it imports "
+        + "its own files, the log of core/ and packages."
+};
+const MCP_WIRING = {
+    regex: "(^|/)(registry|config|app|tunnel)\\.js$",
+    message: "The registry and the configuration of the MCP server import "
+        + "the tools, never the reverse."
+};
 //: end
 
 const bans = (patterns, paths = []) => ({
@@ -106,7 +117,7 @@ const local = {
 };
 
 export default [
-    { ignores: ["build"] },
+    { ignores: ["build", "dist"] },
     ...tseslint.configs.recommended,
     {
         files: ["**/*.{ts,tsx}"],
@@ -170,7 +181,7 @@ export default [
     {
         files: ["apps/api/**/*.ts"],
         rules: bans([
-            //: if mcpApp
+            //: if mcpServer
             MCP_APP,
             //: end
             SITE_API
@@ -179,22 +190,30 @@ export default [
     {
         files: ["apps/site-api/**/*.ts"],
         rules: bans([
-            //: if mcpApp
+            //: if mcpServer
             MCP_APP,
             //: end
             MAIN_API
         ], KNEX)
     },
-    //: if mcpApp
+    //: if mcpServer
     {
         files: ["apps/mcp/**/*.ts"],
         rules: bans([MAIN_API, SITE_API], KNEX)
+    },
+    {
+        files: ["apps/mcp/{tools,prompts,resources}/**/*.ts"],
+        rules: bans([MAIN_API, SITE_API, MCP_WIRING], KNEX)
+    },
+    {
+        files: ["apps/mcp/runtime/**/*.ts"],
+        rules: bans([MCP_RUNTIME], KNEX)
     },
     //: end
     {
         files: ["apps/shared/**/*.ts"],
         rules: bans([
-            //: if mcpApp
+            //: if mcpServer
             MCP_APP,
             //: end
             MAIN_API,

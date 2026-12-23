@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import makeAuthRoute from './auth.js';
 import makeUserRoute from './user.js';
-//: if mcpApp
+//: if mcpServer server
 import makeMcpTokensRoute from './mcp-tokens.js';
 //: end
 import makeAccountRoute from './account.js';
@@ -17,7 +17,7 @@ export default function makeRoutes(app: Express): void {
     makeStatusRoute(app);
     makeAuthRoute(app);
     makeUserRoute(app);
-    //: if mcpApp
+    //: if mcpServer server
     makeMcpTokensRoute(app);
     //: end
     makeAccountRoute(app);

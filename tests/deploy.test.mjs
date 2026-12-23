@@ -274,7 +274,7 @@ describe('deploy kit', () => {
                 assert.doesNotMatch(p.read('ui/admin/index.html'),
                     /<script>/);
             }
-            if (p.has('server/package.json')) {
+            if (p.has('server/apps/api')) {
                 assert.match(full, /^limit_req_zone /m);
                 assert.match(full, /limit_req zone=meu_app_auth /);
                 assert.match(full,
@@ -390,7 +390,7 @@ describe('deploy kit', () => {
                 const port = env[key];
                 assert.match(port, /^\d+$/);
                 assert.equal(envSample(p.read(
-                    isApp ? 'server/.env.sample' : 'mcp/.env.sample'
+                    'server/.env.sample'
                 ))[key], port);
                 assert.match(full, new RegExp(
                     'upstream meu_app_mcp \\{\\n'
@@ -406,7 +406,7 @@ describe('deploy kit', () => {
                     assert.doesNotMatch(
                         deploy + p.read('scripts/setup.sh')
                             + p.read('install.sh'),
-                        /MEU_APP_MCP|MCP_ENV|dist\/main|cd mcp/
+                        /MEU_APP_MCP|MCP_ENV|dist\/apps|cd mcp/
                     );
                     assert.match(s.ExecStart[0], / apps\/mcp\/app\.js$/);
                     const own = text => text.split('\n').filter(line =>
@@ -421,7 +421,7 @@ describe('deploy kit', () => {
                         env.MEU_APP_MCP_ALLOWED_HOSTS, `mcp.${DOMAIN}`
                     );
                     assert.equal(env.MEU_APP_MCP_API_URL, undefined);
-                    assert.match(s.ExecStart[0], / dist\/main\.js --http$/);
+                    assert.match(s.ExecStart[0], / dist\/apps\/mcp\/app\.js --http$/);
                     assert.doesNotMatch(unit, /postgresql/);
                 }
                 const [block] = full.split(/^server \{$/m).filter(text =>
@@ -436,10 +436,10 @@ describe('deploy kit', () => {
                 }
 
                 const dev = p.read('dev.sh');
-                assert.equal(/cd server && npm run dev:mcp/.test(dev), isApp);
-                assert.equal(/cd mcp && npm run dev/.test(dev), !isApp);
+                assert.match(dev, /cd server && npm run dev:mcp/);
+                assert.equal(/npm run dev:site-api/.test(dev), isApp);
                 assert.equal(
-                    /cd mcp && npm install/.test(p.read('install.sh')),
+                    /cd server && npm run build/.test(p.read('install.sh')),
                     !isApp
                 );
                 for (const rel of ['dev.sh', 'install.sh']) {
@@ -1088,15 +1088,15 @@ describe('an MCP server, on a fake server', () => {
         const git = (...args) => execFileSync('git', args, {
             cwd: dir, stdio: 'ignore'
         });
-        fs.mkdirSync(path.join(dir, 'mcp/dist'), { recursive: true });
+        fs.mkdirSync(path.join(dir, 'server/dist/apps/mcp'), { recursive: true });
         git('init', '-q', '-b', 'main');
         git('config', 'user.email', 'test@example.com');
         git('config', 'user.name', 'Test');
         fs.writeFileSync(path.join(dir, '.gitignore'),
             '.env\nnode_modules\n.deployed-lock-sha\n');
         fs.writeFileSync(path.join(dir, 'build-number'), '1');
-        fs.writeFileSync(path.join(dir, 'mcp/dist/main.js'), '');
-        fs.writeFileSync(path.join(dir, 'mcp/package-lock.json'), '{}');
+        fs.writeFileSync(path.join(dir, 'server/dist/apps/mcp/app.js'), '');
+        fs.writeFileSync(path.join(dir, 'server/package-lock.json'), '{}');
         git('add', '-A');
         git('commit', '-q', '-m', 'build: #1');
         git('tag', '1');
@@ -1108,7 +1108,7 @@ describe('an MCP server, on a fake server', () => {
         const p = await scaffold('mcp', 'mcp-box-project');
         const origin = mcpBuilds(path.join(root, 'mcp-box-origin'));
         const box = server(p, 'mcp-box');
-        const env = 'apps/meu-app/builds/mcp/.env';
+        const env = 'apps/meu-app/builds/server/.env';
 
         const first = box.run('setup.sh', [], { BUILDS_REPO: origin });
         assert.equal(first.status, 0, first.stderr + first.stdout);
@@ -1123,7 +1123,7 @@ describe('an MCP server, on a fake server', () => {
         assert.ok(box.calls().includes('systemctl enable meu-app-mcp'));
         assert.match(
             box.read('etc/systemd/system/meu-app-mcp.service'),
-            / dist\/main\.js --http$/m
+            / dist\/apps\/mcp\/app\.js --http$/m
         );
         assert.match(box.read(SITE_FILE), /server_name mcp\.meuapp\.com\.br;/);
 
@@ -1139,7 +1139,7 @@ describe('an MCP server, on a fake server', () => {
         assert.match(deploy.stdout, /MCP: {2}https:\/\/mcp\.meuapp\.com\.br\/mcp/);
         const calls = box.calls();
         assert.ok(calls.includes(
-            'npm ci --omit=dev --no-audit --no-fund in mcp'
+            'npm ci --omit=dev --no-audit --no-fund in server'
         ));
         assert.ok(calls.includes('systemctl restart meu-app-mcp'));
         assert.ok(calls.includes('curl http://127.0.0.1:5860/health'));
@@ -1152,6 +1152,23 @@ describe('an MCP server, on a fake server', () => {
     });
 
     const UNIT = 'etc/systemd/system/meu-app-mcp.service';
+
+    it('setup takes the token of the old mcp/ folder along', async () => {
+        const p = await scaffold('mcp', 'mcp-env-project');
+        const origin = mcpBuilds(path.join(root, 'mcp-env-origin'));
+        const box = server(p, 'mcp-env');
+        const checkout = 'apps/meu-app/builds';
+        fs.mkdirSync(box.at('apps/meu-app'), { recursive: true });
+        execFileSync('git', ['clone', '-q', origin, box.at(checkout)]);
+        fs.mkdirSync(box.at(`${checkout}/mcp`));
+        const token = 'MEU_APP_MCP_TOKEN=old\n';
+        fs.writeFileSync(box.at(`${checkout}/mcp/.env`), token);
+
+        const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(setup.status, 0, setup.stderr + setup.stdout);
+        assert.equal(box.read(`${checkout}/server/.env`), token);
+        assert.doesNotMatch(setup.stdout, /Authorization: Bearer/);
+    });
     const RESTART_ALL = 'systemctl restart meu-app-api '
         + 'meu-app-site-api meu-app-mcp';
 
@@ -1226,7 +1243,7 @@ describe('an MCP server, on a fake server', () => {
 
         const early = box.run('deploy.sh');
         assert.notEqual(early.status, 0);
-        assert.match(early.stderr, /still runs the mcp\/ package/);
+        assert.match(early.stderr, /still runs the MCP server from/);
         assert.match(early.stderr, /Run scripts\/setup\.sh/);
         assert.ok(!box.calls().some(call => /restart/.test(call)));
 

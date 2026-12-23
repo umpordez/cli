@@ -63,7 +63,7 @@ export interface OneTimeCodeRow {
     expires_at: Date;
 }
 
-//: if mcpApp
+//: if mcpServer server
 export interface McpTokenRow {
     id: string;
     user_id: string;

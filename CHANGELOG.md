@@ -3,6 +3,23 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## Unreleased
+
+- **The MCP server is always in `server/`.** Without the APIs a project
+  used to get a package of its own, `mcp/`, with its own log, redaction,
+  errors and lint. It is `server/` now, with `core/` and `apps/mcp/` and
+  no database: the same log, redaction and request line as every other
+  app. It still speaks stdio and HTTP and can be published.
+  `umpordez update` moves the files, those you edited and the `.env`
+  included; a tool of yours moves by hand to `server/apps/mcp/tools/`.
+  Then, in `server/`: `npm install`, `npm run build` and `npm link`. An
+  AI app that runs the file by its path needs the new one. In
+  production: `umpordez build`, then `setup.sh` (it takes the token
+  along) and `deploy.sh`.
+- `<PREFIX>_MCP_LOG_LEVEL` is gone: `DEBUG=1` shows more, as in the rest
+  of the server.
+- The log of the server also hides API, access and private keys.
+
 ## 1.22.0
 
 - **With a server, the MCP server is an app of it.** `--mcp` and

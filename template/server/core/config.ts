@@ -7,7 +7,7 @@ export interface Config {
     isProduction: boolean;
     port: number;
     siteApiPort: number;
-    //: if mcpApp
+    //: if mcpServer server
     mcpPort: number;
     mcpTunnelPort: number;
     //: end
@@ -64,7 +64,7 @@ function schema(isProduction: boolean) {
     return z.object({
         PORT: port.default({{API_PORT}}),
         SITE_API_PORT: port.default({{SITE_API_PORT}}),
-        //: if mcpApp
+        //: if mcpServer server
         MCP_PORT: port.default({{MCP_PORT}}),
         MCP_TUNNEL_PORT: port.optional(),
         //: end
@@ -115,7 +115,7 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): Config {
         isProduction,
         port: data.PORT,
         siteApiPort: data.SITE_API_PORT,
-        //: if mcpApp
+        //: if mcpServer server
         mcpPort: data.MCP_PORT,
         mcpTunnelPort: data.MCP_TUNNEL_PORT ?? data.MCP_PORT + 1,
         //: end
