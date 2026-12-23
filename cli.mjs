@@ -166,7 +166,7 @@ const COMMANDS = {
         args: '--out <dir>',
         about: 'Only the mobile icon set, outside a project',
         more: () => [
-            '--out <dir> (./assets)  --primary <hex>  --letter <A>',
+            '--out <dir> (./assets)  --primary <hex>  --letter <A>  --name',
             `--style <${BRAND_STYLES.join('|')}>  --mark <letters or glyph>`,
             '--from <svg or png>  your own logo in place of the letter'
         ]
@@ -274,7 +274,7 @@ async function runIcons(args) {
     const written = await generateIcons({
         outDir: out,
         primaryColor: flags.primary ?? '#2563eb',
-        name: flags.letter ?? 'A',
+        name: flags.name ?? flags.letter ?? 'A',
         mark: flags.mark ?? flags.letter ?? 'A',
         style,
         sourcePath: typeof flags.from === 'string' ? flags.from : null

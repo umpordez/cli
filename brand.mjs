@@ -42,7 +42,12 @@ const dataUri = (type, buffer) =>
 async function imageMark(file) {
     const clear = { r: 0, g: 0, b: 0, alpha: 0 };
     const source = await fs.promises.readFile(file);
-    const color = await sharp(source, { density: 300 })
+    const drawn = await sharp(source, { density: 300 }).ensureAlpha()
+        .png().toBuffer();
+    const corner = await sharp(drawn)
+        .extract({ left: 0, top: 0, width: 1, height: 1 })
+        .raw().toBuffer();
+    const color = await (corner[3] === 0 ? sharp(drawn).trim() : sharp(drawn))
         .resize(768, 768, { fit: 'contain', background: clear })
         .png()
         .toBuffer();
