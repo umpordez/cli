@@ -2,7 +2,7 @@
 <html lang="<%= locale %>">
 <head>
     <%- include('head', {
-        themeColor: '#09090b',
+        themeColors: { light: '#ffffff', dark: '#09090b' },
         ld: [Object.assign({
             '@context': 'https://schema.org',
             '@type': 'SoftwareApplication',
@@ -16,8 +16,8 @@
         } : {})]
     }) %>
 </head>
-<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-primary/30">
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-zinc-100 focus:text-zinc-900 focus:px-4 focus:py-2 focus:rounded-lg focus:text-sm focus:font-semibold">
+<body class="min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 antialiased selection:bg-primary/30">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-zinc-900 dark:focus:bg-zinc-100 focus:text-white dark:focus:text-zinc-900 focus:px-4 focus:py-2 focus:rounded-lg focus:text-sm focus:font-semibold">
         <%= t('nav.skip') %>
     </a>
 
@@ -26,17 +26,17 @@
         { href: hrefFor('/#how-it-works'), text: t('nav.howItWorks') },
         { href: hrefFor('/#pricing'), text: t('nav.pricing') }
     ]; %>
-    <header class="sticky top-0 z-50 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
+    <header class="sticky top-0 z-50 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
         <nav aria-label="<%= t('nav.main') %>" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <a href="<%= hrefFor('/') %>" class="flex items-center gap-2.5">
                     <img src="/favicon.svg?v=<%= assetVersion %>" alt="" width="32" height="32" class="w-8 h-8">
-                    <span class="text-lg font-bold tracking-tight text-zinc-100">{{PROJECT_NAME}}</span>
+                    <span class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{{PROJECT_NAME}}</span>
                 </a>
 
                 <div class="hidden md:flex items-center gap-1">
                     <% navLinks.forEach(function (link) { %>
-                    <a href="<%= link.href %>" class="px-4 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                    <a href="<%= link.href %>" class="px-4 py-2 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">
                         <%= link.text %>
                     </a>
                     <% }); %>
@@ -45,19 +45,19 @@
                 <div class="flex items-center gap-2">
                     <% if (localeOptions.length > 1) { %>
                     <details data-menu class="relative">
-                        <summary class="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <summary class="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">
                             <span class="sr-only"><%= t('nav.language') %>:</span>
                             <%= locale.slice(0, 2).toUpperCase() %>
                             <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
                             </svg>
                         </summary>
-                        <ul class="absolute right-0 mt-2 min-w-48 py-1 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl shadow-black/50">
+                        <ul class="absolute right-0 mt-2 min-w-48 py-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl shadow-black/10 dark:shadow-black/50">
                             <% localeOptions.forEach(function (option) { %>
                             <li>
                                 <a href="<%= option.href %>" hreflang="<%= option.locale %>" lang="<%= option.locale %>"
                                    <% if (option.active) { %>aria-current="true"<% } %>
-                                   class="block px-4 py-2.5 text-sm <%= option.active ? 'font-semibold text-zinc-100' : 'text-zinc-400' %> hover:text-zinc-100 hover:bg-zinc-800">
+                                   class="block px-4 py-2.5 text-sm <%= option.active ? 'font-semibold text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400' %> hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                                     <%= option.name %>
                                 </a>
                             </li>
@@ -65,24 +65,34 @@
                         </ul>
                     </details>
                     <% } %>
+                    <%- include('theme-menu', {
+                        button: 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100',
+                        list: 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-2xl shadow-black/10 dark:shadow-black/50',
+                        option: 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }) %>
                     <a href="<%= hrefFor('/#download') %>"
-                       class="inline-flex items-center gap-2 bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl hover:bg-white transition-colors text-sm font-semibold">
+                       class="inline-flex items-center gap-2 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2 rounded-xl hover:bg-zinc-700 dark:hover:bg-white transition-colors text-sm font-semibold">
                         <%= t('nav.download') %>
                     </a>
 
                     <details data-menu class="md:hidden">
-                        <summary class="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors">
+                        <summary class="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">
                             <span class="sr-only"><%= t('nav.menu') %></span>
                             <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                             </svg>
                         </summary>
-                        <div class="absolute inset-x-0 top-full flex flex-col gap-1 px-4 py-3 bg-zinc-950 border-b border-zinc-800">
+                        <div class="absolute inset-x-0 top-full flex flex-col gap-1 px-4 py-3 bg-white dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800">
                             <% navLinks.forEach(function (link) { %>
-                            <a href="<%= link.href %>" class="px-4 py-3 rounded-lg text-sm font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+                            <a href="<%= link.href %>" class="px-4 py-3 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">
                                 <%= link.text %>
                             </a>
                             <% }); %>
+                            <div role="group" aria-label="<%= t('nav.theme') %>" class="sm:hidden flex mt-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                                <%- include('theme-options', {
+                                    option: 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                }) %>
+                            </div>
                         </div>
                     </details>
                 </div>

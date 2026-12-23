@@ -7,7 +7,7 @@ import {
     TooltipTrigger
 } from '@/components/ui/tooltip';
 import type { ChartDataPoint } from '@/hooks/queries/use-dashboard';
-import { formatDay } from '@/lib/utils';
+import { formatDay, formatNumber } from '@/lib/utils';
 
 export function BarChart({ data, title, unit }: {
     data: ChartDataPoint[];
@@ -33,14 +33,14 @@ export function BarChart({ data, title, unit }: {
                                     <div
                                         role="img"
                                         tabIndex={0}
-                                        aria-label={`${formatDay(date)}: ${count} ${unit(count)}`}
+                                        aria-label={`${formatDay(date)}: ${formatNumber(count)} ${unit(count)}`}
                                         className="flex-1 rounded-sm bg-primary transition-opacity hover:opacity-80"
                                         style={{ height: `${Math.max(count / max * 100, 4)}%` }}
                                     />
                                 </TooltipTrigger>
                                 <TooltipContent className="text-center">
                                     <p className="text-xs font-medium">{formatDay(date)}</p>
-                                    <p className="text-lg font-bold text-primary">{count}</p>
+                                    <p className="text-lg font-bold text-primary">{formatNumber(count)}</p>
                                     <p className="text-xs text-muted-foreground">{unit(count)}</p>
                                 </TooltipContent>
                             </Tooltip>

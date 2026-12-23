@@ -67,12 +67,19 @@ export const resources: Record<Locale, { translation: Messages }> = {
 ${lines(c => `    ${key(c)}: { translation: ${identifier(c)} }`)}
 };
 
-export function matchLocale(tag?: string | null): Locale {
-    const wanted = (tag ?? '').toLowerCase();
-    const language = wanted.split('-')[0];
-    return LOCALES.find(l => l.toLowerCase() === wanted)
-        ?? LOCALES.find(l => l.split('-')[0] === language)
-        ?? DEFAULT_LOCALE;
+export function matchLocale(
+    tags?: string | readonly string[] | null
+): Locale {
+    for (const tag of [tags ?? []].flat()) {
+        const wanted = tag.toLowerCase();
+        const language = wanted.split('-')[0];
+        const found = LOCALES.find(l => l.toLowerCase() === wanted)
+            ?? LOCALES.find(l => l.split('-')[0] === language);
+        if (found) {
+            return found;
+        }
+    }
+    return DEFAULT_LOCALE;
 }
 `;
 }

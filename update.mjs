@@ -30,6 +30,7 @@ export function detailsFromManifest(manifest) {
         prodApiPort: '',
         prodSiteApiPort: '',
         prodMcpPort: '',
+        defaultTheme: 'light',
         brandStyle: 'monogram',
         brandMark: '',
         ...withoutSecrets(details),

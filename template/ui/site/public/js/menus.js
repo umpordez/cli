@@ -4,7 +4,7 @@ function closeMenus(clicked) {
             if (
                 !clicked
                 || !menu.contains(clicked)
-                || clicked.closest('a')
+                || clicked.closest('a, button')
             ) {
                 menu.open = false;
             }

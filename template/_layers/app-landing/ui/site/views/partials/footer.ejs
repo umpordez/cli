@@ -1,41 +1,41 @@
-    <footer class="border-t border-zinc-800 bg-zinc-950">
+    <footer class="border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
             <div class="grid grid-cols-2 md:grid-cols-4 gap-10">
                 <div class="col-span-2">
                     <a href="<%= hrefFor('/') %>" class="inline-flex items-center gap-2.5 mb-4">
                         <img src="/favicon.svg?v=<%= assetVersion %>" alt="" width="32" height="32" class="w-8 h-8">
-                        <span class="text-lg font-bold tracking-tight text-zinc-100">{{PROJECT_NAME}}</span>
+                        <span class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{{PROJECT_NAME}}</span>
                     </a>
-                    <p class="text-sm text-zinc-400 max-w-xs leading-relaxed">
+                    <p class="text-sm text-zinc-600 dark:text-zinc-400 max-w-xs leading-relaxed">
                         <%= t('footer.tagline') %>
                     </p>
                 </div>
 
                 <nav aria-label="<%= t('footer.product') %>">
-                    <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-4"><%= t('footer.product') %></h2>
-                    <ul class="space-y-3 text-sm text-zinc-400">
-                        <li><a href="<%= hrefFor('/#features') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.features') %></a></li>
-                        <li><a href="<%= hrefFor('/#how-it-works') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.howItWorks') %></a></li>
-                        <li><a href="<%= hrefFor('/#pricing') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.pricing') %></a></li>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-4"><%= t('footer.product') %></h2>
+                    <ul class="space-y-3 text-sm text-zinc-600 dark:text-zinc-400">
+                        <li><a href="<%= hrefFor('/#features') %>" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"><%= t('nav.features') %></a></li>
+                        <li><a href="<%= hrefFor('/#how-it-works') %>" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"><%= t('nav.howItWorks') %></a></li>
+                        <li><a href="<%= hrefFor('/#pricing') %>" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"><%= t('nav.pricing') %></a></li>
                     </ul>
                 </nav>
 
                 <nav aria-label="<%= t('footer.support') %>">
-                    <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-4"><%= t('footer.support') %></h2>
-                    <ul class="space-y-3 text-sm text-zinc-400">
-                        <li><a href="mailto:contato@{{DOMAIN}}" class="hover:text-zinc-100 transition-colors"><%= t('footer.contact') %></a></li>
-                        <li><a href="<%= hrefFor('/#download') %>" class="hover:text-zinc-100 transition-colors"><%= t('nav.download') %></a></li>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-4"><%= t('footer.support') %></h2>
+                    <ul class="space-y-3 text-sm text-zinc-600 dark:text-zinc-400">
+                        <li><a href="mailto:contact@{{DOMAIN}}" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"><%= t('footer.contact') %></a></li>
+                        <li><a href="<%= hrefFor('/#download') %>" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"><%= t('nav.download') %></a></li>
                     </ul>
                 </nav>
             </div>
 
-            <div class="border-t border-zinc-800 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-                <p class="text-sm text-zinc-400">
+            <div class="border-t border-zinc-200 dark:border-zinc-800 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+                <p class="text-sm text-zinc-600 dark:text-zinc-400">
                     &copy; <%= currentYear %> {{PROJECT_NAME}}
                 </p>
-                <div class="flex gap-6 text-sm text-zinc-400">
-                    <a href="<%= hrefFor('/terms') %>" class="hover:text-zinc-100 transition-colors"><%= t('footer.terms') %></a>
-                    <a href="<%= hrefFor('/privacy') %>" class="hover:text-zinc-100 transition-colors"><%= t('footer.privacy') %></a>
+                <div class="flex gap-6 text-sm text-zinc-600 dark:text-zinc-400">
+                    <a href="<%= hrefFor('/terms') %>" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"><%= t('footer.terms') %></a>
+                    <a href="<%= hrefFor('/privacy') %>" class="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"><%= t('footer.privacy') %></a>
                 </div>
             </div>
         </div>

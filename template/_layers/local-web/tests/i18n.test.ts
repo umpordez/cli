@@ -12,7 +12,7 @@ function flat(node: object, path = ''): [string, string][] {
 }
 
 const names = (text: string) =>
-    [...text.matchAll(/\{\{(\w+)\}\}/g)].map(([, name]) => name).sort();
+    [...text.matchAll(/\{\{(\w+)[^}]*\}\}/g)].map(([, name]) => name).sort();
 
 const first = new Map(flat(resources[DEFAULT_LOCALE].translation));
 

@@ -32,7 +32,7 @@ export default function ItemsPage() {
     const confirm = useConfirm();
     const paging = usePagedSearch();
     const [status, setStatus] = useState<Status>();
-    const { data } = useItems({ ...paging.filters, status });
+    const { data, error, refetch } = useItems({ ...paging.filters, status });
     const remove = useDeleteItem();
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
 
@@ -86,6 +86,8 @@ export default function ItemsPage() {
             <DataTable
                 paging={paging}
                 data={data}
+                error={error}
+                onRetry={refetch}
                 count={t('items.count', { count: data?.total ?? 0 })}
                 searchPlaceholder={t('items.search')}
                 empty={t('items.empty')}

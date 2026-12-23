@@ -11,7 +11,13 @@ export default {
         skip: 'Ir para o conteúdo',
         main: 'Principal',
         menu: 'Menu',
-        language: 'Idioma'
+        language: 'Idioma',
+        theme: 'Tema',
+        themes: {
+            light: 'Claro',
+            dark: 'Escuro',
+            system: 'Sistema'
+        }
     },
     hero: {
         eyebrow: 'No iPhone e no Android',
@@ -145,7 +151,8 @@ export default {
             {
                 title: 'O que não fazemos',
                 body: 'Não vendemos dados pessoais nem os entregamos para '
-                    + 'publicidade. Este site não usa cookies de publicidade.'
+                    + 'publicidade. Este site não usa cookies de publicidade. '
+                    + 'O idioma que você escolhe fica em um cookie.'
             },
             {
                 title: 'Como apagar os seus dados',

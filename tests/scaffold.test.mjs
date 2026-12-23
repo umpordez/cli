@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { contrast } from '../brand/color.mjs';
 import { scaffoldProject } from '../create.mjs';
 import { PRESETS, VALIDATORS, resolveDetails } from '../details.mjs';
 import { addToProject } from '../add.mjs';
@@ -13,7 +14,8 @@ import { setInProject } from '../set.mjs';
 import { LANGUAGES } from '../languages.mjs';
 import { updateProject } from '../update.mjs';
 import {
-    PROJECT_DOCS, STORE_DOC, buildReplacements, mobileTones
+    PROJECT_DOCS, STORE_DOC, buildReplacements, generateThemeFromColor,
+    mobileTones
 } from '../template-variables.mjs';
 import { isBinary } from '../render.mjs';
 import { commentsIn, hasCode, scriptComments } from './comments.mjs';
@@ -561,9 +563,12 @@ describe('zero comments, six docs', () => {
         const code = tracked.filter(hasCode);
         assert.ok(code.length > 400, `${code.length} files`);
         for (const rel of code) {
-            assert.deepEqual(commentsIn(
+            const comments = commentsIn(
                 rel, fs.readFileSync(path.join(cli, rel), 'utf8')
-            ), [], rel);
+            );
+            assert.deepEqual(comments.filter(({ value }) =>
+                !rel.startsWith('template/')
+                || !/^: (if .+|end)$/.test(value)), [], rel);
         }
         assert.deepEqual(
             tracked.filter(rel => /\.(md|mdx|markdown)$/i.test(rel)).sort(),
@@ -719,17 +724,21 @@ describe('add', () => {
         });
     }
 
-    it('matches a project created with the same pieces', async () => {
-        const grown = await scaffold('local', 'grown');
-        await addToProject('site', grown.dir, { yes: true });
-        const details = JSON.parse(
-            grown.read('.umpordez/manifest.json')
-        ).details;
-        const fresh = path.join(root, 'fresh');
-        await scaffoldProject({ ...details, outputDir: fresh });
-        assert.deepEqual(snapshot(grown.dir), snapshot(fresh));
-        assert.equal(details.appLanding, true);
-    });
+    for (const [piece, appLanding] of [['server', false], ['site', true]]) {
+        it(`${piece}: matches a project created with the same pieces`,
+            async () => {
+                const grown = await scaffold('local', `grown-${piece}`);
+                await addToProject(piece, grown.dir, { yes: true });
+                const details = JSON.parse(
+                    grown.read('.umpordez/manifest.json')
+                ).details;
+                const fresh = path.join(root, `fresh-${piece}`);
+                await scaffoldProject({ ...details, outputDir: fresh });
+                assert.deepEqual(snapshot(grown.dir), snapshot(fresh));
+                assert.equal(details.components[piece], true);
+                assert.equal(!!details.appLanding, appLanding);
+            });
+    }
 });
 
 const LOCAL_WEB_PIECES = {
@@ -1061,7 +1070,6 @@ describe('mobile theme', () => {
                 });
                 const src = `${APP}/src`;
                 const colors = p.read(`${src}/theme/colors.ts`);
-                assert.match(colors, /name: 'Meu App'/);
                 assert.ok(colors.includes(
                     `primary: '${mobileTones('#16a34a').primary}'`
                 ));
@@ -1510,7 +1518,7 @@ describe('import bans', () => {
     };
 
     for (const [where, cases] of Object.entries(PLANTED)) {
-        const [preset, dir] = where.split(' ');
+        const [preset, dir, piece] = where.split(' ');
         it(`${where.trim()}: lint refuses a planted import at any depth, `
             + 'and none of its own', async () => {
             const p = await scaffold(

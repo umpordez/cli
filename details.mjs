@@ -112,7 +112,7 @@ export function resolveDetails(answers) {
         prodSiteApiPort: '',
         prodMcpPort: '',
         outputDir: `./${slug}`,
-        defaultTheme: 'light',
+        defaultTheme: 'system',
         iosBundleId: `${appId}.app`,
         androidPackage: appId,
         mobileScheme: slug.replace(/^(?=\d)/, 'app-'),

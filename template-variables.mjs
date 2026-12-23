@@ -177,13 +177,20 @@ function readsAsHero(hex) {
         && contrast('#FFFFFF', over('#FFFFFF', 0.16, hex)) >= AA;
 }
 
-function fit(h, s, from, step, reads) {
+function fitLightness(h, s, from, step, reads) {
     let l = from;
     while (l > 0 && l < 100 && !reads(hslToHex(h, s, l))) {
         l += step;
     }
-    return hslToHex(h, s, Math.max(0, Math.min(100, l)));
+    return Math.max(0, Math.min(100, l));
 }
+
+function fit(h, s, from, step, reads) {
+    return hslToHex(h, s, fitLightness(h, s, from, step, reads));
+}
+
+const readsOn = (surface, ink) => hex => contrast(ink, hex) >= AA
+    && contrast(hex, over(hex, 0.1, surface)) >= AA;
 
 export function mobileTones(hex) {
     const { h, s, l } = hexToHsl(hex);
@@ -206,6 +213,12 @@ export function mobileTones(hex) {
 
 export function generateThemeFromColor(hex) {
     const { h, s } = hexToHsl(hex);
+    const inkLight = hslToHex(0, 0, 98);
+    const inkDark = hslToHex(h, 10, 5);
+    const onLight = readsOn('#FFFFFF', inkLight);
+    const onDark = readsOn(hslToHex(h, 10, 3.9), inkDark);
+    const primaryLight = hsl(h, s, fitLightness(h, s, 45, -1, onLight));
+    const primaryDark = hsl(h, s, fitLightness(h, s, 55, 1, onDark));
 
     const light = {
         '--background': hsl(0, 0, 100),
@@ -214,7 +227,7 @@ export function generateThemeFromColor(hex) {
         '--card-foreground': hsl(h, 10, 3.9),
         '--popover': hsl(0, 0, 100),
         '--popover-foreground': hsl(h, 10, 3.9),
-        '--primary': hsl(h, s, 45),
+        '--primary': primaryLight,
         '--primary-foreground': hsl(0, 0, 98),
         '--secondary': hsl(h, Math.min(s, 10), 95.9),
         '--secondary-foreground': hsl(h, 10, 10),
@@ -222,11 +235,11 @@ export function generateThemeFromColor(hex) {
         '--muted-foreground': hsl(h, 5, 46.1),
         '--accent': hsl(h, Math.min(s, 10), 95.9),
         '--accent-foreground': hsl(h, 10, 10),
-        '--destructive': hsl(0, 84.2, 60.2),
+        '--destructive': hsl(0, 72.2, fitLightness(0, 72.2, 50, -1, onLight)),
         '--destructive-foreground': hsl(0, 0, 98),
         '--border': hsl(h, 10, 90),
         '--input': hsl(h, 10, 90),
-        '--ring': hsl(h, s, 45),
+        '--ring': primaryLight,
         '--radius': '0.5rem',
         '--sidebar-background': hsl(0, 0, 98),
         '--sidebar-foreground': hsl(h, 10, 26.1),
@@ -250,7 +263,7 @@ export function generateThemeFromColor(hex) {
         '--card-foreground': hsl(0, 0, 98),
         '--popover': hsl(h, 10, 3.9),
         '--popover-foreground': hsl(0, 0, 98),
-        '--primary': hsl(h, s, 55),
+        '--primary': primaryDark,
         '--primary-foreground': hsl(h, 10, 5),
         '--secondary': hsl(h, 5, 15.9),
         '--secondary-foreground': hsl(0, 0, 98),
@@ -258,11 +271,11 @@ export function generateThemeFromColor(hex) {
         '--muted-foreground': hsl(h, 5, 64.9),
         '--accent': hsl(h, 5, 15.9),
         '--accent-foreground': hsl(0, 0, 98),
-        '--destructive': hsl(0, 62.8, 30.6),
-        '--destructive-foreground': hsl(0, 0, 98),
+        '--destructive': hsl(0, 84.2, fitLightness(0, 84.2, 60, 1, onDark)),
+        '--destructive-foreground': hsl(h, 10, 5),
         '--border': hsl(h, 5, 15.9),
         '--input': hsl(h, 5, 15.9),
-        '--ring': hsl(h, s, 55),
+        '--ring': primaryDark,
         '--sidebar-background': hsl(h, 10, 10),
         '--sidebar-foreground': hsl(h, 5, 95.9),
         '--sidebar-primary': hsl(h, s, 50),

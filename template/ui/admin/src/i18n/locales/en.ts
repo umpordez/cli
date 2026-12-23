@@ -18,7 +18,13 @@ export default {
         noResults: 'Nothing matches this search.',
         previousPage: 'Previous page',
         nextPage: 'Next page',
-        toggleTheme: 'Toggle theme',
+        theme: 'Theme',
+        themes: {
+            light: 'Light',
+            dark: 'Dark',
+            system: 'System'
+        },
+        notifications: 'Notifications',
         toggleMenu: 'Toggle menu',
         language: 'Language',
         close: 'Close',
@@ -129,8 +135,8 @@ export default {
     },
     accounts: {
         title: 'Accounts',
-        count: '{{count}} accounts',
-        count_one: '{{count}} account',
+        count: '{{count, number}} accounts',
+        count_one: '{{count, number}} account',
         search: 'Search by name...',
         status: 'Status',
         open: 'Open',
@@ -138,8 +144,8 @@ export default {
     },
     users: {
         title: 'Users',
-        count: '{{count}} users',
-        count_one: '{{count}} user',
+        count: '{{count, number}} users',
+        count_one: '{{count, number}} user',
         search: 'Search by name or email...',
         role: 'Type',
         accounts: 'Accounts',

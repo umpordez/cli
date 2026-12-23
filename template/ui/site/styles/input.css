@@ -2,15 +2,26 @@
 
 @source "../views/**/*.ejs";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --color-primary: {{PRIMARY_COLOR}};
     --color-on-primary: oklch(
         from {{PRIMARY_COLOR}} clamp(0.15, (0.62 - l) * 999, 1) 0 0
     );
+    --color-primary-deep: oklch(from {{PRIMARY_COLOR}} min(l, 0.5) c h);
     --color-primary-bright: oklch(from {{PRIMARY_COLOR}} max(l, 0.74) c h);
 }
 
 @layer base {
+    :root {
+        color-scheme: light;
+    }
+
+    .dark {
+        color-scheme: dark;
+    }
+
     [id] {
         scroll-margin-top: 5.5rem;
     }

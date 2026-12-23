@@ -11,7 +11,13 @@ export default {
         skip: 'Ir al contenido',
         main: 'Principal',
         menu: 'Menú',
-        language: 'Idioma'
+        language: 'Idioma',
+        theme: 'Tema',
+        themes: {
+            light: 'Claro',
+            dark: 'Oscuro',
+            system: 'Sistema'
+        }
     },
     hero: {
         eyebrow: 'En iPhone y Android',
@@ -147,7 +153,8 @@ export default {
             {
                 title: 'Lo que no hacemos',
                 body: 'No vendemos datos personales ni los entregamos para '
-                    + 'publicidad. Este sitio no usa cookies de publicidad.'
+                    + 'publicidad. Este sitio no usa cookies de publicidad. '
+                    + 'El idioma que eliges se guarda en una cookie.'
             },
             {
                 title: 'Cómo borrar tus datos',

@@ -18,7 +18,13 @@ export default {
         noResults: 'Nada encontrado para essa busca.',
         previousPage: 'Página anterior',
         nextPage: 'Próxima página',
-        toggleTheme: 'Alternar tema',
+        theme: 'Tema',
+        themes: {
+            light: 'Claro',
+            dark: 'Escuro',
+            system: 'Sistema'
+        },
+        notifications: 'Notificações',
         toggleMenu: 'Alternar menu',
         language: 'Idioma',
         close: 'Fechar',
@@ -129,8 +135,8 @@ export default {
     },
     accounts: {
         title: 'Contas',
-        count: '{{count}} contas',
-        count_one: '{{count}} conta',
+        count: '{{count, number}} contas',
+        count_one: '{{count, number}} conta',
         search: 'Buscar por nome...',
         status: 'Status',
         open: 'Acessar',
@@ -138,8 +144,8 @@ export default {
     },
     users: {
         title: 'Usuários',
-        count: '{{count}} usuários',
-        count_one: '{{count}} usuário',
+        count: '{{count, number}} usuários',
+        count_one: '{{count, number}} usuário',
         search: 'Buscar por nome ou email...',
         role: 'Tipo',
         accounts: 'Contas',

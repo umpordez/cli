@@ -201,8 +201,9 @@ The MCP server has no alias: a tool imports `../kit.js`. <!-- if mcpServer -->
   hand, in a route or a link: `hrefFor()`.
 - Every page keeps the skip link and `<main id="main">`, one `<h1>`,
   `aria-hidden="true"` on decorative SVGs, and menus as `<details>`.
-  On a dark background use `text-primary-bright`, and
-  `text-on-primary` over `bg-primary`. Animations go behind
+  Every color has its `dark:` pair. For text in the primary color use
+  `text-primary-deep dark:text-primary-bright`, and `text-on-primary`
+  over `bg-primary`. Animations go behind
   `motion-safe:`.
 - A new page is also a path in `PUBLIC_PATHS`, which feeds the sitemap.
 - `SITE_URL` in production comes from the systemd unit, and what the
@@ -216,7 +217,8 @@ The MCP server has no alias: a tool imports `../kit.js`. <!-- if mcpServer -->
 - It is the official SDK, used as little as possible. `server.ts`
   turns the registry into an `McpServer`, `http.ts` gives each request
   one through the SDK's `createMcpHandler`, which answers the 2026-07-28
-  version and the ones before. Nothing of the protocol is written here: a new need is first looked for in the SDK.
+  version and the ones before. Nothing of the protocol is written here:
+  a new need is first looked for in the SDK.
 - What an AI app reads is English, whatever the languages of the
   project: `about`, the errors and the guide are written for a model.
 - A tool answers with what its `output` schema says, and only

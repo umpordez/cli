@@ -12,7 +12,13 @@ export default {
         skip: 'Skip to content',
         main: 'Main',
         menu: 'Menu',
-        language: 'Language'
+        language: 'Language',
+        theme: 'Theme',
+        themes: {
+            light: 'Light',
+            dark: 'Dark',
+            system: 'System'
+        }
     },
     hero: {
         badge: 'TODO: what matters most, like "free for up to 3 people"',
@@ -118,7 +124,8 @@ export default {
                 title: 'Cookies',
                 body: 'When you sign in, one cookie keeps your session open. '
                     + 'The service does not work without it. This site sets no '
-                    + 'advertising cookies.'
+                    + 'advertising cookies. '
+                    + 'The language you pick is kept in a cookie too.'
             },
             {
                 title: 'Who else sees it',

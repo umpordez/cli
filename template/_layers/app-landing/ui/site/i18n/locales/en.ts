@@ -11,7 +11,13 @@ export default {
         skip: 'Skip to content',
         main: 'Main',
         menu: 'Menu',
-        language: 'Language'
+        language: 'Language',
+        theme: 'Theme',
+        themes: {
+            light: 'Light',
+            dark: 'Dark',
+            system: 'System'
+        }
     },
     hero: {
         eyebrow: 'On iPhone and Android',
@@ -143,7 +149,8 @@ export default {
             {
                 title: 'What we do not do',
                 body: 'We do not sell personal data and we do not hand it over '
-                    + 'for advertising. This site sets no advertising cookies.'
+                    + 'for advertising. This site sets no advertising cookies. '
+                    + 'The language you pick is kept in a cookie.'
             },
             {
                 title: 'Deleting your data',

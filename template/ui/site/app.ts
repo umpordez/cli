@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config({ quiet: true });
 
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import {
     localeMiddleware,
+    preferLocale,
     localeOptions,
     localePath,
     siteUrl,
@@ -63,6 +65,7 @@ app.use((_req, res, next) => {
     next();
 });
 
+app.use(cookieParser());
 app.use(localeMiddleware);
 
 const appStoreId = /^\d+$/.test(process.env.APP_STORE_ID ?? '')
@@ -104,6 +107,10 @@ function legalPage(doc: 'privacy' | 'terms'): RequestHandler {
     };
 }
 
+const PUBLIC_PATHS = ['/', '/privacy', '/terms'];
+
+app.get(PUBLIC_PATHS, preferLocale);
+
 app.get('/', (_req, res) => {
     res.render('pages/home');
 });
@@ -120,8 +127,6 @@ for (const [from, to] of Object.entries(MOVED)) {
         res.redirect(301, res.locals.hrefFor(to));
     });
 }
-
-const PUBLIC_PATHS = ['/', '/privacy', '/terms'];
 
 app.get('/sitemap.xml', (_req, res) => {
     const baseUrl = siteUrl();

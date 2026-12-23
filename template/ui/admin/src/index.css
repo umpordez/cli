@@ -65,10 +65,12 @@
 
 @layer base {
     :root {
+        color-scheme: light;
 {{LIGHT_THEME_CSS}}
     }
 
     .dark {
+        color-scheme: dark;
 {{DARK_THEME_CSS}}
     }
 }

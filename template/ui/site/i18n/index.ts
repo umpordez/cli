@@ -4,6 +4,7 @@ import {
     DEFAULT_LOCALE,
     LANGUAGES,
     LOCALES,
+    matchLocale,
     resources,
     type Locale,
     type Messages
@@ -51,13 +52,37 @@ export function localeOptions(path: string, current: Locale): {
     return LOCALES.map(l => ({
         locale: l,
         name: LANGUAGES[l].name,
-        href: localePath(path, l),
+        href: `${localePath(path, l)}?lang=${l}`,
         active: l === current
     }));
 }
 
 function jsonLd(data: unknown): string {
     return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+const LOCALE_COOKIE = 'locale';
+const YEAR = 365 * 24 * 60 * 60 * 1000;
+
+export function preferLocale(
+    req: Request,
+    res: Response,
+    next: NextFunction
+): void {
+    if (res.locals.locale !== DEFAULT_LOCALE) {
+        next();
+        return;
+    }
+    res.vary('Accept-Language, Cookie');
+    const wanted = matchLocale(
+        req.cookies[LOCALE_COOKIE] ?? req.acceptsLanguages()
+    );
+    if (wanted === DEFAULT_LOCALE) {
+        next();
+        return;
+    }
+    const query = req.url.slice(req.path.length);
+    res.redirect(302, localePath(req.path, wanted) + query);
 }
 
 export function localeMiddleware(
@@ -73,6 +98,15 @@ export function localeMiddleware(
     const path = rest.replace(/[\\/]+/g, '/').replace(/(.)\/$/, '$1')
         || '/';
     const query = req.url.slice(req.path.length);
+
+    const picked = LOCALES.find(l => l === req.query.lang);
+    if (picked) {
+        res.cookie(LOCALE_COOKIE, picked, {
+            maxAge: YEAR, httpOnly: true, sameSite: 'lax'
+        });
+        res.redirect(302, localePath(path, picked));
+        return;
+    }
 
     const canonicalPath = localePath(path, locale);
     if (

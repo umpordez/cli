@@ -118,6 +118,7 @@ export const LAYERS = [
             to: 'web',
             paths: [
                 'index.html',
+                'public/theme.js',
                 'src/main.tsx',
                 'src/index.css',
                 'src/vite-env.d.ts',

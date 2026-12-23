@@ -12,7 +12,13 @@ export default {
         skip: 'Ir para o conteúdo',
         main: 'Principal',
         menu: 'Menu',
-        language: 'Idioma'
+        language: 'Idioma',
+        theme: 'Tema',
+        themes: {
+            light: 'Claro',
+            dark: 'Escuro',
+            system: 'Sistema'
+        }
     },
     hero: {
         badge: 'TODO: o que mais importa, tipo "grátis até 3 pessoas"',
@@ -118,7 +124,8 @@ export default {
                 title: 'Cookies',
                 body: 'Quando você entra, um cookie mantém a sua sessão '
                     + 'aberta. O serviço não funciona sem ele. Este site não '
-                    + 'usa cookies de publicidade.'
+                    + 'usa cookies de publicidade. '
+                    + 'O idioma que você escolhe também fica em um cookie.'
             },
             {
                 title: 'Quem mais vê',

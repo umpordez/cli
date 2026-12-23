@@ -2,7 +2,7 @@
 <html lang="<%= locale %>">
 <head>
     <%- include('head', {
-        themeColor: '#ffffff',
+        themeColors: { light: '#ffffff', dark: '#030712' },
         ld: [{
             '@context': 'https://schema.org',
             '@type': 'Organization',
@@ -19,7 +19,7 @@
         }]
     }) %>
 </head>
-<body class="min-h-screen bg-white text-gray-900 antialiased">
+<body class="min-h-screen bg-white dark:bg-gray-950 text-gray-900 dark:text-white antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-gray-900 focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:text-sm focus:font-semibold">
         <%= t('nav.skip') %>
     </a>
@@ -29,16 +29,20 @@
         { href: hrefFor('/#how-it-works'), text: t('nav.howItWorks') },
         { href: hrefFor('/#contact'), text: t('nav.contact') }
     ]; %>
-    <header class="bg-white/95 backdrop-blur-md shadow-xs sticky top-0 z-50 border-b border-gray-100">
+    <header class="bg-white/95 dark:bg-gray-950/95 backdrop-blur-md shadow-xs sticky top-0 z-50 border-b border-gray-100 dark:border-gray-800">
         <nav aria-label="<%= t('nav.main') %>" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16 lg:h-20">
                 <a href="<%= hrefFor('/') %>" class="inline-flex items-center hover:opacity-80 transition-opacity">
-                    <img src="/img/logo.svg?v=<%= assetVersion %>" alt="{{PROJECT_NAME}}" height="32" class="h-8 w-auto">
+                    <img src="/img/logo.svg?v=<%= assetVersion %>" alt="{{PROJECT_NAME}}" height="32" class="h-8 w-auto dark:hidden">
+                    <span class="hidden dark:inline-flex items-center gap-2 text-lg font-bold tracking-tight">
+                        <img src="/favicon.svg?v=<%= assetVersion %>" alt="" width="32" height="32" class="w-8 h-8">
+                        {{PROJECT_NAME}}
+                    </span>
                 </a>
 
                 <div class="hidden lg:flex items-center gap-1">
                     <% navLinks.forEach(function (link) { %>
-                    <a href="<%= link.href %>" class="px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium">
+                    <a href="<%= link.href %>" class="px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all text-sm font-medium">
                         <%= link.text %>
                     </a>
                     <% }); %>
@@ -47,19 +51,19 @@
                 <div class="flex items-center gap-2 sm:gap-3">
                     <% if (localeOptions.length > 1) { %>
                     <details data-menu class="relative">
-                        <summary class="inline-flex items-center gap-1 px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-xs font-bold tracking-wide">
+                        <summary class="inline-flex items-center gap-1 px-3 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all text-xs font-bold tracking-wide">
                             <span class="sr-only"><%= t('nav.language') %>:</span>
                             <%= locale.slice(0, 2).toUpperCase() %>
                             <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
                             </svg>
                         </summary>
-                        <ul class="absolute right-0 mt-2 min-w-48 py-1 bg-white border border-gray-200 rounded-xl shadow-lg">
+                        <ul class="absolute right-0 mt-2 min-w-48 py-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-lg">
                             <% localeOptions.forEach(function (option) { %>
                             <li>
                                 <a href="<%= option.href %>" hreflang="<%= option.locale %>" lang="<%= option.locale %>"
                                    <% if (option.active) { %>aria-current="true"<% } %>
-                                   class="block px-4 py-2.5 text-sm <%= option.active ? 'font-semibold text-gray-900' : 'text-gray-600' %> hover:text-gray-900 hover:bg-gray-50">
+                                   class="block px-4 py-2.5 text-sm <%= option.active ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-400' %> hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800">
                                     <%= option.name %>
                                 </a>
                             </li>
@@ -67,34 +71,44 @@
                         </ul>
                     </details>
                     <% } %>
+                    <%- include('theme-menu', {
+                        button: 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800',
+                        list: 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-lg',
+                        option: 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
+                    }) %>
                     <a href="<%= baseAdminUrl %>/login"
-                       class="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium">
+                       class="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all text-sm font-medium">
                         <%= t('nav.login') %>
                     </a>
                     <a href="<%= baseAdminUrl %>/signup"
-                       class="inline-flex items-center gap-2 bg-gray-900 text-white px-5 py-2.5 rounded-xl hover:bg-gray-800 transition-all text-sm font-semibold shadow-lg shadow-gray-900/10 hover:shadow-xl motion-safe:hover:-translate-y-0.5">
+                       class="inline-flex items-center gap-2 bg-gray-900 dark:bg-white text-white dark:text-gray-900 px-5 py-2.5 rounded-xl hover:bg-gray-800 dark:hover:bg-gray-200 transition-all text-sm font-semibold shadow-lg shadow-gray-900/10 hover:shadow-xl motion-safe:hover:-translate-y-0.5">
                         <%= t('nav.ctaPrimary') %>
-                        <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="hidden sm:block w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                         </svg>
                     </a>
 
                     <details data-menu class="lg:hidden">
-                        <summary class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all">
+                        <summary class="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all">
                             <span class="sr-only"><%= t('nav.menu') %></span>
                             <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                             </svg>
                         </summary>
-                        <div class="absolute inset-x-0 top-full flex flex-col gap-1 px-4 py-4 bg-white border-b border-gray-100 shadow-lg">
+                        <div class="absolute inset-x-0 top-full flex flex-col gap-1 px-4 py-4 bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-lg">
                             <% navLinks.forEach(function (link) { %>
-                            <a href="<%= link.href %>" class="px-4 py-3 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium">
+                            <a href="<%= link.href %>" class="px-4 py-3 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all text-sm font-medium">
                                 <%= link.text %>
                             </a>
                             <% }); %>
-                            <a href="<%= baseAdminUrl %>/login" class="px-4 py-3 mt-2 border-t border-gray-100 text-gray-700 hover:bg-gray-50 rounded-lg transition-all text-sm font-medium">
+                            <a href="<%= baseAdminUrl %>/login" class="px-4 py-3 mt-2 border-t border-gray-100 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg transition-all text-sm font-medium">
                                 <%= t('nav.login') %>
                             </a>
+                            <div role="group" aria-label="<%= t('nav.theme') %>" class="sm:hidden flex mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+                                <%- include('theme-options', {
+                                    option: 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
+                                }) %>
+                            </div>
                         </div>
                     </details>
                 </div>

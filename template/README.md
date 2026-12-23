@@ -370,6 +370,7 @@ ui/site/
 ├── views/partials/       head (SEO tags), header (menu) and footer
 ├── views/pages/          one file per page
 ├── styles/input.css      Tailwind, theme colors, focus and motion
+├── public/js/theme.js    light, dark or system, before the page paints
 └── public/               static files; css/output.css is generated
 ```
 
@@ -379,7 +380,9 @@ there. The site logs the ones still left every time it starts.
 The default language has no prefix (`/about`), the others use theirs
 (`/en/about`). `localeMiddleware` removes the prefix, so a route is
 written once. Each page has one address: `/about/`, `/EN/about` and
-the default language with its prefix answer a 301 to it. Views
+the default language with its prefix answer a 301 to it. A first visit
+to an address with no prefix goes to the language of the browser, and
+the one picked in the menu (`?lang=en`) stays in a cookie. Views
 receive `t()`, `hrefFor('/about')` (another page, in the current
 language), `urlForLocale(locale)` (this page in that language),
 `localeOptions`, `siteUrl`, `jsonLd(data)` and the store links
@@ -389,7 +392,7 @@ pass `title`, `description` and `noindex` to `res.render`.
 **Add a page.** `views/pages/about.ejs`, including the header and
 footer like `home.ejs`; its texts in every language; in `app.ts` the
 route and its path in `PUBLIC_PATHS`, which feeds the sitemap. Link to
-it with `hrefFor('/about')`.
+it with `hrefFor('/about')`. Every color comes with its `dark:` pair.
 
 **Before going live.** `/privacy` and `/terms` ship with a starter
 text, not legal advice: review `privacy` and `terms` in every language

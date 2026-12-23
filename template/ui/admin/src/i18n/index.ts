@@ -21,7 +21,7 @@ void i18n
     .init({
         resources,
         lng: matchLocale(
-            localStorage.getItem(STORAGE_KEY) ?? navigator.language
+            localStorage.getItem(STORAGE_KEY) ?? navigator.languages
         ),
         fallbackLng: DEFAULT_LOCALE,
         interpolation: { escapeValue: false }

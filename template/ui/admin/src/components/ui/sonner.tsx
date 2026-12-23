@@ -1,12 +1,15 @@
+import { useTranslation } from 'react-i18next';
 import { Toaster as Sonner } from 'sonner';
 import { useTheme } from '@/components/theme-provider';
 
 export function Toaster() {
+    const { t } = useTranslation();
     const { theme } = useTheme();
 
     return (
         <Sonner
             theme={theme as 'light' | 'dark' | 'system'}
+            containerAriaLabel={t('common.notifications')}
             position="top-center"
             className="toaster group"
             toastOptions={{

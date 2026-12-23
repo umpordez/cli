@@ -1,38 +1,38 @@
 <%- include('../partials/header') %>
 
 <main id="main" class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
-    <h1 class="text-3xl md:text-4xl font-bold text-zinc-100 mb-3">
+    <h1 class="text-3xl md:text-4xl font-bold text-zinc-900 dark:text-zinc-100 mb-3">
         <%= t(doc + '.title') %>
     </h1>
-    <p class="text-sm text-zinc-400 mb-10">
+    <p class="text-sm text-zinc-600 dark:text-zinc-400 mb-10">
         <%= t('legal.updated') %>
         <time datetime="<%= updatedIso %>"><%= updatedOn %></time>
     </p>
 
-    <p class="text-lg text-zinc-300 leading-relaxed bg-zinc-900/60 border border-zinc-800 rounded-2xl p-6 mb-12">
+    <p class="text-lg text-zinc-700 dark:text-zinc-300 leading-relaxed bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 mb-12">
         <%= t(doc + '.lead') %>
     </p>
 
     <div class="space-y-10">
         <% t(doc + '.sections', { returnObjects: true }).forEach(function (section) { %>
         <section>
-            <h2 class="text-xl font-bold text-zinc-100 mb-3"><%= section.title %></h2>
-            <p class="text-zinc-300 leading-relaxed"><%= section.body %></p>
+            <h2 class="text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-3"><%= section.title %></h2>
+            <p class="text-zinc-700 dark:text-zinc-300 leading-relaxed"><%= section.body %></p>
         </section>
         <% }); %>
     </div>
 
-    <nav aria-label="<%= t('legal.more') %>" class="mt-14 pt-8 border-t border-zinc-800 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+    <nav aria-label="<%= t('legal.more') %>" class="mt-14 pt-8 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <a href="<%= hrefFor('/privacy') %>" <% if (doc === 'privacy') { %>aria-current="page"<% } %>
-           class="<%= doc === 'privacy' ? 'font-semibold text-zinc-100' : 'text-zinc-400 hover:text-zinc-100' %> underline underline-offset-4">
+           class="<%= doc === 'privacy' ? 'font-semibold text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100' %> underline underline-offset-4">
             <%= t('privacy.title') %>
         </a>
         <a href="<%= hrefFor('/terms') %>" <% if (doc === 'terms') { %>aria-current="page"<% } %>
-           class="<%= doc === 'terms' ? 'font-semibold text-zinc-100' : 'text-zinc-400 hover:text-zinc-100' %> underline underline-offset-4">
+           class="<%= doc === 'terms' ? 'font-semibold text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100' %> underline underline-offset-4">
             <%= t('terms.title') %>
         </a>
-        <a href="mailto:contato@{{DOMAIN}}" class="text-zinc-400 hover:text-zinc-100 underline underline-offset-4">
-            contato@{{DOMAIN}}
+        <a href="mailto:contact@{{DOMAIN}}" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4">
+            contact@{{DOMAIN}}
         </a>
     </nav>
 </main>

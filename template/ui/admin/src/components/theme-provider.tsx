@@ -6,7 +6,7 @@ import {
     type ReactNode
 } from 'react';
 
-type Theme = 'dark' | 'light' | 'system';
+export type Theme = 'dark' | 'light' | 'system';
 
 const SYSTEM_DARK = '(prefers-color-scheme: dark)';
 
