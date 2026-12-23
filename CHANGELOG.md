@@ -3,6 +3,31 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.19.0
+
+- **`tunnel`, for ChatGPT and claude.ai in the browser.** A local web
+  app with `--mcp` (`job-manager tunnel`) and the `mcp/` package
+  (`weather-mcp tunnel`) have a new command that lets them in, with
+  nothing to install and no port to open. It asks which way the first
+  time and keeps it: `--via openai` is OpenAI's Secure MCP Tunnel, with
+  no public address; `--via you@server --url https://...` is `ssh` to a
+  server of yours; `--via pinggy` and `--via localhost.run` are for
+  trying; `--url` alone is for a tunnel you opened yourself.
+- **A login on every public address.** The tunnel has its own OAuth 2.1
+  (PKCE, dynamic registration, keys that change on each renewal and are
+  kept hashed), and an app only gets in with the code that shows in the
+  terminal, good for once. It gets the tools with no `changes: true`,
+  unless the person checks the box. `--forget` disconnects every app.
+- **`--read-only`**, with `tunnel` and with `mcp`: only the tools that
+  change nothing.
+- A database the app never ran with, or behind on its migrations, is
+  refused by `tunnel` when it starts, not at the first call.
+- HTTP with a token set now answers 401 to any request to `/mcp`
+  without one, also to a `GET`, which used to get 405.
+- After `umpordez update`: a tool of yours that writes and does not say
+  `changes: true` would be given to an app that may only read. Look at
+  them before the first `tunnel`.
+
 ## 1.18.0
 
 - **`umpordez run ios`**: builds the app in Release, installs and opens
