@@ -3,6 +3,18 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.18.0
+
+- **`umpordez run ios`**: builds the app in Release, installs and opens
+  it on your iPhone, and gives the terminal back. `run-ios.sh` used to
+  stay waiting for logs that a Release build never sends. With one
+  iPhone it no longer asks which; an iPhone over Wi-Fi is found too.
+  `--debug` is the Debug build with Metro, on the iPhone.
+- **`umpordez run <script>`** runs any script of the project's
+  `scripts/`, from any folder in it, and passes the flags on. With no
+  name it lists them. After `umpordez update`, existing projects have
+  the new `run-ios.sh`.
+
 ## 1.17.1
 
 - The banner and the end of `create` show `umpordez.com`, no longer the
