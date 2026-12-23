@@ -1,6 +1,5 @@
 import type { Knex } from 'knex';
 import type { Run } from '../../shared/worker.js';
-import { fileFor } from '../config.js';
 import type { Check } from '../console/checks.js';
 import { statusLine } from '../console/status.js';
 import { ago, count } from '../console/terminal.js';
@@ -9,7 +8,6 @@ import { WorkerRunModel } from '../models/worker-runs.js';
 import { startWorker } from './app.js';
 import { Worker } from './client.js';
 import { PORT_ENV, workerEnv } from './env.js';
-import { ATTACHED_ENV, Keeper } from './keeper.js';
 import { workerRoutes } from './routes.js';
 
 const { port } = workerEnv;
@@ -48,8 +46,7 @@ async function check(db: Knex | null): Promise<Check> {
     if (run?.error) {
         return {
             name, state: 'warn', text,
-            fix: `The whole error is in ${fileFor('worker.log')}, or in `
-                + 'the terminal of "{{PROJECT_SLUG}} worker"'
+            fix: 'The whole error is in the terminal where it runs'
         };
     }
     return isUp
@@ -62,31 +59,17 @@ export const worker: Extra = {
     about: `what runs on its own, port {{WORKER_PORT}} or ${PORT_ENV}`,
 
     async run({ db, url }) {
-        await startWorker({
-            db, url, port, attached: !!process.env[ATTACHED_ENV]
-        });
+        await startWorker({ db, url, port });
         console.log(`worker on port ${port}`);
     },
 
     routes: db => workerRoutes(new Worker(port, db)),
 
-    async start({ db, url }) {
-        const client = new Worker(port, db);
-        void new Keeper(client, url).watch();
-
-        const leave = async (): Promise<void> => {
-            try {
-                if ((await client.look())?.attached) {
-                    await client.quit();
-                }
-            } catch (err) {
-                console.error('[worker] it was left running', err);
-            }
-            process.exit(0);
-        };
-        for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
-            process.once(signal, () => void leave());
-        }
+    async blocked({ db }) {
+        return await new Worker(port, db).look()
+            ? `already up on port ${port}, on its own. `
+                + 'What it does shows where it runs'
+            : '';
     },
 
     async status(db) {

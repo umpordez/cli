@@ -47,6 +47,7 @@ npm link                  # once
 {{PROJECT_SLUG}} setup          get the database ready, and open nothing
 {{PROJECT_SLUG}} status         where things stand, with nothing started
 {{PROJECT_SLUG}} doctor         checks all that it needs, and changes nothing
+{{PROJECT_SLUG}} site           only the site, in this terminal <!-- if worker -->
 {{PROJECT_SLUG}} worker         only the worker, in this terminal <!-- if worker -->
 {{PROJECT_SLUG}} mcp            for your AI app: see "Use it from your AI app" <!-- if mcp -->
 {{PROJECT_SLUG}} tunnel         ChatGPT and claude.ai in the browser get here <!-- if mcp -->
@@ -70,7 +71,7 @@ After changing the code, `npm run build` again.
 | Port {{WEB_PORT}} is in use | It is probably already open. If not, use `--port 6000` |
 | It has not run with this database yet | Run `{{PROJECT_SLUG}}` once: it creates the tables |
 | PostgreSQL did not allow it | Your user has to own the database: `createdb {{DB_NAME}}`, or another one with `--db` |
-| The worker did not start | The reason is in `~/.config/{{PROJECT_SLUG}}/worker.log` <!-- if worker --> |
+| The worker did not start | The reason is in the terminal, in the lines with `[worker]` <!-- if worker --> |
 | Port {{WORKER_PORT}} is taken | The worker needs it: set `{{ENV_PREFIX}}_WORKER_PORT` to a free one <!-- if worker --> |
 | There is already a worker for this database | One is enough. If it is on another port, set `{{ENV_PREFIX}}_WORKER_PORT` to it <!-- if worker --> |
 | Your AI app does not see {{PROJECT_SLUG}} | Run `{{PROJECT_SLUG}} mcp --help`: it has what to paste, and `{{PROJECT_SLUG}}` has to have run once <!-- if mcp --> |
@@ -99,9 +100,9 @@ turns that off.
 ## The worker
 
 What has to happen with nobody clicking runs in a second process, the
-worker. `{{PROJECT_SLUG}}` starts it, starts it again if it dies,
-replaces it after an update and takes it along on Ctrl+C. There is
-only one per database, on port {{WORKER_PORT}}, which only this
+worker. `{{PROJECT_SLUG}}` starts the site and the worker side by
+side, shows what both do in the same terminal, starts the worker again
+if it dies and stops both on Ctrl+C. There is only one per database, on port {{WORKER_PORT}}, which only this
 computer reaches.
 
 It comes with one example task: every 5 minutes it counts the items
@@ -120,8 +121,7 @@ systemctl --user enable --now {{PROJECT_SLUG}} {{PROJECT_SLUG}}-worker
 journalctl --user -u {{PROJECT_SLUG}} -f
 ```
 
-With only the first one, the site starts the worker and takes it along
-when it stops; with both, each restarts without the other.
+Each one restarts without the other.
 
 <!-- end -->
 <!-- if mcp -->
@@ -191,10 +191,10 @@ server/config.ts          what the first run saved, in ~/.config
 server/db.ts              connection, creates the database, migrations
 server/console/           the terminal: colors and questions, doctor,
                           status, installing PostgreSQL, the npm notice
+server/launch.ts          starts the apps of the project side by side
 server/extras.ts          the pieces `umpordez add` brought, if any
 server/worker/            the second process: task.ts is what it does, <!-- if worker -->
-                          runner.ts when, lock.ts why there is only one, <!-- if worker -->
-                          keeper.ts how the site keeps it up <!-- if worker -->
+                          runner.ts when, lock.ts why there is only one <!-- if worker -->
 server/tools.ts           what an AI can do here: one entry per tool <!-- if mcp -->
 server/mcp/               the MCP server: app.ts builds it and picks <!-- if mcp -->
                           stdio or HTTP, prompts.ts is what the AI is <!-- if mcp -->
@@ -243,10 +243,10 @@ The API answers JSON, always with `ok`. An error has a `code` from
 <!-- if worker -->
 
 The worker holds a PostgreSQL advisory lock while it lives, so a second
-one says so and leaves. The site checks on it every 15 seconds, starts
-it again if it died and replaces it when its code is older. It listens
+one says so and leaves. `server/launch.ts` starts it next to the site,
+and again 5 seconds after it dies. It listens
 on `127.0.0.1:{{WORKER_PORT}}` (`GET /health`, `GET /state`,
-`POST /run`, `POST /quit`) for the site and the commands only, which go
+`POST /run`) for the site and the commands only, which go
 through `server/worker/client.ts`. Each run is a row of `worker_runs`;
 the last 100 are kept.
 

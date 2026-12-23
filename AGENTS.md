@@ -70,7 +70,9 @@ that are empty (`server/extras.ts`, `web/src/pages/extras.ts`,
 `web/src/i18n/extras.ts`) and the layer of the piece replaces only
 those: everything else it brings is new files. What a piece can give
 the command (a subcommand, routes, a line of `status` and of `doctor`)
-is `Extra` in `server/extra.ts`. `local-web-worker` is the example:
+is `Extra` in `server/extra.ts`. A piece with `blocked` is an app of its
+own: the plain command starts it next to the site, each a process in the
+same terminal (`server/launch.ts`), unless `blocked` says why not. `local-web-worker` is the example:
 the `worker` detail, `--worker` at create, `umpordez add worker`.
 `local-web-mcp` is the other one: its command has a flag of its own,
 a help of its own and runs without opening the database (`flags`,

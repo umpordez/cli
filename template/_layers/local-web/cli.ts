@@ -17,12 +17,14 @@ import { updateNotice } from './server/console/update.js';
 import { connectionTo, openDatabase } from './server/db.js';
 import { env } from './server/env.js';
 import { EXTRAS } from './server/extras.js';
+import { launch, type App } from './server/launch.js';
 import { DESCRIPTION, VERSION } from './server/root.js';
 
 const DB_ENV = '{{ENV_PREFIX}}_DATABASE_URL';
 const PORT_ENV = '{{ENV_PREFIX}}_PORT';
+const HAS_APPS = EXTRAS.some(({ blocked }) => blocked);
 const COMMANDS = [
-    'setup', 'status', 'doctor', 'help', ...EXTRAS.map(({ name }) => name)
+    ...HAS_APPS ? ['site'] : [], 'setup', 'status', 'doctor', 'help', ...EXTRAS.map(({ name }) => name)
 ];
 const BAD_USAGE = 2;
 
@@ -32,7 +34,8 @@ ${bold('Usage')}
   {{PROJECT_SLUG}} [command] [options]
 
 ${bold('Commands')}
-  {{PROJECT_SLUG}}          open the app in the browser
+  {{PROJECT_SLUG}}          open the app in the browser${HAS_APPS ? `
+  {{PROJECT_SLUG}} site     only the site, in this terminal` : ''}
   {{PROJECT_SLUG}} setup    get the database ready, and open nothing
   {{PROJECT_SLUG}} status   where things stand, with nothing started
   {{PROJECT_SLUG}} doctor   check all that it needs, and change nothing
@@ -268,10 +271,22 @@ async function main(): Promise<void> {
         }
         const opened = await connect(flags.db);
 
+        const others = command === 'site' ? [] : EXTRAS.flatMap(
+            ({ name, blocked }): App[] => blocked
+                ? [{ name, args: [name], blocked: () => blocked(opened) }]
+                : []
+        );
+        if (others.length) {
+            process.exit(await launch([
+                'site', '--port', flags.port,
+                ...flags.dev ? ['--dev'] : [],
+                ...flags.open ? [] : ['--no-open']
+            ], others, opened.url ? { [DB_ENV]: opened.url } : {}));
+        }
+
         const { port } = await startServer({
             db: opened.db, port: Number(flags.port), dev: flags.dev
         });
-        await Promise.all(EXTRAS.map(extra => extra.start?.(opened)));
         const address = `http://localhost:${port}`;
         const opening = flags.open ? open(address) : null;
 

@@ -22,7 +22,7 @@ export interface Extra {
     looks?: boolean;
     run(opened: Opened, asked: Asked): Promise<void>;
     routes?(db: Knex): Router;
-    start?(opened: Opened): Promise<void>;
+    blocked?(opened: Opened): Promise<string>;
     status?(db: Knex): Promise<{
         json: Record<string, unknown>;
         lines: string[];

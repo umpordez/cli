@@ -1,33 +1,22 @@
 import http from 'node:http';
 import type { Express } from 'express';
 import type { Knex } from 'knex';
-import { HttpError } from '../errors.js';
 import { handleError, listen, makeApp, notFound } from '../http.js';
 import { WorkerRunModel } from '../models/worker-runs.js';
-import { currentBuild } from './build.js';
 import { NAME, type Health, type Report } from './client.js';
 import { PORT_ENV } from './env.js';
 import { databaseId, takePlace } from './lock.js';
 import { Runner } from './runner.js';
 
-const ALONE = 60_000;
-
-export function makeWorker(db: Knex, { runner, quit }: {
-    runner: Runner;
-    quit?: (() => void) | undefined;
-}): Express {
+export function makeWorker(db: Knex, { runner }: { runner: Runner }): Express {
     const app = makeApp('worker');
     const runs = new WorkerRunModel(db);
-    const build = currentBuild();
     let database: Promise<string> | undefined;
 
     app.get('/health', async (_req, res) => {
         database ??= databaseId(db);
         const health: Health = {
-            app: NAME,
-            build,
-            database: await database,
-            attached: !!quit
+            app: NAME, database: await database
         };
         res.json({ ok: true, ...health });
     });
@@ -48,24 +37,15 @@ export function makeWorker(db: Knex, { runner, quit }: {
         res.status(202).json({ ok: true });
     });
 
-    app.post('/quit', (_req, res) => {
-        if (!quit) {
-            throw new HttpError('forbidden', 403);
-        }
-        res.json({ ok: true });
-        quit();
-    });
-
     app.use(notFound);
     app.use(handleError('worker'));
     return app;
 }
 
-export async function startWorker({ db, url, port, attached }: {
+export async function startWorker({ db, url, port }: {
     db: Knex;
     url: string | undefined;
     port: number;
-    attached: boolean;
 }): Promise<void> {
     const place = await takePlace(url, err => {
         console.error('[worker] lost the database', err);
@@ -90,13 +70,7 @@ export async function startWorker({ db, url, port, attached }: {
     process.on('SIGINT', () => void leave());
     process.on('SIGTERM', () => void leave());
 
-    const server = http.createServer(makeWorker(db, {
-        runner, quit: attached ? () => void leave() : undefined
-    }));
-    let asked = Date.now();
-    server.on('request', () => {
-        asked = Date.now();
-    });
+    const server = http.createServer(makeWorker(db, { runner }));
     try {
         await listen(server, port);
     } catch (err) {
@@ -107,12 +81,5 @@ export async function startWorker({ db, url, port, attached }: {
             + `Set ${PORT_ENV} to a free one.`, { cause: err });
     }
 
-    if (attached) {
-        setInterval(() => {
-            if (!runner.running && Date.now() - asked > ALONE) {
-                void leave();
-            }
-        }, ALONE / 4);
-    }
     runner.watch();
 }

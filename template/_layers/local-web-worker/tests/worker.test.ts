@@ -6,9 +6,7 @@ import { openDatabase } from '../server/db.js';
 import { listen } from '../server/http.js';
 import { WorkerRunModel } from '../server/models/worker-runs.js';
 import { makeWorker } from '../server/worker/app.js';
-import { currentBuild } from '../server/worker/build.js';
-import { NAME, Worker, type Health } from '../server/worker/client.js';
-import { verdict } from '../server/worker/keeper.js';
+import { NAME, Worker } from '../server/worker/client.js';
 import { takePlace } from '../server/worker/lock.js';
 import { Runner } from '../server/worker/runner.js';
 
@@ -79,29 +77,11 @@ test('a task that fails is a run with its error', async t => {
     assert.ok(!runner.running);
 });
 
-test('the keeper starts, keeps and replaces', () => {
-    const ours: Health = {
-        app: NAME, build: 'new', database: 'here', attached: true
-    };
-    assert.equal(verdict(null, 'new', false), 'start');
-    assert.equal(verdict(ours, 'new', false), 'keep');
-    assert.equal(verdict({ ...ours, build: 'old' }, 'new', false), 'replace');
-    assert.equal(
-        verdict({ ...ours, build: 'old', attached: false }, 'new', false),
-        'keep'
-    );
-    assert.equal(verdict({ ...ours, build: 'newer' }, 'new', true), 'keep');
-    assert.equal(verdict(null, 'new', true), 'start');
-});
-
 test('the site finds its worker, and asks for a run', async () => {
     const runner = new Runner(db);
     const worker = new Worker(await serve(makeWorker(db, { runner })), db);
 
-    const health = await worker.look();
-    assert.equal(health?.build, currentBuild());
-    assert.equal(health?.attached, false);
-    await assert.rejects(worker.quit());
+    assert.equal((await worker.look())?.app, NAME);
 
     await db('worker_runs').delete();
     await worker.run();

@@ -3,7 +3,7 @@ Description={{PROJECT_SLUG}}: the site and its API
 
 [Service]
 EnvironmentFile=-%h/.config/{{PROJECT_SLUG}}/env
-ExecStart=/usr/bin/env {{PROJECT_SLUG}} --no-open
+ExecStart=/usr/bin/env {{PROJECT_SLUG}} site --no-open
 Restart=always
 RestartSec=5
 

@@ -9,10 +9,7 @@ import { databaseId } from './lock.js';
 export const NAME = '{{PROJECT_SLUG}}-worker';
 
 const health = z.object({
-    app: z.literal(NAME),
-    build: z.string(),
-    database: z.string(),
-    attached: z.boolean()
+    app: z.literal(NAME), database: z.string()
 });
 
 export type Health = z.infer<typeof health>;
@@ -94,9 +91,5 @@ export class Worker {
             throw new HttpError('internal', 503, 'The worker is not running');
         }
         await this.call('POST', '/run');
-    }
-
-    async quit(): Promise<void> {
-        await this.call('POST', '/quit');
     }
 }

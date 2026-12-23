@@ -116,8 +116,8 @@ job-manager tunnel              # ChatGPT and claude.ai in the browser
 ```
 
 The worker is a second process for work that runs on its own: the
-command starts it, replaces it after an upgrade or a crash, and a
-database lock keeps it single. `job-manager mcp` speaks
+command starts it next to the site, with what both do in the same
+terminal, and again if it dies. A database lock keeps it single. `job-manager mcp` speaks
 [MCP](https://modelcontextprotocol.io) over stdio, and `--http` on
 127.0.0.1. It starts with three tools over `items` (find, add, change;
 none deletes) and a page with the config to copy. `job-manager tunnel`

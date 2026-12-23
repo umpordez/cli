@@ -38,6 +38,8 @@ export class Runner {
         let error = '';
         try {
             result = await this.task(this.db);
+            console.log(`${new Date().toISOString()} [worker] the task ran: `
+                + JSON.stringify(result));
         } catch (err) {
             console.error('[worker] the task failed', err);
             error = (err as Error).message;
