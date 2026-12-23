@@ -3,6 +3,55 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## [Unreleased]
+
+- **A brand, not a letter on a color.** A new project comes with its
+  icons, logo and site images drawn in one of four styles (`monogram`,
+  `tile`, `wordmark`, `serif`), from the initials of the name or one of
+  thirteen glyphs (`--brand`, `--mark` at create; `umpordez set brand`,
+  `set mark`). The mobile set is the iOS and store icons with no alpha,
+  the Android adaptive icon in three layers (the foreground inside the
+  safe zone, a background, the monochrome one for themed icons), a
+  notification icon, the splash and a Play feature graphic. The site
+  gets `favicon.svg` and `.ico`, `img/logo.svg` in its header,
+  `og.png`, the touch icon and `site.webmanifest` with its icons; the
+  admin webapp its mark in the header and the tab. Letters are
+  outlines that ship with the CLI (Outfit and Fraunces, OFL), so the
+  result is the same on every machine and no SVG needs a font.
+- **`umpordez brand`** draws them again (`scripts/brand.sh` in a
+  project, in place of `generate-icons.sh`): `--style`, `--mark`,
+  `--all`. With your logo in `brand/logo.svg` or `.png`, every file is
+  made from it.
+- **A replaced icon stays replaced.** The manifest lists what was
+  drawn (`brand`), and only those files are drawn again. `update` used
+  to record a hand-made icon as generated, so the next `set color`
+  would have drawn over it. A project from before keeps every icon it
+  has; with a hand-made Android foreground, the background that was
+  missing is the flat color and the monochrome is cut from it.
+  `umpordez brand --all` gives an older project the new look.
+- The site's `views/icon.ejs` and its two routes left: the favicon is
+  a file. `umpordez icons` takes `--style` and `--mark`, and an SVG in
+  `--from`.
+- **`template/README.md` and the other template docs read right on
+  GitHub.** A condition between two rows used to cut a table in two.
+  A line takes its condition at the end
+  (`| row <!-- if site --> |`), and blocks hold whole paragraphs,
+  tables or code. A project with no description no longer gets three
+  blank lines under its title.
+- The generated README says each thing once (release steps are 1 to
+  7) and has a short Icon and logo section. `tests/docs.test.mjs`
+  renders 159 combinations of pieces and checks every doc: tables,
+  headings, steps, sentences.
+- **Site: starter texts that promise nothing.** Out went LGPD, daily
+  backup, AWS, "no ads" and the free price nobody checked, along with
+  the trust strip, the hero badges and the "what it is not" block.
+  Each text only you can write starts with `TODO:` and says what goes
+  there, in pt-BR, en and es, and the site logs the ones still left
+  when it starts. The footer no longer says "all rights reserved".
+- Tests: no generated file carries a credit, a trademark notice or
+  "all rights reserved", and every language marks the same starter
+  texts.
+
 ## 1.16.0
 
 A security and typing audit of the template. After `umpordez update`,
