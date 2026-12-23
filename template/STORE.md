@@ -1,9 +1,9 @@
 # {{PROJECT_NAME}}: store listings
 
-Everything {{PROJECT_NAME}} shows on the App Store and on Google Play:
-where each text and image is, how it is sent, what only the consoles
-take, and the checklist of a first release. The order of a release is
-in [README.md](./README.md#release-the-app).
+What {{PROJECT_NAME}} shows on the App Store and on Google Play: where
+each text and image is, how it is sent, what only the consoles take,
+and the checklist of a first release. The order of a release is in
+[README.md](./README.md#release-the-app).
 
 ```
 iOS      {{IOS_BUNDLE_ID}}
@@ -88,7 +88,7 @@ image with no file here is left as Play has it.
   separately; "App Store" reads wrong on Play.
 - Lead with trust: no ads, no tracking, no account (whichever apply),
   works offline. State the price plainly.
-- Never a hyphen as a separator: use `;` `,` `.` instead.
+- Never a hyphen or a dash as a separator: use `;` `,` `.` instead.
 - Keep the listing at the widest age rating the content allows:
   sensitive keywords push the rating up and trim the countries.
 
@@ -115,8 +115,8 @@ Product ids, as in `src/services/iap/index.ts`:
 
 ## Only in the consoles
 
-No API takes these. Answer them once, and write the answer here so the
-next release does not have to work it out again.
+No API takes these. Answer them once and write the answer here, for
+the next release.
 
 | Where | What | Answer for {{PROJECT_NAME}} |
 |---|---|---|
@@ -193,18 +193,18 @@ The last step checks every file against the stores: Apple's exact
 sizes and 1 to 10 per language; Play's 2 to 8 per language and 8 MB; no
 alpha anywhere; the same screens in every language.
 
-- **Screens.** The flow (`scripts/screenshots.flow.yaml`) matches
+- Screens. The flow (`scripts/screenshots.flow.yaml`) matches
   `testID`s, never texts, so it works in every language. To shoot a new
   screen, give its button a `testID`, add a block to the flow and name
   the file `NN-name`. `maestro studio` shows the ids on screen.
-- **Captions.** `scripts/shots/texts.json`, by `NN` and language: a
+- Captions. `scripts/shots/texts.json`, by `NN` and language: a
   headline that sells the benefit, a line that answers "so what?".
   The Play feature graphic takes `feature.tagline` and
   `feature.taglines.<locale>` from the same file.
-- **Look.** Brand font and colors at the top of
+- Look. Brand font and colors at the top of
   `scripts/frame-shots.mjs`. Redo a few:
   `node scripts/frame-shots.mjs --only=01,03 --locale=en`.
-- **Demo data.** Empty lists sell nothing. `--build --seed` builds with
+- Demo data. Empty lists sell nothing. `--build --seed` builds with
   `EXPO_PUBLIC_SHOTS=1`, and the flow opens
   `{{MOBILE_SCHEME}}://shots-seed` after onboarding: answer that link in
   the root component, only when `process.env.EXPO_PUBLIC_SHOTS` is

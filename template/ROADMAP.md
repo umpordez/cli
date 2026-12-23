@@ -2,8 +2,8 @@
 
 {{PROJECT_DESCRIPTION}}
 
-What we are building, for whom, and what comes next. Keep it to one
-screen. The lines in _italics_ are prompts: replace them.
+What we are building, for whom, and what comes next. One screen. The
+lines in _italics_ are prompts: replace them.
 
 ## Who it is for
 

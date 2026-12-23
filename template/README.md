@@ -10,8 +10,8 @@
 
 {{PROJECT_DESCRIPTION}}
 
-How to run it, how it is built and how it ships, all in this file.
-What comes next is in [ROADMAP.md](./ROADMAP.md), what shipped in
+How to run it, how it is built and how it ships. What comes next is
+in [ROADMAP.md](./ROADMAP.md), what shipped in
 [CHANGELOG.md](./CHANGELOG.md),
 the store listings in [STORE.md](./STORE.md), <!-- if storeKit -->
 and the rules for writing code here in [AGENTS.md](./AGENTS.md).
@@ -64,8 +64,8 @@ cd mobile/{{PROJECT_SLUG}}
 npm run ios        # or: npm run android
 ```
 
-It is a development build, not an Expo Go app: run it again only after
-adding a native package. On a connected iPhone: `./scripts/run-ios.sh`.
+It is a development build, not Expo Go: run it again only after adding
+a native package. On a connected iPhone: `./scripts/run-ios.sh`.
 
 <!-- end -->
 
@@ -116,10 +116,10 @@ server/
 └── tests/                 node:test
 ```
 
-- **A third API** is a copy of `apps/site-api`.
-- **A `Context` per request** holds the models and the language:
+- A third API is a copy of `apps/site-api`.
+- A `Context` per request holds the models and the language:
   `req.context.user.list()` in a route, `this.context.user` in a model.
-- **Many accounts in one database.** A user belongs to accounts with a
+- Many accounts in one database. A user belongs to accounts with a
   role in each, and every query on account data filters by
   `account_id`:
 
@@ -173,15 +173,15 @@ npx tsc --noEmit && npm run lint && npm test
 
 Products that belong to an account, as an example:
 
-1. **Table.** `npm run migrate:make create-products`: raw SQL in
+1. Table. `npm run migrate:make create-products`: raw SQL in
    `knex.schema.raw`, with `id`, `account_id` (foreign key and index),
    `utc_created_on`, `utc_updated_on`. Then `npm run migrate:latest`.
-2. **Model.** `core/models/product.ts`, a class that extends
+2. Model. `core/models/product.ts`, a class that extends
    `BaseModel`; copy `core/models/account.ts`, which has search and
    pages. Register it in `core/context.ts`.
-3. **Texts.** Its error keys (`productNotFound`) under `errors` in
+3. Texts. Its error keys (`productNotFound`) under `errors` in
    every file of `i18n/locales/`.
-4. **Route.** `apps/api/routes/product.ts`; copy `routes/account.ts`.
+4. Route. `apps/api/routes/product.ts`; copy `routes/account.ts`.
    A handler parses the body with zod, calls the model and answers
    `{ ok: true, … }`, wrapped in `buildHandler()`. `makeEndpoint` picks
    the middlewares. Call it in `routes/index.ts`, add its rows to the
@@ -189,30 +189,30 @@ Products that belong to an account, as an example:
 
 What is already there to use:
 
-- **A public route that writes** gets a limit from
+- A public route that writes gets a limit from
   `apps/shared/middlewares/rate-limit.ts`, by IP and by email. The
   counters are in memory, one set per process; `TRUST_PROXY` in `.env`
   says how many proxies are in front.
-- **More than one write:** `req.context.knexTransaction(async () => …)`.
+- More than one write: `req.context.knexTransaction(async () => …)`.
   If anything throws, nothing is saved.
-- **Files:** `createS3Upload({ folder, extensions, maxFileSize })`
+- Files: `createS3Upload({ folder, extensions, maxFileSize })`
   as a middleware: `folder(req)` says whose file it is, and
   `extensions` maps each allowed type to its extension, so neither
   comes from the name the client sent. Save `file.key`; clients get
   `generateSignedUrl(key)`.
-- **Emails:** a template in `emails/<name>.html`, `emails.<name>` with
+- Emails: a template in `emails/<name>.html`, `emails.<name>` with
   a `subject` in every language, then `sendEmail(to, '<name>', vars,
   locale)`.
-- **Console tasks:** copy `console/tasks/example.ts` and register it in
+- Console tasks: copy `console/tasks/example.ts` and register it in
   `console/index.ts`.
-- **Configuration:** `.env` is read and checked once, at boot, by
+- Configuration: `.env` is read and checked once, at boot, by
   `core/config.ts`. In production a missing or sample
   `JWT_TOKEN_SECRET` (`.env.sample` has `change-me`), or a `DOMAIN`
   that is not a list of origins, stops the server with the reason. Add
   what your code needs to its schema and to `.env.sample`.
-- **Logs** go through `core/redact.ts`: tokens in URLs and the values
+- Logs go through `core/redact.ts`: tokens in URLs and the values
   of keys like `password` come out as `[redacted]`.
-- **Tests over HTTP:** `createApp()` (`apps/api/create-app.ts`) builds
+- Tests over HTTP: `createApp()` (`apps/api/create-app.ts`) builds
   the app without listening, for supertest. They use the database of
   `.env`; `tests/helpers.ts` creates users and deletes them at the end.
   `createApp({ createContext })` swaps the Context, to make a model
@@ -221,26 +221,25 @@ What is already there to use:
 ### API
 
 Main API on port {{API_PORT}}, public API on {{SITE_API_PORT}}, one
-file per section in `server/apps/*/routes/`. Every endpoint is in the
-table below: `npm test` in `server/` fails when one is missing or left
-over.
+file per section in `server/apps/*/routes/`. `npm test` in `server/`
+fails when the table below misses an endpoint or keeps an old one.
 
-- **Access:** `public` needs no login, `user` is signed in, `member`
+- Access: `public` needs no login, `user` is signed in, `member`
   belongs to `:accountId`, `manager` and `owner` are roles in it, and
   `admin` passes as owner anywhere.
-- **Language:** send `Accept-Language`; messages and emails come in it.
-- **Success** is `{ "ok": true, … }`. **Errors** carry a status, a
+- Language: send `Accept-Language`; messages and emails come in it.
+- Success is `{ "ok": true, … }`. Errors carry a status, a
   stable `code` to use in code and a translated `message`: `{ "ok":
   false, "code": "emailInUse", "message": "…" }`. All the codes are
   `errors` in `server/i18n/locales/`. From a form, 400 comes with
   `fieldInvalid` and `errors: { field, message }[]`; 429 has a
   `Retry-After` header; 503 is the database not answering.
-- **Lists** take `?page=1&limit=20&search=` (`limit` up to 100) and
+- Lists take `?page=1&limit=20&search=` (`limit` up to 100) and
   answer `rows`, `total`, `page`, `limit` and `totalPages`.
-- **Bodies** are JSON up to 100 kB (`health/sync` takes 1 MB, after
+- Bodies are JSON up to 100 kB (`health/sync` takes 1 MB, after
   the login). A query, a parameter or a body that does not parse is a
   400: ids are UUIDs, a repeated `?search=` is refused.
-- **Origin:** a request that is not a `GET` and carries an `Origin`
+- Origin: a request that is not a `GET` and carries an `Origin`
   outside `DOMAIN` (`SITE_DOMAIN` on the public API) is a 403
   `originNotAllowed`. Apps send no `Origin`.
 
@@ -411,23 +410,18 @@ npx tsc --noEmit && npm run lint
 
 `mcp/` is what AI apps (Claude, ChatGPT, Cursor…) can do with
 {{PROJECT_NAME}}, over the [Model Context Protocol](https://modelcontextprotocol.io).
-It runs on the official SDK (`@modelcontextprotocol/sdk`), with two
-transports over one registry: stdio, for an app that runs the command
-`{{PROJECT_SLUG}}-mcp`, and Streamable HTTP at `/mcp`.
+It runs on the official SDK, with one registry and two transports:
+stdio (the command `{{PROJECT_SLUG}}-mcp`) and Streamable HTTP at
+`/mcp`.
 
 ```
 mcp/
 ├── src/main.ts            the command: flags, .env, which transport
 ├── src/registry.ts        the name, the guide and every tool, resource
 │                          and prompt, one line each
-├── src/server.ts          builds the SDK's McpServer from the registry
-├── src/http.ts            /mcp, /health, who gets in; node:http
-├── src/auth.ts            the two ways in: a token, or OAuth
-├── src/config.ts          the environment, parsed with zod
-├── src/tool.ts            what a tool is
-├── src/errors.ts          ToolError and the one line a model reads
-├── src/untrusted.ts       marks a text that came from outside
-├── src/logger.ts          stderr only, secrets redacted
+├── src/server.ts, http.ts the SDK's McpServer from the registry; /mcp,
+│                          /health and who gets in
+├── src/auth.ts, config.ts a token or OAuth; the environment, with zod
 ├── src/services/          what tools read from: files, an API
 ├── src/tools/<name>/      tool.ts (schemas + handler) and tool.test.ts
 ├── src/tools/kit.ts       all a tool imports from outside its folder
@@ -459,8 +453,8 @@ client sees it. A tool gets what it needs as arguments of its factory
 (`findNotes(notes)`), built once in `makeRegistry()`; what two tools
 need is a service in `src/services/`, exported as a type from
 `src/tools/kit.ts`. A resource is a file in `src/resources/` and a
-prompt one in `src/prompts/`, each with its line in the registry. The
-three examples and `notes/` are there to be deleted.
+prompt one in `src/prompts/`, each with its line in the registry.
+Delete the three examples and `notes/` when you have your own.
 
 **Use it from an AI app.** `./install.sh` built it, and `npm link` in
 `mcp/` gives the command. An app that runs a command (Claude Desktop,
@@ -682,7 +676,7 @@ its texts in every language.
 
 **Look.** People pick a skin and light, dark or system in the settings.
 The skins are in `src/theme/colors.ts`; the first one comes from the
-project color, which `umpordez set color <hex>` changes everywhere.
+project color (`umpordez set color <hex>` changes it everywhere).
 `npm test` checks every skin and mode against WCAG 2.2. The icon and
 the splash are in [Icon and logo](#icon-and-logo). On an Android tablet
 the pages stay a centered column; the iPad runs the iPhone layout
@@ -778,22 +772,20 @@ umpordez build . ../builds            # your machine: compile, number, tag, push
 
 On the server everything is under `/apps/{{PROJECT_SLUG}}`: `builds/`
 (the builds repository), `log/` (rotated weekly or at 10 MB) and
-`backup/` (what `setup.sh` replaced). `misc/` holds what is installed:
-`nginx-http.conf` (port 80 only), `nginx.conf` (the real site),
-`systemd/` and `logrotate.conf`.
+`backup/` (what `setup.sh` replaced).
 
 Three rules, each from a deploy that went wrong:
 
-1. **The certificate comes before the file that names it.** nginx
+1. The certificate comes before the file that names it. nginx
    refuses a site whose certificate does not exist, and then no site
    of the server reloads. So `nginx-http.conf` goes in first, the
    certificate is asked with `certbot certonly`, and only then
    `nginx.conf`. `nginx -t` runs before any reload.
-2. **A unit is valid as it is.** It has a real user and path of node
+2. A unit is valid as it is. It has a real user and path of node
    (today `{{SERVER_USER}}` and `{{NODE_PATH}}`), so copying one by
    hand works. `setup.sh` writes the server's own only when they
    differ.
-3. **What must be right for a service to come up is in its unit:**
+3. What must be right for a service to come up is in its unit:
    production mode, the port nginx points at and, for a site, its
    public address. They win over `.env`, which is for secrets.
 
@@ -908,22 +900,18 @@ checked out), or restore the dump.
 | The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log` says which variable is wrong: usually no token and no OAuth in `builds/mcp/.env` <!-- if mcpServer --> |
 
 Logs: `tail -f /apps/{{PROJECT_SLUG}}/log/*.log`, and
-`journalctl -u '{{PROJECT_SLUG}}-*'`. The units assume a small server
-shared with other sites, so each one has a memory cap
+`journalctl -u '{{PROJECT_SLUG}}-*'`. Each unit has a memory cap
 (`MemoryHigh`, `MemoryMax` and the V8 heap, in its file): a leak
 restarts that process and never takes the others down. nginx does TLS,
 the redirect to HTTPS and HSTS, and passes every path to the apps
 (`/robots.txt` and `/sitemap.xml` are routes, not files).
 
-A unit sees the disk read-only except `log/` (`ProtectSystem=strict`),
-has no capability and no device, and its log files are readable only
-by its user: a process that has to write somewhere else needs a
-`ReadWritePaths=` line. nginx answers 404 to every dotfile, limits the
-login routes per address and keeps addresses that carry a reset or
-verify token out of its access log. Every page comes with a
-`Content-Security-Policy` that allows scripts only from files of the
-same host: an inline `<script>` or a script of another host does not
-run until the policy names it.
+A unit sees the disk read-only except `log/`: a process that writes
+somewhere else needs a `ReadWritePaths=` line. nginx answers 404 to
+every dotfile, limits the login routes per address and keeps reset and
+verify tokens out of its access log. The `Content-Security-Policy`
+allows scripts only from files of the same host: an inline `<script>`
+or one of another host does not run until the policy names it.
 
 <!-- end -->
 <!-- if mobile -->
@@ -934,28 +922,27 @@ run until the policy names it.
 <!-- if storeKit -->
 
 `./scripts/release.sh` runs the preflight, stops when a check fails,
-and then says what is next for each store with the version's numbers:
-run it before each build. Nothing is sent without a flag, and nothing
-here sends a version for review. The order, as it works:
+then says what is next for each store. Nothing is sent without a flag,
+and nothing here sends a version for review. The order:
 
-1. **Bump.** `./scripts/bump-version.sh patch|minor|major`, or
+1. Bump. `./scripts/bump-version.sh patch|minor|major`, or
    `<version> <build>`. To replace a build that was uploaded, bump only
    the build: a version code Play has seen can never be used again.
-2. **Texts.** Move `[Unreleased]` of [CHANGELOG.md](./CHANGELOG.md)
+2. Texts. Move `[Unreleased]` of [CHANGELOG.md](./CHANGELOG.md)
    under `## [<version>] - <date>`. Write What's New in
    `store.config.json` (`releaseNotes`, per locale) and the Play notes
    in `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`.
-3. **Pods.** `cd mobile/{{PROJECT_SLUG}}/ios && pod install`, after a
+3. Pods. `cd mobile/{{PROJECT_SLUG}}/ios && pod install`, after a
    bump or a new native package.
-4. **iOS build.** Open the `.xcworkspace` in Xcode, never the
+4. iOS build. Open the `.xcworkspace` in Xcode, never the
    `.xcodeproj` (that one fails with "Expo.modulemap not found"):
    Product → Archive → Distribute App. Or `eas build --platform ios`.
-5. **App Store listing.** `./scripts/release.sh --listing`. Answer the
+5. App Store listing. `./scripts/release.sh --listing`. Answer the
    age rating in App Store Connect, attach the build, send for review.
-6. **Android build.** `./scripts/release.sh --android`: the `.aab`,
+6. Android build. `./scripts/release.sh --android`: the `.aab`,
    the internal track, the release notes. The first release of a new
    app is uploaded by hand in the Play Console.
-7. **Play listing.** It went with `--listing`;
+7. Play listing. It went with `--listing`;
    `node scripts/play-listing.mjs --check` shows what Play has. Promote
    the internal release to production in the console.
 
@@ -971,8 +958,6 @@ only the consoles do and the checklist of a first release are in
 `./scripts/bump-version.sh patch` updates the version everywhere it is
 written. iOS: archive in Xcode from the `.xcworkspace`, or
 `eas build --platform ios`. Android: `eas build --platform android`.
-`umpordez add store` brings the store listings as files, the
-screenshots and the release scripts.
 
 <!-- end -->
 
@@ -980,8 +965,7 @@ screenshots and the release scripts.
 
 ## Icon and logo
 
-Drawn by `umpordez` from the name and the color, the same on any
-machine:
+Drawn from the name and the color, the same on any machine:
 
 - `mobile/{{PROJECT_SLUG}}/assets/`: the icon for iOS and both stores, the Android one in three layers (front, back and the one-color version for themed icons), the notification icon, the splash and a Play feature graphic. <!-- if mobile -->
 - `ui/site/public/`: `favicon.svg` and `.ico`, `img/logo.svg` (the header), `img/og.png` and the icons `site.webmanifest` lists. <!-- if site -->
@@ -998,20 +982,3 @@ file is made from it. A file you replaced by hand is kept and listed;
 `--all` draws over it.
 
 <!-- end -->
-
-## Make it yours
-
-| I want to… | Go to |
-|---|---|
-| Add a table and its endpoints | [Add a feature](#add-a-feature) <!-- if server --> |
-| Change the email texts | `server/i18n/locales/`, key `emails` <!-- if server --> |
-| Configure email, S3 or logins | `server/.env` <!-- if server --> |
-| Add an admin page | [Admin webapp](#admin-webapp) <!-- if admin --> |
-| Change the site texts or add a page | [Site](#site) <!-- if site --> |
-| Add an app screen | [Mobile app](#mobile-app) <!-- if mobile --> |
-| Change the icon, the logo or their style | [Icon and logo](#icon-and-logo) <!-- if brand --> |
-| Let an AI app do one more thing | [MCP server](#mcp-server): add a tool <!-- if mcpServer --> |
-| Add a language | `umpordez add <code>`; `umpordez add` lists them <!-- if !mcpOnly --> |
-| Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
-| Add a piece: server, admin, site, mobile, store, mcp | `umpordez add <piece>` |
-| Get the fixes of newer template versions | `umpordez update .`, which keeps the files you edited |

@@ -4,13 +4,18 @@ Generates and updates projects (server, admin, site, mobile) from
 `template/`. Guide for coding agents and contributors; `CLAUDE.md` only
 imports this file.
 
-Two rules come first, here and in every project the template makes:
+Three rules come first, here and in every project the template makes:
 
 - **No comments in code.** What a line cannot say goes in a name or in
   the commit body. Every generated `eslint.config` refuses one
   (`local/no-comments`). The CLI has no lint, so here `npm test` holds
   it: `tests/comments.mjs` reads every file of each generated project.
   Render directives are not comments: `#: if`, `<!-- if -->`.
+- **No em dash, no en dash,** in code, texts or docs, and no hyphen
+  joining two parts of a sentence: write a comma, a colon or a new
+  sentence. Every generated `eslint.config` refuses the two characters
+  (`local/no-dashes`), and `npm test` reads every tracked file here
+  but the glyph tables in `brand/fonts/`.
 - **Markdown is `README.md`, `CHANGELOG.md`, `AGENTS.md` and
   `CLAUDE.md`** (a project also has `ROADMAP.md`, and `STORE.md` with
   the store kit). Never create another, and never write documentation

@@ -5,8 +5,7 @@
 A web app that runs on your computer, with the data in your PostgreSQL.
 No login, no cloud: one command opens it in the browser.
 
-This file is the documentation. What comes next is in
-[ROADMAP.md](./ROADMAP.md), what shipped in
+What comes next is in [ROADMAP.md](./ROADMAP.md), what shipped in
 [CHANGELOG.md](./CHANGELOG.md), and the rules for writing code here in
 [AGENTS.md](./AGENTS.md).
 
@@ -245,8 +244,7 @@ stdio only the protocol goes to the output; `--http` answers
 It is up whatever the state of the database, which it never creates:
 a tool that fails answers with why and what to do next. The protocol
 is the official SDK (`@modelcontextprotocol/sdk`): `server/mcp/runtime/`
-turns the tools into its server, and `umpordez update` keeps those
-three files current.
+turns the tools into its server.
 
 <!-- end -->
 
@@ -265,7 +263,6 @@ three files current.
 | Change the texts, the colors | `web/src/i18n/locales/`, `web/src/index.css` |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
 | Change the name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
-| Get template fixes | `umpordez update .`, files you edited are kept |
 
 ## Backup
 
