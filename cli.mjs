@@ -73,7 +73,7 @@ function showBanner() {
     console.log(green(figlet.textSync('umpordez', { font: 'Small' })));
     console.log(dim('  Project generator: mobile, web, SaaS, local tools'));
     console.log(dim('  TypeScript + React + Expo + PostgreSQL'));
-    console.log(cyan('  youtube.com/ligeiro'));
+    console.log(cyan('  umpordez.com'));
     console.log('');
 }
 

@@ -674,6 +674,6 @@ function showNextSteps({
         }
     }
     console.log('');
-    console.log(dim('  Happy hacking! - ') + cyan('youtube.com/ligeiro'));
+    console.log(dim('  Happy hacking! - ') + cyan('umpordez.com'));
     console.log('');
 }
