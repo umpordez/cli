@@ -353,7 +353,6 @@ export function buildReplacements(details) {
             || String(+details.webPort + 2),
         '{{SERVER_USER}}': details.serverUser ?? 'ubuntu',
         '{{NODE_PATH}}': details.nodePath ?? '/usr/bin/node',
-        '{{BUILDS_REPO}}': details.buildsRepo ?? '',
         '{{HOSTS}}': hosts.join(' '),
         '{{CERTBOT_NAMES}}': hosts.map(host => `-d ${host}`).join(' '),
         '{{UNITS}}': unitsFor(details).join(' '),

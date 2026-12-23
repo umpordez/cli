@@ -34,8 +34,8 @@ at this server, or it stops before asking for the certificate.
 
 Variables:
   BUILDS_REPO    git URL of the builds repository, for the first
-                 clone. Without it, it asks. Saved in the project by
-                 `umpordez set builds-repo <git url>`.
+                 clone. Default: the one in .umpordez/manifest.json,
+                 where `umpordez builds` saves it. With none, it asks.
   SERVICE_USER   the user the services run as. Default: the one of
                  `umpordez set server-user`, then the one the
                  installed units have, then you.
@@ -66,7 +66,7 @@ APP_DIR="/apps/{{PROJECT_SLUG}}"
 BUILDS_DIR="$APP_DIR/builds"
 DOMAIN="{{DOMAIN}}"
 HOSTS="{{HOSTS}}"
-BUILDS_REPO="${BUILDS_REPO:-{{BUILDS_REPO}}}"
+BUILDS_REPO="${BUILDS_REPO:-}"
 UNITS="{{UNITS}}"
 
 fail() {
@@ -231,6 +231,11 @@ keep_copy() {
     fi
 }
 
+if [ -z "$BUILDS_REPO" ]; then
+    BUILDS_REPO="$("$NODE_BIN" -p 'JSON.parse(require("fs").readFileSync(
+        process.argv[1], "utf8")).details.buildsRepo || ""' \
+        "$REPO_DIR/.umpordez/manifest.json" 2>/dev/null || true)"
+fi
 if [ -z "$BUILDS_REPO" ] && [ ! -d "$BUILDS_DIR/.git" ] && [ -t 0 ]; then
     ORIGIN="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)"
     GUESS="${ORIGIN:+${ORIGIN%.git}-builds.git}"
@@ -250,7 +255,7 @@ else
         || fail "could not clone $BUILDS_REPO as $SERVICE_USER." \
             "Does that user have an SSH key that reads it?" \
             "No build pushed yet? On your machine:" \
-            "umpordez builds ../builds $BUILDS_REPO"
+            "umpordez builds $BUILDS_REPO"
 fi
 
 #: if server
@@ -378,7 +383,7 @@ if [ "$MCP_ENV_IS_NEW" = "1" ]; then
     echo "    For OAuth, empty it there and set the two OAUTH keys."
 fi
 #: end
-echo "  - On your machine:  umpordez build . ../builds"
+echo "  - On your machine:  umpordez build"
 echo "  - On this server:   ./scripts/deploy.sh"
 #: if mcpServer server
 if [ -d "$BUILDS_DIR/mcp" ]; then

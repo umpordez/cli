@@ -2,21 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { dim, green, red } from './colors.mjs';
-import { readManifest } from './update.mjs';
+import { findProject } from './update.mjs';
 
 const RUNNERS = { '.sh': 'bash', '.mjs': 'node', '.js': 'node' };
-
-function findProject(from) {
-    let dir = path.resolve(from);
-    while (!readManifest(dir)) {
-        const parent = path.dirname(dir);
-        if (parent === dir) {
-            return null;
-        }
-        dir = parent;
-    }
-    return dir;
-}
 
 function scriptsOf(projectDir) {
     const dir = path.join(projectDir, 'scripts');

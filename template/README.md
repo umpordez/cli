@@ -889,8 +889,8 @@ server. One Linux machine with Node is enough: on Ubuntu and Debian,
 It also needs PostgreSQL, an SMTP account and an S3 bucket. <!-- if server -->
 
 ```bash
-umpordez builds ../builds <git url>   # once: starts the builds repository
-umpordez build . ../builds            # your machine: compile, number, tag, push
+umpordez builds <git url>             # once: starts ../builds, and saves the address
+umpordez build                        # your machine: compile, number, tag, push
 ./scripts/setup.sh                    # the server, once and when misc/systemd changes
 ./scripts/cert.sh --check             # the server: the certificate and its renewal
 ./scripts/deploy.sh                   # the server: pull, install, restart, check
@@ -930,7 +930,7 @@ Three rules, each from a deploy that went wrong:
 
 Details of the project, changed on your machine before a build:
 `umpordez set server-user <user>`, `node-path <path>`,
-`builds-repo <git url>`, `prod-site-port <port>` (also `prod-api-port`,
+`builds-repo <git url>`, `builds-dir <path>`, `prod-site-port <port>` (also `prod-api-port`,
 `prod-site-api-port` and `prod-mcp-port`, for a server shared with
 other projects).
 

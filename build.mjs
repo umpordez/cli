@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { cyan, dim, green, red } from './colors.mjs';
+import { VALIDATORS } from './details.mjs';
+import { detailsFromManifest, readManifest, saveDetails } from './update.mjs';
 
 function run(cmd, cwd) {
     execSync(cmd, { cwd, stdio: 'inherit' });
@@ -187,19 +189,68 @@ export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
     return buildDir;
 }
 
-export async function startBuilds(buildDir, remote) {
+const HAS_PASSWORD = /^https?:\/\/[^/]*@/;
+export const isGitUrl = text =>
+    /^(\w+:\/\/|[\w.-]+@[^/]+:)/.test(text ?? '');
+
+async function rememberBuilds(projectDir, buildDir, { folder = false } = {}) {
+    const manifest = projectDir && readManifest(projectDir);
+    if (!manifest?.details) {
+        return;
+    }
+    const saved = detailsFromManifest(manifest);
+    const found = {};
+    const origin = tryGit(['config', '--get', 'remote.origin.url'], buildDir);
+    if (isGitUrl(origin) && !saved.buildsRepo) {
+        if (HAS_PASSWORD.test(origin)) {
+            console.log(dim('  The remote has a password or token in it, so '
+                + 'its address was not saved in the project.'));
+        } else {
+            found.buildsRepo = origin;
+        }
+    } else if (isGitUrl(origin) && origin !== saved.buildsRepo) {
+        console.log(red(`  The project says ${saved.buildsRepo}, `
+            + `and ${buildDir} has ${origin}.`));
+        console.log(dim('  To change it: umpordez set builds-repo <git url>'));
+    }
+    const relative = path.relative(
+        fs.realpathSync(projectDir), fs.realpathSync(buildDir)
+    );
+    if (folder && relative !== saved.buildsDir
+        && VALIDATORS.buildsDir(relative) === true) {
+        found.buildsDir = relative;
+    }
+    if (Object.keys(found).length) {
+        await saveDetails(projectDir, found);
+        console.log(dim(`  Saved in .umpordez/manifest.json, to commit: ${
+            Object.values(found).join(', ')}`));
+    }
+}
+
+export function savedBuilds(projectDir) {
+    const manifest = projectDir && readManifest(projectDir);
+    if (!manifest?.details) {
+        return {};
+    }
+    const { buildsDir, buildsRepo } = detailsFromManifest(manifest);
+    return { dir: path.resolve(projectDir, buildsDir), repo: buildsRepo };
+}
+
+export async function startBuilds(buildDir, remote, projectDir) {
     console.log('');
     console.log(green.bold('=== umpordez builds ==='));
     console.log('');
     buildDir = await initBuilds(buildDir, remote);
     const pushed = pushBuilds(buildDir);
+    await rememberBuilds(projectDir, buildDir, { folder: true });
     console.log('');
     console.log(`  ${chalk.bold('Builds:')}  ${cyan(buildDir)}`);
     console.log(`  ${chalk.bold('Remote:')}  `
         + (originOf(buildDir) ? cyan(originOf(buildDir)) : dim('none yet')));
     console.log('');
     console.log(dim(pushed
-        ? '  Ready. Next: umpordez build <app> ' + buildDir
+        ? '  Ready. Next: umpordez build'
+            + (projectDir ? '' : ` <app> ${buildDir}`)
         : '  Ready here. It reaches the server once it is pushed.'));
     console.log('');
 }
@@ -487,6 +538,7 @@ export async function buildProject(appDir, buildDir) {
 
         pushBuilds(buildDir);
     }
+    await rememberBuilds(appDir, buildDir);
 
     console.log('');
     console.log(green.bold(`=== Build #${nextNumber} complete ===`));

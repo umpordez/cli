@@ -249,7 +249,7 @@ You compile on your machine. The server pulls the result, installs
 production dependencies and restarts.
 
 ```bash
-umpordez build . ../builds         # your machine: compile, commit, tag, push
+umpordez build                     # your machine: compile, commit, tag, push
 git clone <app url> /apps/<slug>/app   # the server, once
 ./scripts/setup.sh                 # the server, once: units, certificate, nginx
 ./scripts/deploy.sh                # the server, every time
@@ -280,6 +280,12 @@ What it learned from deploys that went wrong:
   `--node-path` (default `/usr/bin/node`) are details of the project.
 - `NODE_ENV`, the port and `SITE_URL` are in the unit and win over
   `.env`. Secrets stay in the server's `.env` (mode 600).
+
+The folder and the address of the builds repository are saved in
+`.umpordez/manifest.json`, with the domain, the ports and the user. So
+`umpordez build` needs no path inside a project, `umpordez builds` alone
+brings the builds to another computer, and `setup.sh` knows what to
+clone. That file is committed: passwords, tokens and keys never go in it.
 
 `umpordez build-deps <builds>` installs the dependencies of a build on
 a server with no clone of the project.
@@ -313,8 +319,8 @@ umpordez run [script] [flags]     a script of the project, from any folder in it
 umpordez run ios                  the app on your iPhone, in Release
 umpordez brand [path] [flags]     change the icon and logo; no flags: it asks
 umpordez icons --out <dir>        only the mobile icon set, outside a project
-umpordez builds <builds> [url]    start the builds repository
-umpordez build <app> <builds>     compile for production
+umpordez builds [builds] [url]    start the builds repository
+umpordez build [app] [builds]     compile for production
 umpordez build-deps <builds>      install prod deps of a build
 umpordez <command> --help         more about one command
 ```

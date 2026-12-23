@@ -496,10 +496,11 @@ describe('deploy kit: details', () => {
             const setup = p.read('scripts/setup.sh');
             assert.ok(setup.includes('UNIT_USER="ligeiro"'));
             assert.ok(setup.includes('UNIT_NODE="/usr/local/bin/node"'));
-            assert.ok(setup.includes(
-                'BUILDS_REPO="${BUILDS_REPO:-git@github.com:me/'
-                + 'meu-app-builds.git}"'
-            ));
+            assert.equal(
+                JSON.parse(p.read('.umpordez/manifest.json'))
+                    .details.buildsRepo,
+                'git@github.com:me/meu-app-builds.git'
+            );
         });
 
     it('set moves a port, the user and the domain in every file',
@@ -536,7 +537,9 @@ describe('deploy kit: details', () => {
         for (const [key, value] of [['server-user', 'Deploy User'],
             ['server-user', ''], ['node-path', 'node'],
             ['node-path', '/usr/bin/nodejs'],
-            ['builds-repo', 'git@x.com:a b.git']]) {
+            ['builds-repo', 'git@x.com:a b.git'],
+            ['builds-repo', 'https://me:token@x.com/a.git'],
+            ['builds-dir', '/home/me/builds'], ['builds-dir', '']]) {
             assert.ok(change(details, key, value).error, `${key}=${value}`);
         }
         assert.equal(change(details, 'builds-repo', '').buildsRepo, '');
@@ -1110,6 +1113,17 @@ describe('setup.sh, on a fake server', () => {
             .replace('UNIT_USER="ubuntu"', 'UNIT_USER="deploy"'));
         assert.equal(setup(box).status, 0);
         assert.deepEqual(user(), ['deploy']);
+    });
+
+    it('clones the builds repository the project has saved', () => {
+        const box = fresh('box-saved-repo');
+        const file = box.at('project/.umpordez/manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        manifest.details.buildsRepo = origin;
+        fs.writeFileSync(file, JSON.stringify(manifest));
+        const result = setup(box, { BUILDS_REPO: '' });
+        assert.equal(result.status, 0, result.stderr);
+        assert.ok(box.has('apps/meu-app/builds/build-number'));
     });
 
     it('asks which builds repository when the project has none', () => {

@@ -107,6 +107,7 @@ export function resolveDetails(answers) {
         serverUser: 'ubuntu',
         nodePath: '/usr/bin/node',
         buildsRepo: '',
+        buildsDir: '../builds',
         prodSitePort: '',
         prodApiPort: '',
         prodSiteApiPort: '',
@@ -158,6 +159,7 @@ export const FLAGS = {
     'server-user': 'serverUser',
     'node-path': 'nodePath',
     'builds-repo': 'buildsRepo',
+    'builds-dir': 'buildsDir',
     'prod-site-port': 'prodSitePort',
     'prod-api-port': 'prodApiPort',
     'prod-site-api-port': 'prodSiteApiPort',
@@ -243,8 +245,13 @@ export const VALIDATORS = {
         'Must be the full path of node (e.g. /usr/bin/node)'
     ),
     buildsRepo: matches(
-        /^[\w.@:\/~+-]*$/,
-        'Must be a git URL (e.g. git@github.com:me/app-builds.git)'
+        /^(?!https?:\/\/[^\/]*@)[\w.@:\/~+-]*$/,
+        'Must be a git URL, with no password or token in it '
+        + '(e.g. git@github.com:me/app-builds.git)'
+    ),
+    buildsDir: matches(
+        /^(?![\/~-])[\w.\/ -]+$/,
+        'Must be a path from the project (e.g. ../builds)'
     ),
     iosBundleId: matches(
         /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/i,

@@ -27,6 +27,7 @@ export function detailsFromManifest(manifest) {
         serverUser: 'ubuntu',
         nodePath: '/usr/bin/node',
         buildsRepo: '',
+        buildsDir: '../builds',
         prodSitePort: '',
         prodApiPort: '',
         prodSiteApiPort: '',
@@ -208,6 +209,18 @@ function withoutSecrets(details) {
     );
 }
 
+export function findProject(from) {
+    let dir = path.resolve(from);
+    while (!readManifest(dir)) {
+        const parent = path.dirname(dir);
+        if (parent === dir) {
+            return null;
+        }
+        dir = parent;
+    }
+    return dir;
+}
+
 async function writeManifest(projectDir, manifest) {
     manifest = {
         ...manifest,
@@ -222,6 +235,13 @@ async function writeManifest(projectDir, manifest) {
         JSON.stringify(manifest, null, 2) + '\n',
         'utf8'
     );
+}
+
+export async function saveDetails(projectDir, details) {
+    const manifest = readManifest(projectDir);
+    await writeManifest(projectDir, {
+        ...manifest, details: { ...manifest.details, ...details }
+    });
 }
 
 function prompt(question) {

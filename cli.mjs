@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 
 import figlet from 'figlet';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 
 import { createProject } from './create.mjs';
-import { buildDeps, buildProject, startBuilds } from './build.mjs';
+import {
+    buildDeps, buildProject, isGitUrl, savedBuilds, startBuilds
+} from './build.mjs';
 import {
     BRAND_GLYPHS, BRAND_STYLES, generateIcons, logoProblem, readLogo
 } from './brand.mjs';
-import { updateProject } from './update.mjs';
+import { findProject, updateProject } from './update.mjs';
 import { addToProject, PIECES } from './add.mjs';
 import { runScript } from './run.mjs';
 import {
@@ -137,21 +140,24 @@ const COMMANDS = {
         ]
     },
     builds: {
-        args: '<builds> [git url]',
+        args: '[builds] [git url]',
         about: 'Start the builds repository',
         more: () => [
             'The folder, git, the remote and a first commit with a',
             'README, .gitignore (.env) and build-number. Builds that',
             'are already on the remote are taken first. Safe to repeat.',
-            'e.g. umpordez builds ../builds git@github.com:me/app-builds.git'
+            'Inside a project, the folder (../builds) and the url are',
+            'saved in .umpordez/, so later neither is needed.',
+            'e.g. umpordez builds git@github.com:me/app-builds.git'
         ]
     },
     build: {
-        args: '<app> <builds>',
+        args: '[app] [builds]',
         about: 'Build for production',
         more: () => [
             'Starts the builds repository when it is not one yet.',
-            'e.g. umpordez build ../app ../builds'
+            'With no paths: the project you are in and its builds folder.',
+            'e.g. umpordez build'
         ]
     },
     'build-deps': {
@@ -245,11 +251,11 @@ function showVersion() {
 }
 
 async function runBuild(args) {
-    const appDir = args[1];
-    const buildDir = args[2];
+    const appDir = args[1] ?? findProject('.');
+    const buildDir = args[2] ?? savedBuilds(appDir).dir;
 
     if (!appDir || !buildDir) {
-        console.log(red('Usage: umpordez build <app-dir> <build-dir>'));
+        console.log(red('Usage: umpordez build [app-dir] [build-dir]'));
         console.log('');
         console.log(dim('  <app-dir>    Path to the project (source)'));
         console.log(dim('  <build-dir>  Path to the builds output'));
@@ -353,16 +359,24 @@ function positional(args) {
 }
 
 async function runBuilds(args) {
-    const [buildDir, remote] = args.slice(1);
+    const project = findProject('.');
+    const saved = savedBuilds(project);
+    const given = args.slice(1);
+    const [buildDir, remote] = isGitUrl(given[0])
+        ? [saved.dir, given[0]]
+        : [given[0] ?? saved.dir, given[1]];
     if (!buildDir) {
-        console.log(red('Usage: umpordez builds <build-dir> [git url]'));
+        console.log(red('Usage: umpordez builds [build-dir] [git url]'));
         console.log('');
         console.log(dim('  Example:'));
         console.log(`  ${green('$')} umpordez builds ../builds `
             + 'git@github.com:me/app-builds.git');
         process.exit(1);
     }
-    await startBuilds(buildDir, remote);
+    const known = path.resolve(buildDir) === saved.dir
+        ? saved.repo
+        : undefined;
+    await startBuilds(buildDir, remote || known, project);
 }
 
 async function runBuildDeps(args) {

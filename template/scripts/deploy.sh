@@ -16,7 +16,7 @@ deploy: puts a build of {{PROJECT_NAME}} in production.
   ./scripts/deploy.sh --local      # skip the checks through the
                                    # public addresses
 
-Run it ON THE SERVER, after `umpordez build . ../builds` on your
+Run it ON THE SERVER, after `umpordez build` on your
 machine pushed a build. Nothing is compiled here: it pulls the
 builds repository, installs the production dependencies of a
 package when its lockfile is not the one last installed,
@@ -159,7 +159,7 @@ install_deps() {
 SERVER_DIR="$BUILDS_DIR/server"
 if [ ! -f "$SERVER_DIR/apps/api/app.js" ]; then
     fail "$SERVER_DIR/apps/api/app.js is missing: no build of the" \
-        "server was pushed yet (umpordez build . ../builds)."
+        "server was pushed yet (umpordez build)."
 fi
 if [ ! -f "$SERVER_DIR/.env" ]; then
     fail "$SERVER_DIR/.env is missing." \
@@ -172,7 +172,7 @@ install_deps "$SERVER_DIR"
 #: if mcpServer server
 if [ -z "$BUILD" ] && [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
     fail "$SERVER_DIR/$MCP_APP is missing: no build with the" \
-        "MCP server was pushed yet (umpordez build . ../builds)."
+        "MCP server was pushed yet (umpordez build)."
 fi
 
 #: end
@@ -180,7 +180,7 @@ fi
 SITE_DIR="$BUILDS_DIR/ui/site"
 if [ ! -f "$SITE_DIR/app.js" ]; then
     fail "$SITE_DIR/app.js is missing: no build of the site was" \
-        "pushed yet (umpordez build . ../builds)."
+        "pushed yet (umpordez build)."
 fi
 install_deps "$SITE_DIR"
 
@@ -189,7 +189,7 @@ install_deps "$SITE_DIR"
 SERVER_DIR="$BUILDS_DIR/server"
 if [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
     fail "$SERVER_DIR/$MCP_APP is missing: no build of the MCP" \
-        "server was pushed yet (umpordez build . ../builds)."
+        "server was pushed yet (umpordez build)."
 fi
 if [ ! -f "$SERVER_DIR/.env" ]; then
     fail "$SERVER_DIR/.env is missing." \
@@ -201,7 +201,7 @@ install_deps "$SERVER_DIR"
 #: if admin
 if [ ! -f "$BUILDS_DIR/ui/admin/index.html" ]; then
     fail "$BUILDS_DIR/ui/admin/index.html is missing: no build of" \
-        "the admin webapp was pushed yet (umpordez build . ../builds)."
+        "the admin webapp was pushed yet (umpordez build)."
 fi
 
 #: end

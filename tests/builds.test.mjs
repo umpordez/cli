@@ -174,4 +174,74 @@ describe('build', () => {
         build();
         assert.equal(git(out, 'tag').split('\n').length, 2);
     });
+
+    describe('inside a project', () => {
+        const URL = 'git@example.com:me/app-builds.git';
+
+        function project(details = {}) {
+            const { dir, remote } = scratch();
+            const app = path.join(dir, 'app');
+            fs.mkdirSync(path.join(app, '.umpordez'), { recursive: true });
+            fs.mkdirSync(path.join(app, 'server'));
+            const file = path.join(app, '.umpordez/manifest.json');
+            fs.writeFileSync(file, JSON.stringify({
+                templateVersion: '1.0.0', preset: 'web',
+                details: { name: 'App', slug: 'app', ...details }, files: {}
+            }));
+            const umpordez = (args, url = URL, cwd = app) => execFileSync(
+                'node', [CLI, ...args], {
+                    cwd, stdio: 'pipe', env: {
+                        ...process.env, ...IDENTITY,
+                        GIT_CONFIG_COUNT: '1',
+                        GIT_CONFIG_KEY_0: `url.${remote}.insteadOf`,
+                        GIT_CONFIG_VALUE_0: url
+                    }
+                }
+            ).toString();
+            const manifest = () => JSON.parse(fs.readFileSync(file, 'utf-8'));
+            return { dir, app, remote, umpordez, manifest };
+        }
+
+        it('saves the address, and only that, then needs no path', () => {
+            const { dir, app, umpordez, manifest } = project();
+            const before = manifest();
+            const said = umpordez(['builds', URL], URL,
+                path.join(app, 'server'));
+            assert.match(said, /Saved in \.umpordez\/manifest\.json/);
+            assert.deepEqual(manifest(), {
+                ...before, details: { ...before.details, buildsRepo: URL }
+            });
+            assert.ok(fs.existsSync(path.join(dir, 'builds/build-number')));
+
+            fs.rmSync(path.join(dir, 'builds'), { recursive: true });
+            assert.doesNotMatch(umpordez(['builds']), /Saved in/);
+            assert.equal(git(path.join(dir, 'builds'), 'log', '--format=%s'),
+                'builds: start');
+        });
+
+        it('saves another folder, from the project', () => {
+            const { dir, app, umpordez, manifest } = project();
+            umpordez(['builds', path.join(dir, 'out'), URL]);
+            assert.equal(manifest().details.buildsDir, '../out');
+            fs.writeFileSync(path.join(app, 'server/package.json'),
+                JSON.stringify({
+                    name: 'x', files: ['dist'],
+                    scripts: { build: 'mkdir -p dist && echo 1 > dist/a.js' }
+                }));
+            umpordez(['build']);
+            assert.ok(fs.existsSync(path.join(dir, 'out/server/dist/a.js')));
+        });
+
+        it('never saves an address with a token, nor replaces one', () => {
+            const secret = 'https://me:s3cret@example.com/me/builds.git';
+            const token = project();
+            token.umpordez(['builds', secret], secret);
+            assert.ok(!JSON.stringify(token.manifest()).includes('s3cret'));
+
+            const other = project({ buildsRepo: 'git@example.com:me/b.git' });
+            assert.match(other.umpordez(['builds', URL]), /The project says/);
+            assert.equal(other.manifest().details.buildsRepo,
+                'git@example.com:me/b.git');
+        });
+    });
 });
