@@ -215,6 +215,50 @@ export default {
         newPassword: 'Nova senha',
         passwordChanged: 'Senha alterada com sucesso'
     },
+    //: if mcpApp
+    mcpTokens: {
+        title: 'Tokens MCP',
+        subtitle: 'Deixe um app de IA usar seus dados em seu nome',
+        new: 'Novo token',
+        newHint: 'Crie um token para cada app de IA, assim você pode revogar '
+            + 'um sem parar os outros.',
+        nameHint: 'Onde você vai usar, como "Claude no meu notebook"',
+        lifetime: 'Expira em',
+        days: '{{count, number}} dias',
+        canWrite: 'Pode fazer alterações',
+        canWriteHint: 'Desligado, o app só pode ler. Ligado, também pode '
+            + 'criar e alterar dados em seu nome, onde você tiver acesso.',
+        create: 'Criar token',
+        creating: 'Criando...',
+        createdTitle: 'Token criado',
+        shownOnce: 'Copie o token agora: ele não será mostrado de novo. '
+            + 'Quem tiver o token pode usar o seu acesso, então guarde em '
+            + 'segredo.',
+        secret: 'Token',
+        address: 'Endereço do servidor',
+        addressHint: 'No app de IA, adicione um servidor MCP por HTTP com '
+            + 'este endereço e envie o token como Authorization: '
+            + 'Bearer.',
+        copy: 'Copiar token',
+        copied: 'Copiado',
+        copyFailed: 'Não foi possível copiar. Selecione o token e copie à mão.',
+        done: 'Pronto',
+        readsOnly: 'Só lê',
+        readsAndChanges: 'Lê e altera',
+        expiresOn: 'Expira em {{date}}',
+        expiredOn: 'Expirou em {{date}}',
+        lastUsed: 'Último uso: {{when}}',
+        neverUsed: 'Nunca usado',
+        empty: 'Nenhum token ainda',
+        emptyHint: 'Crie um para conectar um app de IA aos seus dados.',
+        revoke: 'Revogar',
+        revokeNamed: 'Revogar "{{name}}"',
+        revokeTitle: 'Revogar token',
+        revokeBody: 'Qualquer app que use "{{name}}" perde o acesso. Isso não '
+            + 'pode ser desfeito.',
+        revoked: 'Token revogado'
+    },
+    //: end
     selectAccount: {
         hello: 'Olá, {{name}}!',
         subtitle: 'Selecione uma conta para continuar',

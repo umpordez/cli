@@ -252,7 +252,7 @@ describe('mcp kind', () => {
 
         const web = path.join(root, 'cli-web');
         run('--preset', 'web', '--mcp', '--out', web);
-        assert.ok(project(web).has('mcp/src/tools/api_status/tool.ts'));
+        assert.ok(project(web).has('server/apps/mcp/tools/list-accounts.ts'));
         assert.ok(project(web).has('server/package.json'));
         assert.equal(project(web).manifest().details.components.mcp, true);
 
@@ -266,9 +266,12 @@ describe('add mcp', () => {
             async () => {
                 const grown = await scaffold(preset, `${preset}-grown`);
                 assert.ok(!grown.has('mcp'));
+                assert.ok(!grown.has('server/apps/mcp'));
                 grown.write('README.md', '# mine\n');
                 await addToProject('mcp', grown.dir, { yes: true });
-                assert.ok(grown.has('mcp/src/registry.ts'));
+                assert.ok(grown.has(preset === 'local'
+                    ? 'mcp/src/registry.ts'
+                    : 'server/apps/mcp/registry.ts'));
                 assert.equal(grown.read('README.md'), '# mine\n');
                 assert.equal(
                     grown.manifest().details.components.mcp, true
@@ -316,50 +319,53 @@ describe('add mcp', () => {
         assert.deepEqual(snapshot(p.dir), before);
     });
 
-    it('with a server, a tool reaches the data through the API',
+    it('with a server it is one more app of it, over the same core',
         async () => {
-            const plain = snapshot((await scaffold('mcp', 'api-none')).dir);
-            const p = await scaffold('web', 'api', withMcp('web'));
-            const withApi = snapshot(p.dir);
-            const text = (files, rel) =>
-                Buffer.from(files[rel], 'base64').toString();
-
-            const own = Object.keys(withApi)
-                .filter(rel => rel.startsWith('mcp/'));
-            assert.deepEqual(
-                own.filter(rel => !(rel in plain)).sort(),
-                [
-                    'mcp/src/services/api.test.ts',
-                    'mcp/src/services/api.ts',
-                    'mcp/src/tools/api_status/tool.test.ts',
-                    'mcp/src/tools/api_status/tool.ts'
-                ]
-            );
-            const changed = own.filter(rel =>
-                rel in plain && plain[rel] !== withApi[rel]);
-            assert.deepEqual(changed.sort(), [
-                'mcp/.env.sample',
-                'mcp/src/registry.ts', 'mcp/src/tools/kit.ts'
-            ]);
-            assert.match(text(withApi, 'README.md'), /MEU_APP_MCP_API_URL/);
-            for (const rel of changed) {
-                assert.ok(isSubsequence(
-                    text(plain, rel).split('\n'),
-                    text(withApi, rel).split('\n')
-                ), `${rel} is the base and its own lines`);
+            const p = await scaffold('web', 'app', withMcp('web'));
+            const files = Object.keys(snapshot(p.dir));
+            assert.deepEqual(files.filter(rel => /^mcp\//.test(rel)), []);
+            for (const rel of ['app.ts', 'create-app.ts', 'registry.ts',
+                'routes/index.ts', 'tools/kit.ts', 'runtime/http.ts']) {
+                assert.ok(p.has(`server/apps/mcp/${rel}`), rel);
             }
-            assert.match(
-                text(withApi, 'mcp/.env.sample'),
-                /^MEU_APP_MCP_API_URL=http:\/\/localhost:4001$/m
-            );
-            assert.match(text(withApi, 'mcp/src/registry.ts'),
-                /apiStatus\(api\)/);
-            for (const rel of own.filter(rel => rel.endsWith('.ts'))) {
+            const json = JSON.parse(p.read('server/package.json'));
+            assert.match(json.scripts['dev:mcp'], /apps\/mcp\/app\.ts/);
+            assert.match(p.read('server/.env.sample'), /^MCP_PORT=5860$/m);
+            assert.match(p.read('dev.sh'), /npm run dev:mcp/);
+            for (const rel of files.filter(rel => /\.[jt]sx?$/.test(rel))) {
+                assert.doesNotMatch(p.read(rel), /\/\/: (if|end)/, rel);
+            }
+            const route = p.read('server/apps/mcp/routes/mcp.ts');
+            assert.match(route, new RegExp([
+                'trySetMcpUser', 'refusedLimit', 'demandMcpToken', 'callLimit'
+            ].join(',\\s+')));
+        });
+
+    it('without it, a server is what it was', async () => {
+        const plain = snapshot((await scaffold('saas', 'app-none')).dir);
+        for (const [rel, b64] of Object.entries(plain)) {
+            assert.doesNotMatch(rel, /mcp/i);
+            if (/^(server|ui\/admin)\/.*\.(ts|tsx|js|json|sample)$/.test(rel)) {
                 assert.doesNotMatch(
-                    text(withApi, rel), /from '(\.\.\/)+server\//, rel
+                    Buffer.from(b64, 'base64').toString(), /mcp/i, rel
                 );
             }
-        });
+        }
+    });
+
+    it('adding a server turns the package into the app, and keeps a tool '
+        + 'of the project', async () => {
+        const p = await scaffold('mcp', 'moved');
+        const mine = 'mcp/src/tools/mine.ts';
+        p.write(mine, 'export const mine = 1;\n');
+        await addToProject('server', p.dir, { yes: true });
+        assert.ok(p.has('server/apps/mcp/registry.ts'));
+        assert.ok(p.has(mine));
+        assert.ok(!p.has('mcp/src/registry.ts'));
+        const left = Object.keys(snapshot(p.dir))
+            .filter(rel => /^mcp\//.test(rel));
+        assert.deepEqual(left, [mine]);
+    });
 });
 
 describe('one mcp', () => {
@@ -368,10 +374,16 @@ describe('one mcp', () => {
         const piece = await scaffold('local-web', 'same-piece', {
             mcp: true
         });
+        const app = await scaffold('web', 'same-app', withMcp('web'));
         assert.deepEqual([...MCP_RUNTIME].sort(), RUNTIME);
         for (const name of RUNTIME) {
             assert.equal(
                 piece.read(`server/mcp/runtime/${name}`),
+                kind.read(`mcp/src/${name}`),
+                name
+            );
+            assert.equal(
+                app.read(`server/apps/mcp/runtime/${name}`),
                 kind.read(`mcp/src/${name}`),
                 name
             );
@@ -393,6 +405,10 @@ describe('one mcp', () => {
         assert.equal(sdk(piece.read('package.json')).length, 3);
         assert.deepEqual(
             sdk(piece.read('package.json')).sort(),
+            sdk(kind.read('mcp/package.json')).sort()
+        );
+        assert.deepEqual(
+            sdk(app.read('server/package.json')).sort(),
             sdk(kind.read('mcp/package.json')).sort()
         );
         const plain = await scaffold('local-web', 'same-plain');

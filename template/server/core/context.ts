@@ -1,6 +1,9 @@
 import AuthModel from './models/auth.js';
 import UserModel from './models/user.js';
 import AccountModel from './models/account.js';
+//: if mcpApp
+import McpTokenModel from './models/mcp-token.js';
+//: end
 import BaseModel from './models/base.js';
 import { db } from './db.js';
 import { AppError } from './errors.js';
@@ -19,6 +22,9 @@ class Context {
     auth: AuthModel;
     user: UserModel;
     account: AccountModel;
+    //: if mcpApp
+    mcpToken: McpTokenModel;
+    //: end
 
     constructor(locale: Locale = DEFAULT_LOCALE) {
         this.locale = locale;
@@ -26,6 +32,9 @@ class Context {
         this.auth = new AuthModel(this);
         this.user = new UserModel(this);
         this.account = new AccountModel(this);
+        //: if mcpApp
+        this.mcpToken = new McpTokenModel(this);
+        //: end
     }
 
     async knexTransaction(fn: () => Promise<void>): Promise<void> {

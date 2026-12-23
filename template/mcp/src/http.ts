@@ -5,7 +5,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
     createMcpHandler, type McpServerFactory
 } from '@modelcontextprotocol/server';
-import { consoleLog, logCall, type Log } from './request-log.js';
+import { consoleLog, logCall, oneLine, type Log } from './request-log.js';
 
 export interface Auth {
     challenge: string;
@@ -35,7 +35,20 @@ const REQUEST_TIMEOUT = 30_000;
 const CORS_HEADERS = 'Authorization, Content-Type, MCP-Protocol-Version, '
     + 'Mcp-Method, Mcp-Name';
 
-type Handle = ReturnType<typeof toNodeHandler>;
+export type Handle = ReturnType<typeof toNodeHandler>;
+
+export function makeHandler(
+    makeServer: McpServerFactory,
+    { area = 'mcp', log = consoleLog, maxBodyBytes }:
+        Pick<Access, 'area' | 'log' | 'maxBodyBytes'>
+): Handle {
+    return toNodeHandler(createMcpHandler(makeServer, {
+        responseMode: 'json',
+        maxRequestBodySize: maxBodyBytes,
+        maxSubscriptions: 0,
+        onerror: err => log.warn(`[${area}] ${oneLine(err.message)}`)
+    }));
+}
 
 export class Refused extends Error {
     constructor(
@@ -157,11 +170,7 @@ export function makeHttpServer(
     makeServer: McpServerFactory, access: Access
 ): http.Server {
     const { area = 'mcp', log = consoleLog } = access;
-    const handle = toNodeHandler(createMcpHandler(makeServer, {
-        responseMode: 'json',
-        maxRequestBodySize: access.maxBodyBytes,
-        onerror: err => log.warn(`[${area}] ${err.message}`)
-    }));
+    const handle = makeHandler(makeServer, access);
     const server = http.createServer((req, res) => {
         const started = Date.now();
         const path = pathOf(req);

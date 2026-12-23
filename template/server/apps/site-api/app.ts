@@ -4,4 +4,6 @@ import { loadConfig } from '#core/config.js';
 import { serve } from '#shared/http.js';
 import createApp from './create-app.js';
 
-serve(createApp(), 'Site API', loadConfig().siteApiPort);
+const { siteApiPort, listenHost } = loadConfig();
+
+serve(createApp(), 'Site API', { port: siteApiPort, host: listenHost });

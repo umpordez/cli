@@ -24,6 +24,9 @@ import {
     useUserAccounts
 } from '@/hooks/queries/use-auth';
 import { useUser } from '@/hooks/use-user';
+//: if mcpApp
+import { McpTokensSection } from './mcp-tokens';
+//: end
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
@@ -39,6 +42,9 @@ export default function ProfilePage() {
             <PersonalSection />
             <AccountsSection />
             <PasswordSection />
+            //: if mcpApp
+            <McpTokensSection />
+            //: end
         </div>
     );
 }

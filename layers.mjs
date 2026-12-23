@@ -26,6 +26,10 @@ export function hasMcpServer(details) {
     return !isLocalWeb(details) && !!details.components.mcp;
 }
 
+export function hasMcpApp(details) {
+    return hasMcpServer(details) && !!details.components.server;
+}
+
 export function hasDeploy(details) {
     const c = details.components;
     return !isLocalWeb(details)
@@ -46,7 +50,8 @@ export function docFlags(details) {
         mcpServer: hasMcpServer(details),
         mcpOnly: hasMcpServer(details) && !c.server && !c.adminUi
             && !c.site && !c.mobile,
-        mcpApi: hasMcpServer(details) && !!c.server,
+        mcpApp: hasMcpApp(details),
+        mcpPackage: hasMcpServer(details) && !c.server,
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
@@ -94,6 +99,33 @@ const withMcp = (dependencies, names) => Object.fromEntries([
     ...Object.entries(dependencies),
     ...names.map(name => [name, MCP_PACKAGE.dependencies[name]])
 ].sort(([a], [b]) => a.localeCompare(b)));
+
+const MCP_APP = [
+    'server/apps/mcp',
+    'server/apps/api/routes/mcp-tokens.ts',
+    'server/console/tasks/mcp-token.ts',
+    'server/core/models/mcp-token.ts',
+    'server/migrations/20261223000002_mcp-tokens.ts',
+    'server/tests/mcp',
+    'ui/admin/src/hooks/queries/use-mcp-tokens.ts',
+    'ui/admin/src/pages/user/mcp-tokens.tsx'
+];
+const MCP_SCRIPTS = {
+    'dev:mcp': 'tsx watch apps/mcp/app.ts',
+    'mcp:tunnel': 'tsx apps/mcp/tunnel.ts'
+};
+const QUIET = "NODE_OPTIONS='--disable-warning=ExperimentalWarning'";
+
+function withMcpScripts(scripts) {
+    const entries = Object.entries(scripts);
+    const at = entries.findIndex(([name]) => name === 'build');
+    return Object.fromEntries([
+        ...entries.slice(0, at),
+        ...Object.entries(MCP_SCRIPTS)
+            .map(([name, command]) => [name, `${QUIET} ${command}`]),
+        ...entries.slice(at)
+    ]);
+}
 
 export const LAYERS = [
     {
@@ -165,8 +197,27 @@ export const LAYERS = [
         when: d => hasWorker(d) && hasMcp(d)
     },
     {
-        name: 'mcp-api',
-        when: d => hasMcpServer(d) && !!d.components.server
+        name: 'server-without-mcp',
+        when: d => !hasMcpApp(d),
+        exclude: MCP_APP
+    },
+    {
+        name: 'server-mcp',
+        when: hasMcpApp,
+        reuse: {
+            from: 'mcp/src',
+            to: 'server/apps/mcp/runtime',
+            paths: [...MCP_RUNTIME, 'terminal.ts']
+        },
+        patch: {
+            'server/package.json': json => {
+                json.scripts = withMcpScripts(json.scripts);
+                json.dependencies = withMcp(json.dependencies, MCP_SDK);
+                json.devDependencies = withMcp(
+                    json.devDependencies, [MCP_CLIENT]
+                );
+            }
+        }
     },
     {
         name: 'app-landing',

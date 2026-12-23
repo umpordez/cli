@@ -7,6 +7,11 @@ export interface Config {
     isProduction: boolean;
     port: number;
     siteApiPort: number;
+    //: if mcpApp
+    mcpPort: number;
+    mcpTunnelPort: number;
+    //: end
+    listenHost?: string | undefined;
     trustProxy: number;
     corsOrigins: string[];
     siteCorsOrigins: string[];
@@ -59,6 +64,11 @@ function schema(isProduction: boolean) {
     return z.object({
         PORT: port.default({{API_PORT}}),
         SITE_API_PORT: port.default({{SITE_API_PORT}}),
+        //: if mcpApp
+        MCP_PORT: port.default({{MCP_PORT}}),
+        MCP_TUNNEL_PORT: port.optional(),
+        //: end
+        LISTEN_HOST: z.string().optional(),
         TRUST_PROXY: z.coerce.number('must be a number of proxies')
             .int().min(0).default(1),
         DOMAIN: origins.default(['http://localhost:{{ADMIN_UI_PORT}}']),
@@ -105,6 +115,11 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): Config {
         isProduction,
         port: data.PORT,
         siteApiPort: data.SITE_API_PORT,
+        //: if mcpApp
+        mcpPort: data.MCP_PORT,
+        mcpTunnelPort: data.MCP_TUNNEL_PORT ?? data.MCP_PORT + 1,
+        //: end
+        listenHost: data.LISTEN_HOST,
         trustProxy: data.TRUST_PROXY,
         corsOrigins: data.DOMAIN,
         siteCorsOrigins: data.SITE_DOMAIN,

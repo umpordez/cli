@@ -215,6 +215,50 @@ export default {
         newPassword: 'Nueva contraseña',
         passwordChanged: 'Contraseña cambiada'
     },
+    //: if mcpApp
+    mcpTokens: {
+        title: 'Tokens MCP',
+        subtitle: 'Permite que una app de IA use tus datos en tu nombre',
+        new: 'Nuevo token',
+        newHint: 'Crea un token para cada app de IA, así puedes revocar uno '
+            + 'sin detener las demás.',
+        nameHint: 'Dónde lo vas a usar, como "Claude en mi portátil"',
+        lifetime: 'Caduca en',
+        days: '{{count, number}} días',
+        canWrite: 'Puede hacer cambios',
+        canWriteHint: 'Desactivado, la app solo puede leer. Activado, también '
+            + 'puede crear y cambiar datos en tu nombre, donde tengas acceso.',
+        create: 'Crear token',
+        creating: 'Creando...',
+        createdTitle: 'Token creado',
+        shownOnce: 'Copia el token ahora: no se volverá a mostrar. '
+            + 'Quien lo tenga puede usar tu acceso, así que guárdalo en '
+            + 'secreto.',
+        secret: 'Token',
+        address: 'Dirección del servidor',
+        addressHint: 'En la app de IA, agrega un servidor MCP por HTTP con '
+            + 'esta dirección y envía el token como Authorization: '
+            + 'Bearer.',
+        copy: 'Copiar token',
+        copied: 'Copiado',
+        copyFailed: 'No se pudo copiar. Selecciona el token y cópialo a mano.',
+        done: 'Listo',
+        readsOnly: 'Solo lee',
+        readsAndChanges: 'Lee y hace cambios',
+        expiresOn: 'Caduca el {{date}}',
+        expiredOn: 'Caducó el {{date}}',
+        lastUsed: 'Último uso: {{when}}',
+        neverUsed: 'Nunca usado',
+        empty: 'Aún no hay tokens',
+        emptyHint: 'Crea uno para conectar una app de IA a tus datos.',
+        revoke: 'Revocar',
+        revokeNamed: 'Revocar "{{name}}"',
+        revokeTitle: 'Revocar token',
+        revokeBody: 'Cualquier app que use "{{name}}" pierde el acceso. Esto '
+            + 'no se puede deshacer.',
+        revoked: 'Token revocado'
+    },
+    //: end
     selectAccount: {
         hello: '¡Hola, {{name}}!',
         subtitle: 'Elige una cuenta para continuar',

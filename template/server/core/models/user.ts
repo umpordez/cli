@@ -1,3 +1,6 @@
+//: if mcpApp
+import type { User } from './auth.js';
+//: end
 import BaseModel from './base.js';
 import type {
     AccountRow,
@@ -178,6 +181,21 @@ class UserModel extends BaseModel {
         return user;
     }
 
+    //: if mcpApp
+    async findByEmail(email: string): Promise<User> {
+        const user = await this.users()
+            .select('id', 'email', 'name', 'role', 'utc_created_on')
+            .where({ email: email.toLowerCase().trim() })
+            .first();
+
+        if (!user) {
+            throw new NotFoundError('userNotFound');
+        }
+
+        return user;
+    }
+
+    //: end
     async setPremium(
         userId: string,
         args: {

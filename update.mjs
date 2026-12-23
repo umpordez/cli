@@ -14,6 +14,7 @@ import {
     isBinary
 } from './render.mjs';
 import { DEFAULT_LOCALES } from './languages.mjs';
+import { hasMcpApp } from './layers.mjs';
 import { brandFiles, generateBrand } from './brand.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
@@ -448,6 +449,21 @@ export async function updateProject(projectDirArg, opts = {}) {
         for (const rel of dropped) {
             console.log(dim(`    ${rel}`));
         }
+    }
+
+    if (oldHashes['mcp/package.json'] && hasMcpApp(details)) {
+        console.log('');
+        console.log(yellow(
+            '  The MCP server is an app of the server now: '
+            + 'server/apps/mcp/.'
+        ));
+        console.log(dim(
+            '  A tool of yours in mcp/ moves by hand to '
+            + 'server/apps/mcp/tools/.\n  Each person has a token of '
+            + 'their own: the shared token, OAuth and the\n  command '
+            + 'are gone. Then: npm install and npm run migrate:latest '
+            + 'in server/.'
+        ));
     }
 
     const brand = await drawBrand(

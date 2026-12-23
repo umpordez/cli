@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { consoleLog, logCall, type Log } from '../request-log.js';
+import { callName, consoleLog, logCall, type Log } from '../request-log.js';
 import { makeServer, type Parts } from '../server.js';
 import { errorText } from './files.js';
 
@@ -32,11 +32,6 @@ const command = z.object({
     jsonrpc: z.looseObject({ id: id.optional() }).nullish()
 });
 
-const named = z.object({
-    method: z.string().catch(''),
-    params: z.object({ name: z.string() }).optional().catch(undefined)
-});
-
 const batch = z.object({ commands: z.array(z.unknown()) });
 const about = z.object({ name: z.string() });
 
@@ -62,17 +57,8 @@ export function tunnelIn(text: string): string | undefined {
     return /\btunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}\b/.exec(text)?.[0];
 }
 
-const LONGEST_NAME = 64;
-
-const safe = (name: string): string =>
-    name.slice(0, LONGEST_NAME).replace(/[^\w./-]/g, '');
-
-function callOf({ command_type: type, jsonrpc }: Command): string {
-    const { method, params } = named.parse(jsonrpc ?? {});
-    const tool = method === 'tools/call' ? params?.name : undefined;
-    return `[tunnel] ${[method || type, tool ?? ''].map(safe).join(' ')}`
-        .trimEnd();
-}
+const callOf = ({ command_type: type, jsonrpc }: Command): string =>
+    `[tunnel] ${callName(jsonrpc ?? {}, type)}`;
 
 export function limitOf(timeout: string | null | undefined): number {
     const [, amount, unit = ''] =

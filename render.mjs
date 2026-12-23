@@ -77,7 +77,11 @@ function applyPlaceholders(content, replacements) {
 
 const BLOCKS = [
     [/\.md$/, /^[ ]*<!-- if (.+?) -->\n([^]*?)^[ ]*<!-- end -->\n/gm],
-    [/\.(conf|service|sh)$/, /^[ ]*#: if (.+)\n([^]*?)^[ ]*#: end\n/gm]
+    [
+        /\.(conf|service|sh|sample)$/,
+        /^[ ]*#: if (.+)\n([^]*?)^[ ]*#: end\n/gm
+    ],
+    [/\.[jt]sx?$/, /^[ ]*\/\/: if (.+)\n([^]*?)^[ ]*\/\/: end\n/gm]
 ];
 
 const LINE = /^(.*\S) +<!-- if (.+?) -->(.*)\n/gm;

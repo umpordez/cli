@@ -1613,6 +1613,19 @@ describe('import bans', () => {
             ['apps/api/routes/x.ts', '#core/db.js'],
             ['core/models/x.ts', 'knex']
         ],
+        'web server mcp': [
+            ['apps/api/routes/x.ts', '#root/apps/mcp/registry.js',
+                /MCP server/],
+            ['apps/site-api/x.ts', '#root/apps/mcp/registry.js',
+                /MCP server/],
+            ['apps/shared/x.ts', '../mcp/registry.js', /MCP server/],
+            ['apps/mcp/x.ts', '#api/create-app.js', /main API/],
+            ['apps/mcp/x.ts', '#root/apps/site-api/create-app.js',
+                /public API/],
+            ['apps/mcp/tools/x.ts', 'knex', /knex/],
+            ['apps/mcp/tools/x.ts', '#core/context.js'],
+            ['apps/mcp/tools/x.ts', '../runtime/tool.js']
+        ],
         'mcp mcp': [
             ['src/x.ts', '../../server/core/db.js', /package/],
             ['tests/x.test.ts', '../../server/core/db.js', /package/],
@@ -1662,7 +1675,11 @@ describe('import bans', () => {
             const p = await scaffold(
                 preset, `planted-${where.replace(/\W+/g, '-')}`, {
                 worker: preset === 'local-web',
-                mcp: preset === 'local-web'
+                mcp: preset === 'local-web',
+                components: {
+                    ...PRESETS[preset].details.components,
+                    ...(piece && { [piece]: true })
+                }
             });
             const config = await lintConfig(p, dir);
 

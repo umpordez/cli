@@ -3,10 +3,16 @@ import '#core/env.js';
 import { parseArgs, runTask, listTasks, type ConsoleTask } from './runner.js';
 
 import exampleTask from './tasks/example.js';
+//: if mcpApp
+import mcpTokenTask from './tasks/mcp-token.js';
+//: end
 import seedAdminTask from './tasks/seed-admin.js';
 
 const tasks: ConsoleTask[] = [
     exampleTask,
+    //: if mcpApp
+    mcpTokenTask,
+    //: end
     seedAdminTask,
 ];
 

@@ -94,6 +94,14 @@ for unit in $UNITS; do
             "Run scripts/setup.sh on this server first."
     fi
 done
+#: if mcpApp
+if ! grep -q "apps/mcp/app\.js" \
+        "/etc/systemd/system/{{PROJECT_SLUG}}-mcp.service"; then
+    fail "the unit {{PROJECT_SLUG}}-mcp still runs the mcp/ package," \
+        "and the MCP server is now an app of the server." \
+        "Run scripts/setup.sh on this server first."
+fi
+#: end
 
 cd "$BUILDS_DIR"
 if [ -n "$BUILD" ]; then
@@ -154,6 +162,13 @@ fi
 install_deps "$SERVER_DIR"
 
 #: end
+#: if mcpApp
+if [ -z "$BUILD" ] && [ ! -f "$SERVER_DIR/apps/mcp/app.js" ]; then
+    fail "$SERVER_DIR/apps/mcp/app.js is missing: no build with the" \
+        "MCP server was pushed yet (umpordez build . ../builds)."
+fi
+
+#: end
 #: if site
 SITE_DIR="$BUILDS_DIR/ui/site"
 if [ ! -f "$SITE_DIR/app.js" ]; then
@@ -163,7 +178,7 @@ fi
 install_deps "$SITE_DIR"
 
 #: end
-#: if mcpServer
+#: if mcpPackage
 MCP_DIR="$BUILDS_DIR/mcp"
 if [ ! -f "$MCP_DIR/dist/main.js" ]; then
     fail "$MCP_DIR/dist/main.js is missing: no build of the MCP" \
@@ -274,15 +289,26 @@ if ! grep -q "<loc>https://$DOMAIN/" <<<"$SITEMAP"; then
 fi
 
 #: end
+#: if mcpApp
+if [ ! -f "$SERVER_DIR/apps/mcp/app.js" ]; then
+    fail "build $BUILD_NUMBER is from before the MCP server was an app" \
+        "of the server: {{PROJECT_SLUG}}-mcp cannot run with it." \
+        "The other units were restarted with that build."
+fi
+MCP_PORT_KEY="MCP_PORT"
+#: end
+#: if mcpPackage
+MCP_PORT_KEY="{{ENV_PREFIX}}_MCP_PORT"
+#: end
 #: if mcpServer
-MCP_PORT="$(port_of {{PROJECT_SLUG}}-mcp {{ENV_PREFIX}}_MCP_PORT)"
+MCP_PORT="$(port_of {{PROJECT_SLUG}}-mcp "$MCP_PORT_KEY")"
 MCP_PORT="${MCP_PORT:-{{PROD_MCP_PORT}}}"
 MCP="http://127.0.0.1:$MCP_PORT"
 
 echo "==> Checking the MCP server (port $MCP_PORT)"
 wait_for "$MCP/health" \
     || not_listening {{PROJECT_SLUG}}-mcp "$MCP_PORT" \
-        {{ENV_PREFIX}}_MCP_PORT mcp
+        "$MCP_PORT_KEY" mcp
 check "$MCP/health"
 
 #: end

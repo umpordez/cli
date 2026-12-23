@@ -7,8 +7,12 @@ const SERVER = path.resolve(import.meta.dirname, '..', '..');
 const DOC = path.join(SERVER, '..', 'README.md');
 
 function declaredEndpoints(): string[] {
-    return ['api', 'site-api'].flatMap(app => {
-        const dir = path.join(SERVER, 'apps', app, 'routes');
+    const apps = path.join(SERVER, 'apps');
+    return fs.readdirSync(apps).flatMap(app => {
+        const dir = path.join(apps, app, 'routes');
+        if (!fs.existsSync(dir)) {
+            return [];
+        }
         return fs.readdirSync(dir).flatMap(file => {
             const code = fs.readFileSync(path.join(dir, file), 'utf8')
                 .replace(/^\s*\/\/.*$/gm, '');

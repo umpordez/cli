@@ -216,6 +216,49 @@ export default {
         newPassword: 'New password',
         passwordChanged: 'Password changed'
     },
+    //: if mcpApp
+    mcpTokens: {
+        title: 'MCP tokens',
+        subtitle: 'Let an AI app use your data in your name',
+        new: 'New token',
+        newHint: 'Make one token for each AI app, so you can revoke one '
+            + 'without stopping the others.',
+        nameHint: 'Where you will use it, like "Claude on my laptop"',
+        lifetime: 'Expires in',
+        days: '{{count, number}} days',
+        canWrite: 'Can change things',
+        canWriteHint: 'Off, the app can only read. On, it can also create '
+            + 'and change data in your name, wherever you have access.',
+        create: 'Create token',
+        creating: 'Creating...',
+        createdTitle: 'Token created',
+        shownOnce: 'Copy the token now: it will not be shown again. '
+            + 'Whoever has it can use your access, so keep it secret.',
+        secret: 'Token',
+        address: 'Server address',
+        addressHint: 'In the AI app, add an MCP server over HTTP with this '
+            + 'address, and send the token as Authorization: '
+            + 'Bearer.',
+        copy: 'Copy token',
+        copied: 'Copied',
+        copyFailed: 'Could not copy. Select the token and copy it by hand.',
+        done: 'Done',
+        readsOnly: 'Reads only',
+        readsAndChanges: 'Reads and changes',
+        expiresOn: 'Expires on {{date}}',
+        expiredOn: 'Expired on {{date}}',
+        lastUsed: 'Last used {{when}}',
+        neverUsed: 'Never used',
+        empty: 'No tokens yet',
+        emptyHint: 'Create one to connect an AI app to your data.',
+        revoke: 'Revoke',
+        revokeNamed: 'Revoke "{{name}}"',
+        revokeTitle: 'Revoke token',
+        revokeBody: 'Any app using "{{name}}" loses access. This cannot be '
+            + 'undone.',
+        revoked: 'Token revoked'
+    },
+    //: end
     selectAccount: {
         hello: 'Hi, {{name}}!',
         subtitle: 'Pick an account to continue',

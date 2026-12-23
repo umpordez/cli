@@ -31,6 +31,11 @@ function ignoreEnvFiles(buildDir) {
     );
 }
 
+function hasMcpPackage(appDir) {
+    return isPackage(path.join(appDir, 'mcp'))
+        && !fs.existsSync(path.join(appDir, 'server', 'apps', 'mcp'));
+}
+
 function changedDeps(appDir, buildDir) {
     return [['server', 'server'], ['ui/site', 'ui/site'], ['mcp', 'mcp']]
         .filter(([from, to]) => {
@@ -199,6 +204,8 @@ export async function startBuilds(buildDir, remote) {
     console.log('');
 }
 
+const isPackage = dir => fs.existsSync(path.join(dir, 'package.json'));
+
 function buildMcp(mcpDir, outDir) {
     run('npm run build', mcpDir);
 
@@ -235,7 +242,9 @@ export async function buildProject(appDir, buildDir) {
     const PARTS = [
         ['Admin UI', 'ui/admin'], ['Site UI', 'ui/site'],
         ['Server', 'server'], ['MCP', 'mcp']
-    ].filter(([, dir]) => fs.existsSync(path.join(appDir, dir)));
+    ].filter(([, dir]) => dir === 'mcp'
+        ? hasMcpPackage(appDir)
+        : fs.existsSync(path.join(appDir, dir)));
     if (PARTS.length === 0) {
         console.log(red(`Nothing to build in ${appDir}.`));
         console.log(dim('  A build takes ui/admin, ui/site, server and mcp, '
@@ -439,7 +448,7 @@ export async function buildProject(appDir, buildDir) {
     }
 
     const mcpDir = path.join(appDir, 'mcp');
-    if (fs.existsSync(mcpDir)) {
+    if (hasMcpPackage(appDir)) {
         console.log(green('[mcp]') + ' Building MCP server...');
         buildMcp(mcpDir, path.join(buildDir, 'mcp'));
     }
@@ -530,7 +539,7 @@ export async function buildDeps(buildDir) {
     if (fs.existsSync(buildSiteOut)) {
         parts.push('site');
     }
-    if (fs.existsSync(buildMcpOut)) {
+    if (isPackage(buildMcpOut)) {
         parts.push('mcp');
     }
 

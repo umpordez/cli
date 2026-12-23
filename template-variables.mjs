@@ -61,7 +61,7 @@ export function includesForComponents(c) {
             includes.push('scripts');
         }
     }
-    if (c.mcp) {
+    if (c.mcp && !c.server) {
         includes.push('mcp');
     }
     return includes;

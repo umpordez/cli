@@ -33,6 +33,13 @@ export const queryKeys = {
             [...queryKeys.members.all, accountId, filters] as const,
     },
 
+    //: if mcpApp
+    mcpTokens: {
+        all: ['mcp-tokens'] as const,
+        list: () => [...queryKeys.mcpTokens.all, 'list'] as const
+    },
+
+    //: end
     auth: {
         all: ['auth'] as const,
         userAccounts: () => [...queryKeys.auth.all, 'user-accounts'] as const

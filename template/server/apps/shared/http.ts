@@ -66,13 +66,16 @@ function fatalHandler(err: Error): void {
 export function serve(
     app: Express,
     name: string,
-    port: number,
-    onListening?: () => void
+    { port, host, onListening }: {
+        port: number;
+        host?: string | undefined;
+        onListening?: () => void;
+    }
 ): void {
     process.on('uncaughtException', fatalHandler);
     process.on('unhandledRejection', fatalHandler);
 
-    app.listen(port, () => {
+    app.listen({ port, host }, () => {
         logger.info(`${name} server running on port ${port}`);
         for (const warning of loadConfig().warnings) {
             logger.warn(`{config} ${warning}`);

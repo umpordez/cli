@@ -103,6 +103,20 @@ const KINDS = {
         units: [API, SITE_API, SITE, MCP],
         hosts: [DOMAIN, `app.${DOMAIN}`, `api.${DOMAIN}`,
             `api-site.${DOMAIN}`, `mcp.${DOMAIN}`]
+    },
+    'server and mcp': {
+        make: id => scaffold('mobile-api', id, withMcp('mobile-api')),
+        units: [API, SITE_API, MCP],
+        hosts: [`api.${DOMAIN}`, `api-site.${DOMAIN}`, `mcp.${DOMAIN}`]
+    },
+    'site and mcp': {
+        make: id => scaffold('local', id, {
+            components: {
+                ...withSite('local').components, mcp: true
+            }
+        }),
+        units: [SITE, MCP],
+        hosts: [DOMAIN, `mcp.${DOMAIN}`]
     }
 };
 const SHARED = ['misc/logrotate.conf', 'misc/nginx-http.conf',
@@ -369,35 +383,67 @@ describe('deploy kit', () => {
                     'server/.env.sample', 'SITE_API_PORT');
             }
             if (units.includes(MCP)) {
-                const env = environment(p.read(MCP));
-                const port = env.MEU_APP_MCP_PORT;
-                assert.equal(
-                    envSample(p.read('mcp/.env.sample')).MEU_APP_MCP_PORT,
-                    port
-                );
+                const isApp = units.includes(API);
+                const unit = p.read(MCP);
+                const env = environment(unit);
+                const key = isApp ? 'MCP_PORT' : 'MEU_APP_MCP_PORT';
+                const port = env[key];
+                assert.match(port, /^\d+$/);
+                assert.equal(envSample(p.read(
+                    isApp ? 'server/.env.sample' : 'mcp/.env.sample'
+                ))[key], port);
                 assert.match(full, new RegExp(
                     'upstream meu_app_mcp \\{\\n'
                     + ` {4}server 127\\.0\\.0\\.1:${port};`
                 ));
                 assert.ok(!http.includes(`127.0.0.1:${port}`));
                 assert.ok(deploy.includes(`MCP_PORT:-${port}}`));
-                assert.equal(env.MEU_APP_MCP_HOST, '127.0.0.1');
-                assert.equal(env.MEU_APP_MCP_ALLOWED_HOSTS, `mcp.${DOMAIN}`);
+                assert.ok(deploy.includes(`MCP_PORT_KEY="${key}"`));
+                const s = service(unit);
+                if (isApp) {
+                    assert.equal(p.has('mcp'), false);
+                    assert.doesNotMatch(unit, /MEU_APP_MCP/);
+                    assert.doesNotMatch(
+                        deploy + p.read('scripts/setup.sh')
+                            + p.read('install.sh'),
+                        /MEU_APP_MCP|MCP_ENV|dist\/main|cd mcp/
+                    );
+                    assert.match(s.ExecStart[0], / apps\/mcp\/app\.js$/);
+                    const own = text => text.split('\n').filter(line =>
+                        !/^(Description|ExecStart|Standard|Syslog)/
+                            .test(line) && !/_PORT=/.test(line));
+                    assert.deepEqual(own(unit).filter(
+                        line => line !== 'RestrictNamespaces=true'
+                    ).sort(), own(p.read(SITE_API)).sort());
+                } else {
+                    assert.equal(env.MEU_APP_MCP_HOST, '127.0.0.1');
+                    assert.equal(
+                        env.MEU_APP_MCP_ALLOWED_HOSTS, `mcp.${DOMAIN}`
+                    );
+                    assert.equal(env.MEU_APP_MCP_API_URL, undefined);
+                    assert.match(s.ExecStart[0], / dist\/main\.js --http$/);
+                    assert.doesNotMatch(unit, /postgresql/);
+                }
+                const [block] = full.split(/^server \{$/m).filter(text =>
+                    /server_name mcp\./.test(text) && /443/.test(text));
+                assert.match(block, /client_max_body_size 1M;/);
+                for (const header of ['Host $host',
+                    'X-Forwarded-For $proxy_add_x_forwarded_for',
+                    'X-Forwarded-Proto $scheme']) {
+                    assert.ok(block.includes(
+                        `proxy_set_header ${header};`
+                    ), header);
+                }
+
+                const dev = p.read('dev.sh');
+                assert.equal(/cd server && npm run dev:mcp/.test(dev), isApp);
+                assert.equal(/cd mcp && npm run dev/.test(dev), !isApp);
                 assert.equal(
-                    env.MEU_APP_MCP_API_URL,
-                    units.includes(SITE_API)
-                        ? `http://127.0.0.1:${
-                            environment(p.read(SITE_API)).SITE_API_PORT}`
-                        : undefined
+                    /cd mcp && npm install/.test(p.read('install.sh')),
+                    !isApp
                 );
-                const s = service(p.read(MCP));
-                assert.match(s.ExecStart[0], / dist\/main\.js --http$/);
-                for (const [key, value] of Object.entries({
-                    NoNewPrivileges: 'true', PrivateTmp: 'true',
-                    ProtectSystem: 'strict', ProtectHome: 'read-only',
-                    PrivateDevices: 'true', RestrictSUIDSGID: 'true'
-                })) {
-                    assert.deepEqual(s[key], [value], key);
+                for (const rel of ['dev.sh', 'install.sh']) {
+                    execFileSync('bash', ['-n', path.join(p.dir, rel)]);
                 }
             }
             assert.equal(
@@ -656,6 +702,7 @@ describe('deploy kit: add and update', () => {
 
             await updateProject(p.dir, { yes: true });
             assert.match(p.read(API), /Environment=PORT=4000/);
+            assert.match(p.read(API), /Environment=LISTEN_HOST=127\.0\.0\.1/);
             assert.ok(!p.has(www));
         });
 });
@@ -763,7 +810,9 @@ function server(p, name) {
     };
 }
 
-function builds(dir, to, { server: withServer = false, from = 1 } = {}) {
+function builds(dir, to, {
+    server: withServer = false, mcp = false, from = 1
+} = {}) {
     const git = (...args) => execFileSync('git', args, {
         cwd: dir, stdio: 'ignore'
     });
@@ -789,6 +838,11 @@ function builds(dir, to, { server: withServer = false, from = 1 } = {}) {
             fs.writeFileSync(path.join(dir, 'server/knex.sh'),
                 '#!/bin/bash\necho "knex $*" >> "$SANDBOX/calls"\n'
                 + '[ -z "$MIGRATION_FAILS" ]\n', { mode: 0o755 });
+        }
+        if (mcp) {
+            const app = path.join(dir, 'server/apps/mcp');
+            fs.mkdirSync(app, { recursive: true });
+            fs.writeFileSync(path.join(app, 'app.js'), `// ${n}`);
         }
         git('add', '-A');
         git('commit', '-q', '-m', `build: #${n}`);
@@ -1096,6 +1150,120 @@ describe('an MCP server, on a fake server', () => {
         assert.notEqual(bare.status, 0);
         assert.match(bare.stderr, /setup\.sh writes it/);
     });
+
+    const UNIT = 'etc/systemd/system/meu-app-mcp.service';
+    const RESTART_ALL = 'systemctl restart meu-app-api '
+        + 'meu-app-site-api meu-app-mcp';
+
+    it('as an app of the server: the .env of the server, one install, '
+        + 'its health', async () => {
+        const p = await scaffold(
+            'mobile-api', 'mcp-app-project', withMcp('mobile-api')
+        );
+        const origin = builds(path.join(root, 'mcp-app-origin'), 1, {
+            server: true, mcp: true
+        });
+        const box = server(p, 'mcp-app');
+        const first = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(first.status, 0, first.stderr + first.stdout);
+        assert.doesNotMatch(first.stdout, /token/i);
+        assert.ok(!box.has('apps/meu-app/builds/mcp'));
+        const env = envSample(
+            box.read('apps/meu-app/builds/server/.env')
+        );
+        assert.equal(env.TRUST_PROXY, '1');
+        assert.match(env.MCP_PORT, /^\d+$/);
+        assert.match(box.read(UNIT), / apps\/mcp\/app\.js$/m);
+        assert.ok(box.has('apps/meu-app/log/mcp.log'));
+
+        box.forget();
+        const deploy = box.run('deploy.sh');
+        assert.equal(deploy.status, 0, deploy.stderr + deploy.stdout);
+        const calls = box.calls();
+        assert.deepEqual(calls.filter(call => call.startsWith('npm')),
+            ['npm ci --omit=dev --no-audit --no-fund in server']);
+        const at = call => calls.indexOf(call);
+        assert.ok(at(RESTART_ALL) > at('knex migrate:latest'));
+        assert.ok(at('knex migrate:latest') >= 0);
+        assert.ok(calls.includes('curl http://127.0.0.1:5860/health'));
+        assert.ok(calls.includes(`curl https://mcp.${DOMAIN}/health`));
+
+        fs.writeFileSync(box.at(UNIT), box.read(UNIT)
+            .replace('MCP_PORT=5860', 'MCP_PORT=9060'));
+        box.forget();
+        assert.equal(box.run('deploy.sh').status, 0);
+        assert.ok(box.calls().includes(
+            'curl http://127.0.0.1:9060/health'
+        ));
+
+        const sick = box.run('deploy.sh', [], { DOWN: '9060/health' });
+        assert.notEqual(sick.status, 0);
+        assert.match(sick.stderr, /did not answer as expected/);
+    });
+
+    it('a server that ran the package moves to the app: setup, then '
+        + 'deploy', async () => {
+        const p = await scaffold(
+            'mobile-api', 'mcp-move-project', withMcp('mobile-api')
+        );
+        const old = await scaffold('mcp', 'mcp-move-old');
+        const dir = path.join(root, 'mcp-move-origin');
+        const origin = builds(dir, 1, { server: true });
+        const box = server(p, 'mcp-move');
+        const oldUnit = old.read(MCP);
+        fs.writeFileSync(box.at(UNIT), oldUnit);
+        const checkout = 'apps/meu-app/builds';
+        fs.mkdirSync(box.at('apps/meu-app'), { recursive: true });
+        execFileSync('git', ['clone', '-q', origin, box.at(checkout)]);
+        fs.mkdirSync(box.at(`${checkout}/mcp`));
+        const oldEnv = `${checkout}/mcp/.env`;
+        fs.writeFileSync(box.at(oldEnv), 'MEU_APP_MCP_TOKEN=old\n');
+        for (const unit of [API, SITE_API]) {
+            fs.copyFileSync(path.join(p.dir, unit), box.at(
+                `etc/systemd/system/${path.basename(unit)}`
+            ));
+        }
+
+        const early = box.run('deploy.sh');
+        assert.notEqual(early.status, 0);
+        assert.match(early.stderr, /still runs the mcp\/ package/);
+        assert.match(early.stderr, /Run scripts\/setup\.sh/);
+        assert.ok(!box.calls().some(call => /restart/.test(call)));
+
+        const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(setup.status, 0, setup.stderr + setup.stdout);
+        assert.match(box.read(UNIT), / apps\/mcp\/app\.js$/m);
+        const backup = fs.readdirSync(box.at('apps/meu-app/backup'))
+            .find(name => name.startsWith('meu-app-mcp.service.'));
+        assert.equal(box.read(`apps/meu-app/backup/${backup}`), oldUnit);
+        assert.match(setup.stdout, /meu-app-mcp: not restarted/);
+        assert.match(setup.stdout, /server\/apps\/mcp\/app\.js yet/);
+        assert.match(setup.stdout, /mcp\/\.env opens nothing/);
+        assert.ok(box.calls().includes('systemctl restart meu-app-api'));
+        assert.ok(!box.calls().includes('systemctl restart meu-app-mcp'));
+
+        box.forget();
+        const unbuilt = box.run('deploy.sh');
+        assert.notEqual(unbuilt.status, 0);
+        assert.match(unbuilt.stderr, /no build with the/);
+        assert.ok(!box.calls().some(call => /restart/.test(call)));
+
+        builds(dir, 2, { server: true, mcp: true, from: 2 });
+        box.forget();
+        const moved = box.run('deploy.sh');
+        assert.equal(moved.status, 0, moved.stderr + moved.stdout);
+        assert.ok(box.calls().includes(RESTART_ALL));
+        assert.equal(box.read(oldEnv), 'MEU_APP_MCP_TOKEN=old\n');
+
+        box.forget();
+        const back = box.run('deploy.sh', ['--build', '1']);
+        assert.notEqual(back.status, 0);
+        assert.match(back.stderr, /build 1 is from before the MCP server/);
+        assert.ok(box.calls().includes(RESTART_ALL));
+        assert.ok(box.calls().includes(
+            'curl http://127.0.0.1:4000/api/status'
+        ));
+    });
 });
 
 describe('deploy.sh, on a fake server', () => {
@@ -1221,5 +1389,22 @@ describe('deploy.sh, on a fake server', () => {
             const noEnv = box.run('deploy.sh');
             assert.notEqual(noEnv.status, 0);
             assert.match(noEnv.stderr, /\.env is missing/);
+        });
+});
+
+describe('the admin in production', () => {
+    it('calls hosts that nginx serves and its own policy allows',
+        async () => {
+            const p = await scaffold('web', 'admin-hosts', withMcp('web'));
+            const nginx = p.read('misc/nginx.conf');
+            const urls = [...p.read('ui/admin/src/lib/config.ts')
+                .matchAll(/https:\/\/([\w.$]+)/g)].map(([, host]) => host);
+            assert.deepEqual(urls, [`api.${DOMAIN}`, `mcp.${DOMAIN}`]);
+            for (const host of urls) {
+                assert.ok(nginx.includes(`server_name ${host};`), host);
+            }
+            assert.match(nginx, new RegExp(
+                `connect-src 'self' https://api\\.${DOMAIN}[ ;]`
+            ));
         });
 });

@@ -105,6 +105,20 @@ describe('build', () => {
         assert.equal(git(out, 'log', '--format=%s'), 'builds: start');
     });
 
+    it('an mcp/ folder left with no package is not a piece', () => {
+        const { dir, remote } = scratch();
+        const out = path.join(dir, 'builds');
+        builds(out, remote);
+        const left = path.join(dir, 'app', 'mcp');
+        fs.mkdirSync(path.join(left, 'node_modules'), { recursive: true });
+        fs.writeFileSync(path.join(left, '.env'), 'X_MCP_TOKEN=dev');
+
+        assert.throws(() => execFileSync(
+            'node', [CLI, 'build', path.dirname(left), out],
+            { stdio: 'pipe' }
+        ), err => /Nothing to build/.test(String(err.stdout)));
+    });
+
     it('an MCP server: what its package ships, and what the server '
         + 'keeps stays', () => {
         const { dir, remote } = scratch();

@@ -63,6 +63,19 @@ export interface OneTimeCodeRow {
     expires_at: Date;
 }
 
+//: if mcpApp
+export interface McpTokenRow {
+    id: string;
+    user_id: string;
+    token_hash: string;
+    name: string;
+    can_write: boolean;
+    expires_at: Date;
+    utc_last_used_on: Date | null;
+    utc_created_on: Date;
+}
+
+//: end
 export interface CountRow {
     count: string | number;
 }

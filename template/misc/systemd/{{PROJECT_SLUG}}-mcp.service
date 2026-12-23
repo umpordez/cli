@@ -1,27 +1,46 @@
 [Unit]
 Description={{PROJECT_NAME}} MCP server
+#: if mcpApp
+After=network.target postgresql.service
+Wants=network-online.target postgresql.service
+#: end
+#: if mcpPackage
 After=network.target
 Wants=network-online.target
+#: end
 
 [Service]
 Type=simple
 User={{SERVER_USER}}
 Group={{SERVER_USER}}
+#: if mcpApp
+WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/server
+Environment=NODE_ENV=production
+Environment=LISTEN_HOST=127.0.0.1
+Environment=MCP_PORT={{PROD_MCP_PORT}}
+Environment=NODE_OPTIONS=--max-old-space-size=256
+ExecStart={{NODE_PATH}} apps/mcp/app.js
+#: end
+#: if mcpPackage
 WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/mcp
 Environment=NODE_ENV=production
 Environment={{ENV_PREFIX}}_MCP_HOST=127.0.0.1
 Environment={{ENV_PREFIX}}_MCP_PORT={{PROD_MCP_PORT}}
 Environment={{ENV_PREFIX}}_MCP_ALLOWED_HOSTS=mcp.{{DOMAIN}}
-#: if server
-Environment={{ENV_PREFIX}}_MCP_API_URL=http://127.0.0.1:{{PROD_SITE_API_PORT}}
-#: end
 Environment=NODE_OPTIONS=--max-old-space-size=96
 ExecStart={{NODE_PATH}} dist/main.js --http
+#: end
 Restart=always
 RestartSec=5
 MemoryAccounting=yes
+#: if mcpApp
+MemoryHigh=400M
+MemoryMax=512M
+#: end
+#: if mcpPackage
 MemoryHigh=150M
 MemoryMax=200M
+#: end
 StandardOutput=append:/apps/{{PROJECT_SLUG}}/log/mcp.log
 StandardError=append:/apps/{{PROJECT_SLUG}}/log/mcp.log
 SyslogIdentifier={{PROJECT_SLUG}}-mcp

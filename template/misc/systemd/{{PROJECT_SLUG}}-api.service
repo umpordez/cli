@@ -9,6 +9,7 @@ User={{SERVER_USER}}
 Group={{SERVER_USER}}
 WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/server
 Environment=NODE_ENV=production
+Environment=LISTEN_HOST=127.0.0.1
 Environment=PORT={{PROD_API_PORT}}
 Environment=NODE_OPTIONS=--max-old-space-size=256
 ExecStart={{NODE_PATH}} apps/api/app.js

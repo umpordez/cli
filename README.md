@@ -23,7 +23,7 @@ else has a default, shown in a summary you can change.
 | `mobile-api` | Mobile app + Express API on your local PostgreSQL |
 | `web`        | API + admin webapp + public site |
 | `saas`       | Everything, store kit included |
-| `mcp`        | An MCP server: tools for AI apps over stdio and HTTP, one folder per tool. `--mcp` puts it next to any other preset |
+| `mcp`        | An MCP server: tools for AI apps over stdio and HTTP, one folder per tool. `--mcp` gives one to any other preset |
 | _custom_     | Pick the pieces one by one (interactive only) |
 
 Flags skip questions, `--yes` skips all of them:
@@ -39,12 +39,13 @@ umpordez create --preset web --name "My App" --languages en,es --yes
 ```
 <project>/
 ├── server/          Admin API + Site API + console (Express,
-│                     TypeScript, PostgreSQL, Knex, Zod)
+│                     TypeScript, PostgreSQL, Knex, Zod); with
+│                     `--mcp`, an MCP server too
 ├── ui/admin/        React SPA (Vite, shadcn/ui, Tailwind)
 ├── ui/site/         Public site (Express, EJS, Tailwind, i18n)
 ├── mobile/<slug>/   Expo + React Native: auth, offline SQLite,
 │                     content sync, IAP, push, health data
-├── mcp/             MCP server, with `--mcp`
+├── mcp/             MCP server, with `--mcp` and no server
 ├── scripts/, misc/  Helpers, release and deploy; nginx, systemd,
 │                     logrotate
 ├── README.md        Run it, how each app is built, the API,
@@ -128,14 +129,28 @@ entry in `server/tools.ts`.
 
 ```bash
 umpordez create --preset mcp --name "Weather"     # the server is the product
-umpordez create --preset web --mcp --name "Shop"  # next to another preset
+umpordez create --preset web --mcp --name "Shop"  # an app of the server
 umpordez add mcp                                  # or later, in the project
 cd weather && ./install.sh && ./dev.sh            # http://127.0.0.1:5860/mcp
 ```
 
-`mcp/` is a package on the official SDK. Its command (`weather-mcp`)
-speaks stdio and, with `--http`, Streamable HTTP. `--mcp-port` picks
-the port.
+It runs on the official SDK, and `--mcp-port` picks the port. In a
+project with a server it is one more app of it, `server/apps/mcp/`,
+next to the two APIs:
+
+- A tool uses the same models as a route, and runs as the person who
+  connected the AI app, with that person's accounts and roles. Three
+  examples come with it.
+- Each person makes tokens in the admin's profile page or with a task
+  of the console. A token is stored hashed, expires, only reads unless
+  you say otherwise, and stops working when the password changes.
+- HTTP only, with a limit per person and a line in the log for each
+  call. Production serves it at `mcp.<domain>`.
+- `npm run mcp:tunnel` in `server/` lets ChatGPT and claude.ai in the
+  browser in, for development.
+
+Without a server it is a package, `mcp/`. Its command (`weather-mcp`)
+speaks stdio and, with `--http`, Streamable HTTP:
 
 - A tool is a folder (`src/tools/<name>/tool.ts` and its test) and one
   line in `src/registry.ts`. Three examples come with it, a resource

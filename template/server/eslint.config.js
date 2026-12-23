@@ -27,6 +27,14 @@ const SITE_API = from(
     "The public API: what both APIs need lives in apps/shared/."
 );
 
+//: if mcpApp
+const MCP_APP = from(
+    ["**/mcp/**"],
+    "The MCP server: what the APIs need too lives in apps/shared/ "
+        + "or in core/."
+);
+//: end
+
 const bans = (patterns, paths = []) => ({
     "no-restricted-imports": ["error", {
         patterns: [OTHER_PACKAGES, CLIMBS, ...patterns],
@@ -98,6 +106,7 @@ const local = {
 };
 
 export default [
+    { ignores: ["build"] },
     ...tseslint.configs.recommended,
     {
         files: ["**/*.{ts,tsx}"],
@@ -160,14 +169,36 @@ export default [
     },
     {
         files: ["apps/api/**/*.ts"],
-        rules: bans([SITE_API], KNEX)
+        rules: bans([
+            //: if mcpApp
+            MCP_APP,
+            //: end
+            SITE_API
+        ], KNEX)
     },
     {
         files: ["apps/site-api/**/*.ts"],
-        rules: bans([MAIN_API], KNEX)
+        rules: bans([
+            //: if mcpApp
+            MCP_APP,
+            //: end
+            MAIN_API
+        ], KNEX)
     },
+    //: if mcpApp
+    {
+        files: ["apps/mcp/**/*.ts"],
+        rules: bans([MAIN_API, SITE_API], KNEX)
+    },
+    //: end
     {
         files: ["apps/shared/**/*.ts"],
-        rules: bans([MAIN_API, SITE_API], KNEX)
+        rules: bans([
+            //: if mcpApp
+            MCP_APP,
+            //: end
+            MAIN_API,
+            SITE_API
+        ], KNEX)
     }
 ];

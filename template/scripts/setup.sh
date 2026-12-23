@@ -84,7 +84,9 @@ UNIT_NODE="{{NODE_PATH}}"
 SERVICE_USER="${SERVICE_USER:-}"
 NODE_BIN="${NODE_BIN:-}"
 ENV_IS_NEW=0
+#: if mcpPackage
 MCP_ENV_IS_NEW=0
+#: end
 if [ -z "$SERVICE_USER" ]; then
     if id -u "$UNIT_USER" >/dev/null 2>&1; then
         SERVICE_USER="$UNIT_USER"
@@ -204,7 +206,7 @@ else
 fi
 
 #: end
-#: if mcpServer
+#: if mcpPackage
 MCP_ENV_FILE="$BUILDS_DIR/mcp/.env"
 if [ -f "$MCP_ENV_FILE" ]; then
     echo "==> $MCP_ENV_FILE is there, left as it is"
@@ -255,8 +257,19 @@ for unit in $UNITS; do
 done
 sudo systemctl daemon-reload
 sudo systemctl enable $UNITS
+runs_file() {
+    sed -n -e 's|^WorkingDirectory=.*/builds/||p' \
+        -e 's|^ExecStart=[^ ]* \([^ ]*\).*|\1|p' \
+        "$MISC_DIR/systemd/$1.service" | paste -s -d / -
+}
 for unit in $CHANGED; do
-    if systemctl is-active --quiet "$unit"; then
+    if ! systemctl is-active --quiet "$unit"; then
+        continue
+    fi
+    if [ ! -f "$BUILDS_DIR/$(runs_file "$unit")" ]; then
+        echo "    $unit: not restarted, no build here has"
+        echo "      $(runs_file "$unit") yet: deploy.sh brings it"
+    else
         echo "    $unit: restarting with its new unit"
         sudo systemctl restart "$unit"
     fi
@@ -369,7 +382,7 @@ if [ "$ENV_IS_NEW" = "1" ]; then
     echo "    The server does not start without the database ones."
 fi
 #: end
-#: if mcpServer
+#: if mcpPackage
 if [ "$MCP_ENV_IS_NEW" = "1" ]; then
     echo "  - The MCP server asks for the token written in"
     echo "    $MCP_ENV_FILE: an AI app sends it as"
@@ -379,3 +392,11 @@ fi
 #: end
 echo "  - On your machine:  umpordez build . ../builds"
 echo "  - On this server:   ./scripts/deploy.sh"
+#: if mcpApp
+if [ -d "$BUILDS_DIR/mcp" ]; then
+    echo "  - After that deploy the MCP server is an app of the server"
+    echo "    and the token in $BUILDS_DIR/mcp/.env opens nothing:"
+    echo "    each person makes their own (README.md, MCP server)."
+    echo "    That folder is then unused and can go."
+fi
+#: end

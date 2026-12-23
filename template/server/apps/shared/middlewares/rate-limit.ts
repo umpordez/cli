@@ -5,7 +5,7 @@ import { TooManyRequestsError } from '#core/errors.js';
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
-function limiter(
+export function limiter(
     limit: number,
     windowMs: number,
     overrides: Partial<Options> = {}
@@ -39,7 +39,7 @@ function emailLimiter(
     });
 }
 
-const failuresOnly = { skipSuccessfulRequests: true };
+export const failuresOnly = { skipSuccessfulRequests: true };
 
 export const loginLimit = [
     limiter(20, MINUTE, failuresOnly),
@@ -57,7 +57,7 @@ export const resetPasswordLimit = limiter(10, MINUTE);
 
 export const tokenLimit = limiter(60, MINUTE);
 
-function userLimiter(limit: number, windowMs: number): RequestHandler {
+export function userLimiter(limit: number, windowMs: number): RequestHandler {
     return limiter(limit, windowMs, {
         keyGenerator: req => `user:${req.user?.id ?? 'nobody'}`
     });

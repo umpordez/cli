@@ -1,5 +1,6 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { consoleLog, type Log } from './request-log.js';
 import type { Tool } from './tool.js';
 
 export interface Resource {
@@ -25,6 +26,7 @@ export interface Parts {
     resources?: Resource[];
     starters?: Starter[];
     explain(err: unknown): string;
+    log?: Log;
 }
 
 const structured = z.record(z.string(), z.json());
@@ -50,7 +52,8 @@ function told(tool: Tool, result: unknown): CallToolResult {
 }
 
 function addTool(
-    server: McpServer, tool: Tool, explain: Parts['explain']
+    server: McpServer, tool: Tool,
+    { explain, log = consoleLog }: Pick<Parts, 'explain' | 'log'>
 ): void {
     server.registerTool(tool.name, {
         description: tool.about,
@@ -61,7 +64,7 @@ function addTool(
         try {
             return told(tool, await tool.run(input, signal));
         } catch (err) {
-            console.error(`[mcp] ${tool.name} failed`, err);
+            log.error(`[mcp] ${tool.name} failed`, err);
             return says(explain(err), true);
         }
     });
@@ -94,12 +97,12 @@ function addStarter(server: McpServer, starter: Starter): void {
 }
 
 export function makeServer(parts: Parts): McpServer {
-    const { name, version, guide, explain } = parts;
+    const { name, version, guide } = parts;
     const server = new McpServer(
         { name, version }, { instructions: guide }
     );
     for (const tool of parts.tools) {
-        addTool(server, tool, explain);
+        addTool(server, tool, parts);
     }
     for (const resource of parts.resources ?? []) {
         addResource(server, resource);

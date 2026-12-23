@@ -35,6 +35,11 @@ if [ -d server ]; then
 
     echo "  Site API    (port {{SITE_API_PORT}})"
     (cd server && npm run dev:site-api) &
+#: if mcpApp
+
+    echo "  MCP server  (port {{MCP_PORT}})"
+    (cd server && npm run dev:mcp) &
+#: end
 fi
 
 if [ -d ui/admin ]; then
@@ -47,7 +52,7 @@ if [ -d ui/site ]; then
     (cd ui/site && npm run dev) &
 fi
 
-#: if mcpServer
+#: if mcpPackage
 if [ -d mcp ]; then
     echo "  MCP server  (port {{MCP_PORT}})"
     (cd mcp && npm run dev) &
@@ -66,6 +71,9 @@ echo ""
 if [ -d server ]; then
     echo "  Admin API:    http://localhost:{{API_PORT}}"
     echo "  Site API:     http://localhost:{{SITE_API_PORT}}"
+#: if mcpApp
+    echo "  MCP server:   http://localhost:{{MCP_PORT}}/mcp"
+#: end
 fi
 if [ -d ui/admin ]; then
     echo "  Admin Panel:  http://localhost:{{ADMIN_UI_PORT}}"
@@ -73,7 +81,7 @@ fi
 if [ -d ui/site ]; then
     echo "  Site:         http://localhost:{{SITE_PORT}}"
 fi
-#: if mcpServer
+#: if mcpPackage
 if [ -d mcp ]; then
     echo "  MCP server:   http://127.0.0.1:{{MCP_PORT}}/mcp"
 fi

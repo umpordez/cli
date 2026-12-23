@@ -34,7 +34,7 @@ if [ -d ui/site ]; then
     echo ""
 fi
 
-#: if mcpServer
+#: if mcpPackage
 if [ -d mcp ]; then
     echo "Installing MCP server dependencies..."
     (cd mcp && npm install && npm run build)
@@ -90,7 +90,7 @@ elif [ -d ui/site ]; then
     echo "ui/site/.env already exists"
 fi
 
-#: if mcpServer
+#: if mcpPackage
 if [ -d mcp ] && [ ! -f mcp/.env ]; then
     cp mcp/.env.sample mcp/.env
     echo "Created mcp/.env"
@@ -110,7 +110,7 @@ if [ -d server ]; then
     echo "                     the admin password once)"
     echo "  3. ./dev.sh        (start all services)"
 fi
-#: if mcpServer
+#: if mcpPackage
 if [ -d mcp ]; then
     echo "  MCP server: ./dev.sh serves http://127.0.0.1:{{MCP_PORT}}/mcp,"
     echo "     and README.md has what to paste in an AI app."

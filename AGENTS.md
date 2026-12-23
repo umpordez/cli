@@ -10,7 +10,8 @@ Three rules come first, here and in every project the template makes:
   the commit body. Every generated `eslint.config` refuses one
   (`local/no-comments`). The CLI has no lint, so here `npm test` holds
   it: `tests/comments.mjs` reads every file of each generated project.
-  Render directives are not comments: `#: if`, `<!-- if -->`.
+  Render directives are not comments: `#: if`, `//: if`,
+  `<!-- if -->`.
 - **No em dash, no en dash,** in code, texts or docs, and no hyphen
   joining two parts of a sentence: write a comma, a colon or a new
   sentence. Every generated `eslint.config` refuses the two characters
@@ -64,9 +65,15 @@ vary are placeholders (`{{PROJECT_SLUG}}`), also in paths.
 after all), `patch` (edits a JSON), `reuse` (files of another app in a
 different place) and files in `template/_layers/`.
 
+**Put a line in a shared file for one piece.** A list or an import
+that gains a line or two takes a block, in `.ts`, `.tsx` and `.js`
+files as `//: if mcpApp` and `//: end`, each alone on its line, with
+the flags of the docs; `.sample` files take `#: if` and `#: end`.
+Anything longer is a file of its own, in a layer.
+
 **Add an optional piece to local-web.** Layers replace whole files, and
-TypeScript has no blocks like the docs do. So the base has three lists
-that are empty (`server/extras.ts`, `web/src/pages/extras.ts`,
+a block in code is for a line or two. So the base has three lists that
+are empty (`server/extras.ts`, `web/src/pages/extras.ts`,
 `web/src/i18n/extras.ts`) and the layer of the piece replaces only
 those: everything else it brings is new files. What a piece can give
 the command (a subcommand, routes, a line of `status` and of `doctor`)
@@ -111,38 +118,53 @@ under it, steps that skip a number and a sentence cut in the middle.
 Another test checks that links and anchors resolve, that no absent
 piece is mentioned and that no other markdown file exists.
 
-**Change the MCP server.** `template/mcp/` is the package a project
-gets as `mcp/`: with `--preset mcp` it is the whole project, with
-`--mcp` or `umpordez add mcp` a piece of another (`components.mcp`,
-`hasMcpServer()`; the flags `mcpServer`, `mcpOnly` and `mcpApi` in the
-docs and scripts). Its documentation is the `MCP server` section of
-the template's `README.md` and `AGENTS.md`: the package has no
-markdown of its own. The protocol is the official SDK, used as little
-as possible; `src/server.ts`, `src/http.ts`, `src/tool.ts`,
-`src/request-log.ts` and `src/tunnel/` (`MCP_RUNTIME` in `layers.mjs`)
-are what puts it to use and exist once:
-the `local-web-mcp` layer ships the same files as `server/mcp/runtime/`
-through `reuse`, and adds the SDK to that package with the version of
-`template/mcp/package.json`. So they import only each other and
-packages, take no placeholder, and pass both lint configs. A change
-there needs the tests of both generated projects (`mcp/` and a
-`local-web --mcp`). `src/auth.ts` (the token and OAuth, with `jose`)
-is of the package only. In production it is one more unit and one more
-host of the deploy kit (`mcpServer` blocks in `misc/` and the two
-scripts), and `umpordez build` copies what its `files` lists.
-The `mcp-api` layer is what the package gains next to a server: it
-replaces `registry.ts`, `tools/kit.ts` and `.env.sample`, and
-`tests/mcp.test.mjs` keeps each one the base file plus its own lines.
-The suite installs nothing, so after a change there: generate, then
-`npm i && npm run typecheck && npm run lint && npm test` in `mcp/`.
+**Change the MCP server.** It has two forms, and the server decides
+(`components.mcp`, `hasMcpServer()`, `hasMcpApp()`; the flags
+`mcpServer` for either, `mcpApp`, `mcpPackage` and `mcpOnly` in the
+docs and scripts):
+
+- With a server it is an app of it, `template/server/apps/mcp/`,
+  next to `apps/api` and `apps/site-api`, over the same Context and
+  models, with personal tokens and HTTP only. What exists only for it
+  is the list `MCP_APP` in `layers.mjs` (the model, the migration, the
+  routes, the console task, the page of the admin, the tests): the
+  `server-without-mcp` layer excludes it, and a new file of the app
+  that lives outside `apps/mcp` and `tests/mcp` is a new line there.
+  The `server-mcp` layer adds the runtime, the scripts and the SDK.
+  Its lines in shared files are `//: if mcpApp` blocks.
+- Without one it is the package `template/mcp/`, shipped as `mcp/`:
+  the whole project with `--preset mcp`, a piece of it next to a site
+  or a local app. `src/auth.ts` (the token and OAuth, with `jose`) is
+  of the package only.
+
+Its documentation is the `MCP server` section of the template's
+`README.md` and `AGENTS.md`: neither form has a markdown of its own.
+The protocol is the official SDK, used as little as possible;
+`src/server.ts`, `src/http.ts`, `src/tool.ts`, `src/request-log.ts`
+and `src/tunnel/` (`MCP_RUNTIME` in `layers.mjs`) are what puts it to
+use and exist once, in the package. The `server-mcp` layer ships them,
+and `terminal.ts`, as `server/apps/mcp/runtime/`, and `local-web-mcp`
+as `server/mcp/runtime/`, both through `reuse`, with the SDK in the
+version of `template/mcp/package.json`. So they import only each other
+and packages, take no placeholder, and pass the three lint configs. A
+change there needs the tests of the three generated projects (`mcp/`,
+`web --mcp` and `local-web --mcp`). In production both forms are one
+more unit and one more host of the deploy kit, with `mcpApp` and
+`mcpPackage` blocks in `misc/` and the two scripts where they differ;
+`umpordez build` copies what the `files` of the package lists.
+The suite installs nothing, so after a change: generate, then
+`npm i && npm run typecheck && npm run lint && npm test` in `mcp/`,
+or `npm i && npx tsc --noEmit && npm run lint && npm test` in
+`server/`.
 
 **Change the deploy kit.** `template/misc/` (nginx before and after
 the certificate, systemd units, logrotate), `template/scripts/setup.sh`
 and `deploy.sh`, and "Production" in `template/README.md`; the
 `deploy-kit` layer
 ships what each piece needs to every project with something to serve
-(`hasDeploy()`). `.conf`, `.service` and `.sh` files take the same
-blocks as the docs, written `#: if site !server` and `#: end`. Hosts
+(`hasDeploy()`). `.conf`, `.service`, `.sh` and `.sample` files take
+the same blocks as the docs, written `#: if site !server` and
+`#: end`. Hosts
 and units come from one list each (`hostsFor()`, `unitsFor()` in
 `template-variables.mjs`): nginx, certbot and the checks of
 `deploy.sh` must name the same ones. Three rules hold, and
@@ -243,7 +265,7 @@ the `local` and the `saas` presets, their screens and data differ.
 | `mobile-api` | mobile + server |
 | `web` | server + admin + site |
 | `saas` | everything |
-| `mcp` | `mcp/`: an MCP server, stdio and HTTP; `--mcp` or `umpordez add mcp` puts it in any of the others but `local-web`, which has its own piece |
+| `mcp` | `mcp/`: an MCP server, stdio and HTTP; `--mcp` or `umpordez add mcp` puts it in any of the others: an app of the server when there is one, the package when not. `local-web` has its own piece |
 
 **Change an import ban.** The borders of a generated project are the
 `no-restricted-imports` entries of each package's `eslint.config`

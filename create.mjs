@@ -16,7 +16,7 @@ import {
     parseLocales
 } from './languages.mjs';
 import {
-    hasDeploy, hasMcp, hasWorker, isLocalApp, isLocalWeb
+    hasDeploy, hasMcp, hasMcpApp, hasWorker, isLocalApp, isLocalWeb
 } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import {
@@ -38,8 +38,8 @@ async function promptComponents() {
                 when: a => a.server
             },
             confirm('site', 'Public site? (landing page with SEO)'),
-            confirm('mcp', 'MCP server? (tools for AI apps, over stdio '
-                + 'and HTTP)', false),
+            confirm('mcp', 'MCP server? (tools for AI apps: Claude, '
+                + 'ChatGPT, Cursor...)', false),
             {
                 type: 'select',
                 name: 'appLanding',
@@ -265,7 +265,7 @@ const GROUPS = {
             || d.components.mcp,
         questions: d => [
             ...(!d.components.mcp ? [] : [
-                ask(d, 'mcpPort', 'MCP port (for --http):'),
+                ask(d, 'mcpPort', 'MCP port:'),
             ]),
             ...(!d.components.server ? [] : [
                 ask(d, 'apiPort', 'Admin API port:'),
@@ -558,7 +558,9 @@ function showSummary(details) {
         ]));
     }
     if (c.mcp) {
-        row('MCP', `stdio, and HTTP on 127.0.0.1:${details.mcpPort}`);
+        row('MCP', hasMcpApp(details)
+            ? `an app of the server, port ${details.mcpPort}`
+            : `stdio, and HTTP on 127.0.0.1:${details.mcpPort}`);
     }
     if (c.mobile) {
         row('App ids', `${details.iosBundleId} ${dim('(iOS)')}, `
@@ -683,8 +685,10 @@ function showNextSteps({
         [c.server, 'API', url(apiPort)],
         [c.site, 'Site', url(sitePort)],
         [c.localWeb, 'App', url(webPort)],
-        [c.mcp, 'MCP', `${url(mcpPort)}/mcp, or the command `
-            + `${slug}-mcp: README.md has what to paste in an AI app`],
+        [c.mcp, 'MCP', `${url(mcpPort)}/mcp${c.server
+            ? ''
+            : `, or the command ${slug}-mcp`}: README.md has what to `
+            + 'paste in an AI app'],
         [c.mobile, 'Mobile', `cd mobile/${slug} && npm run ios | android`],
         [c.mobile && storeKit, 'First release',
             'STORE.md, a checklist up to the stores'],

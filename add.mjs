@@ -3,7 +3,7 @@ import inquirer from 'inquirer';
 import { presetName, resolveDetails } from './details.mjs';
 import { LANGUAGES } from './languages.mjs';
 import {
-    hasDeploy, hasMcp, hasMcpServer, hasWorker, isLocalApp, isLocalWeb
+    hasDeploy, hasMcp, hasMcpApp, hasMcpServer, hasWorker, isLocalApp, isLocalWeb
 } from './layers.mjs';
 import {
     detailsFromManifest,
@@ -57,7 +57,7 @@ export const PIECES = {
         change: () => ({ worker: true })
     },
     mcp: {
-        label: 'MCP server: tools for AI apps, over stdio and HTTP',
+        label: 'MCP server: tools for AI apps',
         has: d => hasMcp(d) || hasMcpServer(d),
         change: d => isLocalWeb(d)
             ? { mcp: true }
@@ -171,7 +171,10 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     }
     console.log(`  ${green('>')} ./install.sh`);
     if (piece === 'mcp') {
-        console.log(`  ${green('>')} cd mcp && npm test   ${dim(
+        const command = hasMcpApp(details)
+            ? 'cd server && npm run migrate:latest'
+            : 'cd mcp && npm test';
+        console.log(`  ${green('>')} ${command}   ${dim(
             '(then README.md: "MCP server")'
         )}`);
     }
