@@ -3,11 +3,29 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.20.0
+
+- **One line per request, in every HTTP interface.** A local web app and
+  its worker, the site, the MCP server over HTTP and the tunnel now log
+  each request with its status and time, also the ones refused by `Host`
+  and the ones the client gave up on (`closed`). MCP and the tunnel log
+  the path and never the query; over the tunnel of OpenAI, the method
+  and the name of the tool, never its arguments.
+- Health checks and the files of a page only show when they fail, or
+  with `DEBUG=1`. In the `mcp/` package the lines follow
+  `..._MCP_LOG_LEVEL`, and `debug` shows the health checks.
+- The server already had its log. Now it also has the preflights that
+  CORS answers and the requests the client gave up on.
+- A local web app no longer writes in the terminal a piece of a body
+  that is not JSON.
+- After `umpordez update`: `makeApp()` of a local web app takes the name
+  that shows in the log, `makeApp('api')`.
+
 ## 1.19.0
 
 - **`tunnel`, for ChatGPT and claude.ai in the browser.** A local web
-  app with `--mcp` (`job-manager tunnel`) and the `mcp/` package
-  (`weather-mcp tunnel`) have a new command that lets them in, with
+  app with `--mcp` (`<project> tunnel`) and the `mcp/` package
+  (`<project>-mcp tunnel`) have a new command that lets them in, with
   nothing to install and no port to open. It asks which way the first
   time and keeps it: `--via openai` is OpenAI's Secure MCP Tunnel, with
   no public address; `--via you@server --url https://...` is `ssh` to a
