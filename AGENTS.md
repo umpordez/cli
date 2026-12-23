@@ -27,7 +27,8 @@ details.mjs              presets, defaults and validation of the answers
 layers.mjs               variations of the template, flags for the docs
 languages.mjs            languages that ship, i18n/locales/index.ts
 template-variables.mjs   {{PLACEHOLDERS}}, theme colors, hosts and units
-build.mjs, icons.mjs     production build, app icons
+build.mjs                production build
+brand.mjs, brand/        icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
 tests/                   npm test
@@ -186,6 +187,19 @@ the question in a group of `GROUPS` (`create.mjs`), the flag in
 A detail derived from another (bundle ids from the domain) is a
 default in `resolveDetails()`: `set` moves it along only while it
 still equals that default.
+
+**Change the brand.** `brand.mjs` lists the files of each piece
+(`mobileFiles`, `siteFiles`, `adminFiles`) and writes them; a style is
+its entries in `brand/styles.mjs` (`BACKDROPS`, `ARTS`, `FLAT`,
+`TEXT_ON` and the scales), a glyph an entry in `brand/marks.mjs`, a
+color a line of `brandPalette()`. Letters are outlines in
+`brand/fonts/*.json`, taken from OFL fonts (their licenses are next to
+them), so nothing depends on the fonts of the machine: never put a
+`<text>` in a drawing. These files are the one thing written outside
+`renderTemplate()`; the manifest lists them under `brand` with the hash
+of what was drawn, and only a file that still has that hash is drawn
+again. After a change, look at the result: `tests/brand.test.mjs`
+checks sizes, alpha and the Android safe zone, not taste.
 
 **Change the mobile theme.** Skins are in the app's
 `src/theme/colors.ts`; the first one takes its tones from

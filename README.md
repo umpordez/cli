@@ -275,7 +275,8 @@ the full mobile starter.
 ```bash
 umpordez set domain spik.umpordez.com      # also moves the bundle ids
 umpordez set bundle-id com.umpordez.spik
-umpordez set color '#6D4AFF'               # theme, splash and icons
+umpordez set color '#6D4AFF'               # theme, splash, icons and logo
+umpordez set brand wordmark                # monogram, tile, wordmark or serif
 umpordez set languages pt-BR,en,es
 umpordez set server-user deploy            # the systemd units, logrotate, setup.sh
 umpordez set site-port 9020                # the unit, nginx and .env.sample together
@@ -312,8 +313,8 @@ sha256 of every file as it was generated:
   older project's `docs/store.md`, `docs/product.md` and the app's
   `CHANGELOG.md` move there, and once written in they are never
   overwritten or asked about.
-- Icons, splash and favicon are drawn again from the project color
-  when they are missing.
+- An icon, logo or site image that is missing is drawn again. The
+  ones that are there are left alone: `umpordez brand` is what redraws.
 
 The manifest holds no secret, password or absolute path: it is meant
 to be committed. `server/.env.sample` has `change-me` where a secret
@@ -322,19 +323,26 @@ goes; `./install.sh` writes a random `JWT_TOKEN_SECRET` into
 takes `ADMIN_PASSWORD`). An older manifest loses those fields on the
 next `update`, `add` or `set`.
 
-### Generate icons
+### Icons and logo
 
-The mobile preset auto-generates a branded icon set at scaffold
-time from your primary color + first letter of the project name. To
-re-run later (e.g. after dropping in a real logo PNG):
+A new project comes with its brand drawn: the app icon for iOS and the
+stores, the Android adaptive icon in three layers, notification icon,
+splash, Play feature graphic, the site's favicon, logo, social image
+and manifest icons, and the admin's mark. It is made from the name and
+the color, with letter outlines that ship with the CLI, so there is no
+font to install and the result is the same on every machine.
 
 ```bash
-umpordez icons --primary '#02e027' --letter U --out ./assets
-umpordez icons --from logo.png --primary '#02e027' --out ./assets
+umpordez brand --style tile        # monogram (default), tile, wordmark, serif
+umpordez brand --mark spark        # a glyph, or up to 3 letters in place of the initials
+umpordez brand                     # draw again, after saving brand/logo.svg
+umpordez brand --all               # also over the files you replaced by hand
 ```
 
-Outputs: `icon.png`, `adaptive-icon.png`, `splash-icon.png`,
-`favicon.png`, `appstore.png`, `playstore.png`.
+`--brand` and `--mark` are flags of `create` too. With your own logo in
+`brand/logo.svg` (or `.png`), every file is made from it. Files you
+replaced by hand are kept and listed. An older project keeps
+all its icons until you run `umpordez brand --all`.
 
 ### Build and deploy
 
@@ -425,7 +433,8 @@ umpordez set <key> <value> [path] change a detail (domain, name, color, bundle-i
 umpordez builds <builds> [url]    start the builds repository (git, remote, first commit)
 umpordez build <app> <builds>     compile for production
 umpordez build-deps <builds>      install prod deps, for a server without the project's deploy.sh
-umpordez icons [--from logo.png]  generate the mobile icon set
+umpordez brand [path]             draw the icons, logo and site images again
+umpordez icons --out <dir>        only the mobile icon set, outside a project
 umpordez update <path> [--yes]    pull template changes into a project
 umpordez --help                   show this help
 umpordez <command> --help         more about one command

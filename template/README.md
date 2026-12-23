@@ -370,10 +370,12 @@ ui/site/
 ├── i18n/locales/         the texts, one file per language
 ├── views/partials/       head (SEO tags), header (menu) and footer
 ├── views/pages/          one file per page
-├── views/icon.ejs        /favicon.svg: the color and the first letter
 ├── styles/input.css      Tailwind, theme colors, focus and motion
 └── public/               static files; css/output.css is generated
 ```
+
+The texts that only you can write start with `TODO:` and say what goes
+there. The site logs the ones still left every time it starts.
 
 The default language has no prefix (`/about`), the others use theirs
 (`/en/about`). `localeMiddleware` removes the prefix, so a route is
@@ -393,10 +395,9 @@ it with `hrefFor('/about')`.
 **Before going live.** `/privacy` and `/terms` ship with a starter
 text, not legal advice: review `privacy` and `terms` in every language
 and change `LEGAL_UPDATED_ON` in `app.ts`. `public/img/og.png` is what
-a shared link shows: it was drawn from the name and the color, so put a
-1200×630 PNG of the product there (`apple-touch-icon.png`, 180×180, is
-next to it). With a logo, put the files in `public/` and remove the two
-icon routes from `app.ts`.
+a shared link shows: the name, the description and the color. A
+1200×630 picture of the product does better; save yours over it. The
+logo and the icons are in [Icon and logo](#icon-and-logo).
 
 ```bash
 cd ui/site && npm run dev
@@ -682,12 +683,10 @@ its texts in every language.
 **Look.** People pick a skin and light, dark or system in the settings.
 The skins are in `src/theme/colors.ts`; the first one comes from the
 project color, which `umpordez set color <hex>` changes everywhere.
-Icons: `./scripts/generate-icons.sh` (from the color) or
-`./scripts/generate-icons.sh logo.png` (from a 1024×1024 image; on
-Android keep the subject inside the central 66%). `npm test` checks
-every skin and mode against WCAG 2.2. On an Android tablet the pages
-stay a centered column; the iPad runs the iPhone layout while
-`ios.supportsTablet` is `false` in `app.json`.
+`npm test` checks every skin and mode against WCAG 2.2. The icon and
+the splash are in [Icon and logo](#icon-and-logo). On an Android tablet
+the pages stay a centered column; the iPad runs the iPhone layout
+while `ios.supportsTablet` is `false` in `app.json`.
 
 **Ratings.** The app asks for a store rating with the system sheet,
 only where you call `noteHappyMoment()`
@@ -743,7 +742,7 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `run-ios.sh` | Build and run on iOS without Xcode: `--simulator`, `--device "Name"`, `--clean` |
 | `bump-version.sh` | Moves the version in every file that holds it: `patch`, `minor`, `major` or `<version> <build>` |
 | `db.sh` | The app's SQLite database on the booted simulator |
-| `generate-icons.sh` | The icon and splash set, from the color or from a PNG |
+| `brand.sh` | Draws the icons, the splash and the logo again: [Icon and logo](#icon-and-logo) |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
 | `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones <!-- if storeKit --> |
 | `check-store.mjs` | Limits, keywords, languages and files of the listings <!-- if storeKit --> |
@@ -977,6 +976,29 @@ screenshots and the release scripts.
 
 <!-- end -->
 
+<!-- if brand -->
+
+## Icon and logo
+
+Drawn by `umpordez` from the name and the color, the same on any
+machine:
+
+- `mobile/{{PROJECT_SLUG}}/assets/`: the icon for iOS and both stores, the Android one in three layers (front, back and the one-color version for themed icons), the notification icon, the splash and a Play feature graphic. <!-- if mobile -->
+- `ui/site/public/`: `favicon.svg` and `.ico`, `img/logo.svg` (the header), `img/og.png` and the icons `site.webmanifest` lists. <!-- if site -->
+- `ui/admin/public/logo.svg`: the mark in the header and the tab. <!-- if admin -->
+
+```bash
+./scripts/brand.sh --style tile     # monogram, tile, wordmark or serif
+./scripts/brand.sh --mark spark     # a glyph (--help lists them) or 3 letters
+```
+
+With a logo of your own, save it as `brand/logo.svg` (or `.png`,
+square, transparent around it) and run the script with no flag: every
+file is made from it. A file you replaced by hand is kept and listed;
+`--all` draws over it.
+
+<!-- end -->
+
 ## Make it yours
 
 | I want to… | Go to |
@@ -986,7 +1008,8 @@ screenshots and the release scripts.
 | Configure email, S3 or logins | `server/.env` <!-- if server --> |
 | Add an admin page | [Admin webapp](#admin-webapp) <!-- if admin --> |
 | Change the site texts or add a page | [Site](#site) <!-- if site --> |
-| Add an app screen, change the icon | [Mobile app](#mobile-app) <!-- if mobile --> |
+| Add an app screen | [Mobile app](#mobile-app) <!-- if mobile --> |
+| Change the icon, the logo or their style | [Icon and logo](#icon-and-logo) <!-- if brand --> |
 | Let an AI app do one more thing | [MCP server](#mcp-server): add a tool <!-- if mcpServer --> |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them <!-- if !mcpOnly --> |
 | Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |

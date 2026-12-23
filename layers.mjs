@@ -53,6 +53,7 @@ export function docFlags(details) {
         google: details.authGoogle !== false,
         iap: details.iap !== false,
         storeKit: hasStoreKit(details),
+        brand: hasBrand(c),
         templateSource: false
     };
 }
