@@ -3,6 +3,38 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.24.0
+
+- **The builds repository is saved in the project.** `umpordez builds
+  <git url>` keeps its address in `.umpordez/manifest.json`, next to the
+  domain, the ports and the user. Then `umpordez build` needs no path,
+  `umpordez builds` alone brings the builds to another computer, and
+  `setup.sh` knows what to clone. An address with a password or token in
+  it is never saved. `umpordez set builds-dir` is for a folder other than
+  `../builds`.
+- **The nginx site is a link to the clone.** `git pull` and `deploy.sh`
+  bring a new one: it is tested, then nginx reloads. When it does not
+  pass, the last one that did takes its place, so no other site of the
+  server is stuck (`scripts/nginx.sh`).
+- **`scripts/cert.sh`, for the certificate.** It asks for it, and
+  `--check` looks at the one nginx really serves for each host, when it
+  ends and what renews it. `deploy.sh` ends with that, because Let's
+  Encrypt sends no email anymore and its certificates get shorter: 64
+  days in February 2027, 45 in 2028. `--renew-test` rehearses a renewal.
+- **A new project on a server that has others.** The clone goes to
+  `/apps/<slug>/app`, next to `builds/` and `log/`. `setup.sh` stops
+  before any change when another unit has one of its ports, and prints
+  the `umpordez set` with a free one. The services run as who runs it,
+  not as `ubuntu` just because that user exists.
+- **Ubuntu and AWS.** `setup.sh` installs git, nginx and certbot when
+  they are missing. On EC2 it says when a host points at another address,
+  and names the security group when certbot fails.
+
+In an existing project: `umpordez update`, `umpordez builds` (it saves the
+address), commit and push. On the server, `git pull` and
+`./scripts/setup.sh` once: it replaces the units and the nginx site by the
+ones of the kit, and keeps the old ones in `backup/`.
+
 ## 1.23.0
 
 - **The MCP server is always in `server/`.** Without the APIs a project
