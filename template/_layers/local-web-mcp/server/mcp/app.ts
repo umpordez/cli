@@ -1,9 +1,7 @@
-import { once } from 'node:events';
 import type http from 'node:http';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import {
-    StdioServerTransport
-} from '@modelcontextprotocol/sdk/server/stdio.js';
+import { finished } from 'node:stream/promises';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { ZodError } from 'zod';
 import { HttpError } from '../errors.js';
 import { VERSION } from '../root.js';
@@ -41,7 +39,7 @@ export function makeMcpHttp(tools: Tool[], explain?: Explain): http.Server {
     });
 }
 
-async function serveStdio(tools: Tool[], explain: Explain): Promise<void> {
+async function answerStdio(tools: Tool[], explain: Explain): Promise<void> {
     const running = new Set<Promise<unknown>>();
     const watched = tools.map(tool => ({
         ...tool,
@@ -52,8 +50,13 @@ async function serveStdio(tools: Tool[], explain: Explain): Promise<void> {
             return answer;
         }
     }));
-    await makeMcp(watched, explain).connect(new StdioServerTransport());
-    await once(process.stdin, 'end');
+    const serving = serveStdio(() => makeMcp(watched, explain), {
+        onerror: err => console.error('[mcp]', err)
+    });
+    await finished(process.stdin, { writable: false }).catch((err: unknown) => {
+        console.error('[mcp] the input broke', err);
+    });
+    await serving.close();
     await Promise.allSettled(running);
 }
 
@@ -63,7 +66,7 @@ export async function startMcp({ tools, port, explain }: {
     explain: Explain;
 }): Promise<void> {
     if (port === undefined) {
-        await serveStdio(tools, explain);
+        await answerStdio(tools, explain);
         return;
     }
     try {

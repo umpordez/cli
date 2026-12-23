@@ -410,7 +410,8 @@ npx tsc --noEmit && npm run lint
 
 `mcp/` is what AI apps (Claude, ChatGPT, Cursor…) can do with
 {{PROJECT_NAME}}, over the [Model Context Protocol](https://modelcontextprotocol.io).
-It runs on the official SDK, with one registry and two transports:
+It runs on the official SDK, for AI apps of the 2026-07-28 version and
+of the ones before, with one registry and two transports:
 stdio (the command `{{PROJECT_SLUG}}-mcp`) and Streamable HTTP at
 `/mcp`.
 

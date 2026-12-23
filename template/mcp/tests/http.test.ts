@@ -52,16 +52,20 @@ async function serving(
     });
 }
 
+async function answered(response: Response): Promise<unknown> {
+    const text = await response.text();
+    return JSON.parse(/^data: (.+)$/m.exec(text)?.[1] ?? text);
+}
+
 test('http: with no token set, this computer gets in', async t => {
     const ask = await serving(t);
 
     const first = await ask();
     assert.equal(first.status, 200);
     assert.equal(first.headers.get('mcp-session-id'), null);
-    assert.match(first.headers.get('content-type') ?? '', /^application\/json/);
     assert.equal(first.headers.get('access-control-allow-origin'), null);
-    assert.equal(first.headers.get('cache-control'), 'no-store');
-    const { result } = await first.json() as {
+    assert.match(first.headers.get('cache-control') ?? '', /^no-/);
+    const { result } = await answered(first) as {
         result: { serverInfo: { name: string } };
     };
     assert.equal(result.serverInfo.name, NAME);
@@ -74,7 +78,7 @@ test('http: with no token set, this computer gets in', async t => {
     const listed = await ask({ body: JSON.stringify({
         jsonrpc: '2.0', id: 2, method: 'tools/list'
     }) });
-    const { result: { tools } } = await listed.json() as {
+    const { result: { tools } } = await answered(listed) as {
         result: { tools: { name: string }[] };
     };
     assert.ok(tools.some(tool => tool.name === 'find_notes'));
@@ -84,6 +88,7 @@ test('http: /health says who answers, and nothing else', async t => {
     const ask = await serving(t, { {{ENV_PREFIX}}_MCP_TOKEN: TOKEN });
     const health = await ask({ method: 'GET', path: '/health' });
     assert.equal(health.status, 200);
+    assert.equal(health.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await health.json(), { ok: true, app: PACKAGE });
     assert.equal((await ask({ method: 'GET', path: '/' })).status, 404);
 });

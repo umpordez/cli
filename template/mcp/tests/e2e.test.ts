@@ -3,13 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import {
-    StdioClientTransport
-} from '@modelcontextprotocol/sdk/client/stdio.js';
-import {
-    StreamableHTTPClientTransport
-} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+    Client, StreamableHTTPClientTransport
+} from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { readConfig } from '../src/config.js';
 import { listen, makeHttpServer } from '../src/http.js';
 import { makeRegistry, NAME } from '../src/registry.js';
@@ -17,6 +14,14 @@ import { ROOT, VERSION } from '../src/root.js';
 import { makeServer } from '../src/server.js';
 
 const TOKEN = 'a-token-of-the-test-that-is-long-enough';
+
+const ERAS = [
+    { mode: 'auto', era: 'modern' }, { mode: 'legacy', era: 'legacy' }
+] as const;
+
+const clientOf = (mode: 'auto' | 'legacy'): Client => new Client(
+    { name: 'e2e', version: '1' }, { versionNegotiation: { mode } }
+);
 
 function notesDir(t: TestContext): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-notes-'));
@@ -104,45 +109,51 @@ async function usesEverything(client: Client): Promise<void> {
     );
 }
 
-test('an MCP client runs the command and uses everything over stdio',
-    async t => {
-        const transport = new StdioClientTransport({
-            command: process.execPath,
-            args: ['--import', 'tsx', 'src/main.ts'],
-            cwd: ROOT,
-            env: {
-                PATH: process.env.PATH ?? '',
-                {{ENV_PREFIX}}_MCP_NOTES_DIR: notesDir(t)
-            },
-            stderr: 'ignore'
+for (const { mode, era } of ERAS) {
+    test(`a ${era} client uses everything over stdio`,
+        async t => {
+            const transport = new StdioClientTransport({
+                command: process.execPath,
+                args: ['--import', 'tsx', 'src/main.ts'],
+                cwd: ROOT,
+                env: {
+                    PATH: process.env.PATH ?? '',
+                    {{ENV_PREFIX}}_MCP_NOTES_DIR: notesDir(t)
+                },
+                stderr: 'ignore'
+            });
+            const client = clientOf(mode);
+            await client.connect(transport);
+            t.after(() => client.close());
+            assert.equal(client.getProtocolEra(), era);
+            await usesEverything(client);
         });
-        const client = new Client({ name: 'e2e', version: '1' });
-        await client.connect(transport);
-        t.after(() => client.close());
-        await usesEverything(client);
-    });
 
-test('an MCP client connects to the address and uses everything over HTTP',
-    async t => {
-        t.mock.method(console, 'error', () => {});
-        t.mock.method(console, 'warn', () => {});
-        const config = readConfig({
-            {{ENV_PREFIX}}_MCP_NOTES_DIR: notesDir(t),
-            {{ENV_PREFIX}}_MCP_TOKEN: TOKEN
+    test(`a ${era} client uses everything over HTTP`,
+        async t => {
+            t.mock.method(console, 'error', () => {});
+            t.mock.method(console, 'warn', () => {});
+            const config = readConfig({
+                {{ENV_PREFIX}}_MCP_NOTES_DIR: notesDir(t),
+                {{ENV_PREFIX}}_MCP_TOKEN: TOKEN
+            });
+            const parts = makeRegistry(config);
+            const server = makeHttpServer(
+                () => makeServer(parts), config.access
+            );
+            const port = await listen(server, '127.0.0.1', 0);
+            t.after(() => {
+                server.close();
+                server.closeAllConnections();
+            });
+            const transport = new StreamableHTTPClientTransport(
+                new URL(`http://127.0.0.1:${port}/mcp`),
+                { requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } } }
+            );
+            const client = clientOf(mode);
+            await client.connect(transport);
+            t.after(() => client.close());
+            assert.equal(client.getProtocolEra(), era);
+            await usesEverything(client);
         });
-        const parts = makeRegistry(config);
-        const server = makeHttpServer(() => makeServer(parts), config.access);
-        const port = await listen(server, '127.0.0.1', 0);
-        t.after(() => {
-            server.close();
-            server.closeAllConnections();
-        });
-        const transport = new StreamableHTTPClientTransport(
-            new URL(`http://127.0.0.1:${port}/mcp`),
-            { requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } } }
-        );
-        const client = new Client({ name: 'e2e', version: '1' });
-        await client.connect(transport);
-        t.after(() => client.close());
-        await usesEverything(client);
-    });
+}

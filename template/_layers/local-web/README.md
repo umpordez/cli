@@ -243,7 +243,8 @@ stdio only the protocol goes to the output; `--http` answers
 `POST /mcp` on `127.0.0.1:{{MCP_PORT}}` and checks `Host` and `Origin`.
 It is up whatever the state of the database, which it never creates:
 a tool that fails answers with why and what to do next. The protocol
-is the official SDK (`@modelcontextprotocol/sdk`): `server/mcp/runtime/`
+is the official SDK (`@modelcontextprotocol/server`), for the AI apps of
+the 2026-07-28 version and of the ones before: `server/mcp/runtime/`
 turns the tools into its server.
 
 <!-- end -->

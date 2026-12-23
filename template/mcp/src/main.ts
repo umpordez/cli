@@ -1,9 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { prettifyError, ZodError } from 'zod';
-import {
-    StdioServerTransport
-} from '@modelcontextprotocol/sdk/server/stdio.js';
 import { readConfig, type Config } from './config.js';
 import { listen, makeHttpServer } from './http.js';
 import { makeLogger, type Logger } from './logger.js';
@@ -80,8 +78,10 @@ async function main(args: string[]): Promise<void> {
     }
     console.log = console.error;
     log.debug('mcp on stdio');
-    const server = makeServer(makeRegistry(config));
-    await server.connect(new StdioServerTransport());
+    const parts = makeRegistry(config);
+    serveStdio(() => makeServer(parts), {
+        onerror: err => log.warn(`mcp on stdio: ${err.message}`)
+    });
 }
 
 main(process.argv.slice(2)).catch((err: unknown) => {

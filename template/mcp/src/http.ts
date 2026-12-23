@@ -1,10 +1,8 @@
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import {
-    StreamableHTTPServerTransport
-} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { toNodeHandler } from '@modelcontextprotocol/node';
+import { createMcpHandler, type McpServer } from '@modelcontextprotocol/server';
 
 export interface Auth {
     challenge: string;
@@ -24,7 +22,10 @@ export const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 export const METADATA_PATH = '/.well-known/oauth-protected-resource';
 
 const REQUEST_TIMEOUT = 30_000;
-const CORS_HEADERS = 'Authorization, Content-Type, MCP-Protocol-Version';
+const CORS_HEADERS = 'Authorization, Content-Type, MCP-Protocol-Version, '
+    + 'Mcp-Method, Mcp-Name';
+
+type Handle = ReturnType<typeof toNodeHandler>;
 
 class Refused extends Error {
     constructor(
@@ -91,29 +92,18 @@ async function checkToken(req: IncomingMessage, auth?: Auth): Promise<void> {
 }
 
 async function answerMcp(
-    makeServer: () => McpServer, access: Access,
+    handle: Handle, access: Access,
     req: IncomingMessage, res: ServerResponse
 ): Promise<void> {
     if (req.method !== 'POST') {
         throw new Refused(405, 'invalid', 'Only POST', { Allow: 'POST' });
     }
     await checkToken(req, access.auth);
-    const server = makeServer();
-    const transport = new StreamableHTTPServerTransport({
-        enableJsonResponse: true,
-        maxRequestBodySize: access.maxBodyBytes
-    });
-    res.once('close', () => {
-        server.close().catch((err: unknown) => {
-            console.error('[mcp] closing a request failed', err);
-        });
-    });
-    await server.connect(transport);
-    await transport.handleRequest(req, res);
+    await handle(req as Parameters<Handle>[0], res);
 }
 
 async function answer(
-    makeServer: () => McpServer, access: Access,
+    handle: Handle, access: Access,
     req: IncomingMessage, res: ServerResponse
 ): Promise<void> {
     res.setHeader('Cache-Control', 'no-store');
@@ -140,7 +130,7 @@ async function answer(
         return;
     }
     if (pathname === '/mcp') {
-        await answerMcp(makeServer, access, req, res);
+        await answerMcp(handle, access, req, res);
         return;
     }
     throw new Refused(404, 'notFound', 'There is only /mcp and /health');
@@ -149,8 +139,13 @@ async function answer(
 export function makeHttpServer(
     makeServer: () => McpServer, access: Access
 ): http.Server {
+    const handle = toNodeHandler(createMcpHandler(makeServer, {
+        responseMode: 'json',
+        maxRequestBodySize: access.maxBodyBytes,
+        onerror: err => console.warn(`[mcp] ${err.message}`)
+    }));
     const server = http.createServer((req, res) => {
-        answer(makeServer, access, req, res).catch((err: unknown) => {
+        answer(handle, access, req, res).catch((err: unknown) => {
             const route = `[mcp] ${req.method} ${req.url}`;
             if (res.headersSent) {
                 console.error(route, err);

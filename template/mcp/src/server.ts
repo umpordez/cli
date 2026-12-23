@@ -1,7 +1,4 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type {
-    CallToolResult
-} from '@modelcontextprotocol/sdk/types.js';
+import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { Tool } from './tool.js';
 
@@ -30,7 +27,7 @@ export interface Parts {
     explain(err: unknown): string;
 }
 
-const structured = z.record(z.string(), z.unknown());
+const structured = z.record(z.string(), z.json());
 
 function says(text: string, isError = false): CallToolResult {
     return { content: [{ type: 'text', text }], isError };
@@ -57,10 +54,10 @@ function addTool(
 ): void {
     server.registerTool(tool.name, {
         description: tool.about,
-        inputSchema: tool.input,
+        inputSchema: tool.input as z.ZodType<object>,
         ...tool.output && { outputSchema: tool.output },
         annotations: { readOnlyHint: !tool.changes }
-    }, async (input: unknown, { signal }) => {
+    }, async (input: unknown, { mcpReq: { signal } }) => {
         try {
             return told(tool, await tool.run(input, signal));
         } catch (err) {
@@ -84,9 +81,9 @@ function addStarter(server: McpServer, starter: Starter): void {
     const { name, about, takes } = starter;
     server.registerPrompt(name, {
         description: about,
-        argsSchema: Object.fromEntries(Object.entries(takes).map(
+        argsSchema: z.object(Object.fromEntries(Object.entries(takes).map(
             ([argument, what]) => [argument, z.string().describe(what)]
-        ))
+        )))
     }, given => ({
         description: about,
         messages: [{

@@ -215,8 +215,8 @@ The MCP server has no alias: a tool imports `../kit.js`. <!-- if mcpServer -->
 
 - It is the official SDK, used as little as possible. `server.ts`
   turns the registry into an `McpServer`, `http.ts` gives each request
-  one over the SDK's Streamable HTTP transport. Nothing of the protocol
-  is written here: a new need is first looked for in the SDK.
+  one through the SDK's `createMcpHandler`, which answers the 2026-07-28
+  version and the ones before. Nothing of the protocol is written here: a new need is first looked for in the SDK.
 - What an AI app reads is English, whatever the languages of the
   project: `about`, the errors and the guide are written for a model.
 - A tool answers with what its `output` schema says, and only

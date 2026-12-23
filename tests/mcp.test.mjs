@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
 const TEMPLATE = path.join(HERE, '..', 'template');
 const RUNTIME = ['http.ts', 'server.ts', 'tool.ts'];
-const SDK = '@modelcontextprotocol/sdk';
+const SDK = '@modelcontextprotocol/';
 const EXAMPLES = ['count_words', 'find_notes', 'read_note'];
 const log = console.log;
 let root;
@@ -136,7 +136,10 @@ describe('mcp kind', () => {
             assert.doesNotMatch(json.scripts.start, /--http/);
             assert.match(json.scripts['start:http'], /--http/);
             assert.deepEqual(
-                Object.keys(json.dependencies), [SDK, 'jose', 'zod']
+                Object.keys(json.dependencies), [
+                    ...['client', 'node', 'server'].map(name => SDK + name),
+                    'jose', 'zod'
+                ]
             );
             assert.deepEqual(json.files, ['bin', 'dist', 'notes']);
             assert.ok(json.engines.node);
@@ -376,14 +379,18 @@ describe('one mcp', () => {
         assert.match(piece.read('server/tools.ts'),
             /from '\.\/mcp\/runtime\/tool\.js'/);
 
-        const sdk = text => JSON.parse(text).dependencies[SDK];
-        assert.ok(sdk(piece.read('package.json')));
-        assert.equal(
-            sdk(piece.read('package.json')),
-            sdk(kind.read('mcp/package.json'))
+        const sdk = text => {
+            const { dependencies, devDependencies } = JSON.parse(text);
+            return Object.entries({ ...dependencies, ...devDependencies })
+                .filter(([name]) => name.startsWith(SDK));
+        };
+        assert.equal(sdk(piece.read('package.json')).length, 3);
+        assert.deepEqual(
+            sdk(piece.read('package.json')).sort(),
+            sdk(kind.read('mcp/package.json')).sort()
         );
         const plain = await scaffold('local-web', 'same-plain');
-        assert.equal(sdk(plain.read('package.json')), undefined);
+        assert.deepEqual(sdk(plain.read('package.json')), []);
         assert.ok(!plain.has('server/mcp'));
     });
 
@@ -399,7 +406,7 @@ describe('one mcp', () => {
             for (const [, spec] of text.matchAll(/from '([^']+)'/g)) {
                 assert.ok(
                     own.test(spec) || /^(node:|zod$)/.test(spec)
-                    || spec.startsWith(`${SDK}/`),
+                    || spec.startsWith(SDK),
                     `${name}: ${spec}`
                 );
             }

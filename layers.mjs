@@ -79,10 +79,16 @@ const MOBILE_SCRIPTS = fs
     .map(name => `scripts/${name}`);
 
 export const MCP_RUNTIME = ['server.ts', 'http.ts', 'tool.ts'];
-const MCP_SDK = '@modelcontextprotocol/sdk';
+const MCP_SDK = ['server', 'node'].map(name => `@modelcontextprotocol/${name}`);
+const MCP_CLIENT = '@modelcontextprotocol/client';
 const MCP_PACKAGE = JSON.parse(fs.readFileSync(
     new URL('./template/mcp/package.json', import.meta.url), 'utf8'
 ));
+
+const withMcp = (dependencies, names) => Object.fromEntries([
+    ...Object.entries(dependencies),
+    ...names.map(name => [name, MCP_PACKAGE.dependencies[name]])
+].sort(([a], [b]) => a.localeCompare(b)));
 
 export const LAYERS = [
     {
@@ -141,10 +147,10 @@ export const LAYERS = [
         },
         patch: {
             'package.json': json => {
-                json.dependencies = Object.fromEntries(Object.entries({
-                    ...json.dependencies,
-                    [MCP_SDK]: MCP_PACKAGE.dependencies[MCP_SDK]
-                }).sort(([a], [b]) => a.localeCompare(b)));
+                json.dependencies = withMcp(json.dependencies, MCP_SDK);
+                json.devDependencies = withMcp(
+                    json.devDependencies, [MCP_CLIENT]
+                );
             }
         }
     },

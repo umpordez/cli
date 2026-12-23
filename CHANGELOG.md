@@ -5,6 +5,16 @@ What each version of `umpordez` brought. After installing one, run
 
 ## [Unreleased]
 
+- **MCP on version 2 of the official SDK.** `@modelcontextprotocol/sdk`
+  left; `server`, `node` and `client` of `@modelcontextprotocol` came,
+  in `mcp/` and in a local web app with `--mcp`. The same command and
+  the same address now answer AI apps of the 2026-07-28 version of the
+  protocol and the ones before it, and the tests connect as both. The
+  token, OAuth, the `Host` and `Origin` checks and the body limit did
+  not change. An app of the older versions gets its answer over HTTP as
+  `text/event-stream`, which it already had to accept. After
+  `umpordez update`, run `npm install`. A tool of your own reads
+  the same; code that imports the old SDK has to change.
 - **No em dash, no en dash.** They left every text of the CLI and of
   the template: messages, labels, script help, the docs. A new project
   refuses them in lint (`local/no-dashes`, next to
