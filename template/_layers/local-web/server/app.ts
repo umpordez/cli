@@ -10,7 +10,7 @@ import { itemRoutes } from './routes/items.js';
 export const APP = '{{PROJECT_SLUG}}';
 
 export function makeApi(db: Knex): Express {
-    const app = makeApp();
+    const app = makeApp('api');
 
     app.get('/api/health', (_req, res) => {
         res.json({ ok: true, app: APP, version: VERSION });

@@ -21,14 +21,16 @@ export default function requestLogger(
         logger.debug(`[${ip}] {${method}} Receiving ${url}${idsMsg}`);
     }
 
-    res.on('finish', () => {
+    res.on('close', () => {
         const usr = req.user?.id;
         if (usr && !idsMsg) {
             idsMsg = ` u=${usr}`;
         }
 
         const msg = `{req} [${ip}] ${method} ${url}${idsMsg}`
-            + ` : http=${res.statusCode}`
+            + ` : ${res.writableFinished
+                ? `http=${res.statusCode}`
+                : 'closed'}`
             + ` ${Date.now() - started}ms`;
 
         if (res.statusCode >= 500) {

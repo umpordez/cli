@@ -134,7 +134,7 @@ users ── user_in_accounts (role) ── accounts ── your tables (account
 | `manager` | `user_in_accounts.role` | Settings and members, except owners |
 | `user` | `user_in_accounts.role` | Use the account |
 
-A request goes: security headers and CORS, context, log, origin, body,
+A request goes: log, security headers and CORS, context, origin, body,
 rate limit (public routes), the middlewares below, handler, model.
 Anything thrown reaches the error handler, which logs, translates and
 answers.
@@ -422,6 +422,7 @@ mcp/
 │                          and prompt, one line each
 ├── src/server.ts, http.ts the SDK's McpServer from the registry; /mcp,
 │                          /health and who gets in
+├── src/request-log.ts     the line each request leaves in the log
 ├── src/tunnel/            the way in for ChatGPT and claude.ai in the
 │                          browser, and its login
 ├── src/auth.ts, config.ts a token or OAuth; the environment, with zod
@@ -527,7 +528,7 @@ stream and no session to keep.
 | `{{ENV_PREFIX}}_MCP_ALLOWED_ORIGINS` | none | Browser origins that may call it, with commas. Only these get CORS headers |
 | `{{ENV_PREFIX}}_MCP_MAX_BODY_KB` | `1024` | The longest request |
 | `{{ENV_PREFIX}}_MCP_NOTES_DIR` | `notes` | The folder of the example tools |
-| `{{ENV_PREFIX}}_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`, on stderr |
+| `{{ENV_PREFIX}}_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`, on stderr. Over HTTP each request is a line of `info`, or `warn` and `error` when it fails; the ones to `/health` only show with `debug` |
 
 They are read from the environment, then from `mcp/.env`. A host that
 is not this computer, or any name in `ALLOWED_HOSTS`, needs the token

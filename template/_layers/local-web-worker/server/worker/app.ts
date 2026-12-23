@@ -16,7 +16,7 @@ export function makeWorker(db: Knex, { runner, quit }: {
     runner: Runner;
     quit?: (() => void) | undefined;
 }): Express {
-    const app = makeApp();
+    const app = makeApp('worker');
     const runs = new WorkerRunModel(db);
     const build = currentBuild();
     let database: Promise<string> | undefined;

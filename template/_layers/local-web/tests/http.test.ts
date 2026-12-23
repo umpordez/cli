@@ -1,13 +1,19 @@
-import { after, before, test } from 'node:test';
+import { after, before, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { env } from '../server/env.js';
 import { handleError, listen, makeApp } from '../server/http.js';
 
 let server: http.Server;
 let port: number;
 
 before(async () => {
-    const app = makeApp();
+    const app = makeApp('test');
+    app.get('/health', (req, res) => {
+        res.status(req.query.down ? 503 : 200).json({});
+    });
+    app.get('/slow', () => {});
     app.get('/thing', (_req, res) => {
         res.json({ ok: true });
     });
@@ -52,4 +58,89 @@ test('a page of another site cannot write here', async () => {
     assert.equal(
         await statusOf('GET', { Origin: 'https://evil.example' }), 200
     );
+});
+
+function logged(t: TestContext): (count: number) => Promise<string[]> {
+    const lines: string[] = [];
+    for (const method of ['log', 'warn', 'error'] as const) {
+        t.mock.method(console, method, (line: string) => {
+            if (line.includes(' : ')) {
+                lines.push(`${method} ${line}`);
+            }
+        });
+    }
+    return async count => {
+        const until = Date.now() + 5000;
+        while (lines.length < count && Date.now() < until) {
+            await sleep(5);
+        }
+        assert.equal(lines.length, count, lines.join('\n'));
+        return lines;
+    };
+}
+
+const send = (
+    path: string, headers: http.OutgoingHttpHeaders = {}
+) => new Promise<void>((done, fail) => {
+    http.get({ host: '127.0.0.1', port, path, headers }, res => {
+        res.resume().on('end', done);
+    }).on('error', fail);
+});
+
+test('each request is a line, also the one that is refused', async t => {
+    const lines = logged(t);
+    await send('/thing?page=2');
+    await lines(1);
+    await send('/thing', { Host: 'evil.example' });
+    const [answered = '', refused = ''] = await lines(2);
+    assert.match(answered, new RegExp('^log \\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z '
+        + '\\[test\\] GET /thing\\?page=2 : http=200 \\d+ms$'));
+    assert.match(refused, /^warn .* \[test\] GET \/thing : http=403 \d+ms$/);
+});
+
+test('health and the files of a page are lines only if they fail',
+    async t => {
+        const { debug } = env;
+        t.after(() => {
+            env.debug = debug;
+        });
+        env.debug = false;
+        const lines = logged(t);
+        const script = { 'Sec-Fetch-Dest': 'script' };
+        await send('/health');
+        await send('/thing', script);
+        await send('/health?down=1');
+        await lines(1);
+        await send('/missing.js', script);
+        const [down = '', missing = ''] = await lines(2);
+        assert.match(down, /^error .* GET \/health\?down=1 : http=503 /);
+        assert.match(missing, /^warn .* GET \/missing\.js : http=404 /);
+
+        env.debug = true;
+        await send('/health');
+        assert.match((await lines(3))[2] ?? '', /^log .*\/health : http=200 /);
+    });
+
+test('a broken body is not written down', async t => {
+    const written: string[] = [];
+    t.mock.method(console, 'warn', (line: string) => {
+        written.push(line);
+    });
+    const { status } = await fetch(`http://127.0.0.1:${port}/thing`, {
+        method: 'POST', body: 'a-secret',
+        headers: { 'Content-Type': 'application/json' }
+    });
+    assert.equal(status, 400);
+    assert.match(written.join('\n'), /the body is not JSON/);
+    assert.doesNotMatch(written.join('\n'), /a-secret/);
+});
+
+test('a request the client gave up on is a line too', async t => {
+    const lines = logged(t);
+    const asked = http.get({ host: '127.0.0.1', port, path: '/slow' });
+    asked.on('error', () => {});
+    await new Promise(done => server.once('request', done));
+    asked.destroy();
+    const [line = ''] = await lines(1);
+    assert.match(line, /^log .* \[test\] GET \/slow : closed \d+ms$/);
 });

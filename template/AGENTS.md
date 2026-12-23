@@ -123,7 +123,7 @@ The MCP server has no alias: a tool imports `../kit.js`. <!-- if mcpServer -->
 | `server/` | `apps/api/routes/<name>.ts`, `core/models/<name>.ts` and its test, with the same name | another package; `../../`; `apps/` imported by `core/`, `i18n/`, `emails/` or `migrations/`; one API imported by the other; `knex` in `apps/` <!-- if server --> |
 | `ui/admin/` | `src/pages/<layout>/<feature>.tsx` and `src/hooks/queries/use-<feature>.ts` | another package; `../../`; `@/pages/…` anywhere but `src/router.tsx`; another folder of `src/pages/` <!-- if admin --> |
 | `ui/site/` | a view in `views/pages/`, its route in `app.ts`, its texts under one key | another package; `../../` <!-- if site --> |
-| `mcp/` | `src/tools/<name>/`: `tool.ts` and its test. Its data is `src/services/<name>.ts` | another package; `../../`; another tool's folder; the registry, the configuration or `main.ts` imported by a tool, a service, a resource or a prompt; this server imported by `server.ts`, `http.ts` or `tool.ts` <!-- if mcpServer --> |
+| `mcp/` | `src/tools/<name>/`: `tool.ts` and its test. Its data is `src/services/<name>.ts` | another package; `../../`; another tool's folder; the registry, the configuration or `main.ts` imported by a tool, a service, a resource or a prompt; this server imported by `server.ts`, `http.ts`, `tool.ts` or `request-log.ts` <!-- if mcpServer --> |
 
 | Name or folder | What it tells |
 |---|---|

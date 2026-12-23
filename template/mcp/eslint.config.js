@@ -77,16 +77,16 @@ const WIRING = {
 };
 
 const OUTSIDE_RUNTIME = {
-    regex: '^\\./(?!(server|http|tool)\\.js$)',
-    message: 'server.ts, http.ts and tool.ts are the same in every '
-        + 'project: they import each other and packages, never this '
-        + 'server.'
+    regex: '^\\./(?!(server|http|tool|request-log)\\.js$)',
+    message: 'server.ts, http.ts, tool.ts and request-log.ts are the '
+        + 'same in every project: they import each other and packages, '
+        + 'never this server.'
 };
 
 const OUTSIDE_TUNNEL = {
-    regex: '^\\.\\./(?!(server|http|tool)\\.js$)',
+    regex: '^\\.\\./(?!(server|http|tool|request-log)\\.js$)',
     message: 'src/tunnel/ is the same in every project too: it imports '
-        + 'its own files, those three and packages.'
+        + 'its own files, those four and packages.'
 };
 
 const OUTSIDE_TOOL = {
@@ -167,7 +167,7 @@ export default [
         rules: bans(WIRING)
     },
     {
-        files: ['src/{server,http,tool}.ts'],
+        files: ['src/{server,http,tool,request-log}.ts'],
         rules: bans(OUTSIDE_RUNTIME)
     },
     {

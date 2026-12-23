@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { test, type TestContext } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { sameToken } from '../src/auth.js';
 import { readConfig } from '../src/config.js';
 import { listen, makeHttpServer } from '../src/http.js';
+import { makeLogger, type Level } from '../src/logger.js';
 import { makeRegistry, NAME } from '../src/registry.js';
 import { PACKAGE } from '../src/root.js';
 import { makeServer } from '../src/server.js';
@@ -30,6 +32,7 @@ async function serving(
     t: TestContext, env: Record<string, string> = {}
 ): Promise<(asked?: Asked) => Promise<Response>> {
     t.mock.method(console, 'warn', () => {});
+    t.mock.method(console, 'log', () => {});
     const config = readConfig(env);
     const parts = makeRegistry(config);
     const server = makeHttpServer(() => makeServer(parts), config.access);
@@ -203,4 +206,68 @@ test('http: only a JSON POST of a fair size is read', async t => {
     assert.equal((await ask({
         headers: { Accept: 'text/html' }
     })).status, 406);
+});
+
+async function logging(t: TestContext, level: Level) {
+    const lines: string[] = [];
+    const { access } = readConfig({});
+    const server = makeHttpServer(
+        () => new Promise(() => {}),
+        { ...access, log: makeLogger(level, line => lines.push(line)) }
+    );
+    const port = await listen(server, '127.0.0.1', 0);
+    t.after(() => {
+        server.close();
+        server.closeAllConnections();
+    });
+    const get = (path: string, headers: http.OutgoingHttpHeaders = {}) =>
+        new Promise<void>((done, fail) => {
+            http.get({ host: '127.0.0.1', port, path, headers }, res => {
+                res.resume().on('end', done);
+            }).on('error', fail);
+        });
+    const until = async (count: number) => {
+        const limit = Date.now() + 5000;
+        while (lines.length < count && Date.now() < limit) {
+            await sleep(5);
+        }
+        assert.equal(lines.length, count, lines.join(''));
+        return lines;
+    };
+    return { port, server, get, until };
+}
+
+test('http: each request is a line, and never its query', async t => {
+    const { get, until } = await logging(t, 'info');
+    await get('/health');
+    await get('/health?state=secret', { Host: 'evil.example' });
+    const [reason = '', line = ''] = await until(2);
+    assert.match(reason,
+        /Z warn \[mcp\] 127\.0\.0\.1 GET \/health: 403 This host/);
+    assert.match(line, new RegExp('^\\d{4}-[\\dT:.-]+Z warn \\[mcp\\] '
+        + '127\\.0\\.0\\.1 GET /health : http=403 \\d+ms\\n$'));
+});
+
+test('http: with debug, the calls to /health are lines too', async t => {
+    const { get, until } = await logging(t, 'debug');
+    await get('/health');
+    assert.match((await until(1))[0] ?? '',
+        /Z debug \[mcp\] 127\.0\.0\.1 GET \/health : http=200 \d+ms/);
+});
+
+test('http: a call the client gave up on is a line too', async t => {
+    const { port, server, until } = await logging(t, 'info');
+    const asked = http.request({
+        host: '127.0.0.1', port, path: '/mcp?a=1', method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream'
+        }
+    });
+    asked.on('error', () => {});
+    asked.end(JSON.stringify(hello));
+    await new Promise(done => server.once('request', done));
+    asked.destroy();
+    assert.match((await until(1))[0] ?? '',
+        /Z info \[mcp\] 127\.0\.0\.1 POST \/mcp : closed \d+ms/);
 });

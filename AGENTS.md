@@ -116,8 +116,9 @@ gets as `mcp/`: with `--preset mcp` it is the whole project, with
 docs and scripts). Its documentation is the `MCP server` section of
 the template's `README.md` and `AGENTS.md`: the package has no
 markdown of its own. The protocol is the official SDK, used as little
-as possible; `src/server.ts`, `src/http.ts`, `src/tool.ts` and
-`src/tunnel/` (`MCP_RUNTIME` in `layers.mjs`) are what puts it to use and exist once:
+as possible; `src/server.ts`, `src/http.ts`, `src/tool.ts`,
+`src/request-log.ts` and `src/tunnel/` (`MCP_RUNTIME` in `layers.mjs`)
+are what puts it to use and exist once:
 the `local-web-mcp` layer ships the same files as `server/mcp/runtime/`
 through `reuse`, and adds the SDK to that package with the version of
 `template/mcp/package.json`. So they import only each other and

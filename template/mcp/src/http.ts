@@ -5,6 +5,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
     createMcpHandler, type McpServerFactory
 } from '@modelcontextprotocol/server';
+import { consoleLog, logCall, type Log } from './request-log.js';
 
 export interface Auth {
     challenge: string;
@@ -23,6 +24,8 @@ export interface Access {
     maxBodyBytes: number;
     auth?: Auth | undefined;
     door?: Door;
+    area?: string;
+    log?: Log | undefined;
 }
 
 export const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
@@ -147,30 +150,42 @@ async function answer(
     throw new Refused(404, 'notFound', 'There is only /mcp and /health');
 }
 
+const pathOf = ({ url = '/' }: IncomingMessage): string =>
+    URL.parse(url, 'http://here')?.pathname ?? '?';
+
 export function makeHttpServer(
     makeServer: McpServerFactory, access: Access
 ): http.Server {
+    const { area = 'mcp', log = consoleLog } = access;
     const handle = toNodeHandler(createMcpHandler(makeServer, {
         responseMode: 'json',
         maxRequestBodySize: access.maxBodyBytes,
-        onerror: err => console.warn(`[mcp] ${err.message}`)
+        onerror: err => log.warn(`[${area}] ${err.message}`)
     }));
     const server = http.createServer((req, res) => {
+        const started = Date.now();
+        const path = pathOf(req);
+        const route = `[${area}] ${req.socket.remoteAddress} `
+            + `${req.method} ${path}`;
+        res.on('close', () => logCall(log, {
+            call: route, started,
+            status: res.writableFinished ? res.statusCode : undefined,
+            isRoutine: req.method === 'GET' && path === '/health'
+        }));
         answer(handle, access, req, res).catch((err: unknown) => {
-            const route = `[mcp] ${req.method} ${req.url}`;
             if (res.headersSent) {
-                console.error(route, err);
+                log.error(route, err);
                 res.destroy();
                 return;
             }
             if (err instanceof Refused) {
-                console.warn(`${route}: ${err.status} ${err.message}`);
+                log.warn(`${route}: ${err.status} ${err.message}`);
                 send(res, err.status, {
                     ok: false, code: err.code, detail: err.message
                 }, err.headers);
                 return;
             }
-            console.error(route, err);
+            log.error(route, err);
             send(res, 500, { ok: false, code: 'internal' });
         });
     });

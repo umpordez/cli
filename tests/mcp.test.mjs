@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
 const TEMPLATE = path.join(HERE, '..', 'template');
 const RUNTIME = [
-    'http.ts', 'server.ts', 'tool.ts',
+    'http.ts', 'request-log.ts', 'server.ts', 'tool.ts',
     ...[
         'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
     ].map(name => `tunnel/${name}.ts`)

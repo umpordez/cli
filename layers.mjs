@@ -79,7 +79,7 @@ const MOBILE_SCRIPTS = fs
     .map(name => `scripts/${name}`);
 
 export const MCP_RUNTIME = [
-    'server.ts', 'http.ts', 'tool.ts',
+    'server.ts', 'http.ts', 'tool.ts', 'request-log.ts',
     ...[
         'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
     ].map(name => `tunnel/${name}.ts`)

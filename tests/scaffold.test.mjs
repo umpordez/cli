@@ -1595,3 +1595,29 @@ describe('strictness', () => {
             });
     }
 });
+
+describe('request log', () => {
+    const template = path.join(import.meta.dirname, '../template');
+    const files = fs.readdirSync(template, { recursive: true })
+        .filter(rel => /\.[jt]s$/.test(rel)
+            && !/node_modules|\.test\.|(^|\/)tests\//.test(rel))
+        .map(rel => [rel, fs.readFileSync(path.join(template, rel), 'utf8')]);
+
+    it('is the first middleware of every express app', () => {
+        const apps = files.filter(([, text]) => /\bexpress\(\)/.test(text));
+        assert.ok(apps.length >= 3);
+        for (const [rel, text] of apps) {
+            const [, first] = text.match(/\bapp\.use\(([^;]+)\);/) ?? [];
+            assert.match(first ?? '', /^requestLogger/, rel);
+        }
+    });
+
+    it('is in every other http server', () => {
+        const servers = files.filter(([, text]) =>
+            /\bhttp\.createServer\(/.test(text));
+        assert.ok(servers.length >= 3);
+        for (const [rel, text] of servers) {
+            assert.match(text, /\bmakeApp\('\w+'\)|\blogCall\(/, rel);
+        }
+    });
+});

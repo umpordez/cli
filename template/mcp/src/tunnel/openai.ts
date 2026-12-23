@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { consoleLog, logCall, type Log } from '../request-log.js';
 import { makeServer, type Parts } from '../server.js';
 import { errorText } from './files.js';
 
@@ -31,6 +32,11 @@ const command = z.object({
     jsonrpc: z.looseObject({ id: id.optional() }).nullish()
 });
 
+const named = z.object({
+    method: z.string().catch(''),
+    params: z.object({ name: z.string() }).optional().catch(undefined)
+});
+
 const batch = z.object({ commands: z.array(z.unknown()) });
 const about = z.object({ name: z.string() });
 
@@ -47,12 +53,25 @@ export interface OpenAiTunnel {
     tunnel: string;
     key: string;
     base?: string;
+    log?: Log | undefined;
 }
 
 export class TunnelRefused extends Error {}
 
 export function tunnelIn(text: string): string | undefined {
     return /\btunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}\b/.exec(text)?.[0];
+}
+
+const LONGEST_NAME = 64;
+
+const safe = (name: string): string =>
+    name.slice(0, LONGEST_NAME).replace(/[^\w./-]/g, '');
+
+function callOf({ command_type: type, jsonrpc }: Command): string {
+    const { method, params } = named.parse(jsonrpc ?? {});
+    const tool = method === 'tools/call' ? params?.name : undefined;
+    return `[tunnel] ${[method || type, tool ?? ''].map(safe).join(' ')}`
+        .trimEnd();
 }
 
 export function limitOf(timeout: string | null | undefined): number {
@@ -136,7 +155,8 @@ function makeAnswer(parts: Parts) {
 }
 
 export async function openTunnel(
-    parts: Parts, { tunnel, key, base = OPENAI }: OpenAiTunnel,
+    parts: Parts,
+    { tunnel, key, base = OPENAI, log = consoleLog }: OpenAiTunnel,
     stop: AbortSignal
 ): Promise<{ name: string; ended: Promise<void> }> {
     const answer = makeAnswer(parts);
@@ -199,10 +219,17 @@ export async function openTunnel(
 
     async function work(one: Command, until: AbortSignal): Promise<void> {
         const asked = one.jsonrpc?.id;
+        const started = Date.now();
         const given = await answer(one, until).catch(err => {
-            until.throwIfAborted();
+            if (until.aborted) {
+                return undefined;
+            }
             console.error('[tunnel] a call failed:', errorText(err));
             return asked === undefined ? undefined : failed(asked);
+        });
+        logCall(log, {
+            call: callOf(one), started,
+            status: until.aborted ? undefined : given?.resp_code
         });
         until.throwIfAborted();
         if (given) {
@@ -218,6 +245,7 @@ export async function openTunnel(
         }
         const limit = limitOf(one.response_timeout);
         if (limit <= 0) {
+            logCall(log, { call: callOf(one), started: Date.now() });
             return;
         }
         const until = AbortSignal.any([

@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { once } from 'node:events';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
 import express from 'express';
 import multer from 'multer';
 import request from 'supertest';
@@ -13,6 +17,7 @@ import { loadConfig } from '#core/config.js';
 import { REDACTED } from '#core/redact.js';
 import contextMiddleware from '#shared/middlewares/context.js';
 import errorHandler from '#shared/middlewares/error-handler.js';
+import requestLogger from '#shared/middlewares/request-logger.js';
 import { DEFAULT_LOCALE, LOCALES, translator }
     from '#root/i18n/index.js';
 import { createUser, deleteAfterTests, PASSWORD, testEmail }
@@ -65,6 +70,39 @@ test('headers: hardened, and CORS only for the allowed origins', async () => {
     const other = await request(app).get('/api/status')
         .set('Origin', 'https://evil.example');
     assert.equal(other.headers['access-control-allow-origin'], undefined);
+});
+
+test('log: a preflight that CORS answers is a line too', async t => {
+    const log = t.mock.method(console, 'log', () => {});
+    const [origin = ''] = loadConfig().corsOrigins;
+    const res = await request(app).options('/api/login')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'POST');
+    assert.equal(res.status, 204);
+    assert.ok(log.mock.calls.some(({ arguments: [line] }) =>
+        /OPTIONS \/api\/login : http=204/.test(String(line))));
+});
+
+test('log: a client that leaves before the answer is a line too', async t => {
+    const log = t.mock.method(console, 'log', () => {});
+    const slow = express();
+    slow.use(requestLogger);
+    slow.get('/slow', () => {});
+    const server = slow.listen(0, '127.0.0.1');
+    t.after(() => server.close());
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    const asked = http.get({ host: '127.0.0.1', port, path: '/slow' });
+    asked.on('error', () => {});
+    await once(server, 'request');
+    asked.destroy();
+    const until = Date.now() + 5000;
+    while (!log.mock.callCount() && Date.now() < until) {
+        await sleep(5);
+    }
+    assert.match(
+        String(log.mock.calls[0]?.arguments[0]), /GET \/slow : closed \d+ms/
+    );
 });
 
 test('auth: signup, login and the signed-in user', async () => {

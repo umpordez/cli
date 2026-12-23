@@ -32,7 +32,8 @@ export {{ENV_PREFIX}}_DATABASE_URL=postgres://user:password@localhost/{{DB_NAME}
 [.env.sample](./.env.sample) has every variable; copy it to `.env`.
 All are optional, and a variable the shell already has wins over the
 file. `{{ENV_PREFIX}}_PORT` is the port of the site, `DEBUG=1` shows the
-whole error.
+whole error, and in the log the requests left out of it: the health
+checks and the files of the pages.
 
 ## Use it as a command
 
@@ -184,6 +185,7 @@ bin/{{PROJECT_SLUG}}.cjs  what npm runs: checks Node, opens cli.ts
 cli.ts                    commands, options, start up, error messages
 server/app.ts             Express app, the routes, static files
 server/http.ts            who gets in, errors, where it listens
+server/request-logger.ts  the line each request leaves in the log
 server/env.ts             every environment variable (.env.sample)
 server/config.ts          what the first run saved, in ~/.config
 server/db.ts              connection, creates the database, migrations

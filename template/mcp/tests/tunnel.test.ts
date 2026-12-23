@@ -46,9 +46,18 @@ const tokens = z.object({
     access_token: z.string(), refresh_token: z.string(), scope: z.string()
 });
 
+function logged(t: TestContext): string[] {
+    const lines: string[] = [];
+    for (const method of ['log', 'warn', 'error'] as const) {
+        t.mock.method(console, method, (line: string) => {
+            lines.push(`${method} ${line}`);
+        });
+    }
+    return lines;
+}
+
 async function shared(t: TestContext, canWrite = true) {
-    t.mock.method(console, 'warn', () => {});
-    t.mock.method(console, 'error', () => {});
+    const lines = logged(t);
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tunnel-'));
     const file = appsFile(folder);
     let code = '';
@@ -143,7 +152,7 @@ async function shared(t: TestContext, canWrite = true) {
     };
     return {
         url, folder, file, register, question, answer, approve, exchange,
-        connect, renew, call, names, disconnectAll, code: () => code
+        connect, renew, call, names, disconnectAll, lines, code: () => code
     };
 }
 
@@ -192,6 +201,26 @@ test('tunnel: answers to its own address and to no other', async t => {
     assert.equal(
         await statusFor(about, { Origin: 'https://evil.example' }), 403
     );
+});
+
+test('tunnel: each request is a line, with nothing of the login', async t => {
+    const { connect, code, lines } = await shared(t);
+    const typed = code();
+    const { access_token, refresh_token } = await connect();
+    const isDone = () => lines.some(line => line.includes('/token : '));
+    const until = Date.now() + 5000;
+    while (!isDone() && Date.now() < until) {
+        await sleep(5);
+    }
+    const all = lines.join('\n');
+    assert.match(all, new RegExp('^log \\d{4}-[\\dT:.-]+Z \\[tunnel\\] '
+        + '127\\.0\\.0\\.1 POST /authorize : http=303 \\d+ms$', 'm'));
+    assert.match(all, /POST \/token : http=200 /);
+    for (const secret of [
+        '?', 'state', CHALLENGE, VERIFIER, typed, access_token, refresh_token
+    ]) {
+        assert.ok(!all.includes(secret), secret);
+    }
 });
 
 test('tunnel: reads by default, changes only if the box is checked',
@@ -397,7 +426,7 @@ test('tunnel: the id and the time OpenAI gives', () => {
 });
 
 async function openAi(t: TestContext, commands: object[], status = 200) {
-    t.mock.method(console, 'error', () => {});
+    const lines = logged(t);
     const given: { body: Record<string, unknown>; shard: unknown }[] = [];
     const hints: unknown[] = [];
     let isTold = false;
@@ -443,7 +472,7 @@ async function openAi(t: TestContext, commands: object[], status = 200) {
         onlyReads(PARTS), { tunnel: 'tunnel_x', key, base },
         stop.signal
     );
-    return { given, hints, stop, open };
+    return { given, hints, stop, open, lines };
 }
 
 const rpc = (request_id: string, jsonrpc: object, more: object = {}) => ({
@@ -454,15 +483,19 @@ const rpc = (request_id: string, jsonrpc: object, more: object = {}) => ({
 
 test('tunnel --via openai: answers each call where it came from',
     async t => {
-        const { given, hints, stop, open } = await openAi(t, [
+        const { given, hints, stop, open, lines } = await openAi(t, [
             rpc('list', { id: 7, method: 'tools/list', params: {} }),
             rpc('call', {
                 id: 'c', method: 'tools/call',
-                params: { name: 'look', arguments: {} }
+                params: { name: 'look', arguments: { q: 'private' } }
             }),
             rpc('write', {
                 id: 'w', method: 'tools/call',
                 params: { name: 'move', arguments: {} }
+            }),
+            rpc('odd', {
+                id: 'o', method: 'tools/call',
+                params: { name: `a\n\u001b[2J${'b'.repeat(99)}` }
             }),
             rpc('note', { method: 'notifications/initialized' }),
             rpc('late', { id: 9, method: 'tools/list' },
@@ -475,7 +508,7 @@ test('tunnel --via openai: answers each call where it came from',
         const { name, ended } = await open();
         assert.equal(name, 'mine');
         const until = Date.now() + 5000;
-        while (given.length < 5 && Date.now() < until) {
+        while (given.length < 6 && Date.now() < until) {
             await sleep(20);
         }
         stop.abort();
@@ -487,7 +520,7 @@ test('tunnel --via openai: answers each call where it came from',
             assert.equal(found.shard, `shard-${id}`);
             return found.body;
         };
-        assert.equal(given.length, 5);
+        assert.equal(given.length, 6);
         const list = of('list');
         assert.equal(list.resp_type, 'jsonrpc_response');
         assert.equal(list.resp_code, 200);
@@ -501,6 +534,21 @@ test('tunnel --via openai: answers each call where it came from',
         assert.equal(of('end').resp_type, 'session_termination_response');
         assert.equal(hints[0], undefined);
         assert.equal(hints[1], 'hint');
+
+        const calls = lines.filter(line => line.includes(' : '))
+            .map(line => line.replace(/ \S+Z /, ' ').replace(/ \d+ms$/, ''))
+            .sort();
+        assert.deepEqual(calls, [
+            'log [tunnel] notifications/initialized : http=202',
+            'log [tunnel] other : closed',
+            'log [tunnel] session_termination : http=204',
+            `log [tunnel] tools/call a2J${'b'.repeat(58)} : http=200`,
+            'log [tunnel] tools/call look : http=200',
+            'log [tunnel] tools/call move : http=200',
+            'log [tunnel] tools/list : closed',
+            'log [tunnel] tools/list : http=200'
+        ]);
+        assert.ok(!lines.join().includes('private'));
     });
 
 test('tunnel --via openai: a key that is refused is said so', async t => {

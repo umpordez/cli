@@ -46,19 +46,22 @@ function loadEnvFile(): void {
     }
 }
 
-const tunnelFor = ({ port }: Config): TunnelApp => ({
+const tunnelFor = ({ port, logLevel }: Config): TunnelApp => ({
     name: '{{PROJECT_NAME}}',
     command: `${COMMAND} tunnel`,
     folder: path.join(STATE, 'tunnel'),
     port,
     portEnv: PORT_ENV,
-    terminal
+    terminal,
+    log: makeLogger(logLevel)
 });
 
 async function serveHttp(
     config: Config, parts: Parts, log: Logger
 ): Promise<void> {
-    const server = makeHttpServer(() => makeServer(parts), config.access);
+    const server = makeHttpServer(
+        () => makeServer(parts), { ...config.access, log }
+    );
     const port = await listen(server, config.host, config.port);
     const { auth, hosts, origins } = config.access;
     log.info(`mcp on http://${config.host}:${port}/mcp`, {

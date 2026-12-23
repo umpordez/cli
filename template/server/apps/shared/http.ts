@@ -32,13 +32,13 @@ export function buildApp(options: BuildOptions): Express {
 
     app.set('trust proxy', loadConfig().trustProxy);
 
+    app.use(requestLoggerMiddleware);
     app.use(securityHeaders);
     app.use(cors({ origin: options.origins, credentials: true }));
 
     app.use(options.createContext
         ? contextWith(options.createContext)
         : contextMiddleware);
-    app.use(requestLoggerMiddleware);
     app.use(demandKnownOrigin(options.origins));
     app.use(cookieParser());
 

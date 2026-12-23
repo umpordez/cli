@@ -5,6 +5,7 @@ import express, {
 } from 'express';
 import { prettifyError, ZodError } from 'zod';
 import { HttpError } from './errors.js';
+import { requestLogger } from './request-logger.js';
 
 const HERE = ['localhost', '127.0.0.1'];
 const READS = ['GET', 'HEAD', 'OPTIONS'];
@@ -22,8 +23,9 @@ const onlyHere: RequestHandler = (req, _res, next) => {
     next();
 };
 
-export function makeApp(): Express {
+export function makeApp(name: string): Express {
     const app = express();
+    app.use(requestLogger(name));
     app.use(onlyHere);
     app.use(express.json());
     return app;
@@ -53,7 +55,9 @@ export function handleError(app: string): ErrorRequestHandler {
         } else {
             const reason = err instanceof ZodError
                 ? prettifyError(err)
-                : (err as Error).message;
+                : err instanceof SyntaxError
+                    ? 'the body is not JSON'
+                    : (err as Error).message;
             console.warn(`${route}: ${reason}`);
         }
         res.status(status).json({

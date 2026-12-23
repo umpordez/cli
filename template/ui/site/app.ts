@@ -15,6 +15,7 @@ import {
     DEFAULT_LOCALE,
     LOCALES
 } from './i18n/index.js';
+import { requestLogger } from './request-logger.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +32,8 @@ const cssFile = path.join(publicDir, 'css/output.css');
 const assetVersion = fs.existsSync(cssFile)
     ? Math.round(fs.statSync(cssFile).mtimeMs).toString(36)
     : '0';
+
+app.use(requestLogger);
 
 app.use(express.static(publicDir, {
     maxAge: isProduction ? '1d' : 0,

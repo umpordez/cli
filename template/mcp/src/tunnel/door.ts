@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
     LOOPBACK, makeHttpServer, METADATA_PATH, Refused, send, type Door
 } from '../http.js';
+import type { Log } from '../request-log.js';
 import { makeServer, type Parts } from '../server.js';
 import { APPS, LoginRefused, type Access } from './access.js';
 import { askPage, policyFor } from './page.js';
@@ -17,6 +18,7 @@ export interface Share {
     address: string;
     access: Access;
     canWrite: boolean;
+    log?: Log | undefined;
 }
 
 const registration = z.object({
@@ -231,6 +233,8 @@ export function makeShareServer(parts: Parts, share: Share): http.Server {
         return makeServer(isWriter ? parts : reads);
     }, {
         name: parts.name,
+        area: 'tunnel',
+        log: share.log,
         maxBodyBytes: LONGEST_CALL,
         get hosts() {
             const outside = URL.parse(share.address)?.hostname;

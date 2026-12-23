@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import path from 'node:path';
 import { listen } from '../http.js';
+import type { Log } from '../request-log.js';
 import type { Parts } from '../server.js';
 import { Access } from './access.js';
 import { makeShareServer, onlyReads } from './door.js';
@@ -32,6 +33,7 @@ export interface TunnelApp {
     port: number;
     portEnv: string;
     terminal: Terminal;
+    log?: Log;
 }
 
 export interface TunnelAsked {
@@ -198,7 +200,8 @@ async function overOpenAi(
     const write = given.write && canWrite;
     const stop = new AbortController();
     const { name, ended } = await openTunnel(
-        write ? parts : onlyReads(parts), given, stop.signal
+        write ? parts : onlyReads(parts),
+        { ...given, log: app.log }, stop.signal
     );
     saveWay(folder, { via: 'openai', openai: given });
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
@@ -228,7 +231,10 @@ async function overAddress(
                 + `for another one: ${bold(next)}`);
         }
     });
-    const share = { app: app.name, address: way.url ?? '', access, canWrite };
+    const share = {
+        app: app.name, address: way.url ?? '', access, canWrite,
+        log: app.log
+    };
     const server = makeShareServer(parts, share);
     const port = await listen(server, '127.0.0.1', app.port).catch(
         (err: NodeJS.ErrnoException) => {

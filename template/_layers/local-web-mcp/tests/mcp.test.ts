@@ -171,6 +171,7 @@ async function answered(response: Response) {
 test('mcp over http: a POST per message, from this computer only',
     async t => {
         t.mock.method(console, 'warn', () => {});
+        t.mock.method(console, 'log', () => {});
         const server = makeMcpHttp(FAKES);
         const port = await listen(server, '127.0.0.1', 0);
         const url = `http://127.0.0.1:${port}`;
