@@ -7,12 +7,15 @@ usage() {
 
 setup: prepares the production server for {{PROJECT_NAME}}.
 
-  ./scripts/setup.sh
+  git clone <this repository> /apps/{{PROJECT_SLUG}}/app
+  cd /apps/{{PROJECT_SLUG}}/app && ./scripts/setup.sh
   BUILDS_REPO=git@github.com:me/{{PROJECT_SLUG}}-builds.git ./scripts/setup.sh
 
 Run it ON THE SERVER, as a user with sudo, from a clone of this
-repository. It creates /apps/{{PROJECT_SLUG}}, clones the builds
-repository, installs the systemd units and the log rotation, gets
+repository. In /apps/{{PROJECT_SLUG}}, next to app/, it clones builds/
+and creates log/ and backup/. It installs the units in
+/etc/systemd/system, unless another project of this server has one of
+their ports, and the log rotation, gets
 the TLS certificate and links the nginx site. Safe to run again:
 what is already there stays, and a file it replaces is first copied
 to /apps/{{PROJECT_SLUG}}/backup. Run it again whenever misc/
@@ -31,10 +34,11 @@ at this server, or it stops before asking for the certificate.
 
 Variables:
   BUILDS_REPO    git URL of the builds repository, for the first
-                 clone. Saved in the project by
+                 clone. Without it, it asks. Saved in the project by
                  `umpordez set builds-repo <git url>`.
-  SERVICE_USER   the user the services run as. Default: {{SERVER_USER}}
-                 when this server has that user, otherwise you.
+  SERVICE_USER   the user the services run as. Default: the one of
+                 `umpordez set server-user`, then the one the
+                 installed units have, then you.
   NODE_BIN       the path of node. Default: {{NODE_PATH}} when it
                  is there, otherwise the node in your PATH.
 
@@ -102,10 +106,16 @@ ENV_IS_NEW=0
 MCP_ENV_IS_NEW=0
 #: end
 if [ -z "$SERVICE_USER" ]; then
-    if id -u "$UNIT_USER" >/dev/null 2>&1; then
+    INSTALLED_USER="$(sed -n 's|^User=||p' \
+        "/etc/systemd/system/${UNITS%% *}.service" 2>/dev/null || true)"
+    if [ "$UNIT_USER" != "ubuntu" ] \
+            && id -u "$UNIT_USER" >/dev/null 2>&1; then
         SERVICE_USER="$UNIT_USER"
+    elif [ -n "$INSTALLED_USER" ] \
+            && id -u "$INSTALLED_USER" >/dev/null 2>&1; then
+        SERVICE_USER="$INSTALLED_USER"
     else
-        SERVICE_USER="${SUDO_USER:-$USER}"
+        SERVICE_USER="${SUDO_USER:-$(id -un)}"
     fi
 fi
 if ! id -u "$SERVICE_USER" >/dev/null 2>&1; then
@@ -142,6 +152,63 @@ echo "User:    $SERVICE_USER"
 echo "Node:    $NODE_BIN ($("$NODE_BIN" --version))"
 echo ""
 
+if [ "$REPO_DIR" != "$APP_DIR/app" ]; then
+    echo "NOTE: this clone is in $REPO_DIR. It works, and nginx reads"
+    echo "      its site from here: the usual place is $APP_DIR/app."
+    echo ""
+fi
+
+unit_with_port() {
+    local file unit
+    for file in "/etc/systemd/system/"*.service; do
+        unit="$(basename "$file" .service)"
+        case " $UNITS " in *" $unit "*) continue ;; esac
+        if grep -qsE "^Environment=\"?[A-Z0-9_]*PORT=$1\"?$" "$file"; then
+            echo "$unit"
+            return 0
+        fi
+    done
+    return 1
+}
+
+listening() {
+    command -v ss >/dev/null 2>&1 \
+        && ss -ltnH 2>/dev/null | awk '{ print $4 }' | grep -q ":$1$"
+}
+
+OUR_PORTS=""
+for unit in $UNITS; do
+    OUR_PORTS="$OUR_PORTS $(sed -n 's|^Environment=[A-Z0-9_]*PORT=||p' \
+        "$MISC_DIR/systemd/$unit.service")"
+done
+TAKEN=""
+OFFERED=""
+for unit in $UNITS; do
+    port="$(sed -n 's|^Environment=[A-Z0-9_]*PORT=||p' \
+        "$MISC_DIR/systemd/$unit.service")"
+    if owner="$(unit_with_port "$port")"; then
+        echo "    port $port of $unit is the one of $owner" >&2
+    elif ! systemctl is-active --quiet "$unit" && listening "$port"; then
+        echo "    port $port of $unit is in use on this server" >&2
+    else
+        continue
+    fi
+    free=$((port + 1))
+    while unit_with_port "$free" >/dev/null || listening "$free" \
+            || [[ " $OUR_PORTS $OFFERED " == *" $free "* ]]; do
+        free=$((free + 1))
+    done
+    OFFERED="$OFFERED $free"
+    TAKEN="$TAKEN|umpordez set prod-${unit#{{PROJECT_SLUG}}-}-port $free"
+done
+if [ -n "$TAKEN" ]; then
+    IFS='|' read -r -a COMMANDS <<<"${TAKEN#|}"
+    fail "another program of this server has a port of this project." \
+        "Nothing was changed. These are free. On your machine:" \
+        "${COMMANDS[@]}" \
+        "then commit, push, git pull here and run this again."
+fi
+
 bash "$SCRIPT_DIR/nginx.sh" --before
 
 as_user() {
@@ -164,6 +231,12 @@ keep_copy() {
     fi
 }
 
+if [ -z "$BUILDS_REPO" ] && [ ! -d "$BUILDS_DIR/.git" ] && [ -t 0 ]; then
+    ORIGIN="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)"
+    GUESS="${ORIGIN:+${ORIGIN%.git}-builds.git}"
+    read -r -p "Builds repository${GUESS:+ [$GUESS]}: " BUILDS_REPO
+    BUILDS_REPO="${BUILDS_REPO:-$GUESS}"
+fi
 echo "==> Builds repository"
 if [ -d "$BUILDS_DIR/.git" ]; then
     echo "    already in $BUILDS_DIR"

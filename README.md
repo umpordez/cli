@@ -250,6 +250,7 @@ production dependencies and restarts.
 
 ```bash
 umpordez build . ../builds         # your machine: compile, commit, tag, push
+git clone <app url> /apps/<slug>/app   # the server, once
 ./scripts/setup.sh                 # the server, once: units, certificate, nginx
 ./scripts/deploy.sh                # the server, every time
 ./scripts/cert.sh --check          # the certificate nginx serves and its renewal
@@ -273,6 +274,8 @@ What it learned from deploys that went wrong:
   kept, and comes back when a new one does not.
 - certbot renews the certificate and nobody emails when it fails:
   `deploy.sh` ends with `cert.sh --check`.
+- A server has many projects: `setup.sh` refuses a port another unit
+  has, before any change, and prints the `umpordez set` with a free one.
 - A unit has no placeholder: `--server-user` (default `ubuntu`) and
   `--node-path` (default `/usr/bin/node`) are details of the project.
 - `NODE_ENV`, the port and `SITE_URL` are in the unit and win over

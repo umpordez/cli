@@ -906,9 +906,12 @@ umpordez build . ../builds            # your machine: compile, number, tag, push
 | `mcp.{{DOMAIN}}` | `server/apps/mcp`, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpServer server --> |
 | `mcp.{{DOMAIN}}` | `server/apps/mcp`, over HTTP, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpServer !server --> |
 
-On the server everything is under `/apps/{{PROJECT_SLUG}}`: `builds/`
-(the builds repository), `log/` (rotated weekly or at 10 MB) and
-`backup/` (what `setup.sh` replaced).
+On the server everything is under `/apps/{{PROJECT_SLUG}}`: `app/` (the
+clone of this repository), `builds/` (the builds repository), `log/`
+(rotated weekly or at 10 MB) and `backup/` (what `setup.sh` replaced).
+The units are in `/etc/systemd/system`. You clone `app/`, and `setup.sh`
+makes the rest. On a new server, first make `/apps` yours:
+`sudo install -d -o $USER /apps`.
 
 Three rules, each from a deploy that went wrong:
 
@@ -944,7 +947,8 @@ Then one build pushed, and on the server:
 <!-- if deploy server -->
 
 ```bash
-git clone <this repository> ~/{{PROJECT_SLUG}} && cd ~/{{PROJECT_SLUG}}
+git clone <this repository> /apps/{{PROJECT_SLUG}}/app
+cd /apps/{{PROJECT_SLUG}}/app
 ./scripts/setup.sh
 nano /apps/{{PROJECT_SLUG}}/builds/server/.env    # DB_*, EMAIL_*, AWS_*, S3_BUCKET
 ./scripts/deploy.sh
@@ -956,7 +960,8 @@ node console/index.js --task=seed-admin --email=<you>    # prints the password o
 <!-- if deploy !server -->
 
 ```bash
-git clone <this repository> ~/{{PROJECT_SLUG}} && cd ~/{{PROJECT_SLUG}}
+git clone <this repository> /apps/{{PROJECT_SLUG}}/app
+cd /apps/{{PROJECT_SLUG}}/app
 ./scripts/setup.sh
 ./scripts/deploy.sh
 ```
@@ -964,13 +969,19 @@ git clone <this repository> ~/{{PROJECT_SLUG}} && cd ~/{{PROJECT_SLUG}}
 <!-- end -->
 <!-- if deploy -->
 
-`setup.sh` can run again: what is there stays. It checks DNS before
+`setup.sh` asks for the builds repository when the project has none
+saved. The services run as you, unless `server-user` says otherwise. On
+a server with other projects it looks at the ports of their units
+first: when one is taken it changes nothing and prints the
+`umpordez set` with a free port.
+
+It can run again: what is there stays. It checks DNS before
 asking for the certificate and puts the previous nginx file back when
 `nginx -t` fails.
 
 **The nginx site is a link** to `misc/nginx.conf` of the clone:
 `sites-enabled/{{DOMAIN}}` → `sites-available/{{DOMAIN}}` →
-`~/{{PROJECT_SLUG}}/misc/nginx.conf`. A `git pull` brings a new one
+`/apps/{{PROJECT_SLUG}}/app/misc/nginx.conf`. A `git pull` brings a new one
 and `deploy.sh` tests it and reloads, through `scripts/nginx.sh`. A
 linked file that is wrong would stop the reload of every site of the
 server, the one of a renewal included, so the last file that passed
@@ -982,8 +993,7 @@ until the new one passes. Edit it in the repository, never in
 from anywhere, and the DNS records point at an Elastic IP, because the
 other public address changes when the instance stops. `setup.sh` knows
 it is on EC2: it says when a host points somewhere else, and names the
-security group when certbot fails. The user `ubuntu` is already the
-default of the units.
+security group when certbot fails.
 
 **The certificate** is one, from Let's Encrypt, for every host in the
 table. `setup.sh` gets it through `scripts/cert.sh`, which also runs
@@ -1046,7 +1056,7 @@ Once the app is published, `APP_STORE_ID` and `PLAY_STORE_ID` go in
 <!-- if deploy -->
 
 **Every deploy after** is the build, then `git pull` and `deploy.sh`
-in `~/{{PROJECT_SLUG}}` on the server (`setup.sh` first when
+in `/apps/{{PROJECT_SLUG}}/app` on the server (`setup.sh` first when
 `misc/systemd` changed). It installs dependencies only when a lockfile changed,
 runs the migrations, <!-- if server -->
 restarts the units and fetches every address, from the process and

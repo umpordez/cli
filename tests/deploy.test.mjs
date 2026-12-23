@@ -910,7 +910,9 @@ describe('setup.sh, on a fake server', () => {
             `${ASKS} --expand `
             + `-d ${DOMAIN}`
         ]);
-        assert.equal(calls[0], 'nginx -t');
+        assert.equal(
+            calls.find(call => !call.includes('is-active')), 'nginx -t'
+        );
         calls.forEach((call, i) => {
             if (call === 'systemctl reload-or-restart nginx') {
                 assert.equal(calls[i - 1], 'nginx -t', `reload ${i}`);
@@ -1060,6 +1062,54 @@ describe('setup.sh, on a fake server', () => {
         assert.match(refused.stderr, /has no DNS record yet/);
         assert.ok(!noDns.has(SITE_FILE));
         assert.ok(!noDns.calls().some(call => call.startsWith('certbot')));
+    });
+
+    it('refuses a port of another project, and offers a free one', () => {
+        const box = fresh('box-ports');
+        const other = (name, port) => fs.writeFileSync(
+            box.at(`etc/systemd/system/${name}.service`),
+            `[Service]\nEnvironment=PORT=${port}\n`
+        );
+        other('falatheo-site', 3000);
+        other('traste-site', 3001);
+        const taken = setup(box);
+        assert.notEqual(taken.status, 0);
+        assert.match(taken.stderr, /port 3000 of meu-app-site is the one of falatheo-site/);
+        assert.match(taken.stderr, /umpordez set prod-site-port 3002$/m);
+        assert.ok(!box.has('apps/meu-app'));
+        assert.ok(!box.calls().some(call => /certbot|nginx/.test(call)));
+        other('falatheo-site', 3009);
+        const free = setup(box);
+        assert.equal(free.status, 0, free.stderr);
+        assert.equal(setup(box).status, 0);
+    });
+
+    it('runs the services as who runs it, even with a user ubuntu, and '
+        + 'keeps the one installed', () => {
+        const box = fresh('box-user');
+        const me = os.userInfo().username;
+        fs.writeFileSync(box.at('bin/id'), `#!/bin/bash
+            case "$*" in
+                "-u ubuntu"|"-u deploy") echo 1000 ;;
+                "-gn ubuntu"|"-gn deploy") echo staff ;;
+                *) exec /usr/bin/id "$@" ;;
+            esac\n`, { mode: 0o755 });
+        fs.writeFileSync(box.at('bin/chown'), '#!/bin/bash\n',
+            { mode: 0o755 });
+        const user = () => service(box.read(UNIT_FILE)).User;
+        assert.equal(setup(box).status, 0);
+        assert.deepEqual(user(), [me]);
+
+        fs.writeFileSync(box.at(UNIT_FILE), box.read(UNIT_FILE)
+            .replace(`User=${me}`, 'User=ubuntu'));
+        assert.equal(setup(box).status, 0);
+        assert.deepEqual(user(), ['ubuntu']);
+
+        const script = box.at('project/scripts/setup.sh');
+        fs.writeFileSync(script, fs.readFileSync(script, 'utf8')
+            .replace('UNIT_USER="ubuntu"', 'UNIT_USER="deploy"'));
+        assert.equal(setup(box).status, 0);
+        assert.deepEqual(user(), ['deploy']);
     });
 
     it('asks which builds repository when the project has none', () => {
