@@ -29,6 +29,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
 ProtectSystem=strict
+ReadWritePaths=/apps/{{PROJECT_SLUG}}/log
 ProtectHome=read-only
 ProtectKernelTunables=true
 ProtectKernelModules=true
@@ -37,6 +38,8 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=true
 RestrictSUIDSGID=true
 LockPersonality=true
+CapabilityBoundingSet=
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

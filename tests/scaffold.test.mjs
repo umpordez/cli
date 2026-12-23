@@ -1476,7 +1476,8 @@ describe('strictness', () => {
         'eqeqeq', 'no-empty'];
 
     for (const [preset, options] of [
-        ['saas', {}], ['local', {}], ['local-web', { worker: true }]
+        ['saas', {}], ['local', {}], ['mcp', {}],
+        ['local-web', { worker: true, mcp: true }]
     ]) {
         it(`${preset}: every tsconfig and lint config asks for all of it`,
             async () => {

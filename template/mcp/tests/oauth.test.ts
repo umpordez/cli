@@ -89,7 +89,7 @@ async function serving(
             Accept: 'application/json, text/event-stream',
             ...(token && { Authorization: `Bearer ${token}` })
         },
-        body: path === '/mcp' ? hello : undefined
+        ...path === '/mcp' && { body: hello }
     });
 }
 

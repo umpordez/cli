@@ -17,7 +17,7 @@ export interface Access {
     hosts: string[];
     origins: string[];
     maxBodyBytes: number;
-    auth?: Auth;
+    auth?: Auth | undefined;
 }
 
 export const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
@@ -100,7 +100,6 @@ async function answerMcp(
     await checkToken(req, access.auth);
     const server = makeServer();
     const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: undefined,
         enableJsonResponse: true,
         maxRequestBodySize: access.maxBodyBytes
     });

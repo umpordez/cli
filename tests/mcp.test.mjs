@@ -169,10 +169,10 @@ describe('mcp kind', () => {
             assert.match(config, /MEU_APP_MCP_TOKEN: z\.string\(\)\s+\.min\(32/);
             const http = p.read('mcp/src/http.ts');
             for (const guard of [/checkHost/, /corsFor/, /checkToken/,
-                /maxRequestBodySize/, /'\/health'/,
-                /sessionIdGenerator: undefined/]) {
+                /maxRequestBodySize/, /'\/health'/]) {
                 assert.match(http, guard);
             }
+            assert.doesNotMatch(http, /sessionIdGenerator/);
             const auth = p.read('mcp/src/auth.ts');
             for (const guard of [/timingSafeEqual/, /jwtVerify/,
                 /requiredClaims: \['exp'\]/]) {

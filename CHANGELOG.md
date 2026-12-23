@@ -117,6 +117,8 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   token claims and a downloaded backup are parsed too, as is the
   admin's user. After `umpordez update`, your own code will get the
   same findings: `npm run lint` and `npx tsc --noEmit` list them.
+  The MCP package follows the same flags and rules, and its unit
+  and nginx block the same hardening as the others.
 - **MCP server, as a kind of project** — `--preset mcp`, `--mcp` next
   to any preset, `umpordez add mcp`: the project gets `mcp/`, a
   package on the official SDK (`@modelcontextprotocol/sdk`) with a

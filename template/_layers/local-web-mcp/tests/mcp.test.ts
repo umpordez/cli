@@ -229,9 +229,11 @@ test('the tools of items: add, find, change', async t => {
     t.after(() => db.destroy());
     await db('items').delete();
     const tools = makeTools(db);
-    const run = (name: string, input: object) => tools
-        .find(one => one.name === name)!
-        .run(input, new AbortController().signal);
+    const run = (name: string, input: object) => {
+        const tool = tools.find(one => one.name === name);
+        assert.ok(tool, name);
+        return tool.run(input, new AbortController().signal);
+    };
 
     const added = await run('add_item', { name: ' Call Sam ' }) as {
         id: string; name: string; status: string;
@@ -280,7 +282,7 @@ test('{{PROJECT_SLUG}} mcp: starts with no database, and prints only '
     });
     assert.deepEqual(replies.map(reply => reply.id).sort(), [1, 2, 3]);
     assert.ok(replies.every(reply => reply.jsonrpc === '2.0'));
-    const failed = told(replies.find(reply => reply.id === 3)!.result);
+    const failed = told(replies.find(reply => reply.id === 3)?.result);
     assert.ok(failed.isError);
     assert.match(failed.text, /PostgreSQL is not answering/);
 });

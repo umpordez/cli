@@ -58,7 +58,7 @@ function addTool(
     server.registerTool(tool.name, {
         description: tool.about,
         inputSchema: tool.input,
-        outputSchema: tool.output,
+        ...tool.output && { outputSchema: tool.output },
         annotations: { readOnlyHint: !tool.changes }
     }, async (input: unknown, { signal }) => {
         try {

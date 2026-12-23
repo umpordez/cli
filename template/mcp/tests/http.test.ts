@@ -48,7 +48,7 @@ async function serving(
             Accept: 'application/json, text/event-stream',
             ...headers
         },
-        body: method === 'POST' ? body : undefined
+        ...method === 'POST' && { body }
     });
 }
 
