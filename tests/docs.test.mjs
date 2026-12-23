@@ -296,6 +296,12 @@ describe('markdown', () => {
         }
     });
 
+    it('the README of the CLI is whole too', () => {
+        assert.deepEqual(renderedProblems(
+            fs.readFileSync(path.join(CLI, 'README.md'), 'utf8')
+        ), []);
+    });
+
     it('every kind of project gets pages that are whole', async () => {
         const all = kinds();
         assert.ok(all.length > 150, `${all.length} kinds`);

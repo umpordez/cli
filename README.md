@@ -112,9 +112,10 @@ npm install -g umpordez
 umpordez
 ```
 
-A few steps: **what are you building → name → languages → create**. Everything
-else has a default, shown in a summary; pick "Customize" there to
-change only the groups you care about (ids, look, database, ports...).
+A few steps: **what are you building → name → languages → create**.
+Everything else has a default, shown in a summary; pick "Customize"
+there to change only the groups you care about (ids, look, database,
+ports...).
 
 | `--preset`   | You get |
 |---|---|
@@ -193,27 +194,32 @@ cd weather && ./install.sh && ./dev.sh            # http://127.0.0.1:5860/mcp
 ```
 
 The project gets `mcp/`, a package on the official SDK
-(`@modelcontextprotocol/sdk`) whose command (`weather-mcp`) speaks MCP
-over stdio and, with `--http`, Streamable HTTP. One registry feeds
-both. A tool is a folder (`src/tools/<name>/tool.ts` and its test) and
-one line in `src/registry.ts`; three examples show a pure tool, one
-that reads through a service and one that fails with an error a model
-can act on, next to a resource and a prompt. Inputs and outputs are
-zod schemas, results go out as text and `structuredContent`, what is
-read from outside is marked untrusted, and nothing deletes or returns
-a secret. HTTP is closed until configured: 127.0.0.1, `Host` and
-`Origin` checked, a body limit, no CORS unless listed, `/health`. Two
-ways in, both off until set and one of them required to serve more than
-this computer: a bearer token, or OAuth as a resource server (JWT
-access tokens of your authorization server, checked against its JWKS,
-with the protected-resource metadata and the 401 that points at it).
-The package is ready for `npm publish`, and the deploy kit hosts it:
-`mcp.<domain>` in nginx, a hardened systemd unit, a token written by
-`setup.sh`, `umpordez build` and `deploy.sh`. The local web app runs
-the same three runtime files. With a server in the project the package
-also gets a client of its public API and a first tool over it. The
-generated README has the config to paste in Claude Desktop, Claude Code
-or Cursor. `--mcp-port` picks the port.
+(`@modelcontextprotocol/sdk`). Its command (`weather-mcp`) speaks MCP
+over stdio and, with `--http`, Streamable HTTP; one registry feeds
+both.
+
+- **A tool is a folder** (`src/tools/<name>/tool.ts` and its test) and
+  one line in `src/registry.ts`. Three examples come with it: a pure
+  tool, one that reads through a service and one that fails with an
+  error a model can act on, next to a resource and a prompt.
+- **Inputs and outputs are zod schemas.** Results go out as text and
+  `structuredContent`, what is read from outside is marked untrusted,
+  and nothing deletes or returns a secret.
+- **HTTP is closed until configured:** 127.0.0.1, `Host` and `Origin`
+  checked, a body limit, no CORS unless listed, `/health`. To serve
+  more than this computer it needs one of two ways in, both off until
+  set: a bearer token, or OAuth as a resource server (JWT access
+  tokens of your authorization server, checked against its JWKS, with
+  the protected-resource metadata and the 401 that points at it).
+- **It ships.** The package is ready for `npm publish`, and the deploy
+  kit hosts it: `mcp.<domain>` in nginx, a hardened systemd unit, a
+  token written by `setup.sh`, `umpordez build` and `deploy.sh`.
+- **Next to a server** the package also gets a client of its public
+  API and a first tool over it.
+
+The generated README has the config to paste in Claude Desktop, Claude
+Code or Cursor, and `--mcp-port` picks the port. The local web app
+runs the same three runtime files.
 
 #### Local app
 
@@ -285,30 +291,29 @@ folder and database name are fixed after create.
 
 ### Update an existing project
 
-When the umpordez template ships fixes / new files / refactors, pull
-them into your project:
+When the template gets fixes or new files, pull them into your
+project:
 
 ```bash
-umpordez update <path>          # walk template + project, prompt per file
-umpordez update <path> --yes    # accept all auto-updates without prompting
+umpordez update <path>          # asks about each file you edited
+umpordez update <path> --yes    # takes every safe update without asking
 ```
 
-How it knows what's safe to auto-update: at scaffold time, the CLI
-writes `.umpordez/manifest.json` with sha256 of every file as it was
-generated. On update:
+It knows what is safe because `.umpordez/manifest.json` holds the
+sha256 of every file as it was generated:
 
-- File untouched since scaffold → auto-updates if template changed
-- File user-edited → shows a diff and asks (y / N / d=full diff /
-  a=accept all). A file you keep is only asked about again when the
-  template changes it
-- File the template no longer ships → removed when untouched, with a
-  line that says so; kept when you edited it, and listed at the end
+- A file nobody touched follows the template.
+- A file you edited shows a diff and asks (y / N / d=full diff /
+  a=accept all). One you keep is only asked about again when the
+  template changes it.
+- A file the template no longer ships is removed when untouched, with
+  a line that says so; an edited one stays and is listed at the end.
 - `CHANGELOG.md`, `ROADMAP.md` and `STORE.md` are the project's: an
   older project's `docs/store.md`, `docs/product.md` and the app's
   `CHANGELOG.md` move there, and once written in they are never
-  overwritten or asked about
-- Generated assets (icons, splash, favicon) regenerate from the
-  manifest's stored primary color when missing
+  overwritten or asked about.
+- Icons, splash and favicon are drawn again from the project color
+  when they are missing.
 
 The manifest holds no secret, password or absolute path: it is meant
 to be committed. `server/.env.sample` has `change-me` where a secret
