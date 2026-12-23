@@ -21,7 +21,8 @@ import {
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import {
     BRAND_GLYPHS,
-    generateBrand
+    generateBrand,
+    initialsOf
 } from './brand.mjs';
 import { writeInitialManifest } from './update.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
@@ -115,6 +116,49 @@ function ask(details, name, message, extra = {}) {
 const hasBrand = d => d.components.mobile || d.components.site
     || d.components.adminUi;
 
+const OWN_LETTERS = 'letters';
+
+export const LOOK = {
+    color: d => [ask(d, 'primaryColor', 'Primary color (hex):')],
+    brand: d => [{
+        type: 'select',
+        name: 'brandStyle',
+        message: 'Style of the icon and logo:',
+        choices: [
+            { name: 'Monogram: the initials over a gradient',
+                value: 'monogram' },
+            { name: 'Tile: a colored tile on a light background',
+                value: 'tile' },
+            { name: 'Wordmark: lowercase and a dot, on black',
+                value: 'wordmark' },
+            { name: 'Serif: an emblem on paper',
+                value: 'serif' },
+        ],
+        default: d.brandStyle,
+    }],
+    mark: d => {
+        const letters = !!d.brandMark && !BRAND_GLYPHS.includes(d.brandMark);
+        return [{
+            type: 'select',
+            name: 'brandMark',
+            message: 'What the icon shows:',
+            pageSize: 15,
+            choices: [
+                { name: `The initials: ${initialsOf(d.name)}`, value: '' },
+                { name: 'Other letters, up to 3', value: OWN_LETTERS },
+                ...BRAND_GLYPHS.map(glyph => ({
+                    name: `A drawing: ${glyph}`, value: glyph
+                })),
+            ],
+            default: letters ? OWN_LETTERS : d.brandMark,
+        }, ask(d, 'brandMark', 'Letters:', {
+            default: letters ? d.brandMark : initialsOf(d.name),
+            askAnswered: true,
+            when: a => a.brandMark === OWN_LETTERS,
+        })];
+    },
+};
+
 const GROUPS = {
     identity: {
         label: 'Names & output (slug, description, domain, directory)',
@@ -137,26 +181,8 @@ const GROUPS = {
         label: 'Look (primary color, icon and logo, theme, splash)',
         when: () => true,
         questions: d => [
-            ask(d, 'primaryColor', 'Primary color (hex):'),
-            ...(hasBrand(d) ? [{
-                type: 'select',
-                name: 'brandStyle',
-                message: 'Icon and logo:',
-                choices: [
-                    { name: 'Monogram: the initials over a gradient',
-                        value: 'monogram' },
-                    { name: 'Tile: a colored tile on a light background',
-                        value: 'tile' },
-                    { name: 'Wordmark: lowercase and a dot, on black',
-                        value: 'wordmark' },
-                    { name: 'Serif: an emblem on paper',
-                        value: 'serif' },
-                ],
-                default: d.brandStyle,
-            }, ask(d, 'brandMark',
-                `Mark (empty = initials; letters, or ${
-                    BRAND_GLYPHS.join(', ')}):`
-            )] : []),
+            ...LOOK.color(d),
+            ...(hasBrand(d) ? [...LOOK.brand(d), ...LOOK.mark(d)] : []),
             {
                 type: 'select',
                 name: 'defaultTheme',

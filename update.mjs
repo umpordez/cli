@@ -244,27 +244,39 @@ export function brandState(projectDir, details, recorded = {}) {
     return state;
 }
 
-async function drawBrand(projectDir, details, recorded = {}) {
+async function drawBrand(projectDir, details, recorded = {}, redraw) {
     const { missing, ours, theirs } = brandState(
         projectDir, details, recorded
+    );
+    const left = redraw === 'all' ? [] : theirs;
+    const wanted = redraw
+        ? brandFiles(details).filter(rel => !left.includes(rel))
+        : missing;
+    const before = Object.fromEntries(
+        wanted.map(rel => [rel, hashOf(projectDir, rel)])
     );
     const hashes = Object.fromEntries(
         ours.map(rel => [rel, recorded[rel]])
     );
     const fresh = {};
-    if (missing.length) {
+    if (wanted.length) {
         console.log(
             green('  ↺') + ' drawing the brand '
-            + dim(`(${missing.length} files)`)
+            + dim(`(${wanted.length} files)`)
         );
         const written = await generateBrand({
-            projectDir, details, only: missing, handMade: theirs
+            projectDir, details, only: wanted, handMade: left
         });
         for (const rel of written) {
             fresh[rel] = hashOf(projectDir, rel);
         }
     }
-    return { fresh, hashes: { ...hashes, ...fresh } };
+    return {
+        fresh,
+        hashes: { ...hashes, ...fresh },
+        changed: wanted.filter(rel => fresh[rel] !== before[rel]),
+        left
+    };
 }
 
 export async function updateProject(projectDirArg, opts = {}) {
@@ -438,7 +450,9 @@ export async function updateProject(projectDirArg, opts = {}) {
         }
     }
 
-    const brand = await drawBrand(projectDir, details, manifest.brand);
+    const brand = await drawBrand(
+        projectDir, details, manifest.brand, opts.redraw
+    );
     Object.assign(newHashes, brand.fresh);
 
     await writeManifest(projectDir, {
@@ -458,7 +472,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         + `asked=${asked} removed=${removed.length} moved=${moved.length}`
     ));
     console.log('');
-    return { kept, removed, dropped };
+    return { kept, removed, dropped, brand };
 }
 
 function getCurrentTemplateVersion() {

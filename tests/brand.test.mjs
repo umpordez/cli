@@ -10,7 +10,9 @@ import { PRESETS, VALIDATORS, resolveDetails } from '../details.mjs';
 import {
     BRAND_GLYPHS, BRAND_STYLES, brandFiles, generateIcons, initialsOf
 } from '../brand.mjs';
-import { redrawBrand, setInProject } from '../set.mjs';
+import {
+    askBrand, changeBrand, redrawBrand, setInProject
+} from '../set.mjs';
 import { readManifest, updateProject } from '../update.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'cli.mjs');
@@ -49,6 +51,48 @@ async function scaffold(preset, id, answers = {}) {
         read: rel => fs.readFileSync(at(rel), 'utf8'),
         bytes: rel => fs.readFileSync(at(rel)).toString('base64'),
         json: rel => JSON.parse(fs.readFileSync(at(rel), 'utf8'))
+    };
+}
+
+const circle = (color, w = 10, h = 10) =>
+    '<svg xmlns="http://www.w3.org/2000/svg" '
+    + `viewBox="0 0 ${w} ${h}"><ellipse cx="${w / 2}" cy="${h / 2}" `
+    + `rx="${w / 2}" ry="${h / 2}" fill="${color}"/></svg>`;
+
+const imagesOf = p => Object.fromEntries(
+    brandFiles(p.details).map(rel => [rel, p.bytes(rel)])
+);
+
+async function saying(work) {
+    const lines = [];
+    const quiet = console.log;
+    console.log = (...args) => lines.push(args.join(' '));
+    try {
+        await work();
+    } finally {
+        console.log = quiet;
+    }
+    const failed = process.exitCode === 1;
+    process.exitCode = 0;
+    return { said: lines.join('\n'), failed };
+}
+
+function person(...answers) {
+    return async questions => {
+        const replies = {};
+        for (const question of questions) {
+            if (question.when && !question.when(replies)) {
+                continue;
+            }
+            const typed = answers.shift();
+            const value = question.filter ? question.filter(typed) : typed;
+            const picks = question.choices?.map(choice => choice.value);
+            assert.ok(!picks || picks.includes(value), `${value}: ${picks}`);
+            const valid = await question.validate?.(value) ?? true;
+            assert.equal(valid, true);
+            replies[question.name] = value;
+        }
+        return replies;
     };
 }
 
@@ -379,6 +423,177 @@ describe('brand', () => {
         await updateProject(p.dir, { yes: true });
         assert.ok(fs.existsSync(p.at('brand/logo.svg')));
     });
+
+    it('--logo: saves the file, keeps the one that was there, and none '
+        + 'goes back to the drawn one', async () => {
+        const p = await scaffold('saas', 'logo');
+        const drawn = imagesOf(p);
+        const first = path.join(root, 'first.svg');
+        const second = path.join(root, 'second.png');
+        fs.writeFileSync(first, circle('#ffcc00'));
+        await sharp(Buffer.from(circle('#00cc66')), { density: 6000 })
+            .png().toFile(second);
+        const run = logo => saying(
+            () => redrawBrand(p.dir, { logo, yes: true })
+        );
+
+        const one = await run(first);
+        assert.equal(p.read('brand/logo.svg'), circle('#ffcc00'));
+        assert.match(one.said, /Your logo is in .*brand\/logo\.svg/);
+        assert.match(one.said, /New images:/);
+        assert.match(one.said, /prebuild\.sh/);
+        assert.match(p.read(`${SITE}/favicon.svg`), /data:image\/svg/);
+        const withFirst = imagesOf(p);
+
+        const two = await run(second);
+        assert.ok(!p.has('brand/logo.svg'));
+        assert.equal(p.read('brand/logo-old-1.svg'), circle('#ffcc00'));
+        assert.match(two.said, /is now in .*brand\/logo-old-1\.svg/);
+        assert.equal(
+            p.bytes('brand/logo.png'), fs.readFileSync(second, 'base64')
+        );
+        await assertImages(p, ASSETS, MOBILE);
+
+        const mark = await saying(
+            () => redrawBrand(p.dir, { mark: 'bolt', yes: true })
+        );
+        assert.match(mark.said, /mark does not show/);
+        await saying(() => redrawBrand(p.dir, { mark: '', yes: true }));
+
+        await run('none');
+        assert.ok(!p.has('brand/logo.png') && p.has('brand/logo-old-1.png'));
+        assert.deepEqual(imagesOf(p), drawn);
+
+        await run(p.at('brand/logo-old-1.svg'));
+        assert.deepEqual(imagesOf(p), withFirst);
+        await run('none');
+        assert.deepEqual(
+            fs.readdirSync(p.at('brand')).sort(),
+            ['logo-old-1.png', 'logo-old-1.svg']
+        );
+    });
+
+    it('--logo refuses what cannot be an icon, and changes nothing',
+        async () => {
+            const p = await scaffold('local', 'refused');
+            fs.mkdirSync(p.at('brand'));
+            fs.writeFileSync(p.at('brand/logo.svg'), circle('#ffcc00'));
+            await redrawBrand(p.dir, { yes: true });
+            const before = imagesOf(p);
+            const manifest = p.read('.umpordez/manifest.json');
+            const at = name => path.join(root, name);
+            const clear = { r: 0, g: 0, b: 0, alpha: 0 };
+            const plain = (width, height, background) => sharp({
+                create: { width, height, channels: 4, background }
+            });
+            await plain(100, 100, '#ff0066').png().toFile(at('small.png'));
+            await plain(800, 800, '#ff0066').jpeg().toFile(at('photo.png'));
+            await plain(800, 800, clear).png().toFile(at('empty.png'));
+            fs.writeFileSync(at('wide.svg'), circle('#ff0066', 90, 20));
+            fs.writeFileSync(at('text.svg'), 'not an image');
+
+            for (const [logo, why] of [
+                [true, /Which file/],
+                [at('nowhere.svg'), /There is no file/],
+                [root, /There is no file/],
+                [at('text.svg'), /not an image/],
+                [at('photo.png'), /jpeg file/],
+                [at('small.png'), /too small: 100 x 100/],
+                [at('empty.png'), /empty/],
+                [at('wide.svg'), /too wide.*4\.5 to 1/]
+            ]) {
+                const { said, failed } = await saying(
+                    () => redrawBrand(p.dir, { logo, color: '0f766e' })
+                );
+                assert.match(said, why);
+                assert.ok(failed, String(logo));
+            }
+            assert.deepEqual(imagesOf(p), before);
+            assert.equal(p.read('.umpordez/manifest.json'), manifest);
+            assert.equal(p.read('brand/logo.svg'), circle('#ffcc00'));
+
+            fs.writeFileSync(p.at('brand/logo.svg'), 'broken');
+            const broken = await saying(() => redrawBrand(p.dir));
+            assert.ok(broken.failed);
+            assert.deepEqual(imagesOf(p), before);
+        });
+
+    it('--color is the same change as umpordez set color', async () => {
+        const [one, two] = [
+            await scaffold('saas', 'color-brand'),
+            await scaffold('saas', 'color-set')
+        ];
+        await redrawBrand(one.dir, { color: '0f766e', yes: true });
+        await setInProject('color', '0f766e', two.dir, { yes: true });
+        const [a, b] = [one, two].map(p => readManifest(p.dir));
+        assert.equal(a.details.primaryColor, '#0f766e');
+        assert.deepEqual(a.brand, b.brand);
+        const { said } = await saying(
+            () => setInProject('color', '0f766e', two.dir)
+        );
+        assert.match(said, /^Nothing to do/);
+        const theme = `${APP}/src/theme/colors.ts`;
+        assert.equal(one.read(theme), two.read(theme));
+    });
+
+    it('with no flags it asks one thing, then draws', async () => {
+        const p = await scaffold('local', 'asks');
+        const mine = circle('#123456');
+        const file = path.join(root, 'my logo.svg');
+        fs.writeFileSync(file, mine);
+        fs.writeFileSync(p.at(`${ASSETS}/favicon.png`), 'mine');
+        const answer = (...answers) => saying(
+            () => changeBrand(p.dir, person(...answers))
+        );
+        const now = () => readManifest(p.dir).details;
+
+        const style = await answer('brand', 'tile');
+        assert.equal(now().brandStyle, 'tile');
+        assert.match(style.said, /You replaced these.*\n.*\n.*favicon\.png/);
+        assert.equal(p.read(`${ASSETS}/favicon.png`), 'mine');
+        await answer('mark', 'spark');
+        assert.equal(now().brandMark, 'spark');
+        await answer('mark', 'letters', 'Xy');
+        assert.equal(now().brandMark, 'Xy');
+        await answer('mark', '');
+        assert.equal(now().brandMark, '');
+        await answer('color', '#be123c');
+        assert.equal(now().primaryColor, '#be123c');
+
+        const before = imagesOf(p);
+        const again = await answer('again');
+        assert.match(again.said, /same as before/);
+        const cancel = await answer('cancel');
+        assert.match(cancel.said, /Nothing was changed/);
+        assert.deepEqual(imagesOf(p), before);
+
+        await answer('logo', `'${file}' `);
+        assert.equal(p.read('brand/logo.svg'), mine);
+        await answer('drawn');
+        assert.ok(!p.has('brand/logo.svg'));
+        assert.deepEqual(imagesOf(p), before);
+
+        await askBrand(p.details, 'brand/logo.svg', async ([question]) => {
+            const values = question.choices.map(choice => choice.value);
+            assert.ok(!values.includes('mark') && values.includes('drawn'));
+            return { what: 'cancel' };
+        });
+    });
+
+    it('without a terminal it never asks, and refuses an unknown flag',
+        async () => {
+            const p = await scaffold('local', 'no-tty');
+            const run = (...flags) => execFileSync(
+                process.execPath, [CLI, 'brand', p.dir, ...flags],
+                { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+            );
+            fs.rmSync(p.at(`${ASSETS}/icon.png`));
+            const out = run();
+            assert.doesNotMatch(out, /What do you want/);
+            assert.match(out, /icon\.png/);
+            assert.ok(p.has(`${ASSETS}/icon.png`));
+            assert.throws(() => run('--colour', '0f766e'), /Command failed/);
+        });
 
     it('a project from before: its icons are not ours to redraw',
         async () => {

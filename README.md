@@ -152,8 +152,6 @@ the port.
   only reads unless you let it change things.
 - The package is ready for `npm publish`, and the deploy kit hosts it
   at `mcp.<domain>`.
-- Next to a server it also gets a client of the public API and a first
-  tool over it.
 
 ## Grow a project
 
@@ -210,15 +208,24 @@ icons, Android adaptive icon, splash, Play feature graphic, the site's
 favicon, logo and social image, the admin's mark. The letters ship
 with the CLI, so there is no font to install.
 
+To change it, run `umpordez brand` in the project: it asks what to
+change (the style, the mark, the color, or your own logo file), draws
+everything again and says what to do next. The flags skip the
+questions:
+
 ```bash
 umpordez brand --style tile        # monogram (default), tile, wordmark, serif
-umpordez brand --mark spark        # a glyph, or up to 3 letters
-umpordez brand                     # draw again, after saving brand/logo.svg
+umpordez brand --mark spark        # a drawing, or up to 3 letters
+umpordez brand --color 0f766e      # the theme of the apps moves too
+umpordez brand --logo ~/logo.svg   # your own logo, a square SVG or PNG
+umpordez brand --logo none         # back to the drawn one
 umpordez brand --all               # also over the files you replaced by hand
 ```
 
-With your logo in `brand/logo.svg` (or `.png`), every file is made
-from it. `--brand` and `--mark` are flags of `create` too.
+Your logo is saved as `brand/logo.svg` (or `.png`) and every file is
+made from it. One that was there before is kept next to it, as
+`brand/logo-old-1.svg`. The `create` flags are `--brand` (the style),
+`--mark` and `--color`.
 
 ## Build and deploy
 
@@ -279,7 +286,7 @@ umpordez set <key> <value> [path] change a detail
 umpordez update <path> [--yes]    pull template changes into a project
 umpordez run [script] [flags]     a script of the project, from any folder in it
 umpordez run ios                  the app on your iPhone, in Release
-umpordez brand [path]             draw the icons, logo and site images again
+umpordez brand [path] [flags]     change the icon and logo; no flags: it asks
 umpordez icons --out <dir>        only the mobile icon set, outside a project
 umpordez builds <builds> [url]    start the builds repository
 umpordez build <app> <builds>     compile for production

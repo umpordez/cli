@@ -5,11 +5,15 @@ import { createRequire } from 'node:module';
 
 import { createProject } from './create.mjs';
 import { buildDeps, buildProject, startBuilds } from './build.mjs';
-import { BRAND_GLYPHS, BRAND_STYLES, generateIcons } from './brand.mjs';
+import {
+    BRAND_GLYPHS, BRAND_STYLES, generateIcons, logoProblem, readLogo
+} from './brand.mjs';
 import { updateProject } from './update.mjs';
 import { addToProject, PIECES } from './add.mjs';
 import { runScript } from './run.mjs';
-import { redrawBrand, setInProject, SETTABLE } from './set.mjs';
+import {
+    changeBrand, redrawBrand, setInProject, SETTABLE
+} from './set.mjs';
 import { LANGUAGES } from './languages.mjs';
 import { FLAGS, PRESETS, VALIDATORS } from './details.mjs';
 import { cyan, dim, green, red } from './colors.mjs';
@@ -160,26 +164,31 @@ const COMMANDS = {
         ]
     },
     brand: {
-        args: '[path] [--style s] [--mark m]',
-        about: 'Draw the icons, logo and images again',
+        args: '[path] [flags]',
+        about: 'Change the icon and logo; with no flags, it asks',
         more: () => [
             `--style <${BRAND_STYLES.join('|')}>`,
             '--mark <letters>  up to 3, in place of the initials; or one of',
             `  ${BRAND_GLYPHS.join(', ')}`,
-            'Your own logo: save it as brand/logo.svg (or .png) and run',
-            'this again. Every file is then made from it.',
-            'A file you replaced by hand is kept and listed; --all draws',
-            'those again too. --yes keeps the other files you edited.',
-            'e.g. umpordez brand --style tile --mark spark'
+            '--color <hex>  the color of the project: the theme moves too',
+            '--logo <file>  your own logo, a square SVG or PNG: it is saved',
+            '  in brand/ and every image is made from it. --logo none goes',
+            '  back to the drawn one. The logo that was there is kept, as',
+            '  brand/logo-old-1.svg (or .png)',
+            '--all  draw also the images you replaced by hand, which are',
+            '  kept and listed without it',
+            '--yes  no questions: the other files you edited stay as they are',
+            'e.g. umpordez brand --style tile --mark spark',
+            '     umpordez brand --logo ~/Desktop/logo.svg'
         ]
     },
     icons: {
         args: '--out <dir>',
         about: 'Only the mobile icon set, outside a project',
         more: () => [
-            '--out <dir> (./assets)  --primary <hex>  --letter <A>  --name',
-            `--style <${BRAND_STYLES.join('|')}>  --mark <letters or glyph>`,
-            '--from <svg or png>  your own logo in place of the letter'
+            '--out <dir> (./assets)  --name <name>',
+            '--style, --mark, --color and --logo as in umpordez brand',
+            'The names they had still work: --primary, --letter and --from.'
         ]
     }
 };
@@ -275,20 +284,35 @@ function parseFlags(args) {
     return flags;
 }
 
+function check(flag, detail, value) {
+    const valid = VALIDATORS[detail](value);
+    if (valid !== true) {
+        fail(`--${flag}: ${valid}`);
+    }
+    return value;
+}
+
 async function runIcons(args) {
     const flags = parseFlags(args.slice(1));
-    const out = flags.out ?? './assets';
-    const style = flags.style ?? 'monogram';
-    if (!BRAND_STYLES.includes(style)) {
-        fail(`--style is one of: ${BRAND_STYLES.join(', ')}`);
+    const color = check(
+        'color', 'primaryColor', flags.color ?? flags.primary ?? '#2563eb'
+    );
+    const sourcePath = flags.logo ?? flags.from;
+    if (sourcePath !== undefined) {
+        const logo = await readLogo(String(sourcePath));
+        const problem = logo.error
+            ?? (flags.logo ? logoProblem(logo) : null);
+        if (problem) {
+            fail(problem);
+        }
     }
     const written = await generateIcons({
-        outDir: out,
-        primaryColor: flags.primary ?? '#2563eb',
-        name: flags.name ?? flags.letter ?? 'A',
-        mark: flags.mark ?? flags.letter ?? 'A',
-        style,
-        sourcePath: typeof flags.from === 'string' ? flags.from : null
+        outDir: flags.out ?? './assets',
+        primaryColor: color.replace(/^#?/, '#'),
+        name: flags.name ?? 'A',
+        mark: check('mark', 'brandMark', flags.mark ?? flags.letter ?? ''),
+        style: check('style', 'brandStyle', flags.style ?? 'monogram'),
+        sourcePath
     });
     console.log('');
     for (const p of written) {
@@ -297,15 +321,23 @@ async function runIcons(args) {
     console.log('');
 }
 
+const BRAND_FLAGS = ['style', 'mark', 'color', 'logo', 'all', 'yes'];
+
 async function runBrand(args) {
     const flags = parseFlags(args.slice(1));
-    const [dir] = positional(args.slice(1));
-    await redrawBrand(dir ?? '.', {
-        brand: flags.style,
-        mark: flags.mark,
-        all: !!flags.all,
-        yes: !!flags.yes
-    });
+    const unknown = Object.keys(flags).find(f => !BRAND_FLAGS.includes(f));
+    if (unknown) {
+        fail(`Unknown flag: --${unknown}`);
+    }
+    const [dir = '.'] = positional(args.slice(1));
+    const asks = !Object.keys(flags).length
+        && process.stdin.isTTY && process.stdout.isTTY;
+    if (asks) {
+        await changeBrand(dir);
+        return;
+    }
+    const { style, ...rest } = flags;
+    await redrawBrand(dir, { ...rest, brand: style });
 }
 
 function positional(args) {

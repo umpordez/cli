@@ -39,31 +39,133 @@ export function brandBackground(details) {
 const dataUri = (type, buffer) =>
     `data:${type};base64,${buffer.toString('base64')}`;
 
-async function imageMark(file) {
-    const clear = { r: 0, g: 0, b: 0, alpha: 0 };
-    const source = await fs.promises.readFile(file);
-    const drawn = await sharp(source, { density: 300 }).ensureAlpha()
-        .png().toBuffer();
-    const corner = await sharp(drawn)
-        .extract({ left: 0, top: 0, width: 1, height: 1 })
-        .raw().toBuffer();
-    const color = await (corner[3] === 0 ? sharp(drawn).trim() : sharp(drawn))
-        .resize(768, 768, { fit: 'contain', background: clear })
-        .png()
+const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
+
+async function whiteOf(image, size) {
+    const alpha = await sharp(image).ensureAlpha().extractChannel('alpha')
         .toBuffer();
-    const alpha = await sharp(color).ensureAlpha().extractChannel('alpha')
-        .toBuffer();
-    const white = await sharp({
+    return sharp({
         create: {
-            width: 768, height: 768, channels: 3, background: '#FFFFFF'
+            width: size, height: size, channels: 3, background: '#FFFFFF'
         }
     }).joinChannel(alpha).png().toBuffer();
+}
+
+const LOGO_FORMATS = ['svg', 'png'];
+const LOGO_DRAWN = 1536;
+const LOGO_SMALLEST = 512;
+const LOGO_LONGEST_SIDE = 2;
+
+function densityFor({ width, height }) {
+    const fit = 72 * LOGO_DRAWN / Math.max(width, height);
+    return Math.min(100000, Math.max(1, fit));
+}
+
+export async function readLogo(file) {
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+        return { error: `There is no file at ${file}.` };
+    }
+    const source = await fs.promises.readFile(file);
+    try {
+        const meta = await sharp(source).metadata();
+        const drawn = await sharp(
+            source,
+            meta.format === 'svg' ? { density: densityFor(meta) } : {}
+        ).ensureAlpha().png().toBuffer();
+        const corner = await sharp(drawn)
+            .extract({ left: 0, top: 0, width: 1, height: 1 })
+            .raw().toBuffer();
+        const solid = corner[3] !== 0;
+        const { data: image, info } = await (
+            solid ? sharp(drawn) : sharp(drawn).trim()
+        ).png().toBuffer({ resolveWithObject: true });
+        const { channels } = await sharp(image).stats();
+        return {
+            source,
+            format: meta.format,
+            solid,
+            empty: channels[3].max === 0,
+            image,
+            width: info.width,
+            height: info.height
+        };
+    } catch (err) {
+        return {
+            error: `${file} is not an image that can be read: ${err.message}`
+        };
+    }
+}
+
+export function logoProblem({ format, empty, width, height }) {
+    const [short, long] = [width, height].sort((a, b) => a - b);
+    if (!LOGO_FORMATS.includes(format)) {
+        return `The logo is a ${format} file. Save it as SVG or PNG.`;
+    }
+    if (empty) {
+        return 'The logo is empty: every pixel is transparent.';
+    }
+    if (long > short * LOGO_LONGEST_SIDE) {
+        return `The logo is too ${width > height ? 'wide' : 'tall'} for an `
+            + `icon (${(long / short).toFixed(1)} to 1, the limit is `
+            + `${LOGO_LONGEST_SIDE} to 1). Use only the symbol, without the `
+            + 'name next to it.';
+    }
+    if (format === 'png' && long < LOGO_SMALLEST) {
+        return `The logo is too small: ${width} x ${height} pixels without `
+            + `the empty margin. A PNG needs ${LOGO_SMALLEST} on its longer `
+            + 'side; an SVG can have any size.';
+    }
+    return null;
+}
+
+function setAsideName(projectDir, rel, bytes) {
+    for (let i = 1; ; i++) {
+        const old = rel.replace('logo.', `logo-old-${i}.`);
+        const file = path.join(projectDir, old);
+        if (!fs.existsSync(file) || fs.readFileSync(file).equals(bytes)) {
+            return old;
+        }
+    }
+}
+
+export function setLogo(projectDir, logo) {
+    const target = logo && `brand/logo.${logo.format}`;
+    const aside = [];
+    for (const rel of BRAND_SOURCES) {
+        const file = path.join(projectDir, rel);
+        if (!fs.existsSync(file)) {
+            continue;
+        }
+        const bytes = fs.readFileSync(file);
+        if (rel === target && bytes.equals(logo.source)) {
+            continue;
+        }
+        const old = setAsideName(projectDir, rel, bytes);
+        fs.renameSync(file, path.join(projectDir, old));
+        aside.push(old);
+    }
+    if (logo) {
+        fs.mkdirSync(path.join(projectDir, 'brand'), { recursive: true });
+        fs.writeFileSync(path.join(projectDir, target), logo.source);
+    }
+    return { saved: target, aside };
+}
+
+async function imageMark(file) {
+    const { error, source, image, format } = await readLogo(file);
+    if (error) {
+        throw new Error(error);
+    }
+    const color = await sharp(image)
+        .resize(768, 768, { fit: 'contain', background: CLEAR })
+        .png()
+        .toBuffer();
     const raster = {
         kind: 'image',
         color: dataUri('image/png', color),
-        white: dataUri('image/png', white)
+        white: dataUri('image/png', await whiteOf(color, 768))
     };
-    const vector = file.endsWith('.svg')
+    const vector = format === 'svg'
         ? { ...raster, color: dataUri('image/svg+xml', source) }
         : raster;
     return { raster, vector };
@@ -105,20 +207,14 @@ const png = (svg, flat) => {
 };
 
 async function silhouetteOf(file, size, fill) {
-    const clear = { r: 0, g: 0, b: 0, alpha: 0 };
     const inner = Math.round(size * fill);
-    const alpha = await sharp(file).ensureAlpha().trim()
-        .resize(inner, inner, { fit: 'contain', background: clear })
-        .extractChannel('alpha')
+    const image = await sharp(file).ensureAlpha().trim()
+        .resize(inner, inner, { fit: 'contain', background: CLEAR })
+        .png()
         .toBuffer();
-    const white = await sharp({
-        create: {
-            width: inner, height: inner, channels: 3, background: '#FFFFFF'
-        }
-    }).joinChannel(alpha).png().toBuffer();
     return sharp({
-        create: { width: size, height: size, channels: 4, background: clear }
-    }).composite([{ input: white }]).png().toBuffer();
+        create: { width: size, height: size, channels: 4, background: CLEAR }
+    }).composite([{ input: await whiteOf(image, inner) }]).png().toBuffer();
 }
 
 function overHandMade(foreground, flat) {

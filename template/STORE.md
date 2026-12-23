@@ -254,8 +254,8 @@ Texts and images:
   `node scripts/check-store.mjs`.
 - [ ] Screenshots in every language: `./scripts/shots.sh --build`, then
   `--check`.
-- [ ] The icon is yours: pick a style with `./scripts/brand.sh`, or
-  save your logo as `brand/logo.svg` and run it.
+- [ ] The icon is yours: `./scripts/brand.sh` asks for a style, or for
+  your logo file.
 - [ ] The permission texts in `app.json` say what the app does with
   each permission, in plain words. A vague one is a rejection.
 

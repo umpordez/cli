@@ -759,7 +759,7 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `run-ios.sh` | The app on your iPhone in Release, without Xcode, from any folder with `umpordez run ios`: `--debug`, `--simulator`, `--device "Name"`, `--clean` |
 | `bump-version.sh` | Moves the version in every file that holds it: `patch`, `minor`, `major` or `<version> <build>` |
 | `db.sh` | The app's SQLite database on the booted simulator |
-| `brand.sh` | Draws the icons, the splash and the logo again: [Icon and logo](#icon-and-logo) |
+| `brand.sh` | Changes the icon, the splash and the logo: [Icon and logo](#icon-and-logo) |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
 | `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones <!-- if storeKit --> |
 | `check-store.mjs` | Limits, keywords, languages and files of the listings <!-- if storeKit --> |
@@ -994,14 +994,20 @@ Drawn from the name and the color, the same on any machine:
 - `ui/site/public/`: `favicon.svg` and `.ico`, `img/logo.svg` (the header), `img/og.png` and the icons `site.webmanifest` lists. <!-- if site -->
 - `ui/admin/public/logo.svg`: the mark in the header and the tab. <!-- if admin -->
 
+To change it, run `./scripts/brand.sh`: it asks what to change (the
+style, the mark, the color, or your own logo file), draws everything
+again and says what to do next. The flags skip the questions:
+
 ```bash
-./scripts/brand.sh --style tile     # monogram, tile, wordmark or serif
-./scripts/brand.sh --mark spark     # a glyph (--help lists them) or 3 letters
+./scripts/brand.sh --style tile         # monogram, tile, wordmark or serif
+./scripts/brand.sh --mark spark         # a drawing (--help lists them) or 3 letters
+./scripts/brand.sh --color 0f766e       # the project's color, theme included
+./scripts/brand.sh --logo ~/logo.svg    # your own logo: SVG or PNG, square, transparent around it
+./scripts/brand.sh --logo none          # back to the drawn one
 ```
 
-With a logo of your own, save it as `brand/logo.svg` (or `.png`,
-square, transparent around it) and run the script with no flag: every
-file is made from it. A file you replaced by hand is kept and listed;
-`--all` draws over it.
+Your logo is saved as `brand/logo.svg` (or `.png`): commit it, every
+file is made from it. The one that was there is kept next to it. An
+image you replaced by hand stays and is listed; `--all` draws over it.
 
 <!-- end -->
