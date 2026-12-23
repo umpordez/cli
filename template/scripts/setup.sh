@@ -13,18 +13,20 @@ setup: prepares the production server for {{PROJECT_NAME}}.
 Run it ON THE SERVER, as a user with sudo, from a clone of this
 repository. It creates /apps/{{PROJECT_SLUG}}, clones the builds
 repository, installs the systemd units and the log rotation, gets
-the TLS certificate and installs the nginx site. Safe to run again:
+the TLS certificate and links the nginx site. Safe to run again:
 what is already there stays, and a file it replaces is first copied
 to /apps/{{PROJECT_SLUG}}/backup. Run it again whenever misc/
-changes. Deploys after this: ./scripts/deploy.sh.
+changes. Deploys after this: ./scripts/deploy.sh. The certificate
+alone: ./scripts/cert.sh.
 
 It never leaves nginx unable to reload: it stops before touching
 anything when `nginx -t` already fails, and puts the previous site
-file back when the new one does not pass.
+file back when the new one does not pass (./scripts/nginx.sh).
 
-Needs on the server: node (the version in .nvmrc), git, nginx,
-certbot with the nginx plugin, and an SSH key that reads the builds
-repository. DNS: every host it lists at the start must already point
+Needs on the server: node (the version in .nvmrc) and an SSH key that
+reads the builds repository. git, nginx and certbot with its nginx
+plugin too: on Ubuntu and Debian it installs the ones missing. On
+AWS, the security group must let ports 80 and 443 in from anywhere. DNS: every host it lists at the start must already point
 at this server, or it stops before asking for the certificate.
 
 Variables:
@@ -73,6 +75,18 @@ fail() {
     exit 1
 }
 
+PACKAGES=""
+command -v git >/dev/null 2>&1 || PACKAGES="$PACKAGES git"
+command -v openssl >/dev/null 2>&1 || PACKAGES="$PACKAGES openssl"
+command -v nginx >/dev/null 2>&1 || PACKAGES="$PACKAGES nginx"
+command -v certbot >/dev/null 2>&1 \
+    || PACKAGES="$PACKAGES certbot python3-certbot-nginx"
+if [ -n "$PACKAGES" ] \
+        && grep -qE '^ID=(ubuntu|debian)$' "/etc/os-release" 2>/dev/null; then
+    echo "==> Installing with apt:$PACKAGES"
+    sudo apt-get update -q
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q $PACKAGES
+fi
 for tool in git nginx certbot openssl; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         fail "$tool is not installed."
@@ -128,23 +142,7 @@ echo "User:    $SERVICE_USER"
 echo "Node:    $NODE_BIN ($("$NODE_BIN" --version))"
 echo ""
 
-NGINX_SITE="/etc/nginx/sites-available/$DOMAIN"
-NGINX_LINK="/etc/nginx/sites-enabled/$DOMAIN"
-CERT_DIR="/etc/letsencrypt/live/$DOMAIN"
-if ! sudo nginx -t >/dev/null 2>&1; then
-    NGINX_SAID="$(sudo nginx -t 2>&1 || true)"
-    echo "$NGINX_SAID" >&2
-    if grep -q "$CERT_DIR/" <<<"$NGINX_SAID"; then
-        fail "nginx -t fails on this project's certificate, which is" \
-            "not there yet: misc/nginx.conf went in before it." \
-            "Take the site out and run this again (it puts the port" \
-            "80 one first):" \
-            "sudo rm $NGINX_LINK && sudo nginx -t"
-    fi
-    fail "nginx -t already fails on this server, before any change." \
-        "Fix what it names above first: while it fails, no site of" \
-        "this server can reload."
-fi
+bash "$SCRIPT_DIR/nginx.sh" --before
 
 as_user() {
     if [ "$SERVICE_USER" = "$(id -un)" ]; then
@@ -286,96 +284,7 @@ sed "s|^\( *\)su .*|\1su $SERVICE_USER $SERVICE_GROUP|" \
     "$MISC_DIR/logrotate.conf" \
     | sudo tee "/etc/logrotate.d/{{PROJECT_SLUG}}" >/dev/null
 
-OLD_SITE="/etc/nginx/sites-available/{{PROJECT_SLUG}}"
-if sudo test -f "$OLD_SITE" && ! sudo test -e "$NGINX_SITE" \
-        && sudo grep -q "server_name.*$DOMAIN" "$OLD_SITE"; then
-    echo "==> Renaming the nginx site: {{PROJECT_SLUG}} → $DOMAIN"
-    keep_copy "$OLD_SITE"
-    sudo mv "$OLD_SITE" "$NGINX_SITE"
-    sudo rm -f "/etc/nginx/sites-enabled/{{PROJECT_SLUG}}"
-    sudo ln -sf "$NGINX_SITE" "$NGINX_LINK"
-fi
-
-install_site() {
-    local previous=""
-    if sudo test -f "$NGINX_SITE"; then
-        if sudo cmp -s "$1" "$NGINX_SITE" && sudo test -L "$NGINX_LINK"; then
-            echo "    $(basename "$1"): unchanged"
-            return 0
-        fi
-        previous="$(mktemp)"
-        sudo cat "$NGINX_SITE" > "$previous"
-        keep_copy "$NGINX_SITE"
-    fi
-    sudo install -m 644 "$1" "$NGINX_SITE"
-    sudo ln -sf "$NGINX_SITE" "$NGINX_LINK"
-    if ! sudo nginx -t; then
-        if [ -n "$previous" ]; then
-            sudo install -m 644 "$previous" "$NGINX_SITE"
-            rm -f "$previous"
-        else
-            sudo rm -f "$NGINX_SITE" "$NGINX_LINK"
-        fi
-        fail "nginx refused $1 (the reason is above)." \
-            "What was there before is back in place: nginx -t passes" \
-            "again and no other site was affected."
-    fi
-    rm -f "$previous"
-    sudo systemctl reload nginx
-    echo "    $(basename "$1"): installed as $NGINX_SITE"
-}
-
-covered() {
-    sudo openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -text \
-        | grep -o 'DNS:[^, ]*' | cut -d: -f2
-}
-
-MISSING=""
-if sudo test -f "$CERT_DIR/fullchain.pem"; then
-    COVERED="$(covered || true)"
-    for host in $HOSTS; do
-        if ! grep -qxF "$host" <<<"$COVERED"; then
-            MISSING="$MISSING $host"
-        fi
-    done
-else
-    MISSING="$HOSTS"
-fi
-
-if [ -n "$MISSING" ]; then
-    for host in $MISSING; do
-        if ! getent hosts "$host" >/dev/null 2>&1; then
-            fail "$host has no DNS record yet." \
-                "Point it at this server and run this again. Nothing" \
-                "of nginx was changed."
-        fi
-    done
-
-    if ! sudo test -f "$CERT_DIR/fullchain.pem"; then
-        echo "==> No certificate yet: the port 80 site goes up first"
-        install_site "$MISC_DIR/nginx-http.conf"
-    fi
-
-    echo "==> Asking for the certificate:$MISSING"
-    NAMES=""
-    for host in $HOSTS; do
-        NAMES="$NAMES -d $host"
-    done
-    sudo certbot certonly --nginx --cert-name "$DOMAIN" --expand $NAMES
-fi
-
-for f in "$CERT_DIR/fullchain.pem" \
-        /etc/letsencrypt/options-ssl-nginx.conf \
-        /etc/letsencrypt/ssl-dhparams.pem; do
-    if ! sudo test -f "$f"; then
-        fail "$f is missing: certbot did not finish." \
-            "The port 80 site stays in place. Run certbot by hand to" \
-            "see why (README.md, Production), then this again."
-    fi
-done
-
-echo "==> Installing the nginx site"
-install_site "$MISC_DIR/nginx.conf"
+bash "$SCRIPT_DIR/nginx.sh"
 
 echo ""
 echo "=== Setup complete ==="

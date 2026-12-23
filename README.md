@@ -252,6 +252,7 @@ production dependencies and restarts.
 umpordez build . ../builds         # your machine: compile, commit, tag, push
 ./scripts/setup.sh                 # the server, once: units, certificate, nginx
 ./scripts/deploy.sh                # the server, every time
+./scripts/cert.sh --check          # the certificate nginx serves and its renewal
 ./scripts/deploy.sh --build 12     # go back to build 12
 ```
 
@@ -262,11 +263,16 @@ umpordez build . ../builds         # your machine: compile, commit, tag, push
 | `misc/systemd/<slug>-*.service` | Valid as they are: user, path of node, port and public address |
 | `misc/logrotate.conf` | `/apps/<slug>/log/*.log`, `copytruncate` |
 
-Three things it learned from deploys that went wrong:
+What it learned from deploys that went wrong:
 
 - The certificate comes before the file that names it. `setup.sh` runs
   `nginx -t` before and after every change and puts the previous file
   back when it fails.
+- The nginx site is a link to `misc/nginx.conf` of the clone, so a
+  `git pull` and `deploy.sh` are enough. The last file that passed is
+  kept, and comes back when a new one does not.
+- certbot renews the certificate and nobody emails when it fails:
+  `deploy.sh` ends with `cert.sh --check`.
 - A unit has no placeholder: `--server-user` (default `ubuntu`) and
   `--node-path` (default `/usr/bin/node`) are details of the project.
 - `NODE_ENV`, the port and `SITE_URL` are in the unit and win over

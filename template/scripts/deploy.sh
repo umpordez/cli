@@ -63,6 +63,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="/apps/{{PROJECT_SLUG}}"
 BUILDS_DIR="$APP_DIR/builds"
 DOMAIN="{{DOMAIN}}"
@@ -324,6 +325,10 @@ if [ "$FAILED" = "1" ]; then
         "To go back: $0 --build <the number before $BUILD_NUMBER>"
 fi
 
+if [ -f "$APP_DIR/backup/$DOMAIN.good" ]; then
+    bash "$SCRIPT_DIR/nginx.sh"
+fi
+
 if [ "$PUBLIC" = "1" ]; then
     echo "==> Checking the public addresses"
 #: if server
@@ -347,8 +352,10 @@ if [ "$PUBLIC" = "1" ]; then
             "502: nginx points at another port; compare" \
             "\`sudo nginx -T\` with misc/nginx.conf, then run" \
             "scripts/setup.sh. 000: DNS or the certificate" \
-            "(sudo certbot certificates). --local skips these checks."
+            "(./scripts/cert.sh --check). --local skips these checks."
     fi
+    bash "$SCRIPT_DIR/cert.sh" --check \
+        || echo "NOTE: this deploy is fine, the certificate is not." >&2
 fi
 
 echo ""

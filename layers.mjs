@@ -66,7 +66,7 @@ function hasStoreKit(details) {
 }
 
 const UNITS = 'misc/systemd/{{PROJECT_SLUG}}';
-const DEPLOY_SCRIPTS = ['setup.sh', 'deploy.sh'];
+const DEPLOY_SCRIPTS = ['setup.sh', 'nginx.sh', 'cert.sh', 'deploy.sh'];
 const DEPLOY_KIT = [
     'misc',
     ...DEPLOY_SCRIPTS.map(name => `scripts/${name}`)

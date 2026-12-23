@@ -121,7 +121,8 @@ const KINDS = {
 };
 const SHARED = ['misc/logrotate.conf', 'misc/nginx-http.conf',
     'misc/nginx.conf'];
-const SCRIPTS = ['scripts/deploy.sh', 'scripts/setup.sh'];
+const SCRIPTS = ['cert', 'deploy', 'nginx', 'setup']
+    .map(name => `scripts/${name}.sh`);
 
 function service(text) {
     const out = {};
@@ -328,7 +329,7 @@ describe('deploy kit', () => {
 
             const docs = p.read('README.md');
             assert.ok(docs.includes(
-                `certbot certonly --nginx --cert-name ${DOMAIN} `
+                `${ASKS} `
                 + hosts.map(host => `-d ${host}`).join(' ') + '`'
             ));
             assert.doesNotMatch(docs + full + http, /-d www\./);
@@ -637,7 +638,7 @@ describe('deploy kit: add and update', () => {
             delete manifest.details[key];
         }
         for (const rel of Object.keys(manifest.files)) {
-            if (/^(misc\/|scripts\/(setup|deploy)\.sh$)/.test(rel)) {
+            if (/^(misc\/|scripts\/(setup|nginx|cert|deploy)\.sh$)/.test(rel)) {
                 fs.rmSync(path.join(p.dir, rel));
                 delete manifest.files[rel];
             }
@@ -710,7 +711,7 @@ describe('deploy kit: add and update', () => {
 const FAKES = {
     sudo: `
         if [ "$1" = "-u" ]; then shift 2; fi
-        exec "$@"`,
+        exec env "$@"`,
     nginx: `
         echo "nginx $*" >> "$SANDBOX/calls"
         for site in "$SANDBOX"/etc/nginx/sites-enabled/*; do
@@ -742,11 +743,33 @@ const FAKES = {
         touch "$le/live/$name/privkey.pem" \\
             "$le/options-ssl-nginx.conf" "$le/ssl-dhparams.pem"`,
     openssl: `
-        if [ "$1" = "x509" ]; then cat "$3"; else echo 0123abcd; fi`,
+        case "$1 $*" in
+            s_client*) echo "openssl $*" >> "$SANDBOX/calls"
+                [ -n "$NOT_SERVED" ] || echo PEM ;;
+            x509*-checkhost*) [ -z "$OTHER_NAME" ] \\
+                && echo "Hostname does match certificate" \\
+                || echo "Hostname does NOT match certificate" ;;
+            x509*-enddate*) echo "notAfter=Mar 23 12:00:00 2027 GMT" ;;
+            x509*-checkend*) [ -z "$ENDING" ] ;;
+            x509*-in*) cat "$3" ;;
+            x509*) cat ;;
+            *) echo 0123abcd ;;
+        esac`,
     getent: `
-        case " $NO_DNS " in *" $2 "*) exit 2 ;; esac`,
+        case " $NO_DNS " in *" $2 "*) exit 2 ;; esac
+        echo "203.0.113.7 STREAM $2"`,
     systemctl: `
-        echo "systemctl $*" >> "$SANDBOX/calls"`,
+        echo "systemctl $*" >> "$SANDBOX/calls"
+        case "$*" in is-active*.timer)
+            [ "\${*: -1}" = "\${TIMER-certbot.timer}" ] ;;
+        esac`,
+    mkdir: `
+        case "$*" in "-p /var/www/html") exit 0 ;; esac
+        exec /bin/mkdir "$@"`,
+    'apt-get': `
+        echo "apt-get $*" >> "$SANDBOX/calls"
+        [ -f "$SANDBOX/certbot" ] && mv "$SANDBOX/certbot" "$SANDBOX/bin/"
+        exit 0`,
     npm: `
         echo "npm $* in $(basename "$PWD")" >> "$SANDBOX/calls"
         mkdir -p node_modules`,
@@ -755,6 +778,10 @@ const FAKES = {
         for arg in "$@"; do
             case "$arg" in http*) url="$arg" ;; %*) code=1 ;; esac
         done
+        case "$url" in
+            */api/token) echo token; exit 0 ;;
+            */public-ipv4) echo "$EC2_IP"; exit 0 ;;
+        esac
         echo "curl $url" >> "$SANDBOX/calls"
         status=200
         case "$url" in *"$DOWN"*) [ -n "$DOWN" ] && status=502 ;; esac
@@ -781,7 +808,7 @@ function server(p, name) {
     for (const script of SCRIPTS) {
         const file = path.join(repo, script);
         fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
-            .replaceAll(/(["' =])\/(etc|apps)\//g, `$1${sandbox}/$2/`));
+            .replaceAll(/(["' =])\/(etc|apps|sys)\//g, `$1${sandbox}/$2/`));
     }
     const at = rel => path.join(sandbox, rel);
     return {
@@ -851,7 +878,10 @@ function builds(dir, to, {
     return dir;
 }
 
+const ASKS = 'certbot certonly --webroot -w /var/www/html '
+    + `--installer nginx --cert-name ${DOMAIN}`;
 const SITE_FILE = `etc/nginx/sites-available/${DOMAIN}`;
+const GOOD_FILE = `apps/meu-app/backup/${DOMAIN}.good`;
 const SITE_LINK = `etc/nginx/sites-enabled/${DOMAIN}`;
 const UNIT_FILE = 'etc/systemd/system/meu-app-site.service';
 const isHttpOnly = text => !/ssl_certificate/.test(text);
@@ -877,17 +907,17 @@ describe('setup.sh, on a fake server', () => {
         const calls = box.calls();
         const certbot = calls.filter(call => call.startsWith('certbot'));
         assert.deepEqual(certbot, [
-            `certbot certonly --nginx --cert-name ${DOMAIN} --expand `
+            `${ASKS} --expand `
             + `-d ${DOMAIN}`
         ]);
         assert.equal(calls[0], 'nginx -t');
         calls.forEach((call, i) => {
-            if (call === 'systemctl reload nginx') {
+            if (call === 'systemctl reload-or-restart nginx') {
                 assert.equal(calls[i - 1], 'nginx -t', `reload ${i}`);
             }
         });
         assert.equal(
-            calls.filter(call => call === 'systemctl reload nginx').length,
+            calls.filter(call => call === 'systemctl reload-or-restart nginx').length,
             2
         );
 
@@ -959,7 +989,7 @@ describe('setup.sh, on a fake server', () => {
                 [SITE_FILE, UNIT_FILE, 'etc/logrotate.d/meu-app']
                     .map(box.read), files
             );
-            assert.ok(!box.calls().some(call => /certbot|reload nginx/.test(call)));
+            assert.ok(!box.calls().some(call => /certbot|reload-or-restart/.test(call)));
             assert.match(result.stdout, /nginx\.conf: unchanged/);
             assert.match(result.stdout, /meu-app-site: unchanged/);
 
@@ -999,7 +1029,7 @@ describe('setup.sh, on a fake server', () => {
         assert.notEqual(result.status, 0);
         assert.match(result.stderr, /What was there before is back/);
         assert.equal(box.read(SITE_FILE), good);
-        assert.ok(!box.calls().includes('systemctl reload nginx'));
+        assert.ok(!box.calls().includes('systemctl reload-or-restart nginx'));
         assert.ok(fs.readdirSync(box.at('apps/meu-app/backup'))
             .some(name => name.startsWith(DOMAIN)));
 
@@ -1075,11 +1105,196 @@ describe('setup.sh, on a fake server', () => {
         assert.match(box.read(file), /MINE=1/);
         assert.deepEqual(
             box.calls().filter(call => call.startsWith('certbot')),
-            [`certbot certonly --nginx --cert-name ${DOMAIN} --expand `
+            [`${ASKS} --expand `
                 + `-d ${DOMAIN} -d api.${DOMAIN} -d api-site.${DOMAIN}`]
         );
         assert.ok(!isHttpOnly(box.read('site-at-certbot')));
         assert.match(box.read(SITE_FILE), /upstream meu_app_site /);
+    });
+});
+
+describe('nginx.sh, on a fake server', () => {
+    let p;
+    let origin;
+    before(async () => {
+        p = await scaffold('local', 'nginx-project', withSite('local'));
+        origin = builds(path.join(root, 'nginx-origin'), 1);
+    });
+    const ready = name => {
+        const box = server(p, name);
+        const { status, stderr } = box.run('setup.sh', [], {
+            BUILDS_REPO: origin
+        });
+        assert.equal(status, 0, stderr);
+        box.forget();
+        return box;
+    };
+    const CONF = 'project/misc/nginx.conf';
+    const reloads = box => box.calls()
+        .filter(call => /reload-or-restart/.test(call)).length;
+
+    it('the site is a link to the clone, and a deploy reloads what a '
+        + 'pull brought', () => {
+        const box = ready('nginx-link');
+        assert.equal(fs.readlinkSync(box.at(SITE_FILE)), box.at(CONF));
+        assert.equal(box.run('deploy.sh').status, 0);
+        assert.equal(reloads(box), 0);
+        fs.appendFileSync(box.at(CONF), '# pulled\n');
+        const { status, stderr } = box.run('deploy.sh');
+        assert.equal(status, 0, stderr);
+        assert.equal(reloads(box), 1);
+        assert.match(box.read(GOOD_FILE), /# pulled/);
+    });
+
+    it('a pull that nginx refuses gives way to the last good one, until '
+        + 'it is fixed', () => {
+        const box = ready('nginx-bad-pull');
+        const good = box.read(CONF);
+        fs.appendFileSync(box.at(CONF), '# REFUSED\n');
+        for (let i = 0; i < 2; i++) {
+            const bad = box.run('nginx.sh');
+            assert.notEqual(bad.status, 0);
+            assert.match(bad.stderr, /What was there before is back/);
+            assert.ok(!fs.lstatSync(box.at(SITE_FILE)).isSymbolicLink());
+            assert.equal(box.read(SITE_FILE), good);
+            assert.match(box.read(CONF), /REFUSED/);
+        }
+        assert.equal(reloads(box), 0);
+        fs.writeFileSync(box.at(CONF), `${good}# fixed\n`);
+        assert.equal(box.run('nginx.sh').status, 0);
+        assert.equal(fs.readlinkSync(box.at(SITE_FILE)), box.at(CONF));
+        assert.equal(reloads(box), 1);
+    });
+
+    it('a copy from an older version becomes a link, and is kept', () => {
+        const box = ready('nginx-copy');
+        fs.rmSync(box.at(SITE_FILE));
+        fs.rmSync(box.at(GOOD_FILE));
+        fs.writeFileSync(box.at(SITE_FILE), '# by hand\n');
+        assert.equal(box.run('nginx.sh').status, 0);
+        assert.equal(fs.readlinkSync(box.at(SITE_FILE)), box.at(CONF));
+        const kept = fs.readdirSync(box.at('apps/meu-app/backup'))
+            .find(name => name.startsWith(`${DOMAIN}.2`));
+        assert.equal(box.read(`apps/meu-app/backup/${kept}`), '# by hand\n');
+    });
+
+    it('on Ubuntu, setup installs what is missing', () => {
+        const box = server(p, 'nginx-apt');
+        fs.renameSync(box.at('bin/certbot'), box.at('certbot'));
+        fs.writeFileSync(box.at('etc/os-release'), 'ID=ubuntu\n');
+        const { status, stderr } = box.run('setup.sh', [], {
+            BUILDS_REPO: origin,
+            PATH: [box.at('bin'), path.dirname(process.execPath),
+                '/usr/bin', '/bin', '/usr/sbin'].join(':')
+        });
+        assert.equal(status, 0, stderr);
+        assert.ok(box.calls().includes(
+            'apt-get install -y -q certbot python3-certbot-nginx'
+        ));
+    });
+});
+
+describe('cert.sh, on a fake server', () => {
+    let p;
+    before(async () => {
+        p = await scaffold('mobile-api', 'cert-project');
+    });
+    const hosts = [`api.${DOMAIN}`, `api-site.${DOMAIN}`];
+    const certbots = box => box.calls()
+        .filter(call => call.startsWith('certbot'));
+
+    it('asks once, for every host, and only when one is missing', () => {
+        const box = server(p, 'cert-ask');
+        fs.writeFileSync(box.at(SITE_LINK), '');
+        const first = box.run('cert.sh');
+        assert.equal(first.status, 0, first.stderr);
+        assert.deepEqual(certbots(box), [
+            `${ASKS} --expand `
+            + hosts.map(host => `-d ${host}`).join(' ')
+        ]);
+        box.forget();
+        const again = box.run('cert.sh');
+        assert.equal(again.status, 0, again.stderr);
+        assert.match(again.stdout, /has every host/);
+        assert.deepEqual(box.calls(), []);
+    });
+
+    it('--dns only looks, and names the host with no record', () => {
+        const box = server(p, 'cert-dns');
+        assert.equal(box.run('cert.sh', ['--dns']).status, 0);
+        const missing = box.run('cert.sh', ['--dns'], { NO_DNS: hosts[1] });
+        assert.notEqual(missing.status, 0);
+        assert.match(missing.stderr, /api-site\.\S+ has no DNS record yet/);
+        assert.deepEqual(box.calls(), []);
+    });
+
+    it('on EC2 it names a host that points elsewhere, and the security '
+        + 'group', () => {
+        const box = server(p, 'cert-ec2');
+        const vendor = 'sys/devices/virtual/dmi/id/sys_vendor';
+        fs.mkdirSync(path.dirname(box.at(vendor)), { recursive: true });
+        fs.writeFileSync(box.at(vendor), 'Amazon EC2\n');
+        const right = box.run('cert.sh', ['--dns'], { EC2_IP: '203.0.113.7' });
+        assert.equal(right.status, 0, right.stderr);
+        assert.equal(right.stderr, '');
+        const other = box.run('cert.sh', ['--dns'], { EC2_IP: '203.0.113.9' });
+        assert.equal(other.status, 0, other.stderr);
+        assert.match(other.stderr, /does not point at this EC2 instance/);
+        fs.writeFileSync(box.at(SITE_LINK), '');
+        const closed = box.run('cert.sh', [], { CERTBOT_FAILS: '1' });
+        assert.notEqual(closed.status, 0);
+        assert.match(closed.stderr, /security group/);
+    });
+
+    it('--renew-test rehearses the renewal of this certificate', () => {
+        const box = server(p, 'cert-renew');
+        fs.writeFileSync(box.at(SITE_LINK), '');
+        assert.equal(box.run('cert.sh', ['--renew-test']).status, 0);
+        assert.deepEqual(certbots(box),
+            [`certbot renew --cert-name ${DOMAIN} --dry-run`]);
+    });
+
+    it('--check asks nginx for each host and refuses what is wrong', () => {
+        const box = server(p, 'cert-check');
+        const check = env => box.run('cert.sh', ['--check'], env);
+        const good = check({});
+        assert.equal(good.status, 0, good.stderr);
+        assert.match(good.stdout, /until Mar 23 12:00:00 2027 GMT/);
+        assert.match(good.stdout, /renewed by certbot\.timer/);
+        for (const host of hosts) {
+            assert.ok(box.calls().some(call =>
+                call.endsWith(`-servername ${host}`)), host);
+        }
+        const snap = check({ TIMER: 'snap.certbot.renew.timer' });
+        assert.match(snap.stdout, /renewed by snap\.certbot/);
+        for (const [env, says] of [
+            [{ NOT_SERVED: '1' }, /serves no certificate/],
+            [{ OTHER_NAME: '1' }, /certificate of another name/],
+            [{ ENDING: '1' }, /ends in less than 10 days/],
+            [{ TIMER: '' }, /nothing renews it/]
+        ]) {
+            const bad = check(env);
+            assert.notEqual(bad.status, 0, String(says));
+            assert.match(bad.stderr, says);
+        }
+        assert.deepEqual(certbots(box), []);
+    });
+
+    it('a deploy warns about the certificate and still succeeds', () => {
+        const box = server(p, 'cert-deploy');
+        const full = builds(path.join(root, 'cert-deploy-origin'), 1,
+            { server: true });
+        assert.equal(box.run('setup.sh', [], { BUILDS_REPO: full }).status, 0);
+        const good = box.run('deploy.sh');
+        assert.equal(good.status, 0, good.stderr);
+        assert.doesNotMatch(good.stderr, /NOTE/);
+        const old = box.run('deploy.sh', [], { ENDING: '1' });
+        assert.equal(old.status, 0, old.stderr);
+        assert.match(old.stderr, /NOTE: this deploy is fine/);
+        assert.match(old.stdout, /Deploy complete/);
+        box.forget();
+        assert.equal(box.run('deploy.sh', ['--local']).status, 0);
+        assert.ok(!box.calls().some(call => call.startsWith('openssl')));
     });
 });
 
@@ -1117,7 +1332,7 @@ describe('an MCP server, on a fake server', () => {
         assert.match(box.read(env), /^MEU_APP_MCP_OAUTH_ISSUER=$/m);
         assert.equal(fs.statSync(box.at(env)).mode & 0o777, 0o600);
         assert.ok(box.calls().includes(
-            `certbot certonly --nginx --cert-name ${DOMAIN} --expand `
+            `${ASKS} --expand `
             + `-d mcp.${DOMAIN}`
         ));
         assert.ok(box.calls().includes('systemctl enable meu-app-mcp'));

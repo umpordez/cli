@@ -339,10 +339,10 @@ In the server: `#core/`, `#mcp/`, `#root/`, `#tests/`, ending in <!-- if mcpServ
 
 ## Production
 
-`misc/`, `scripts/setup.sh` and `scripts/deploy.sh` follow the three
-rules in the Production section of `README.md`: the certificate before
-the file that names it, a unit valid as it is, production values in
-the unit and secrets in `.env`. Anything that changes how the project
+`misc/` and `setup.sh`, `nginx.sh`, `cert.sh` and `deploy.sh` in `scripts/`
+follow the three rules in the Production section of `README.md`: the
+certificate before the file that names it, a unit valid as it is,
+production values in the unit and secrets in `.env`. Anything that changes how the project
 runs in production (env keys, ports, hosts, services) changes them
 together.
 

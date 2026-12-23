@@ -884,13 +884,15 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 ## Production
 
 Compiled on your machine, pushed as a build, pulled and started on the
-server. One Linux machine with Node, nginx and certbot is enough.
+server. One Linux machine with Node is enough: on Ubuntu and Debian,
+`setup.sh` installs nginx and certbot when they are missing.
 It also needs PostgreSQL, an SMTP account and an S3 bucket. <!-- if server -->
 
 ```bash
 umpordez builds ../builds <git url>   # once: starts the builds repository
 umpordez build . ../builds            # your machine: compile, number, tag, push
-./scripts/setup.sh                    # the server, once and when misc/ changes
+./scripts/setup.sh                    # the server, once and when misc/systemd changes
+./scripts/cert.sh --check             # the server: the certificate and its renewal
 ./scripts/deploy.sh                   # the server: pull, install, restart, check
 ./scripts/deploy.sh --build 12        # go back to build 12
 ```
@@ -966,6 +968,39 @@ git clone <this repository> ~/{{PROJECT_SLUG}} && cd ~/{{PROJECT_SLUG}}
 asking for the certificate and puts the previous nginx file back when
 `nginx -t` fails.
 
+**The nginx site is a link** to `misc/nginx.conf` of the clone:
+`sites-enabled/{{DOMAIN}}` → `sites-available/{{DOMAIN}}` →
+`~/{{PROJECT_SLUG}}/misc/nginx.conf`. A `git pull` brings a new one
+and `deploy.sh` tests it and reloads, through `scripts/nginx.sh`. A
+linked file that is wrong would stop the reload of every site of the
+server, the one of a renewal included, so the last file that passed
+is kept in `backup/{{DOMAIN}}.good` and takes the place of the link
+until the new one passes. Edit it in the repository, never in
+`/etc/nginx`. When the clone moves, run `setup.sh` from the new place.
+
+**On AWS** (EC2, Ubuntu): the security group lets TCP 80 and 443 in
+from anywhere, and the DNS records point at an Elastic IP, because the
+other public address changes when the instance stops. `setup.sh` knows
+it is on EC2: it says when a host points somewhere else, and names the
+security group when certbot fails. The user `ubuntu` is already the
+default of the units.
+
+**The certificate** is one, from Let's Encrypt, for every host in the
+table. `setup.sh` gets it through `scripts/cert.sh`, which also runs
+alone. certbot renews it with a systemd timer and reloads nginx.
+Certificates last 90 days, 64 from February 2027 and 45 from February
+2028, and no email warns that one is ending. So `deploy.sh` ends with
+`cert.sh --check`: the certificate nginx really serves for each host,
+its end date and the timer. It needs no sudo and ends with an error
+when something is wrong, so a cron or a monitor can run it too.
+`cert.sh --renew-test` rehearses a renewal: run it once, after the
+first `setup.sh`.
+
+The certbot of Ubuntu works. The snap, which
+[certbot recommends](https://certbot.eff.org/instructions?ws=nginx&os=snap),
+is newer and also asks Let's Encrypt when to renew. Have only one of
+the two.
+
 <!-- end -->
 <!-- if deploy server -->
 
@@ -1011,8 +1046,8 @@ Once the app is published, `APP_STORE_ID` and `PLAY_STORE_ID` go in
 <!-- if deploy -->
 
 **Every deploy after** is the build, then `git pull` and `deploy.sh`
-in `~/{{PROJECT_SLUG}}` on the server (`setup.sh` first when `misc/`
-changed). It installs dependencies only when a lockfile changed,
+in `~/{{PROJECT_SLUG}}` on the server (`setup.sh` first when
+`misc/systemd` changed). It installs dependencies only when a lockfile changed,
 runs the migrations, <!-- if server -->
 restarts the units and fetches every address, from the process and
 through nginx. When one is not a 200 it ends with an error that says
@@ -1035,7 +1070,9 @@ checked out), or restore the dump.
 | It says | What happened |
 |---|---|
 | `nginx -t`: cannot load certificate | `nginx.conf` went in before the certificate. `sudo rm /etc/nginx/sites-enabled/{{DOMAIN}}`, `sudo nginx -t`, then `./scripts/setup.sh` |
-| certbot fails for one name | No DNS record, or it points elsewhere (`getent hosts <name>`). Five failures in an hour lock the name out. By hand: `sudo certbot certonly --nginx --cert-name {{DOMAIN}} {{CERTBOT_NAMES}}` |
+| certbot fails for one name | No DNS record, or it points elsewhere (`getent hosts <name>`). Five failures in an hour lock the name out. By hand: `sudo certbot certonly --webroot -w /var/www/html --installer nginx --cert-name {{DOMAIN}} {{CERTBOT_NAMES}}` |
+| `cert.sh --check`: ends in less than 10 days | The renewal is failing: `./scripts/cert.sh --renew-test` says why. If `sudo certbot certificates` shows a later date, nginx did not reload: `sudo systemctl reload nginx` |
+| certbot times out | Port 80 is closed from outside: the security group on AWS, `sudo ufw status`, the panel of the provider |
 | A unit ends with `status=217/USER` or `203/EXEC` | Its user or its path of node does not exist on this server: `./scripts/setup.sh`, or `umpordez set server-user` and `node-path` |
 | The process answers and the public address does not | nginx points at another port, or the installed site is not `misc/nginx.conf`: `sudo nginx -T`, then `./scripts/setup.sh` |
 | The site runs and nginx answers 502 | It came up on the wrong port: the installed unit is an older copy. `systemctl show {{PROJECT_SLUG}}-site -p Environment`, then `setup.sh` and `deploy.sh` <!-- if site --> |
