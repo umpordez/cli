@@ -3,6 +3,20 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.21.0
+
+- **The plain command starts what the project has, in plain sight.** In
+  a local web app with a worker, it starts the site and the worker side
+  by side, shows what both do in the same terminal and stops both on
+  Ctrl+C. The site used to start the worker hidden, with its log in a
+  file. With no worker there is one app, and it runs as it always did.
+- `<project> site` runs only the site, as `<project> worker` runs only
+  the worker. The systemd service of the site uses it now: copy it
+  again, or the old one starts a worker of its own when yours is off.
+- The worker logs each run and its result.
+- A piece of yours in `server/extras.ts` that had `start` has `blocked`
+  now: see `Extra` in `server/extra.ts`.
+
 ## 1.20.0
 
 - **One line per request, in every HTTP interface.** A local web app and
