@@ -2,7 +2,7 @@ export default {
     title: 'Worker',
     about: 'O que roda sozinho, em um processo ao lado deste site.',
     task: 'Itens atrasados',
-    taskAbout: 'A tarefa de exemplo: conta os itens com o prazo vencido. Coloque a sua em server/worker/task.ts.',
+    taskAbout: 'A tarefa de exemplo: conta os itens com o prazo vencido. Coloque a sua em server/apps/worker/task.ts.',
     state: 'Agora',
     up: 'Ligado',
     off: 'Desligado',

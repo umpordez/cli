@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { fileFor, writeFileFor } from '../config.js';
-import { env } from '../env.js';
-import { PACKAGE, ROOT, VERSION } from '../root.js';
+import { fileFor, writeFileFor } from '#core/config.js';
+import { env } from '#core/env.js';
+import logger from '#core/logger.js';
+import { PACKAGE, VERSION } from '#core/package.js';
+import dirname from '#root/dirname.js';
 
 const REGISTRY = `https://registry.npmjs.org/${PACKAGE}/latest`;
 const EVERY = 24 * 60 * 60 * 1000;
@@ -12,7 +14,7 @@ const cache = z.object({ latest: z.string(), checked: z.number() });
 const answer = z.object({ version: z.string() });
 
 export const isInstalled = (): boolean =>
-    ROOT.split(path.sep).includes('node_modules');
+    dirname.split(path.sep).includes('node_modules');
 
 export const HOW_TO_UPDATE = `npx ${PACKAGE}@latest, or `
     + `npm install -g ${PACKAGE}`;
@@ -41,7 +43,7 @@ export async function latestVersion(): Promise<string | null> {
         return answer.parse(await response.json()).version;
     } catch (err) {
         if (env.debug) {
-            console.error('[update] npm did not answer', err);
+            logger.error('[update] npm did not answer', err);
         }
         return null;
     }
@@ -59,7 +61,7 @@ export function updateNotice(): string | null {
         }
     } catch (err) {
         if (env.debug) {
-            console.error('[update] cache ignored', err);
+            logger.error('[update] cache ignored', err);
         }
     }
     if (Date.now() - known.checked > EVERY) {
@@ -67,7 +69,7 @@ export function updateNotice(): string | null {
             writeFileFor('update.json', JSON.stringify({
                 latest: latest ?? known.latest, checked: Date.now()
             }));
-        }).catch(err => console.error('[update] not saved', err));
+        }).catch(err => logger.error('[update] not saved', err));
     }
     return isNewer(known.latest, VERSION)
         ? `${PACKAGE} ${known.latest} is out, this is ${VERSION}. `

@@ -71,6 +71,17 @@ files as `//: if mcpServer` and `//: end`, each alone on its line, with
 the flags of the docs; `.sample` files take `#: if` and `#: end`.
 Anything longer is a file of its own, in a layer.
 
+**Change the server of local-web.** It has the shape of the big one:
+`server/core/` and `server/apps/{api,mcp,worker,shared}`. The log, the
+redaction, the request line, the root, the version and the state folder
+are the files of `template/server/`, `SHARED_CORE` in `layers.mjs`: a
+change there reaches the three forms of server. What is its own is a
+database that the command creates, migrations in plain SQL and no
+login. `shared/` is what the server and the UI both need, so its alias
+is `#contract/`, and `#shared/` is `server/apps/shared/`, as in every
+server. `cli.ts` imports by relative path. A file that moves goes in
+`LOCAL_WEB_MOVED` (`update.mjs`).
+
 **Add an optional piece to local-web.** Layers replace whole files, and
 a block in code is for a line or two. So the base has three lists that
 are empty (`server/extras.ts`, `web/src/pages/extras.ts`,
@@ -146,7 +157,7 @@ Its documentation is the `MCP server` section of the template's
 The protocol is the official SDK, used as little as possible;
 `apps/mcp/runtime/` (`MCP_RUNTIME` in `layers.mjs`) is what puts it to
 use. It exists once: the two forms ship it, and `local-web-mcp` reuses
-it as `server/mcp/runtime/`, with the SDK in the version of the
+it at the same path, with the SDK in the version of the
 `package.json` of `server-mcp-only`. So it imports only its own files,
 packages, and `#core/logger.js` and `#core/request-log.js`
 (`LOG_CORE`), takes no placeholder, and passes the lint configs. A

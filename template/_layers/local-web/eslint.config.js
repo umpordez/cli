@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import tseslint from 'typescript-eslint';
 import stylistic from '@stylistic/eslint-plugin';
 
@@ -14,6 +15,40 @@ const CLIMBS = {
     message: "Import with the alias: '@/…' is web/src, '@shared/…' "
         + 'is shared/.'
 };
+
+const SERVER_CLIMBS = {
+    regex: '^(\\.\\./){2,}',
+    message: "Import with an alias: '#core/…', '#shared/…' is "
+        + "server/apps/shared/, '#contract/…' is shared/."
+};
+const HTTP = {
+    regex: '^#(?!core/|contract/|root/dirname\\.js$)|(^|/)apps/',
+    message: 'core/ does not know HTTP: apps/ imports core/, never the '
+        + 'reverse.'
+};
+const APPS = fs.readdirSync(`${import.meta.dirname}/server/apps`)
+    .filter(name => name !== 'shared');
+const otherApps = own => {
+    const others = APPS.filter(name => name !== own);
+    return {
+        regex: `^#(${others.join('|')})/|(^|/)apps/(${others.join('|')})/`
+            + `|^\\.\\./(${others.join('|')})/`,
+        message: 'Another app: what two of them need lives in apps/shared/ '
+            + 'or in core/.'
+    };
+};
+//: if mcp
+const MCP_RUNTIME = {
+    regex: '^#(?!core/(logger|request-log)\\.js$)'
+        + '|^\\.\\./(?!(server|http|tool|call-name)\\.js$)',
+    message: 'apps/mcp/runtime/ is the same in every project: it imports '
+        + 'its own files, the log of core/ and packages.'
+};
+//: end
+const server = (...more) => side(
+    'web', 'The UI: what both sides need goes in shared/.',
+    SERVER_CLIMBS, ...more
+);
 
 const local = {
     rules: {
@@ -144,8 +179,26 @@ export default [
     },
     {
         files: ['server/**/*.ts'],
-        rules: side('web', 'The UI: what both sides need goes in shared/.')
+        rules: server()
     },
+    {
+        files: ['server/core/**/*.ts'],
+        rules: server(HTTP)
+    },
+    {
+        files: ['server/apps/shared/**/*.ts'],
+        rules: server(otherApps('shared'))
+    },
+    ...APPS.map(app => ({
+        files: [`server/apps/${app}/**/*.ts`],
+        rules: server(otherApps(app))
+    })),
+    //: if mcp
+    {
+        files: ['server/apps/mcp/runtime/**/*.ts'],
+        rules: server(MCP_RUNTIME)
+    },
+    //: end
     {
         files: ['cli.ts'],
         rules: side('web', 'The UI: what both sides need goes in shared/.', {

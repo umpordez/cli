@@ -83,7 +83,7 @@ const MOBILE_SCRIPTS = fs
 
 const MCP_RUNTIME_DIR = 'server/apps/mcp/runtime';
 export const MCP_RUNTIME = [
-    'server.ts', 'http.ts', 'tool.ts', 'call-name.ts',
+    'server.ts', 'http.ts', 'tool.ts', 'call-name.ts', 'stdio.ts',
     ...[
         'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
     ].map(name => `tunnel/${name}.ts`)
@@ -94,13 +94,16 @@ const MCP_ONLY = 'server-mcp-only';
 const MCP_PACKAGE = JSON.parse(fs.readFileSync(new URL(
     `./template/_layers/${MCP_ONLY}/server/package.json`, import.meta.url
 ), 'utf8'));
-export const LOG_CORE = ['logger.ts', 'redact.ts', 'request-log.ts'];
+export const SHARED_CORE = [
+    'dirname.ts',
+    ...['logger', 'redact', 'request-log', 'package', 'state-dir']
+        .map(name => `core/${name}.ts`)
+];
 const MCP_ONLY_KEEPS = [
     'server/.prettierrc',
     'server/eslint.config.js',
-    'server/dirname.ts',
-    ...['env.ts', 'package.ts', 'state-dir.ts', ...LOG_CORE]
-        .map(name => `server/core/${name}`),
+    'server/core/env.ts',
+    ...SHARED_CORE.map(name => `server/${name}`),
     ...[...MCP_RUNTIME, 'errors.ts', 'terminal.ts']
         .map(name => `${MCP_RUNTIME_DIR}/${name}`),
     'server/tests/core/redact.test.ts',
@@ -157,7 +160,11 @@ export const LAYERS = [
     {
         name: 'local-web',
         when: isLocalWeb,
-        reuse: {
+        reuse: [{
+            from: 'server',
+            to: 'server',
+            paths: SHARED_CORE
+        }, {
             from: 'ui/admin',
             to: 'web',
             paths: [
@@ -181,7 +188,7 @@ export const LAYERS = [
                     'label', 'skeleton', 'sonner', 'textarea'
                 ].map(name => `src/components/ui/${name}.tsx`)
             ]
-        }
+        }]
     },
     {
         name: 'local-web-worker',
@@ -190,21 +197,17 @@ export const LAYERS = [
     {
         name: 'local-web-mcp',
         when: hasMcp,
-        reuse: [{
+        reuse: {
             from: MCP_RUNTIME_DIR,
-            to: 'server/mcp/runtime',
+            to: MCP_RUNTIME_DIR,
             paths: MCP_RUNTIME
-        }, {
-            from: 'server/core',
-            to: 'server/core',
-            paths: LOG_CORE
-        }],
+        },
         patch: {
             'tsconfig.json': json => {
-                json.compilerOptions.paths = { '#core/*': ['./server/core/*'] };
+                json.compilerOptions.paths['#mcp/*'] = ['./server/apps/mcp/*'];
             },
             'package.json': json => {
-                json.imports = { '#core/*': './dist/server/core/*' };
+                json.imports['#mcp/*'] = './dist/server/apps/mcp/*';
                 json.dependencies = withMcp(json.dependencies, MCP_SDK);
                 json.devDependencies = withMcp(
                     json.devDependencies, [MCP_CLIENT]
@@ -218,7 +221,7 @@ export const LAYERS = [
     },
     {
         name: 'server-without-mcp',
-        when: d => !hasMcpServer(d),
+        when: d => !hasMcpServer(d) && !isLocalWeb(d),
         exclude: MCP_APP
     },
     {

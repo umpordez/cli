@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
     checkLines, NODE, nodeCheck, whereIs
-} from '../server/console/checks.js';
-import { statusLines, type Status } from '../server/console/status.js';
-import { ago, closest, hasColor } from '../server/console/terminal.js';
-import { isNewer } from '../server/console/update.js';
-import { ROOT } from '../server/root.js';
+} from '#root/console/checks.js';
+import { statusLines, type Status } from '#root/console/status.js';
+import { ago, closest, hasColor } from '#root/console/terminal.js';
+import { isNewer } from '#root/console/update.js';
+import dirname from '#root/dirname.js';
 
 const STATUS: Status = {
     items: { todo: 0, doing: 0, done: 0 }, changed: null, up: false
@@ -71,7 +71,7 @@ test('status says only what there is', () => {
 
 test('the oldest Node is the same everywhere it is written', () => {
     const read = (file: string) =>
-        fs.readFileSync(path.join(ROOT, file), 'utf8');
+        fs.readFileSync(path.join(dirname, file), 'utf8');
     const { bin, engines } = JSON.parse(read('package.json'));
     assert.equal(engines.node, `>=${NODE.join('.')}.0`);
     for (const file of Object.values<string>(bin)) {
@@ -82,7 +82,7 @@ test('the oldest Node is the same everywhere it is written', () => {
 test('a typo leaves with 2, before any database', () => {
     assert.throws(() => execFileSync(
         process.execPath, ['--import', 'tsx', 'cli.ts', 'stauts'],
-        { cwd: ROOT, stdio: 'pipe' }
+        { cwd: dirname, stdio: 'pipe' }
     ), (err: { status: number; stderr: Buffer }) =>
         err.status === 2 && / status"\?/.test(`${err.stderr}`));
 });

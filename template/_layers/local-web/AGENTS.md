@@ -44,16 +44,16 @@ the build (`prepare`, which `npm install` runs too).
   for objects, explicit return types on exported functions.
 - Data from outside goes through zod before use.
 - Never ignore an error: log it with
-  `console.error('[area] what failed', err)` or do not catch it.
+  `logger.error('[area] what failed', err)` (`#core/logger.js`) or do not catch it.
 - Files are kebab-case, variables camelCase, database columns
   snake_case, migrations number first (`0002-companies.sql`).
 
 ## Structure
 
 1. One folder per feature. A resource has the same name in
-   `shared/`, `server/models/`, `server/routes/`, `web/src/hooks/` and
-   `web/src/pages/`; a piece with more than that is `server/<piece>/`
-   and `web/src/<piece>/` (its page, its hook, its texts).
+   `shared/`, `server/core/models/`, `server/apps/api/routes/`,
+   `web/src/hooks/` and `web/src/pages/`; a piece with more than that
+   is an app, `server/apps/<piece>/`, and `web/src/<piece>/` (its page, its hook, its texts).
 2. Imports have borders, and lint keeps them: the
    `no-restricted-imports` entries of `eslint.config.js`.
 3. The code says what it does. A name, a smaller function or a
@@ -67,8 +67,10 @@ the build (`prepare`, which `npm install` runs too).
 |---|---|
 | `*.test.ts` | runs in `node:test`, never ships |
 | `migrations/` | ran somewhere already: never edited, only added |
-| `server/` | no alias, `../../shared/…` allowed: `tsc` compiles it and node runs the result as it is |
-| `server/models/` | the only place with queries |
+| `server/` | imports with `#core/`, `#shared/` (`server/apps/shared/`), `#api/`, `#root/` (`server/`) and `#contract/` (`shared/`), ending in `.js`, never `../../` |
+| `server/core/` | never imports `server/apps/` |
+| `server/apps/<name>/` | never imports another app: what two need lives in `server/apps/shared/` or in `server/core/` |
+| `server/core/models/` | the only place with queries |
 | `web/` | imports with `@/` (`web/src/`) and `@shared/`, never `../../` |
 | `extras.ts` | written by `umpordez add`: left as it is, with the `...extras()` that ends each language file |
 | `web/src/components/ui/` | shadcn/ui as it came: not restyled, not linted for format |

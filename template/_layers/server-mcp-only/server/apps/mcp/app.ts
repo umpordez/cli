@@ -12,6 +12,7 @@ import { PORT_ENV, readConfig, type Config } from './config.js';
 import { makeRegistry, NAME } from './registry.js';
 import { listen, makeHttpServer } from './runtime/http.js';
 import { makeServer, type Parts } from './runtime/server.js';
+import { keepStdoutForTheProtocol } from './runtime/stdio.js';
 import * as terminal from './runtime/terminal.js';
 import {
     forgetTunnel, runTunnel, tunnelHelp, type TunnelApp
@@ -83,12 +84,6 @@ function readFlags(args: string[]) {
             version: { type: 'boolean', short: 'v' }
         }
     });
-}
-
-function keepStdoutForTheProtocol(): void {
-    console.log = console.error;
-    console.info = console.error;
-    console.debug = console.error;
 }
 
 async function main(args: string[]): Promise<void> {

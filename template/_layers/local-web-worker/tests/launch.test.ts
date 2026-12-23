@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { listen } from '../server/http.js';
+import { listen } from '#shared/http.js';
 
 const DATABASE = `${process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test'}_launch`;

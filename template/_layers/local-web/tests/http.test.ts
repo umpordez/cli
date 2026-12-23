@@ -2,8 +2,7 @@ import { after, before, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { env } from '../server/env.js';
-import { handleError, listen, makeApp } from '../server/http.js';
+import { handleError, listen, makeApp } from '#shared/http.js';
 
 let server: http.Server;
 let port: number;
@@ -62,7 +61,7 @@ test('a page of another site cannot write here', async () => {
 
 function logged(t: TestContext): (count: number) => Promise<string[]> {
     const lines: string[] = [];
-    for (const method of ['log', 'warn', 'error'] as const) {
+    for (const method of ['log', 'debug', 'warn', 'error'] as const) {
         t.mock.method(console, method, (line: string) => {
             if (line.includes(' : ')) {
                 lines.push(`${method} ${line}`);
@@ -94,17 +93,17 @@ test('each request is a line, also the one that is refused', async t => {
     await send('/thing', { Host: 'evil.example' });
     const [answered = '', refused = ''] = await lines(2);
     assert.match(answered, new RegExp('^log \\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z '
-        + '\\[test\\] GET /thing\\?page=2 : http=200 \\d+ms$'));
+        + '~ \\{info\\} \\[test\\] GET /thing\\?page=2 : http=200 \\d+ms$'));
     assert.match(refused, /^warn .* \[test\] GET \/thing : http=403 \d+ms$/);
 });
 
 test('health and the files of a page are lines only if they fail',
     async t => {
-        const { debug } = env;
+        const { DEBUG } = process.env;
         t.after(() => {
-            env.debug = debug;
+            process.env.DEBUG = DEBUG ?? '';
         });
-        env.debug = false;
+        delete process.env.DEBUG;
         const lines = logged(t);
         const script = { 'Sec-Fetch-Dest': 'script' };
         await send('/health');
@@ -116,9 +115,9 @@ test('health and the files of a page are lines only if they fail',
         assert.match(down, /^error .* GET \/health\?down=1 : http=503 /);
         assert.match(missing, /^warn .* GET \/missing\.js : http=404 /);
 
-        env.debug = true;
+        process.env.DEBUG = '1';
         await send('/health');
-        assert.match((await lines(3))[2] ?? '', /^log .*\/health : http=200 /);
+        assert.match((await lines(3))[2] ?? '', /^debug .*\/health : http=200 /);
     });
 
 test('a broken body is not written down', async t => {

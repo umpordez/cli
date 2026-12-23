@@ -1,0 +1,86 @@
+import http from 'node:http';
+import type { Express } from 'express';
+import type { Knex } from 'knex';
+import { handleError, listen, makeApp, notFound } from '#shared/http.js';
+import logger from '#core/logger.js';
+import { WorkerRunModel } from '#core/models/worker-runs.js';
+import { NAME, type Health, type Report } from './client.js';
+import { PORT_ENV } from './env.js';
+import { databaseId, takePlace } from './lock.js';
+import { Runner } from './runner.js';
+
+export function makeWorker(db: Knex, { runner }: { runner: Runner }): Express {
+    const app = makeApp('worker');
+    const runs = new WorkerRunModel(db);
+    let database: Promise<string> | undefined;
+
+    app.get('/health', async (_req, res) => {
+        database ??= databaseId(db);
+        const health: Health = {
+            app: NAME, database: await database
+        };
+        res.json({ ok: true, ...health });
+    });
+
+    app.get('/state', async (_req, res) => {
+        const report: Report = {
+            running: runner.running,
+            next: runner.next?.toISOString() ?? null,
+            run: await runs.last()
+        };
+        res.json({ ok: true, ...report });
+    });
+
+    app.post('/run', (_req, res) => {
+        runner.run().catch(err => {
+            logger.error('[worker] the run was not saved', err);
+        });
+        res.status(202).json({ ok: true });
+    });
+
+    app.use(notFound);
+    app.use(handleError('worker'));
+    return app;
+}
+
+export async function startWorker({ db, url, port }: {
+    db: Knex;
+    url: string | undefined;
+    port: number;
+}): Promise<void> {
+    const place = await takePlace(url, err => {
+        logger.error('[worker] lost the database', err);
+        process.exit(1);
+    });
+    if (!place) {
+        throw new Error('There is already a worker for this database. '
+            + `If it is on another port, set ${PORT_ENV} to it.`);
+    }
+
+    const runner = new Runner(db);
+    let isLeaving = false;
+    const leave = async (): Promise<void> => {
+        if (isLeaving) {
+            process.exit(1);
+        }
+        isLeaving = true;
+        server.close();
+        await runner.close();
+        process.exit(0);
+    };
+    process.on('SIGINT', () => void leave());
+    process.on('SIGTERM', () => void leave());
+
+    const server = http.createServer(makeWorker(db, { runner }));
+    try {
+        await listen(server, port);
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
+            throw err;
+        }
+        throw new Error(`Port ${port} is in use: the worker needs it. `
+            + `Set ${PORT_ENV} to a free one.`, { cause: err });
+    }
+
+    runner.watch();
+}

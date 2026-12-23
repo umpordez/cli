@@ -152,7 +152,7 @@ describe('create', () => {
             .includes(`NODE = ${oldest}`));
 
         const sample = p.read('.env.sample');
-        const variables = p.read('server/env.ts')
+        const variables = p.read('server/core/env.ts')
             .matchAll(/^ {4}(MEU_APP_\w+|DEBUG): text/gm);
         for (const [, name] of variables) {
             assert.match(sample, new RegExp(`^${name}=`, 'm'), name);
@@ -703,10 +703,10 @@ describe('add', () => {
         await addToProject('es', p.dir, { yes: true });
         assert.ok(p.has('web/src/i18n/locales/es.ts'));
         await addToProject('worker', p.dir, { yes: true });
-        assert.ok(p.has('server/worker/task.ts'));
+        assert.ok(p.has('server/apps/worker/task.ts'));
         assert.ok(p.has('web/src/worker/i18n/locales/es.ts'));
         await addToProject('mcp', p.dir, { yes: true });
-        assert.ok(p.has('server/mcp/runtime/server.ts'));
+        assert.ok(p.has('server/apps/mcp/runtime/server.ts'));
         assert.ok(p.has('web/src/mcp/i18n/locales/es.ts'));
     });
 
@@ -747,18 +747,18 @@ const LOCAL_WEB_PIECES = {
         paths: /worker|systemd/i,
         files: ['misc/systemd/meu-app-worker.service'],
         changes: [],
-        env: 'server/worker/env.ts',
+        env: 'server/apps/worker/env.ts',
         port: { key: 'worker-port', name: 'MEU_APP_WORKER_PORT', after: 1 }
     },
     mcp: {
         trace: /mcp/i,
         paths: /mcp/i,
         files: [
-            'server/tools.ts', 'server/mcp/tunnel.ts',
+            'server/apps/mcp/tools.ts', 'server/apps/mcp/tunnel.ts',
             'tests/mcp.test.ts', 'tests/tunnel.test.ts'
         ],
-        changes: ['package.json', 'tsconfig.json'],
-        env: 'server/mcp/env.ts',
+        changes: ['eslint.config.js', 'package.json', 'tsconfig.json'],
+        env: 'server/apps/mcp/env.ts',
         port: { key: 'mcp-port', name: 'MEU_APP_MCP_PORT', after: 2 }
     }
 };
@@ -950,6 +950,45 @@ describe('update', () => {
         assert.deepEqual(kept, [ROUTES]);
         await updateProject(p.dir, { yes: true });
         assert.equal(p.read(ROUTES), '// mine');
+    });
+
+    it('a flat local-web server moves to core/ and apps/', async () => {
+        const OLD = {
+            'server/apps/api/app.ts': 'server/app.ts',
+            'server/apps/api/routes/items.ts': 'server/routes/items.ts',
+            'server/core/db.ts': 'server/db.ts',
+            'server/core/models/items.ts': 'server/models/items.ts',
+            'server/apps/worker/task.ts': 'server/worker/task.ts',
+            'server/apps/mcp/tools.ts': 'server/tools.ts'
+        };
+        const p = await scaffold('local-web', 'flat', {
+            worker: true, mcp: true
+        });
+        const fresh = snapshot(p.dir);
+        const file = '.umpordez/manifest.json';
+        const manifest = JSON.parse(p.read(file));
+        for (const [now, before] of Object.entries(OLD)) {
+            fs.mkdirSync(path.dirname(path.join(p.dir, before)), {
+                recursive: true
+            });
+            p.write(before, p.read(now));
+            fs.rmSync(path.join(p.dir, now));
+            manifest.files[before] = manifest.files[now];
+            delete manifest.files[now];
+        }
+        p.write(file, JSON.stringify(manifest));
+        p.write('server/worker/task.ts', '// mine');
+        p.write('server/routes/mine.ts', '// mine too');
+
+        await updateProject(p.dir, { keepEdited: true });
+        assert.equal(p.read('server/apps/worker/task.ts'), '// mine');
+        assert.equal(p.read('server/routes/mine.ts'), '// mine too');
+        for (const [now, before] of Object.entries(OLD)) {
+            assert.ok(!p.has(before), before);
+            if (now !== 'server/apps/worker/task.ts') {
+                assert.equal(snapshot(p.dir)[now], fresh[now], now);
+            }
+        }
     });
 
     const OLD_DOCS = {
@@ -1655,7 +1694,17 @@ describe('import bans', () => {
             ['web/src/pages/x.tsx', '../../../shared/items', /alias/],
             ['web/src/pages/x.tsx', '../../lib/utils', /alias/],
             ['shared/x.ts', '../server/errors.js', /neither/],
-            ['server/models/x.ts', '../../shared/items.js'],
+            ['server/core/models/x.ts', '#contract/items.js'],
+            ['server/core/models/x.ts', '../../../shared/items.js', /alias/],
+            ['server/core/x.ts', '#api/app.js', /HTTP/],
+            ['server/core/x.ts', '../apps/shared/http.js', /HTTP/],
+            ['server/apps/shared/x.ts', '#api/app.js', /Another app/],
+            ['server/apps/api/routes/x.ts', '#mcp/tools.js', /Another app/],
+            ['server/apps/mcp/x.ts', '#api/routes/items.js', /Another app/],
+            ['server/apps/mcp/x.ts', '../worker/client.js', /Another app/],
+            ['server/apps/mcp/runtime/x.ts', '#core/db.js', /every project/],
+            ['server/apps/mcp/x.ts', '#shared/schemas.js'],
+            ['server/extras.ts', './apps/mcp/extra.js'],
             ['web/src/pages/x.tsx', '@shared/items']
         ]
     };

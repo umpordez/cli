@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Knex } from 'knex';
-import { makeApi } from '../server/app.js';
-import { openDatabase } from '../server/db.js';
+import { makeApi } from '#api/app.js';
+import { openDatabase } from '#core/db.js';
 
 const DATABASE = process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test';

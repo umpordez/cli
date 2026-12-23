@@ -8,6 +8,13 @@
         "postgresql"
     ],
     "type": "module",
+    "imports": {
+        "#root/*": "./dist/server/*",
+        "#core/*": "./dist/server/core/*",
+        "#shared/*": "./dist/server/apps/shared/*",
+        "#api/*": "./dist/server/apps/api/*",
+        "#contract/*": "./dist/shared/*"
+    },
     "bin": {
         "{{PROJECT_SLUG}}": "bin/{{PROJECT_SLUG}}.cjs"
     },

@@ -183,26 +183,29 @@ are no accounts.
 ```
 bin/{{PROJECT_SLUG}}.cjs  what npm runs: checks Node, opens cli.ts
 cli.ts                    commands, options, start up, error messages
-server/app.ts             Express app, the routes, static files
-server/http.ts            who gets in, errors, where it listens
-server/request-logger.ts  the line each request leaves in the log
-server/env.ts             every environment variable (.env.sample)
-server/config.ts          what the first run saved, in ~/.config
-server/db.ts              connection, creates the database, migrations
+server/core/              what every app of it shares: env.ts (every
+                          environment variable, .env.sample), config.ts
+                          (what the first run saved, in ~/.config),
+                          db.ts (creates the database, migrations),
+                          errors, logger, redact
+server/core/models/       one file each: the only place with queries
+server/apps/api/          the site: app.ts is Express, the routes and
+                          the static files
+server/apps/api/routes/   validates with zod, calls the model
+server/apps/shared/       who gets in, errors, the line each request
+                          leaves in the log, zod schemas
+server/apps/worker/       the second process: task.ts is what it does, <!-- if worker -->
+                          runner.ts when, lock.ts why there is only one <!-- if worker -->
+server/apps/mcp/          the MCP server: tools.ts is what an AI can do <!-- if mcp -->
+                          here, app.ts picks stdio or HTTP, prompts.ts <!-- if mcp -->
+                          is what the AI is told, runtime/ is the <!-- if mcp -->
+                          official SDK put to use (the same files in <!-- if mcp -->
+                          every project), tunnel.ts is the way in from <!-- if mcp -->
+                          outside <!-- if mcp -->
 server/console/           the terminal: colors and questions, doctor,
                           status, installing PostgreSQL, the npm notice
 server/launch.ts          starts the apps of the project side by side
 server/extras.ts          the pieces `umpordez add` brought, if any
-server/worker/            the second process: task.ts is what it does, <!-- if worker -->
-                          runner.ts when, lock.ts why there is only one <!-- if worker -->
-server/tools.ts           what an AI can do here: one entry per tool <!-- if mcp -->
-server/mcp/               the MCP server: app.ts builds it and picks <!-- if mcp -->
-                          stdio or HTTP, prompts.ts is what the AI is <!-- if mcp -->
-                          told, runtime/ is the official SDK put to use <!-- if mcp -->
-                          (the same files in every project), tunnel.ts <!-- if mcp -->
-                          is the way in from outside <!-- if mcp -->
-server/routes/<name>.ts   validates with zod, calls the model
-server/models/<name>.ts   the only place with queries (Knex)
 shared/<name>.ts          types and constants of both sides
 migrations/NNNN-x.sql     run once each, in name order, on start
 web/src/app.tsx           header and the list of pages
@@ -247,25 +250,25 @@ one says so and leaves. `server/launch.ts` starts it next to the site,
 and again 5 seconds after it dies. It listens
 on `127.0.0.1:{{WORKER_PORT}}` (`GET /health`, `GET /state`,
 `POST /run`) for the site and the commands only, which go
-through `server/worker/client.ts`. Each run is a row of `worker_runs`;
+through `server/apps/worker/client.ts`. Each run is a row of `worker_runs`;
 the last 100 are kept.
 
 <!-- end -->
 <!-- if mcp -->
 
-The MCP server gives the AI app the tools of `server/tools.ts`, what
-`GUIDE` tells it and the `STARTERS` (`server/mcp/prompts.ts`). Over
+The MCP server gives the AI app the tools of `server/apps/mcp/tools.ts`, what
+`GUIDE` tells it and the `STARTERS` (`server/apps/mcp/prompts.ts`). Over
 stdio only the protocol goes to the output; `--http` answers
 `POST /mcp` on `127.0.0.1:{{MCP_PORT}}` and checks `Host` and `Origin`.
 It is up whatever the state of the database, which it never creates:
 a tool that fails answers with why and what to do next. The protocol
 is the official SDK (`@modelcontextprotocol/server`), for the AI apps of
-the 2026-07-28 version and of the ones before: `server/mcp/runtime/`
+the 2026-07-28 version and of the ones before: `server/apps/mcp/runtime/`
 turns the tools into its server.
 
 `tunnel` serves the same on that port, for the outside: every call to
 `/mcp` needs a token, which an app gets by OAuth with the code of the
-terminal (`server/mcp/runtime/tunnel/`). With `--via openai` nothing
+terminal (`server/apps/mcp/runtime/tunnel/`). With `--via openai` nothing
 listens: it asks OpenAI for the calls. The tokens are kept hashed in
 `~/.config/{{PROJECT_SLUG}}/tunnel`, readable only by you.
 
@@ -275,14 +278,14 @@ listens: it asks OpenAI for the calls. The tokens are kept hashed in
 
 | I want to… | Do this |
 |---|---|
-| Rename `items` (jobs, clients, books…) | Rename the files in `shared/`, `server/routes/`, `server/models/`, `tests/`, `web/src/pages/`, `web/src/hooks/` and the migration; replace `items`, `item`, `Item` in them, in `server/app.ts`, `server/console/status.ts` and `web/src/app.tsx`; change the texts. `dropdb {{DB_NAME}}` to start over erases the data |
-| Add a field | A new migration (`ALTER TABLE … ADD COLUMN`), the field in `shared/items.ts`, in the zod schema of `server/routes/items.ts`, in `web/src/pages/items.tsx` and its label in every language |
+| Rename `items` (jobs, clients, books…) | Rename the files in `shared/`, `server/apps/api/routes/`, `server/core/models/`, `tests/`, `web/src/pages/`, `web/src/hooks/` and the migration; replace `items`, `item`, `Item` in them, in `server/apps/api/app.ts`, `server/apps/shared/schemas.ts`, `server/console/status.ts` and `web/src/app.tsx`; change the texts. `dropdb {{DB_NAME}}` to start over erases the data |
+| Add a field | A new migration (`ALTER TABLE … ADD COLUMN`), the field in `shared/items.ts`, in the zod schema of `server/apps/shared/schemas.ts`, in `web/src/pages/items.tsx` and its label in every language |
 | Add a page | `web/src/pages/<name>.tsx` with a default export, a line in `PAGES` (`web/src/app.tsx`), its name under `nav`. A new resource also gets its `shared/`, migration, model, route and hook, like `items` |
 | Add a command | Its name in `COMMANDS` (`cli.ts`), a line in `help()`, its `if` in `main()`. An error someone will run into gets a sentence in `explain()` and a row under "If something breaks" |
-| Add a setting | In the environment: `server/env.ts` and `.env.sample`. Saved on the computer: `server/config.ts`. Anything else belongs in the database |
+| Add a setting | In the environment: `server/core/env.ts` and `.env.sample`. Saved on the computer: `server/core/config.ts`. Anything else belongs in the database |
 | Change the statuses | `shared/items.ts`, then `tsc` shows the rest |
-| Change what runs on its own | `runTask()` and `EVERY` in `server/worker/task.ts`; what it returns is `RunResult` (`shared/worker.ts`); cover it in `tests/worker.test.ts` <!-- if worker --> |
-| Let the AI do one more thing | One entry in `makeTools` (`server/tools.ts`): `name`, `about` (all the AI knows of it), `input` (zod), `run`, and `changes: true` when it writes. Its text under `tools` in `web/src/mcp/i18n/locales/` <!-- if mcp --> |
+| Change what runs on its own | `runTask()` and `EVERY` in `server/apps/worker/task.ts`; what it returns is `RunResult` (`shared/worker.ts`); cover it in `tests/worker.test.ts` <!-- if worker --> |
+| Let the AI do one more thing | One entry in `makeTools` (`server/apps/mcp/tools.ts`): `name`, `about` (all the AI knows of it), `input` (zod), `run`, and `changes: true` when it writes. Its text under `tools` in `web/src/mcp/i18n/locales/` <!-- if mcp --> |
 | Change the texts, the colors | `web/src/i18n/locales/`, `web/src/index.css` |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
 | Change the name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |

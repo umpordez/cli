@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     fixesFor, isFixable, isRefused, type Found
-} from '../server/console/database-setup.js';
+} from '#root/console/database-setup.js';
 
 const MAC: Found = {
     platform: 'darwin', user: 'sam', brew: true, formula: '', apt: false,

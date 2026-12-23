@@ -9,13 +9,13 @@ import {
     Client, StreamableHTTPClientTransport
 } from '@modelcontextprotocol/client';
 import pg from 'pg';
-import { connectionTo, openDatabase } from '../server/db.js';
-import { partsOf } from '../server/mcp/app.js';
-import { listen } from '../server/mcp/runtime/http.js';
-import { Access } from '../server/mcp/runtime/tunnel/access.js';
-import { makeShareServer } from '../server/mcp/runtime/tunnel/door.js';
-import { ROOT } from '../server/root.js';
-import { makeTools } from '../server/tools.js';
+import { connectionTo, openDatabase } from '#core/db.js';
+import { partsOf } from '#mcp/app.js';
+import { listen } from '#mcp/runtime/http.js';
+import { Access } from '#mcp/runtime/tunnel/access.js';
+import { makeShareServer } from '#mcp/runtime/tunnel/door.js';
+import dirname from '#root/dirname.js';
+import { makeTools } from '#mcp/tools.js';
 
 const DATABASE = `${process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test'}_tunnel`;
@@ -31,7 +31,7 @@ function folderFor(t: TestContext): string {
 
 const command = (folder: string, ...args: string[]) => spawnSync(
     process.execPath, ['--import', 'tsx', 'cli.ts', 'tunnel', ...args], {
-        cwd: ROOT, encoding: 'utf8',
+        cwd: dirname, encoding: 'utf8',
         env: { ...process.env, XDG_CONFIG_HOME: folder, CI: '1' }
     }
 );

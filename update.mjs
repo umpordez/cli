@@ -14,7 +14,7 @@ import {
     isBinary
 } from './render.mjs';
 import { DEFAULT_LOCALES } from './languages.mjs';
-import { hasMcpApp, hasMcpServer } from './layers.mjs';
+import { hasMcpApp, hasMcpServer, isLocalWeb } from './layers.mjs';
 import { brandFiles, generateBrand } from './brand.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
@@ -90,6 +90,23 @@ const MCP_ONLY_MOVED = {
             `server/tests/mcp/${name}.test.ts`]
     ))
 };
+const LOCAL_WEB_MOVED = {
+    'server/app.ts': 'server/apps/api/app.ts',
+    'server/routes/items.ts': 'server/apps/api/routes/items.ts',
+    'server/http.ts': 'server/apps/shared/http.ts',
+    'server/request-logger.ts':
+        'server/apps/shared/middlewares/request-logger.ts',
+    ...Object.fromEntries([
+        'config', 'db', 'env', 'errors', 'models/items', 'models/worker-runs'
+    ].map(name => [`server/${name}.ts`, `server/core/${name}.ts`])),
+    'server/tools.ts': 'server/apps/mcp/tools.ts',
+    ...Object.fromEntries([
+        'mcp/app', 'mcp/env', 'mcp/extra', 'mcp/http', 'mcp/prompts',
+        'mcp/routes', 'mcp/tunnel', 'worker/app', 'worker/client',
+        'worker/env', 'worker/extra', 'worker/lock', 'worker/routes',
+        'worker/runner', 'worker/task'
+    ].map(name => [`server/${name}.ts`, `server/apps/${name}.ts`]))
+};
 const isMcpAlone = details => hasMcpServer(details) && !hasMcpApp(details);
 
 async function moveMcpEnv(projectDir) {
@@ -112,7 +129,9 @@ async function applyMoves(projectDir, hashes, template, details) {
     const { slug } = details;
     const moved = [];
     for (const [from, to] of Object.entries({
-        ...MOVED, ...isMcpAlone(details) ? MCP_ONLY_MOVED : {}
+        ...MOVED,
+        ...isMcpAlone(details) ? MCP_ONLY_MOVED : {},
+        ...isLocalWeb(details) ? LOCAL_WEB_MOVED : {}
     })) {
         const oldRel = from.replaceAll('{{PROJECT_SLUG}}', slug);
         const newRel = to.replaceAll('{{PROJECT_SLUG}}', slug);
@@ -356,6 +375,8 @@ export async function updateProject(projectDirArg, opts = {}) {
     const oldHashes = { ...manifest.files };
     const hadMcpPackage = !!oldHashes['mcp/package.json'];
     const details = opts.details ?? detailsFromManifest(manifest);
+    const hadFlatServer = isLocalWeb(details)
+        && !!oldHashes['server/app.ts'];
 
     console.log('');
     console.log(green('  Updating ') + cyan(projectDir));
@@ -497,6 +518,20 @@ export async function updateProject(projectDirArg, opts = {}) {
         for (const rel of dropped) {
             console.log(dim(`    ${rel}`));
         }
+    }
+
+    if (hadFlatServer) {
+        console.log('');
+        console.log(yellow(
+            '  server/ is core/ and apps/ now: api, shared, mcp and worker.'
+        ));
+        console.log(dim(
+            '  A route of yours moves by hand to server/apps/api/routes/ '
+            + 'and a model to\n  server/core/models/. They, and what you '
+            + 'had edited, still import from the old\n  places: #core/, '
+            + '#shared/ (server/apps/shared/) and #contract/ (shared/). '
+            + 'npm run\n  typecheck lists them.'
+        ));
     }
 
     if (hadMcpPackage && isMcpAlone(details)) {

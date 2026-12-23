@@ -16,6 +16,15 @@ What each version of `umpordez` brought. After installing one, run
   AI app that runs the file by its path needs the new one. In
   production: `umpordez build`, then `setup.sh` (it takes the token
   along) and `deploy.sh`.
+- **A local web app has the same shape.** Its server is `server/core/`
+  and `server/apps/`, with `api`, `shared` and, when the project has
+  them, `mcp` and `worker`, and lint keeps the borders. The log, the
+  redaction, the request line and the version are the files of the other
+  servers. It is still one package and the commands are the same. Each
+  line of its log now has the level in it, and keys and tokens are
+  hidden. `umpordez update` moves the files; a route or a model of yours
+  moves by hand, and `npm run typecheck` lists the imports to change in
+  what you wrote or edited.
 - `<PREFIX>_MCP_LOG_LEVEL` is gone: `DEBUG=1` shows more, as in the rest
   of the server.
 - The log of the server also hides API, access and private keys.

@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import knex, { type Knex } from 'knex';
 import pg from 'pg';
-import { APP } from '../app.js';
-import { fileFor, readConfig } from '../config.js';
-import { connectionTo, one } from '../db.js';
-import { EXTRAS } from '../extras.js';
-import { PACKAGE, ROOT, VERSION } from '../root.js';
+import { APP, fileFor, readConfig } from '#core/config.js';
+import { connectionTo, one } from '#core/db.js';
+import { EXTRAS } from '#root/extras.js';
+import { PACKAGE, VERSION } from '#core/package.js';
+import dirname from '#root/dirname.js';
 import { isRefused } from './database-setup.js';
 import { count, dim, mark, type State } from './terminal.js';
 import {
@@ -57,7 +57,7 @@ export function whereIs(url?: string): string {
 
 async function migrationsCheck(db: Knex): Promise<Check> {
     const name = 'Tables';
-    const files = fs.readdirSync(path.join(ROOT, 'migrations'))
+    const files = fs.readdirSync(path.join(dirname, 'migrations'))
         .filter(file => file.endsWith('.sql'));
     let ran: string[];
     try {

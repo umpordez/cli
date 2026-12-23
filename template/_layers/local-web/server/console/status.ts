@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { STATUSES, type Status as ItemStatus } from '../../shared/items.js';
+import { STATUSES, type Status as ItemStatus } from '#contract/items.js';
 import { whoIsOn } from './checks.js';
 import { ago, count, dim } from './terminal.js';
 

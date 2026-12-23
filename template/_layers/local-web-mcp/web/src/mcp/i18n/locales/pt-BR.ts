@@ -12,7 +12,7 @@ export default {
     downHint: 'Deixe isto rodando em um terminal, e o endereço aparece aqui:',
     onlyHere: 'Só este computador chega lá. Para o ChatGPT ou o claude.ai no navegador, rode "{{PROJECT_SLUG}} tunnel" em um terminal.',
     can: 'O que ele pode fazer: {{count}} ferramentas',
-    canHint: 'Cada uma é uma entrada de server/tools.ts.',
+    canHint: 'Cada uma é uma entrada de server/apps/mcp/tools.ts.',
     reads: 'Lê',
     changes: 'Altera',
     copy: 'Copiar',

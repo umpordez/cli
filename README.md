@@ -123,7 +123,7 @@ terminal, and again if it dies. A database lock keeps it single. `job-manager mc
 127.0.0.1. It starts with three tools over `items` (find, add, change;
 none deletes) and a page with the config to copy. `job-manager tunnel`
 is the way in for the AI apps in the browser: see [below](#mcp-server). A new tool is one
-entry in `server/tools.ts`.
+entry in `server/apps/mcp/tools.ts`.
 
 ## MCP server
 

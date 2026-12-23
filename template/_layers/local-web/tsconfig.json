@@ -16,7 +16,14 @@
         "noUncheckedIndexedAccess": true,
         "exactOptionalPropertyTypes": true,
         "esModuleInterop": true,
-        "skipLibCheck": true
+        "skipLibCheck": true,
+        "paths": {
+            "#root/*": ["./server/*"],
+            "#core/*": ["./server/core/*"],
+            "#shared/*": ["./server/apps/shared/*"],
+            "#api/*": ["./server/apps/api/*"],
+            "#contract/*": ["./shared/*"]
+        }
     },
     "include": ["cli.ts", "server", "shared"]
 }

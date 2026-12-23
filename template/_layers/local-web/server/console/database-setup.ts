@@ -3,8 +3,8 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
-import { saveConfig } from '../config.js';
-import { connectionTo } from '../db.js';
+import { saveConfig } from '#core/config.js';
+import { connectionTo } from '#core/db.js';
 import {
     ask, bold, choose, confirm, dim, mark, paint, spin
 } from './terminal.js';

@@ -2,13 +2,13 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { Knex } from 'knex';
-import { openDatabase } from '../server/db.js';
-import { listen } from '../server/http.js';
-import { WorkerRunModel } from '../server/models/worker-runs.js';
-import { makeWorker } from '../server/worker/app.js';
-import { NAME, Worker } from '../server/worker/client.js';
-import { takePlace } from '../server/worker/lock.js';
-import { Runner } from '../server/worker/runner.js';
+import { openDatabase } from '#core/db.js';
+import { listen } from '#shared/http.js';
+import { WorkerRunModel } from '#core/models/worker-runs.js';
+import { makeWorker } from '#root/apps/worker/app.js';
+import { NAME, Worker } from '#root/apps/worker/client.js';
+import { takePlace } from '#root/apps/worker/lock.js';
+import { Runner } from '#root/apps/worker/runner.js';
 
 const DATABASE = `${process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test'}_worker`;

@@ -12,7 +12,7 @@ export default {
     downHint: 'Leave this running in a terminal, and the address shows here:',
     onlyHere: 'Only this computer gets there. For ChatGPT or claude.ai in the browser, run "{{PROJECT_SLUG}} tunnel" in a terminal.',
     can: 'What it can do: {{count}} tools',
-    canHint: 'Each one is an entry of server/tools.ts.',
+    canHint: 'Each one is an entry of server/apps/mcp/tools.ts.',
     reads: 'Reads',
     changes: 'Changes',
     copy: 'Copy',

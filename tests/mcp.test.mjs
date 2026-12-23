@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
 const TEMPLATE = path.join(HERE, '..', 'template');
 const RUNTIME = [
-    'call-name.ts', 'http.ts', 'server.ts', 'tool.ts',
+    'call-name.ts', 'http.ts', 'server.ts', 'stdio.ts', 'tool.ts',
     ...[
         'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
     ].map(name => `tunnel/${name}.ts`)
@@ -24,7 +24,8 @@ const RUNTIME = [
 const SDK = '@modelcontextprotocol/';
 const EXAMPLES = ['count-words', 'find-notes', 'read-note'];
 const MCP = 'server/apps/mcp';
-const CORE = ['logger.ts', 'redact.ts', 'request-log.ts'];
+const CORE = ['logger.ts', 'redact.ts', 'request-log.ts', 'package.ts',
+    'state-dir.ts'];
 const log = console.log;
 let root;
 
@@ -408,7 +409,7 @@ describe('one mcp', () => {
         assert.deepEqual([...MCP_RUNTIME].sort(), RUNTIME);
         for (const name of RUNTIME) {
             assert.equal(
-                piece.read(`server/mcp/runtime/${name}`),
+                piece.read(`${MCP}/runtime/${name}`),
                 kind.read(`${MCP}/runtime/${name}`),
                 name
             );
@@ -427,10 +428,10 @@ describe('one mcp', () => {
             .readdirSync(path.join(TEMPLATE, '_layers'), { recursive: true })
             .filter(rel => /(^|\/)(runtime|protocol)\//.test(rel));
         assert.deepEqual(copies, []);
-        assert.match(piece.read('server/mcp/app.ts'),
+        assert.match(piece.read(`${MCP}/app.ts`),
             /from '\.\/runtime\/server\.js'/);
-        assert.match(piece.read('server/tools.ts'),
-            /from '\.\/mcp\/runtime\/tool\.js'/);
+        assert.match(piece.read(`${MCP}/tools.ts`),
+            /from '\.\/runtime\/tool\.js'/);
 
         const sdk = text => {
             const { dependencies, devDependencies } = JSON.parse(text);
@@ -448,7 +449,7 @@ describe('one mcp', () => {
         );
         const plain = await scaffold('local-web', 'same-plain');
         assert.deepEqual(sdk(plain.read('package.json')), []);
-        assert.ok(!plain.has('server/mcp'));
+        assert.ok(!plain.has(MCP));
     });
 
     it('the runtime is the SDK, and knows nothing of the project', () => {
@@ -474,7 +475,7 @@ describe('one mcp', () => {
         async () => {
             const p = await scaffold('local-web', 'web-piece');
             await addToProject('mcp', p.dir, { yes: true });
-            assert.ok(p.has('server/mcp/extra.ts'));
+            assert.ok(p.has(`${MCP}/extra.ts`));
             assert.ok(!p.has('server/package.json'));
             assert.ok(!p.has('mcp'));
             assert.equal(p.manifest().details.mcp, true);

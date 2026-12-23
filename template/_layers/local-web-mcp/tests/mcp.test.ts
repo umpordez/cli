@@ -8,14 +8,15 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import knex from 'knex';
 import { z } from 'zod';
-import { openDatabase } from '../server/db.js';
-import { HttpError } from '../server/errors.js';
-import { makeMcp, makeMcpHttp } from '../server/mcp/app.js';
-import { isMcpUp } from '../server/mcp/http.js';
-import { listen } from '../server/mcp/runtime/http.js';
-import { tool, type Tool } from '../server/mcp/runtime/tool.js';
-import { ROOT, VERSION } from '../server/root.js';
-import { makeTools } from '../server/tools.js';
+import { openDatabase } from '#core/db.js';
+import { HttpError } from '#core/errors.js';
+import { makeMcp, makeMcpHttp } from '#mcp/app.js';
+import { isMcpUp } from '#mcp/http.js';
+import { listen } from '#mcp/runtime/http.js';
+import { tool, type Tool } from '#mcp/runtime/tool.js';
+import { VERSION } from '#core/package.js';
+import dirname from '#root/dirname.js';
+import { makeTools } from '#mcp/tools.js';
 import { LOCALES, resources } from '../web/src/i18n/locales/index.js';
 
 const DATABASE = `${process.env.TEST_DATABASE_URL
@@ -281,7 +282,7 @@ for (const mode of ['auto', 'legacy'] as const) {
                 '--import', 'tsx', 'cli.ts', 'mcp',
                 '--db', 'postgres://127.0.0.1:1/none'
             ],
-            cwd: ROOT,
+            cwd: dirname,
             stderr: 'ignore'
         }));
         assert.ok((await client.listTools()).tools.length);

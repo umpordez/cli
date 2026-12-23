@@ -3,8 +3,8 @@
 import { parseArgs } from 'node:util';
 import knex, { type Knex } from 'knex';
 import open from 'open';
-import { startServer } from './server/app.js';
-import { readConfig } from './server/config.js';
+import { startServer } from './server/apps/api/app.js';
+import { readConfig } from './server/core/config.js';
 import { checkLines, examine, whereIs } from './server/console/checks.js';
 import {
     isFixable, setUpDatabase
@@ -14,11 +14,12 @@ import {
     bold, canAsk, closest, dim, mark, paint, spin
 } from './server/console/terminal.js';
 import { updateNotice } from './server/console/update.js';
-import { connectionTo, openDatabase } from './server/db.js';
-import { env } from './server/env.js';
+import { connectionTo, openDatabase } from './server/core/db.js';
+import { env } from './server/core/env.js';
+import logger from './server/core/logger.js';
 import { EXTRAS } from './server/extras.js';
 import { launch, type App } from './server/launch.js';
-import { DESCRIPTION, VERSION } from './server/root.js';
+import { DESCRIPTION, VERSION } from './server/core/package.js';
 
 const DB_ENV = '{{ENV_PREFIX}}_DATABASE_URL';
 const PORT_ENV = '{{ENV_PREFIX}}_PORT';
@@ -303,7 +304,7 @@ async function main(): Promise<void> {
         await opening;
     } catch (err) {
         if (env.debug) {
-            console.error(err);
+            logger.error('[cli]', err);
         }
         console.error(paint('red', explain(err, flags.port), process.stderr));
         process.exit(1);

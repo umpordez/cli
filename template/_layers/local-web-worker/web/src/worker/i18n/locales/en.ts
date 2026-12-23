@@ -2,7 +2,7 @@ export default {
     title: 'Worker',
     about: 'What runs on its own, in a process next to this site.',
     task: 'Overdue items',
-    taskAbout: 'The example task: it counts the items past their due date. Put your own in server/worker/task.ts.',
+    taskAbout: 'The example task: it counts the items past their due date. Put your own in server/apps/worker/task.ts.',
     state: 'Now',
     up: 'On',
     off: 'Off',
