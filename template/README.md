@@ -422,6 +422,8 @@ mcp/
 │                          and prompt, one line each
 ├── src/server.ts, http.ts the SDK's McpServer from the registry; /mcp,
 │                          /health and who gets in
+├── src/tunnel/            the way in for ChatGPT and claude.ai in the
+│                          browser, and its login
 ├── src/auth.ts, config.ts a token or OAuth; the environment, with zod
 ├── src/services/          what tools read from: files, an API
 ├── src/tools/<name>/      tool.ts (schemas + handler) and tool.test.ts
@@ -490,6 +492,22 @@ address:
 In Claude Code:
 `claude mcp add --transport http {{PROJECT_SLUG}} http://127.0.0.1:{{MCP_PORT}}/mcp`.
 The `headers` line is for when a token is set.
+
+**ChatGPT and claude.ai in the browser.** They run on someone else's
+servers, so they cannot reach `127.0.0.1`. With no server to host it:
+
+```bash
+{{PROJECT_SLUG}}-mcp tunnel
+```
+
+It asks which way the first time: the tunnel of OpenAI (only ChatGPT,
+no public address), a server of yours over ssh, or Pinggy to try it
+now. Nothing to install and no port to open. Every way with a public
+address has a login: pick OAuth in the app and type the code of the
+terminal. The app only gets the tools that change nothing, unless you
+check the box; `--read-only` takes the box away. `--forget` disconnects
+every app. `{{PROJECT_SLUG}}-mcp tunnel --help` has all of it. What it
+keeps is in `~/.config/{{PROJECT_SLUG}}-mcp/tunnel`, readable only by you.
 
 **HTTP is closed with nothing set.** It listens on 127.0.0.1, refuses
 a `Host` that is not this computer (DNS rebinding) and an `Origin` of

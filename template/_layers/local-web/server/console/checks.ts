@@ -152,7 +152,7 @@ function configCheck(
 }
 
 const extraChecks = (db: Knex | null): Promise<Check[]> =>
-    Promise.all(EXTRAS.map(extra => extra.check(db)));
+    Promise.all(EXTRAS.flatMap(extra => extra.check?.(db) ?? []));
 
 export async function examine({ given, port, isOffline }: {
     given?: string | undefined;

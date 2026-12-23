@@ -112,6 +112,7 @@ it finds none.
 umpordez add worker             # or --worker at create
 umpordez add mcp                # or --mcp at create
 job-manager mcp --help          # what to paste in the AI app
+job-manager tunnel              # ChatGPT and claude.ai in the browser
 ```
 
 The worker is a second process for work that runs on its own: the
@@ -119,7 +120,8 @@ command starts it, replaces it after an upgrade or a crash, and a
 database lock keeps it single. `job-manager mcp` speaks
 [MCP](https://modelcontextprotocol.io) over stdio, and `--http` on
 127.0.0.1. It starts with three tools over `items` (find, add, change;
-none deletes) and a page with the config to copy. A new tool is one
+none deletes) and a page with the config to copy. `job-manager tunnel`
+is the way in for the AI apps in the browser: see [below](#mcp-server). A new tool is one
 entry in `server/tools.ts`.
 
 ## MCP server
@@ -143,6 +145,11 @@ the port.
 - HTTP is closed until configured: 127.0.0.1, `Host` and `Origin`
   checked, a body limit, no CORS unless listed. To serve more than
   this computer: a bearer token, or OAuth as a resource server.
+- `weather-mcp tunnel` lets ChatGPT and claude.ai in the browser in,
+  with nothing to install: the tunnel of OpenAI, `ssh` to a server of
+  yours, or Pinggy and localhost.run to try. With a public address there
+  is always a login, by OAuth and a code in the terminal, and an app
+  only reads unless you let it change things.
 - The package is ready for `npm publish`, and the deploy kit hosts it
   at `mcp.<domain>`.
 - Next to a server it also gets a client of the public API and a first

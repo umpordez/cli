@@ -10,7 +10,7 @@ export default {
     down: 'Off',
     upHint: 'It is running. Give this address to the app:',
     downHint: 'Leave this running in a terminal, and the address shows here:',
-    onlyHere: 'Only this computer gets there. An AI app that runs on someone else\'s servers needs a tunnel of your own.',
+    onlyHere: 'Only this computer gets there. For ChatGPT or claude.ai in the browser, run "{{PROJECT_SLUG}} tunnel" in a terminal.',
     can: 'What it can do: {{count}} tools',
     canHint: 'Each one is an entry of server/tools.ts.',
     reads: 'Reads',

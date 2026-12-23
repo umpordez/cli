@@ -10,15 +10,15 @@ import { PORT_ENV } from './env.js';
 import { NAME } from './http.js';
 import { GUIDE, STARTERS } from './prompts.js';
 import { listen, LOOPBACK, makeHttpServer } from './runtime/http.js';
-import { makeServer } from './runtime/server.js';
+import { makeServer, type Parts } from './runtime/server.js';
 import type { Tool } from './runtime/tool.js';
 
 type Explain = (err: unknown) => string;
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
-export function makeMcp(tools: Tool[], explain: Explain = failure): McpServer {
-    return makeServer({
+export function partsOf(tools: Tool[], explain: Explain = failure): Parts {
+    return {
         name: '{{PROJECT_SLUG}}',
         version: VERSION,
         tools,
@@ -27,7 +27,11 @@ export function makeMcp(tools: Tool[], explain: Explain = failure): McpServer {
         explain: err => err instanceof HttpError || err instanceof ZodError
             ? failure(err)
             : explain(err)
-    });
+    };
+}
+
+export function makeMcp(tools: Tool[], explain?: Explain): McpServer {
+    return makeServer(partsOf(tools, explain));
 }
 
 export function makeMcpHttp(tools: Tool[], explain?: Explain): http.Server {

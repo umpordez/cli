@@ -78,7 +78,12 @@ const MOBILE_SCRIPTS = fs
     .filter(name => !DEPLOY_SCRIPTS.includes(name) && name !== BRAND_SCRIPT)
     .map(name => `scripts/${name}`);
 
-export const MCP_RUNTIME = ['server.ts', 'http.ts', 'tool.ts'];
+export const MCP_RUNTIME = [
+    'server.ts', 'http.ts', 'tool.ts',
+    ...[
+        'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
+    ].map(name => `tunnel/${name}.ts`)
+];
 const MCP_SDK = ['server', 'node'].map(name => `@modelcontextprotocol/${name}`);
 const MCP_CLIENT = '@modelcontextprotocol/client';
 const MCP_PACKAGE = JSON.parse(fs.readFileSync(

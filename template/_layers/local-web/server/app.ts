@@ -17,7 +17,9 @@ export function makeApi(db: Knex): Express {
     });
     app.use('/api/items', itemRoutes(db));
     for (const extra of EXTRAS) {
-        app.use(`/api/${extra.name}`, extra.routes(db));
+        if (extra.routes) {
+            app.use(`/api/${extra.name}`, extra.routes(db));
+        }
     }
 
     app.use('/api', notFound);

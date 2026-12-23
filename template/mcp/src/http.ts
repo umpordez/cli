@@ -2,7 +2,9 @@ import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { toNodeHandler } from '@modelcontextprotocol/node';
-import { createMcpHandler, type McpServer } from '@modelcontextprotocol/server';
+import {
+    createMcpHandler, type McpServerFactory
+} from '@modelcontextprotocol/server';
 
 export interface Auth {
     challenge: string;
@@ -10,12 +12,17 @@ export interface Auth {
     allows(token: string): Promise<boolean>;
 }
 
+export type Door = (
+    req: IncomingMessage, res: ServerResponse, url: URL
+) => Promise<boolean>;
+
 export interface Access {
     name: string;
     hosts: string[];
     origins: string[];
     maxBodyBytes: number;
     auth?: Auth | undefined;
+    door?: Door;
 }
 
 export const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
@@ -27,7 +34,7 @@ const CORS_HEADERS = 'Authorization, Content-Type, MCP-Protocol-Version, '
 
 type Handle = ReturnType<typeof toNodeHandler>;
 
-class Refused extends Error {
+export class Refused extends Error {
     constructor(
         readonly status: number,
         readonly code: string,
@@ -38,7 +45,7 @@ class Refused extends Error {
     }
 }
 
-function send(
+export function send(
     res: ServerResponse, status: number, body?: object,
     headers: Record<string, string> = {}
 ): void {
@@ -95,10 +102,10 @@ async function answerMcp(
     handle: Handle, access: Access,
     req: IncomingMessage, res: ServerResponse
 ): Promise<void> {
+    await checkToken(req, access.auth);
     if (req.method !== 'POST') {
         throw new Refused(405, 'invalid', 'Only POST', { Allow: 'POST' });
     }
-    await checkToken(req, access.auth);
     await handle(req as Parameters<Handle>[0], res);
 }
 
@@ -113,7 +120,8 @@ async function answer(
     for (const [header, value] of Object.entries(cors)) {
         res.setHeader(header, value);
     }
-    const { pathname } = new URL(req.url ?? '/', 'http://here');
+    const url = new URL(req.url ?? '/', 'http://here');
+    const { pathname } = url;
     const metadata = access.auth?.metadata;
 
     if (req.method === 'OPTIONS' && cors.Vary) {
@@ -129,6 +137,9 @@ async function answer(
         send(res, 200, metadata);
         return;
     }
+    if (await access.door?.(req, res, url)) {
+        return;
+    }
     if (pathname === '/mcp') {
         await answerMcp(handle, access, req, res);
         return;
@@ -137,7 +148,7 @@ async function answer(
 }
 
 export function makeHttpServer(
-    makeServer: () => McpServer, access: Access
+    makeServer: McpServerFactory, access: Access
 ): http.Server {
     const handle = toNodeHandler(createMcpHandler(makeServer, {
         responseMode: 'json',

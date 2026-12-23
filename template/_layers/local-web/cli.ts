@@ -62,7 +62,9 @@ function readFlags() {
             version: { type: 'boolean', short: 'v' },
             help: { type: 'boolean', short: 'h' },
             ...Object.fromEntries(EXTRAS.flatMap(({ flags = [] }) => flags)
-                .map(flag => [flag, { type: 'boolean' as const }]))
+                .map(flag => [flag, { type: 'boolean' as const }])),
+            ...Object.fromEntries(EXTRAS.flatMap(({ values = [] }) => values)
+                .map(value => [value, { type: 'string' as const }]))
         }
     });
 }
@@ -184,7 +186,7 @@ async function status(
 ): Promise<void> {
     const [now, ...more] = await peek(flags.db, db => Promise.all([
         readStatus(db, Number(flags.port)),
-        ...EXTRAS.map(extra => extra.status(db))
+        ...EXTRAS.flatMap(extra => extra.status?.(db) ?? [])
     ]));
     console.log(flags.json
         ? JSON.stringify(
@@ -242,28 +244,34 @@ async function main(): Promise<void> {
 
         if (extra) {
             const url = flags.db || readConfig().db;
+            const given = flags as Record<string, unknown>;
             return await extra.run(
                 extra.looks
                     ? { db: look(url), url }
                     : await connect(flags.db),
                 {
                     flags: Object.fromEntries((extra.flags ?? []).map(flag => [
-                        flag, !!(flags as Record<string, unknown>)[flag]
+                        flag, !!given[flag]
                     ])),
+                    values: Object.fromEntries((extra.values ?? []).map(
+                        value => [value, given[value] as string | undefined]
+                    )),
                     explain(err) {
                         const known = unready(err) as { code?: string };
                         return `${known.code ?? 'internal'}: `
                             + explain(known);
                     }
                 }
-            );
+            ).catch((err: unknown) => {
+                throw unready(err);
+            });
         }
         const opened = await connect(flags.db);
 
         const { port } = await startServer({
             db: opened.db, port: Number(flags.port), dev: flags.dev
         });
-        await Promise.all(EXTRAS.map(extra => extra.start(opened)));
+        await Promise.all(EXTRAS.map(extra => extra.start?.(opened)));
         const address = `http://localhost:${port}`;
         const opening = flags.open ? open(address) : null;
 

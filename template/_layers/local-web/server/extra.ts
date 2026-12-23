@@ -9,6 +9,7 @@ export interface Opened {
 
 export interface Asked {
     flags: Record<string, boolean>;
+    values: Record<string, string | undefined>;
     explain(err: unknown): string;
 }
 
@@ -16,14 +17,15 @@ export interface Extra {
     name: string;
     about: string;
     flags?: string[];
+    values?: string[];
     help?(): string;
     looks?: boolean;
     run(opened: Opened, asked: Asked): Promise<void>;
-    routes(db: Knex): Router;
-    start(opened: Opened): Promise<void>;
-    status(db: Knex): Promise<{
+    routes?(db: Knex): Router;
+    start?(opened: Opened): Promise<void>;
+    status?(db: Knex): Promise<{
         json: Record<string, unknown>;
         lines: string[];
     }>;
-    check(db: Knex | null): Promise<Check>;
+    check?(db: Knex | null): Promise<Check>;
 }

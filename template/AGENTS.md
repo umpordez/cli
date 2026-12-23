@@ -236,8 +236,11 @@ The MCP server has no alias: a tool imports `../kit.js`. <!-- if mcpServer -->
   `console.log`.
 - HTTP stays closed by default. A new variable is a key of
   `src/config.ts`, parsed with zod, with a row in the README table and
-  a line in `.env.sample`. Never an authorization server here: OAuth
-  only checks the tokens of one.
+  a line in `.env.sample`. Over `--http`, never an authorization server:
+  OAuth only checks the tokens of one.
+- `tunnel` is the other way in, with a login of its own
+  (`src/tunnel/`), for one person at their terminal. A tool with no
+  `changes: true` is given to an app that was only allowed to read.
 
 <!-- end -->
 <!-- if mobile -->

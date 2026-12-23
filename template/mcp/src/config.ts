@@ -13,6 +13,7 @@ export interface Config {
     logLevel: Level;
 }
 
+export const PORT_ENV = '{{ENV_PREFIX}}_MCP_PORT';
 export const TOKEN_ENV = '{{ENV_PREFIX}}_MCP_TOKEN';
 export const ISSUER_ENV = '{{ENV_PREFIX}}_MCP_OAUTH_ISSUER';
 

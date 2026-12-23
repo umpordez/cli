@@ -74,7 +74,8 @@ is `Extra` in `server/extra.ts`. `local-web-worker` is the example:
 the `worker` detail, `--worker` at create, `umpordez add worker`.
 `local-web-mcp` is the other one: its command has a flag of its own,
 a help of its own and runs without opening the database (`flags`,
-`help`, `looks`). The three lists and `.env.sample` of a project with
+`help`, `looks`), and it brings a second command, `tunnel`, whose flags
+take a value (`values`). The three lists and `.env.sample` of a project with
 both are in `local-web-worker-mcp`, and a test keeps them the sum of
 the two: a third piece needs a better way than one layer per pair.
 
@@ -115,8 +116,8 @@ gets as `mcp/`: with `--preset mcp` it is the whole project, with
 docs and scripts). Its documentation is the `MCP server` section of
 the template's `README.md` and `AGENTS.md`: the package has no
 markdown of its own. The protocol is the official SDK, used as little
-as possible; `src/server.ts`, `src/http.ts` and `src/tool.ts`
-(`MCP_RUNTIME` in `layers.mjs`) are what puts it to use and exist once:
+as possible; `src/server.ts`, `src/http.ts`, `src/tool.ts` and
+`src/tunnel/` (`MCP_RUNTIME` in `layers.mjs`) are what puts it to use and exist once:
 the `local-web-mcp` layer ships the same files as `server/mcp/runtime/`
 through `reuse`, and adds the SDK to that package with the version of
 `template/mcp/package.json`. So they import only each other and

@@ -744,7 +744,10 @@ const LOCAL_WEB_PIECES = {
     mcp: {
         trace: /mcp/i,
         paths: /mcp/i,
-        files: ['server/tools.ts', 'tests/mcp.test.ts'],
+        files: [
+            'server/tools.ts', 'server/mcp/tunnel.ts',
+            'tests/mcp.test.ts', 'tests/tunnel.test.ts'
+        ],
         changes: ['package.json'],
         env: 'server/mcp/env.ts',
         port: { key: 'mcp-port', name: 'MEU_APP_MCP_PORT', after: 2 }

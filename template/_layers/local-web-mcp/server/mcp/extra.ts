@@ -31,12 +31,13 @@ ${CONFIG}
 
 ${bold('An app that connects to an address')}
   {{PROJECT_SLUG}} mcp --http   and give it ${ADDRESS}
-  Only this computer gets there. An AI app that runs on someone else's
-  servers needs a tunnel of your own to reach it.
+  Only this computer gets there. For ChatGPT and claude.ai in the
+  browser: {{PROJECT_SLUG}} tunnel
 
 ${bold('Options')}
   --db <url>      PostgreSQL to use, as in "{{PROJECT_SLUG}} --help"
   --http          listen on port ${port}, or ${PORT_ENV}
+  --read-only     only the tools that change nothing
 
 It creates nothing: run "{{PROJECT_SLUG}}" once first. Nothing is
 deleted through it.
@@ -45,12 +46,13 @@ deleted through it.
 export const mcp: Extra = {
     name: 'mcp',
     about: 'for your AI app, over MCP. What to paste: mcp --help',
-    flags: ['http'],
+    flags: ['http', 'read-only'],
     help,
     looks: true,
 
     async run({ db }, { flags, explain }) {
-        const tools = makeTools(db);
+        const tools = makeTools(db)
+            .filter(({ changes }) => !flags['read-only'] || !changes);
         if (flags.http) {
             await startMcp({ tools, port, explain });
             console.log(`mcp on ${ADDRESS}`);
@@ -64,8 +66,6 @@ export const mcp: Extra = {
     routes: db => mcpRoutes(
         port, makeTools(db).map(({ name, changes }) => ({ name, changes }))
     ),
-
-    async start() {},
 
     async status(db) {
         const up = await isMcpUp(port);

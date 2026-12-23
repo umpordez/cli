@@ -10,7 +10,7 @@ export default {
     down: 'Apagado',
     upHint: 'Está corriendo. Dale esta dirección a la app:',
     downHint: 'Deja esto corriendo en una terminal, y la dirección aparece aquí:',
-    onlyHere: 'Solo esta computadora llega ahí. Una app de IA que corre en los servidores de otra empresa necesita un túnel tuyo.',
+    onlyHere: 'Solo esta computadora llega ahí. Para ChatGPT o claude.ai en el navegador, ejecuta "{{PROJECT_SLUG}} tunnel" en una terminal.',
     can: 'Lo que puede hacer: {{count}} herramientas',
     canHint: 'Cada una es una entrada de server/tools.ts.',
     reads: 'Lee',

@@ -83,6 +83,12 @@ const OUTSIDE_RUNTIME = {
         + 'server.'
 };
 
+const OUTSIDE_TUNNEL = {
+    regex: '^\\.\\./(?!(server|http|tool)\\.js$)',
+    message: 'src/tunnel/ is the same in every project too: it imports '
+        + 'its own files, those three and packages.'
+};
+
 const OUTSIDE_TOOL = {
     regex: '^\\.\\./(?!(kit|testing)\\.js$)',
     message: 'A tool imports its own files and ../kit.js, never '
@@ -156,13 +162,17 @@ export default [
     {
         files: [
             'src/{services,resources,prompts}/**/*.ts',
-            'src/{auth,errors,logger,root,untrusted}.ts'
+            'src/{auth,errors,logger,root,terminal,untrusted}.ts'
         ],
         rules: bans(WIRING)
     },
     {
         files: ['src/{server,http,tool}.ts'],
         rules: bans(OUTSIDE_RUNTIME)
+    },
+    {
+        files: ['src/tunnel/*.ts'],
+        rules: bans(OUTSIDE_TUNNEL)
     },
     {
         files: ['src/tools/*.ts'],

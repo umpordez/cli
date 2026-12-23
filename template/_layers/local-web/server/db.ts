@@ -9,9 +9,11 @@ const MIGRATING = '{{PROJECT_SLUG}}:migrations';
 
 pg.types.setTypeParser(pg.types.builtins.DATE, value => value);
 
+const migrationFiles = (): string[] =>
+    fs.readdirSync(MIGRATIONS).filter(file => file.endsWith('.sql')).sort();
+
 const migrationSource: Knex.MigrationSource<string> = {
-    getMigrations: async () => fs.readdirSync(MIGRATIONS)
-        .filter(file => file.endsWith('.sql')).sort(),
+    getMigrations: async () => migrationFiles(),
     getMigrationName: file => file,
     getMigration: async file => ({
         up: db => db.raw(
@@ -72,6 +74,11 @@ async function createIfMissing(url?: string): Promise<void> {
         return;
     }
     await client.end();
+}
+
+export async function isUpToDate(db: Knex): Promise<boolean> {
+    const ran = await db<{ name: string }>('knex_migrations').pluck('name');
+    return migrationFiles().every(file => ran.includes(file));
 }
 
 export async function openDatabase(url?: string): Promise<Knex> {

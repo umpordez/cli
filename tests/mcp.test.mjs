@@ -15,7 +15,12 @@ import { updateProject } from '../update.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
 const TEMPLATE = path.join(HERE, '..', 'template');
-const RUNTIME = ['http.ts', 'server.ts', 'tool.ts'];
+const RUNTIME = [
+    'http.ts', 'server.ts', 'tool.ts',
+    ...[
+        'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
+    ].map(name => `tunnel/${name}.ts`)
+];
 const SDK = '@modelcontextprotocol/';
 const EXAMPLES = ['count_words', 'find_notes', 'read_note'];
 const log = console.log;
@@ -101,7 +106,8 @@ describe('mcp kind', () => {
                 'mcp/src/resources/notes-index.ts',
                 'mcp/src/prompts/summarize-note.ts',
                 'mcp/tests/e2e.test.ts', 'mcp/tests/http.test.ts',
-                'mcp/tests/oauth.test.ts',
+                'mcp/tests/oauth.test.ts', 'mcp/tests/tunnel.test.ts',
+                'mcp/src/terminal.ts',
                 ...RUNTIME.map(name => `mcp/src/${name}`),
                 ...EXAMPLES.flatMap(name => [
                     `mcp/src/tools/${name}/tool.ts`,
@@ -395,9 +401,6 @@ describe('one mcp', () => {
     });
 
     it('the runtime is the SDK, and knows nothing of the project', () => {
-        const own = new RegExp(
-            `^\\./(${RUNTIME.join('|').replaceAll('.ts', '')})\\.js$`
-        );
         for (const name of RUNTIME) {
             const text = fs.readFileSync(
                 path.join(TEMPLATE, 'mcp/src', name), 'utf8'
@@ -405,7 +408,9 @@ describe('one mcp', () => {
             assert.doesNotMatch(text, /\{\{[A-Z_]+\}\}/, name);
             for (const [, spec] of text.matchAll(/from '([^']+)'/g)) {
                 assert.ok(
-                    own.test(spec) || /^(node:|zod$)/.test(spec)
+                    RUNTIME.includes(path.posix.join(
+                        path.posix.dirname(name), spec
+                    ).replace(/\.js$/, '.ts')) || /^(node:|zod$)/.test(spec)
                     || spec.startsWith(SDK),
                     `${name}: ${spec}`
                 );

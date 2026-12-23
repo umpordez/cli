@@ -48,6 +48,7 @@ npm link                  # once
 {{PROJECT_SLUG}} doctor         checks all that it needs, and changes nothing
 {{PROJECT_SLUG}} worker         only the worker, in this terminal <!-- if worker -->
 {{PROJECT_SLUG}} mcp            for your AI app: see "Use it from your AI app" <!-- if mcp -->
+{{PROJECT_SLUG}} tunnel         ChatGPT and claude.ai in the browser get here <!-- if mcp -->
 {{PROJECT_SLUG}} --port 6000    use another port
 {{PROJECT_SLUG}} --db <url>     use another PostgreSQL
 {{PROJECT_SLUG}} --no-open      don't open the browser
@@ -72,7 +73,7 @@ After changing the code, `npm run build` again.
 | Port {{WORKER_PORT}} is taken | The worker needs it: set `{{ENV_PREFIX}}_WORKER_PORT` to a free one <!-- if worker --> |
 | There is already a worker for this database | One is enough. If it is on another port, set `{{ENV_PREFIX}}_WORKER_PORT` to it <!-- if worker --> |
 | Your AI app does not see {{PROJECT_SLUG}} | Run `{{PROJECT_SLUG}} mcp --help`: it has what to paste, and `{{PROJECT_SLUG}}` has to have run once <!-- if mcp --> |
-| Port {{MCP_PORT}} is in use | `mcp --http` needs it: set `{{ENV_PREFIX}}_MCP_PORT` to a free one <!-- if mcp --> |
+| Port {{MCP_PORT}} is in use | `mcp --http` and `tunnel` need it, one at a time: set `{{ENV_PREFIX}}_MCP_PORT` to a free one <!-- if mcp --> |
 
 `DEBUG=1` shows the whole error.
 
@@ -152,8 +153,20 @@ For an app that connects to an address, leave this running and give it
 {{PROJECT_SLUG}} mcp --http
 ```
 
-Only your computer gets there. An AI app that runs on someone else's
-servers cannot reach `127.0.0.1` without a tunnel of your own.
+Only your computer gets there. ChatGPT and claude.ai in the browser run
+on someone else's servers, and for them there is:
+
+```bash
+{{PROJECT_SLUG}} tunnel
+```
+
+It asks which way the first time: the tunnel of OpenAI (only ChatGPT,
+no public address), a server of yours over ssh, or Pinggy to try it
+now. Nothing to install and no port to open. Every way with a public
+address has a login: pick OAuth in the app and type the code of the
+terminal. The app only reads, unless you check the box to let it change
+things; `--read-only` takes the box away. `--forget` disconnects every
+app. `{{PROJECT_SLUG}} tunnel --help` has all of it.
 
 The "Your AI app" page has the same to copy, says if the address is
 on, and lists what the AI app can do.
@@ -184,7 +197,8 @@ server/tools.ts           what an AI can do here: one entry per tool <!-- if mcp
 server/mcp/               the MCP server: app.ts builds it and picks <!-- if mcp -->
                           stdio or HTTP, prompts.ts is what the AI is <!-- if mcp -->
                           told, runtime/ is the official SDK put to use <!-- if mcp -->
-                          (the same three files in every project) <!-- if mcp -->
+                          (the same files in every project), tunnel.ts <!-- if mcp -->
+                          is the way in from outside <!-- if mcp -->
 server/routes/<name>.ts   validates with zod, calls the model
 server/models/<name>.ts   the only place with queries (Knex)
 shared/<name>.ts          types and constants of both sides
@@ -246,6 +260,12 @@ a tool that fails answers with why and what to do next. The protocol
 is the official SDK (`@modelcontextprotocol/server`), for the AI apps of
 the 2026-07-28 version and of the ones before: `server/mcp/runtime/`
 turns the tools into its server.
+
+`tunnel` serves the same on that port, for the outside: every call to
+`/mcp` needs a token, which an app gets by OAuth with the code of the
+terminal (`server/mcp/runtime/tunnel/`). With `--via openai` nothing
+listens: it asks OpenAI for the calls. The tokens are kept hashed in
+`~/.config/{{PROJECT_SLUG}}/tunnel`, readable only by you.
 
 <!-- end -->
 
