@@ -195,14 +195,14 @@ export const LAYERS = [
             'review-prompt-plan.test.ts'
         ].map(p => `${MOBILE}/src/services/${p}`),
         patch: {
-            [`${MOBILE}/package.json`]: json => {
+            [`${MOBILE}/package.json`]: (json, details) => {
                 for (const dep of [
                     'expo-apple-authentication',
                     'expo-crypto',
                     'expo-file-system',
                     'expo-secure-store',
                     'expo-web-browser',
-                    'zod'
+                    ...(details.components.server ? [] : ['zod'])
                 ]) {
                     delete json.dependencies[dep];
                 }

@@ -1059,6 +1059,133 @@ describe('update', () => {
     });
 });
 
+describe('mobile pieces', () => {
+    const local = PRESETS.local.details.components;
+    const PIECES = {
+        local: ['local', {}],
+        'local with a server': ['local', {
+            components: { ...local, server: true }
+        }],
+        'local with a server and a site': ['local', {
+            components: { ...local, server: true, site: true }
+        }],
+        'mobile-api': ['mobile-api', {}],
+        saas: ['saas', {}],
+        'saas without purchases and social login': ['saas', {
+            iap: false, authApple: false, authGoogle: false
+        }]
+    };
+    const packageOf = spec => spec.split('/')
+        .slice(0, spec.startsWith('@') ? 2 : 1).join('/');
+
+    for (const [name, [preset, answers]] of Object.entries(PIECES)) {
+        for (const storeKit of [false, true]) {
+            const id = `${name}${storeKit ? ', store kit' : ''}`;
+            it(`${id}: has the packages and the config it reads`,
+                async () => {
+                    const p = await scaffold(
+                        preset, `pieces ${id}`, { ...answers, storeKit }
+                    );
+                    const config = p.read(`${APP}/src/config.ts`);
+                    const settings = config
+                        .slice(config.indexOf('export default'));
+                    const json = JSON.parse(
+                        p.read(`${APP}/package.json`)
+                    );
+                    const runs = Object.keys(json.dependencies);
+                    const missing = [];
+                    let packages = 0;
+                    for (const rel of Object.keys(snapshot(p.dir))) {
+                        if (!/\.tsx?$/.test(rel)
+                            || /\.test\.ts$/.test(rel)
+                            || !rel.startsWith(`${APP}/`)) {
+                            continue;
+                        }
+                        const code = p.read(rel);
+                        for (const [, spec] of code.matchAll(
+                            /(?:from|import|require\()\s*['"]([^'"]+)['"]/g
+                        )) {
+                            if (/^(\.|@\/)/.test(spec)) {
+                                continue;
+                            }
+                            packages += 1;
+                            if (!runs.includes(packageOf(spec))) {
+                                missing.push(`${rel}: ${spec}`);
+                            }
+                        }
+                        if (!/import config from/.test(code)) {
+                            continue;
+                        }
+                        for (const [, key] of code.matchAll(
+                            /\bconfig\.(\w+)/g
+                        )) {
+                            if (!new RegExp(`\\b${key}\\b`)
+                                .test(settings)) {
+                                missing.push(`${rel}: config.${key}`);
+                            }
+                        }
+                    }
+                    assert.ok(packages);
+                    assert.deepEqual(missing, []);
+                });
+        }
+    }
+});
+
+describe('web theme', () => {
+    it('reads on both sides, whatever the color of the project', () => {
+        for (const color of [
+            '#2563eb', '#6d4aff', '#16a34a', '#facc15', '#1e1b4b', '#000000'
+        ]) {
+            for (const [side, vars] of Object.entries(
+                generateThemeFromColor(color)
+            )) {
+                const hex = name => {
+                    const [h, s, l] = vars[name].match(/[\d.]+/g).map(Number);
+                    const a = s / 100 * Math.min(l, 100 - l);
+                    return '#' + [0, 8, 4].map(n => {
+                        const k = (n + h / 30) % 12;
+                        const c = l
+                            - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+                        return Math.round(c * 2.55).toString(16)
+                            .padStart(2, '0');
+                    }).join('');
+                };
+                for (const [ink, paper] of [
+                    ['--primary', '--background'],
+                    ['--primary-foreground', '--primary'],
+                    ['--destructive', '--background'],
+                    ['--destructive-foreground', '--destructive']
+                ]) {
+                    assert.ok(
+                        contrast(hex(ink), hex(paper)) >= 4.5,
+                        `${color} ${side}: ${ink} on ${paper}`
+                    );
+                }
+            }
+        }
+    });
+
+    it('is set before the page paints, with the default chosen', async () => {
+        const answers = { defaultTheme: 'dark' };
+        for (const [preset, page, script] of [
+            ['web', 'ui/admin/index.html', 'ui/admin/public/theme.js'],
+            [
+                'web', 'ui/site/views/partials/head.ejs',
+                'ui/site/public/js/theme.js'
+            ],
+            ['local-web', 'web/index.html', 'web/public/theme.js']
+        ]) {
+            const p = await scaffold(
+                preset, `theme-${script.replace(/\W/g, '-')}`, answers
+            );
+            assert.match(p.read(page), /<script src="\/(js\/)?theme\.js/);
+            assert.match(p.read(script), /'ui-theme'/);
+            assert.match(p.read(script), /\|\| 'dark'/);
+        }
+    });
+});
+
 describe('mobile theme', () => {
     for (const preset of ['local', 'mobile-api']) {
         it(`${preset}: first skin from the color, modes translated`,
@@ -1078,7 +1205,18 @@ describe('mobile theme', () => {
                     /DEFAULT_MODE: ThemeMode = 'system'/
                 );
                 assert.ok(p.has(`${src}/components/ThemePicker.tsx`));
+                const locales = JSON.parse(p.read(`${APP}/app.json`))
+                    .expo.plugins
+                    .find(([name]) => name === 'expo-localization');
+                assert.deepEqual(
+                    locales[1].supportedLocales, Object.keys(LANGUAGES)
+                );
                 for (const code of Object.keys(LANGUAGES)) {
+                    assert.match(
+                        p.read(`${src}/i18n/locales/${code}.ts`),
+                        /\n {4}skins: \{\n +brand: 'Meu App'/,
+                        code
+                    );
                     assert.match(
                         p.read(`${src}/i18n/locales/${code}.ts`),
                         /\n {4}theme: \{[^}]+system: '.+'\n/,

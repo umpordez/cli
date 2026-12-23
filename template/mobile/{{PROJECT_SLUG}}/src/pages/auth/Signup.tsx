@@ -78,6 +78,8 @@ export default function SignupScreen({ navigation }: Props) {
                 <TouchableOpacity
                     style={s.back}
                     onPress={() => navigation.goBack()}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('common.back')}
                 >
                     <ChevronLeft
                         size={20}
@@ -117,7 +119,7 @@ export default function SignupScreen({ navigation }: Props) {
                                     s.input,
                                     {
                                         backgroundColor: colors.card,
-                                        borderColor: colors.border,
+                                        borderColor: colors.borderStrong,
                                         color: colors.text
                                     }
                                 ]}
@@ -149,7 +151,7 @@ export default function SignupScreen({ navigation }: Props) {
                                     s.input,
                                     {
                                         backgroundColor: colors.card,
-                                        borderColor: colors.border,
+                                        borderColor: colors.borderStrong,
                                         color: colors.text
                                     }
                                 ]}
@@ -182,7 +184,7 @@ export default function SignupScreen({ navigation }: Props) {
                                     s.input,
                                     {
                                         backgroundColor: colors.card,
-                                        borderColor: colors.border,
+                                        borderColor: colors.borderStrong,
                                         color: colors.text
                                     }
                                 ]}

@@ -34,7 +34,6 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface Skin {
     id: SkinId;
-    name: string;
     light: ThemePalette;
     dark: ThemePalette;
 }
@@ -126,7 +125,6 @@ function dark(t: Tones, s: Surfaces, onPrimary: string): ThemePalette {
 
 const BRAND: Skin = {
     id: 'brand',
-    name: '{{PROJECT_NAME}}',
     light: light({
         primary: '{{BRAND_PRIMARY}}',
         accent: '{{ACCENT_COLOR}}',
@@ -161,7 +159,6 @@ const BRAND: Skin = {
 
 const VIOLET: Skin = {
     id: 'violet',
-    name: 'Violet',
     light: light({
         primary: '#6142F0',
         accent: '#066F89',
@@ -196,7 +193,6 @@ const VIOLET: Skin = {
 
 const MINT: Skin = {
     id: 'mint',
-    name: 'Mint',
     light: light({
         primary: '#0A7350',
         accent: '#7333E0',
@@ -231,7 +227,6 @@ const MINT: Skin = {
 
 const SUNSET: Skin = {
     id: 'sunset',
-    name: 'Sunset',
     light: light({
         primary: '#B03A12',
         accent: '#6D38D8',
@@ -266,7 +261,6 @@ const SUNSET: Skin = {
 
 const ROSE: Skin = {
     id: 'rose',
-    name: 'Rose',
     light: light({
         primary: '#BA255D',
         accent: '#5F38F0',

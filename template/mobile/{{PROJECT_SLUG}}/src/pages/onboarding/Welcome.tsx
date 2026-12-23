@@ -17,9 +17,9 @@ import type { OnboardingStackParamList } from '@/routes/types';
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Welcome'>;
 
 const PILLAR_KEYS = [
-    { key: 'discover' as const, accent: '#6EE7B7' },
-    { key: 'decide'   as const, accent: '#60A5FA' },
-    { key: 'advance'  as const, accent: '#8B5CF6' }
+    { key: 'discover' as const, tone: 'success' as const },
+    { key: 'decide'   as const, tone: 'primary' as const },
+    { key: 'advance'  as const, tone: 'accent' as const }
 ];
 
 export default function WelcomeScreen({ navigation }: Props) {
@@ -103,13 +103,13 @@ export default function WelcomeScreen({ navigation }: Props) {
                             <View
                                 style={[
                                     s.pillarDot,
-                                    { backgroundColor: p.accent }
+                                    { backgroundColor: colors[p.tone] }
                                 ]}
                             />
                             <Text
                                 style={[
                                     s.pillarLabel,
-                                    { color: p.accent }
+                                    { color: colors[p.tone] }
                                 ]}
                             >
                                 {t(`onboarding.welcome.pillars.${p.key}`)}

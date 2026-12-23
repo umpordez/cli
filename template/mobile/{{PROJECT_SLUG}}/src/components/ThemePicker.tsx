@@ -45,7 +45,7 @@ export default function ThemePicker() {
         <Card style={{ gap: 12 }}>
             <Row
                 left={swatch(skin)}
-                title={skin.name}
+                title={t(`skins.${skin.id}`)}
                 subtitle={t('theme.skin')}
                 onPress={() => setSkinsOpen(true)}
                 testID="skin-row"
@@ -68,7 +68,7 @@ export default function ThemePicker() {
                 testID="skin"
                 options={SKINS.map(s => ({
                     value: s.id,
-                    label: s.name,
+                    label: t(`skins.${s.id}`),
                     left: swatch(s)
                 }))}
             />

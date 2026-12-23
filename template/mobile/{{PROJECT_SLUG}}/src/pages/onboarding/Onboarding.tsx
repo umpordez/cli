@@ -16,15 +16,17 @@ import type { OnboardingStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Onboarding'>;
 
-const OPTION_ACCENT: Record<string, string> = {
-    curious:    '#6EE7B7',
-    work:       '#60A5FA',
-    learn:      '#8B5CF6',
-    other:      '#F59E0B',
-    speed:      '#F472B6',
-    depth:      '#60A5FA',
-    breadth:    '#6EE7B7',
-    simplicity: '#F59E0B'
+type Tone = 'primary' | 'accent' | 'success' | 'warning';
+
+const OPTION_TONE: Record<string, Tone> = {
+    curious:    'success',
+    work:       'primary',
+    learn:      'accent',
+    other:      'warning',
+    speed:      'accent',
+    depth:      'primary',
+    breadth:    'success',
+    simplicity: 'warning'
 };
 
 interface StepShape {
@@ -171,7 +173,7 @@ export default function OnboardingScreen({ navigation }: Props) {
                     {current.options.map(o => {
                         const isSelected = selected === o.id;
                         const accent =
-                            OPTION_ACCENT[o.id] ?? colors.primary;
+                            colors[OPTION_TONE[o.id] ?? 'primary'];
                         return (
                             <TouchableOpacity
                                 key={o.id}

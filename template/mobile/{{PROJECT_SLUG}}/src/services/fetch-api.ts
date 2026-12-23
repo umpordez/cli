@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import config from '../config';
-import { getCurrentLocale } from '../i18n';
+import i18n, { getCurrentLocale } from '../i18n';
 
 export interface ApiError extends Error {
     status?: number;
@@ -83,7 +83,7 @@ export async function fetchApi<T>(
         const err: ApiError = new Error(
             said.success
                 ? said.data.message
-                : `Request failed with status ${response.status}`
+                : i18n.t('errors.generic')
         );
         err.status = response.status;
         err.payload = payload;

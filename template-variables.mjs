@@ -366,6 +366,7 @@ export function buildReplacements(details) {
         '{{DARK_THEME_CSS}}': themeToCSS(theme.dark),
         '{{DEFAULT_THEME}}': details.defaultTheme,
         '{{DEFAULT_LOCALE}}': details.locales[0],
+        '{{LOCALES_JSON}}': JSON.stringify(details.locales),
         '{{LOCALE_LIST}}': details.locales
             .map((c, i) => `\`${c}\`${i ? '' : ' (default)'}`).join(', '),
         '{{DATE_FNS_NAMES}}': details.locales

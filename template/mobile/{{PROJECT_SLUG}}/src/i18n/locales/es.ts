@@ -198,8 +198,7 @@ export default {
     },
     action: {
         title: 'acción principal',
-        body: 'reemplaza esta pantalla por la acción central de tu app. '
-            + 'tranqs usa este espacio para la práctica guiada.',
+        body: 'reemplaza esta pantalla por la acción central de tu app.',
         cta: 'empezar'
     },
     library: {
@@ -213,8 +212,8 @@ export default {
         },
         premiumCard: {
             title: 'copia activa',
-            body: 'tus datos están guardados en la nube. próxima copia '
-                + 'automática: en menos de 1 h.'
+            body: 'tus datos se guardan en la nube cuando se abre la app, '
+                + 'como máximo una vez por hora.'
         },
         gateHeadline: 'sincronización entre dispositivos',
         gateDescriptionAnonymous: 'entra y mejora tu plan para sincronizar.',
@@ -225,6 +224,13 @@ export default {
         freeAccountNote:
             'cuenta gratuita activa. toca "mejorar plan" para desbloquear '
             + 'funciones premium.'
+    },
+    skins: {
+        brand: '{{PROJECT_NAME}}',
+        violet: 'violeta',
+        mint: 'menta',
+        sunset: 'atardecer',
+        rose: 'rosa'
     },
     theme: {
         skin: 'color',

@@ -16,7 +16,9 @@ void i18n
     .use(initReactI18next)
     .init({
         resources,
-        lng: matchLocale(Localization.getLocales()[0]?.languageTag),
+        lng: matchLocale(
+            Localization.getLocales().map(locale => locale.languageTag)
+        ),
         fallbackLng: DEFAULT_LOCALE,
         interpolation: { escapeValue: false }
     });

@@ -5,7 +5,7 @@ import {
     useEffect,
     type ReactNode
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     getSkin,
@@ -60,6 +60,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
             .catch(err => console.error('[theme] load failed', err))
             .finally(() => setReady(true));
     }, []);
+
+    useEffect(() => {
+        if (ready) {
+            Appearance.setColorScheme(mode === 'system' ? 'auto' : mode);
+        }
+    }, [mode, ready]);
 
     const isDark = mode === 'system' ? system === 'dark' : mode === 'dark';
 

@@ -91,6 +91,12 @@
                     }
                 }
             ],
+            [
+                "expo-localization",
+                {
+                    "supportedLocales": {{LOCALES_JSON}}
+                }
+            ],
             "expo-web-browser",
             "expo-secure-store",{{APPLE_AUTH_PLUGIN_JSON}}
             "expo-sqlite"{{IAP_PLUGIN_JSON}}

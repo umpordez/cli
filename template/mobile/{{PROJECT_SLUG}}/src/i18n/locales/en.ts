@@ -213,8 +213,8 @@ export default {
         },
         premiumCard: {
             title: 'backup active',
-            body: 'your data is saved to the cloud. next auto-backup: '
-                + 'within an hour.'
+            body: 'your data is saved to the cloud when the app opens, at '
+                + 'most once an hour.'
         },
         gateHeadline: 'cross-device sync',
         gateDescriptionAnonymous:
@@ -227,6 +227,13 @@ export default {
         freeAccountNote:
             'free account active. tap "upgrade" to unlock premium '
             + 'features.'
+    },
+    skins: {
+        brand: '{{PROJECT_NAME}}',
+        violet: 'violet',
+        mint: 'mint',
+        sunset: 'sunset',
+        rose: 'rose'
     },
     theme: {
         skin: 'color',

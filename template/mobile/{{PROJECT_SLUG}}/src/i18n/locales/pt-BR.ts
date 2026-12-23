@@ -198,8 +198,7 @@ export default {
     },
     action: {
         title: 'ação principal',
-        body: 'substitua esta tela pela ação central do seu app. tranqs '
-            + 'usa este espaço para a tela de prática guiada.',
+        body: 'substitua esta tela pela ação central do seu app.',
         cta: 'começar'
     },
     library: {
@@ -213,8 +212,8 @@ export default {
         },
         premiumCard: {
             title: 'backup ativo',
-            body: 'seus dados estão salvos na nuvem. próximo backup '
-                + 'automático: em até 1h.'
+            body: 'seus dados são salvos na nuvem quando o app abre, no '
+                + 'máximo uma vez por hora.'
         },
         gateHeadline: 'sincronização entre dispositivos',
         gateDescriptionAnonymous:
@@ -227,6 +226,13 @@ export default {
         freeAccountNote:
             'conta gratuita ativa. toque em "fazer upgrade" para '
             + 'desbloquear recursos premium.'
+    },
+    skins: {
+        brand: '{{PROJECT_NAME}}',
+        violet: 'violeta',
+        mint: 'menta',
+        sunset: 'pôr do sol',
+        rose: 'rosa'
     },
     theme: {
         skin: 'cor',

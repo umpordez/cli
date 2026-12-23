@@ -28,6 +28,13 @@ export default {
         about: 'About',
         rateApp: 'Rate the app'
     },
+    skins: {
+        brand: '{{PROJECT_NAME}}',
+        violet: 'Violet',
+        mint: 'Mint',
+        sunset: 'Sunset',
+        rose: 'Rose'
+    },
     theme: {
         skin: 'Color',
         light: 'Light',
@@ -36,7 +43,7 @@ export default {
     },
     profile: {
         languagePicker: {
-            title: 'language',
+            title: 'Language',
             subtitle: 'Pick the app language.'
         }
     },

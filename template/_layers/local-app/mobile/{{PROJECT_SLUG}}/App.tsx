@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Toast from 'react-native-toast-message';
+import { useTranslation } from 'react-i18next';
 
-import i18n from './src/i18n';
-import { ThemeProvider } from './src/contexts/ThemeContext';
+import './src/i18n';
+import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { DialogProvider } from './src/contexts/DialogContext';
 import Routes from './src/routes';
+import { T } from './src/components/ui';
 import { toastConfig } from './src/components/ToastConfig';
 import { initDb } from './src/services/db';
 import { initReviewPrompt } from './src/services/review-prompt';
@@ -16,6 +18,26 @@ import { hideSplash, keepSplash } from './src/services/splash';
 keepSplash();
 
 const SPLASH_FALLBACK_MS = 5000;
+
+function DatabaseError({ error }: { error: Error }) {
+    const { colors } = useTheme();
+    const { t } = useTranslation();
+    return (
+        <View
+            style={{
+                flex: 1,
+                justifyContent: 'center',
+                gap: 8,
+                padding: 24,
+                backgroundColor: colors.bg
+            }}
+        >
+            <StatusBar barStyle={colors.statusBar} />
+            <T variant="h3">{t('errors.database')}</T>
+            <T variant="small" tone="textSec">{error.message}</T>
+        </View>
+    );
+}
 
 export default function App() {
     const [ready, setReady] = useState<boolean>(false);
@@ -36,10 +58,9 @@ export default function App() {
 
     if (error) {
         return (
-            <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
-                <Text>{i18n.t('errors.database')}</Text>
-                <Text>{error.message}</Text>
-            </View>
+            <ThemeProvider>
+                <DatabaseError error={error} />
+            </ThemeProvider>
         );
     }
 
