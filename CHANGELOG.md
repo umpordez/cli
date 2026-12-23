@@ -3,6 +3,11 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.17.1
+
+- The banner and the end of `create` show `umpordez.com`, no longer the
+  YouTube link.
+
 ## 1.17.0
 
 - **MCP on version 2 of the official SDK.** `@modelcontextprotocol/sdk`
