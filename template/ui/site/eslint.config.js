@@ -1,7 +1,7 @@
 import tseslint from "typescript-eslint";
 import stylistic from "@stylistic/eslint-plugin";
 
-const noComments = {
+const local = {
     rules: {
         "no-comments": {
             meta: {
@@ -27,6 +27,30 @@ const noComments = {
                             }
                             context.report({
                                 loc: c.loc, messageId: "found"
+                            });
+                        }
+                    }
+                };
+            }
+        },
+        "no-dashes": {
+            meta: {
+                type: "suggestion",
+                schema: [],
+                messages: {
+                    found: "No em dash or en dash. Write a comma, "
+                        + "a colon or a new sentence."
+                }
+            },
+            create(context) {
+                return {
+                    Program() {
+                        const source = context.sourceCode;
+                        const dashes = /[\u2013\u2014]/g;
+                        for (const m of source.text.matchAll(dashes)) {
+                            context.report({
+                                loc: source.getLocFromIndex(m.index),
+                                messageId: "found"
                             });
                         }
                     }
@@ -70,8 +94,11 @@ export default [
         }
     },
     {
-        plugins: { local: noComments },
-        rules: { "local/no-comments": "error" }
+        plugins: { local },
+        rules: {
+            "local/no-comments": "error",
+            "local/no-dashes": "error"
+        }
     },
     {
         files: ["**/*.{ts,tsx}"],

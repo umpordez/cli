@@ -15,6 +15,7 @@ import { updateProject } from '../update.mjs';
 import {
     PROJECT_DOCS, STORE_DOC, buildReplacements, mobileTones
 } from '../template-variables.mjs';
+import { isBinary } from '../render.mjs';
 import { commentsIn, hasCode, scriptComments } from './comments.mjs';
 
 const APP = 'mobile/meu-app';
@@ -507,6 +508,51 @@ describe('zero comments, six docs', () => {
         return lines;
     }
 
+    const DASHES = /[\u2013\u2014]/;
+    const DASHED = '\nconst a = \'one \u2014 two\';\n'
+        + 'const b = \'5\u20136\';\n';
+    const isText = rel => !isBinary(rel) || rel.endsWith('.svg');
+    const GLYPH_TABLES = /^brand\/fonts\/.+\.json$/;
+
+    function dashesRefused(rule, text) {
+        const found = [];
+        rule.create({
+            sourceCode: {
+                text,
+                getLocFromIndex: index => {
+                    const before = text.slice(0, index).split('\n');
+                    return {
+                        line: before.length,
+                        column: before[before.length - 1].length
+                    };
+                }
+            },
+            report: ({ loc, messageId }) => {
+                assert.equal(messageId, 'found');
+                found.push([loc.line, loc.column]);
+            }
+        }).Program();
+        return found;
+    }
+
+    it('the cli and the template: no em dash, no en dash', () => {
+        const cli = path.join(import.meta.dirname, '..');
+        const texts = execFileSync('git', ['ls-files'], {
+            cwd: cli, encoding: 'utf8'
+        }).split('\n').filter(rel =>
+            rel && isText(rel) && !GLYPH_TABLES.test(rel));
+        assert.ok(texts.length > 400, `${texts.length} files`);
+        for (const rel of texts) {
+            const lines = fs.readFileSync(path.join(cli, rel), 'utf8')
+                .split('\n');
+            assert.deepEqual(
+                lines.flatMap((line, at) =>
+                    DASHES.test(line) ? [at + 1] : []),
+                [], rel
+            );
+        }
+    });
+
     it('the cli and the template: no comment, four docs', () => {
         const cli = path.join(import.meta.dirname, '..');
         const tracked = execFileSync('git', ['ls-files'], {
@@ -589,6 +635,37 @@ describe('zero comments, six docs', () => {
                             [last + 1, last + 2, last + 3], rel
                         );
                     }
+                }
+            });
+
+        it(`${name}: no dash, and lint refuses a planted one`,
+            async () => {
+                const p = await scaffold(preset, id, answers);
+                const files = Object.keys(snapshot(p.dir))
+                    .filter(isText);
+                for (const rel of files) {
+                    assert.doesNotMatch(p.read(rel), DASHES, rel);
+                }
+                const configs = files.filter(rel =>
+                    /(^|\/)eslint\.config\.m?js$/.test(rel));
+                assert.ok(configs.length);
+                for (const file of configs) {
+                    const dir = path.dirname(file).replace(/^\.$/, '');
+                    const config = await lintConfig(p, dir);
+                    const entry = config.find(e =>
+                        e.rules?.['local/no-dashes']);
+                    assert.equal(
+                        entry.rules['local/no-dashes'], 'error', file
+                    );
+                    assert.equal(entry.files, undefined, file);
+                    const rule = entry.plugins.local.rules['no-dashes'];
+                    const text = p.read(file);
+                    const last = text.split('\n').length;
+                    assert.deepEqual(dashesRefused(rule, text), [], file);
+                    assert.deepEqual(
+                        dashesRefused(rule, text + DASHED),
+                        [[last + 1, 15], [last + 2, 12]], file
+                    );
                 }
             });
     }
