@@ -22,9 +22,14 @@ export function hasMcp(details) {
     return isLocalWeb(details) && !!details.mcp;
 }
 
+export function hasMcpServer(details) {
+    return !isLocalWeb(details) && !!details.components.mcp;
+}
+
 export function hasDeploy(details) {
     const c = details.components;
-    return !isLocalWeb(details) && !!(c.server || c.adminUi || c.site);
+    return !isLocalWeb(details)
+        && !!(c.server || c.adminUi || c.site || c.mcp);
 }
 
 export function docFlags(details) {
@@ -38,6 +43,10 @@ export function docFlags(details) {
         localWeb: isLocalWeb(details),
         worker: hasWorker(details),
         mcp: hasMcp(details),
+        mcpServer: hasMcpServer(details),
+        mcpOnly: hasMcpServer(details) && !c.server && !c.adminUi
+            && !c.site && !c.mobile,
+        mcpApi: hasMcpServer(details) && !!c.server,
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
@@ -59,10 +68,17 @@ const DEPLOY_KIT = [
 ];
 const SERVER_UNITS = [`${UNITS}-api.service`, `${UNITS}-site-api.service`];
 const SITE_UNITS = [`${UNITS}-site.service`];
+const MCP_UNITS = [`${UNITS}-mcp.service`];
 const MOBILE_SCRIPTS = fs
     .readdirSync(new URL('./template/scripts', import.meta.url))
     .filter(name => !DEPLOY_SCRIPTS.includes(name))
     .map(name => `scripts/${name}`);
+
+export const MCP_RUNTIME = ['server.ts', 'http.ts', 'tool.ts'];
+const MCP_SDK = '@modelcontextprotocol/sdk';
+const MCP_PACKAGE = JSON.parse(fs.readFileSync(
+    new URL('./template/mcp/package.json', import.meta.url), 'utf8'
+));
 
 export const LAYERS = [
     {
@@ -72,6 +88,7 @@ export const LAYERS = [
             ...(hasDeploy(details) ? [] : DEPLOY_KIT),
             ...(details.components.server ? [] : SERVER_UNITS),
             ...(details.components.site ? [] : SITE_UNITS),
+            ...(hasMcpServer(details) ? [] : MCP_UNITS),
             ...(details.components.mobile ? [] : MOBILE_SCRIPTS)
         ]
     },
@@ -109,11 +126,28 @@ export const LAYERS = [
     },
     {
         name: 'local-web-mcp',
-        when: hasMcp
+        when: hasMcp,
+        reuse: {
+            from: 'mcp/src',
+            to: 'server/mcp/runtime',
+            paths: MCP_RUNTIME
+        },
+        patch: {
+            'package.json': json => {
+                json.dependencies = Object.fromEntries(Object.entries({
+                    ...json.dependencies,
+                    [MCP_SDK]: MCP_PACKAGE.dependencies[MCP_SDK]
+                }).sort(([a], [b]) => a.localeCompare(b)));
+            }
+        }
     },
     {
         name: 'local-web-worker-mcp',
         when: d => hasWorker(d) && hasMcp(d)
+    },
+    {
+        name: 'mcp-api',
+        when: d => hasMcpServer(d) && !!d.components.server
     },
     {
         name: 'app-landing',

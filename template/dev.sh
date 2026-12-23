@@ -10,10 +10,12 @@ for arg in "$@"; do
     esac
 done
 
+#: if !mcpServer
 if [ ! -d server ] && [ ! -d ui ] && [ "$START_MOBILE" = "1" ]; then
     cd "mobile/{{PROJECT_SLUG}}"
     exec npm run start
 fi
+#: end
 
 echo "Starting services"
 echo "================="
@@ -45,6 +47,13 @@ if [ -d ui/site ]; then
     (cd ui/site && npm run dev) &
 fi
 
+#: if mcpServer
+if [ -d mcp ]; then
+    echo "  MCP server  (port {{MCP_PORT}})"
+    (cd mcp && npm run dev) &
+fi
+#: end
+
 if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
     echo "  Mobile      (Expo Metro)"
     (cd "mobile/{{PROJECT_SLUG}}" && npm run start) &
@@ -64,6 +73,11 @@ fi
 if [ -d ui/site ]; then
     echo "  Site:         http://localhost:{{SITE_PORT}}"
 fi
+#: if mcpServer
+if [ -d mcp ]; then
+    echo "  MCP server:   http://127.0.0.1:{{MCP_PORT}}/mcp"
+fi
+#: end
 if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
     echo "  Mobile:       Expo Metro UI in this terminal"
 fi

@@ -3,23 +3,9 @@ import { prettifyError, z, ZodError } from 'zod';
 import type { ErrorCode } from '../shared/errors.js';
 import { STATUSES } from '../shared/items.js';
 import { HttpError } from './errors.js';
+import { tool, type Tool } from './mcp/runtime/tool.js';
 import { ItemModel } from './models/items.js';
 import { itemInput } from './routes/items.js';
-
-export interface Tool {
-    name: string;
-    about: string;
-    input: z.ZodType;
-    changes: boolean;
-    run(input: unknown, signal: AbortSignal): Promise<unknown>;
-}
-
-export function takes(tool: Tool): object {
-    const { $schema: _draft, ...rest } = z.toJSONSchema(
-        tool.input, { io: 'input' }
-    );
-    return rest;
-}
 
 const NEXT: Partial<Record<ErrorCode, string>> = {
     notFound: 'Ids come from find_items, never from memory: call it first',
@@ -35,20 +21,6 @@ export function failure(err: unknown): string {
             .filter(Boolean).join(' ');
     }
     return `internal: ${err instanceof Error ? err.message : String(err)}`;
-}
-
-export function tool<T>(
-    one: Omit<Tool, 'input' | 'run' | 'changes'> & {
-        input: z.ZodType<T>;
-        changes?: boolean;
-        run: (input: T, signal: AbortSignal) => Promise<unknown>;
-    }
-): Tool {
-    return {
-        ...one,
-        changes: !!one.changes,
-        run: (input, signal) => one.run(one.input.parse(input), signal)
-    };
 }
 
 const id = z.uuid().describe('of an item, as find_items gives it');

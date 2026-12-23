@@ -163,6 +163,19 @@ fi
 install_deps "$SITE_DIR"
 
 #: end
+#: if mcpServer
+MCP_DIR="$BUILDS_DIR/mcp"
+if [ ! -f "$MCP_DIR/dist/main.js" ]; then
+    fail "$MCP_DIR/dist/main.js is missing: no build of the MCP" \
+        "server was pushed yet (umpordez build . ../builds)."
+fi
+if [ ! -f "$MCP_DIR/.env" ]; then
+    fail "$MCP_DIR/.env is missing." \
+        "scripts/setup.sh writes it, with the token of the MCP server."
+fi
+install_deps "$MCP_DIR"
+
+#: end
 #: if admin
 if [ ! -f "$BUILDS_DIR/ui/admin/index.html" ]; then
     fail "$BUILDS_DIR/ui/admin/index.html is missing: no build of" \
@@ -261,6 +274,18 @@ if ! grep -q "<loc>https://$DOMAIN/" <<<"$SITEMAP"; then
 fi
 
 #: end
+#: if mcpServer
+MCP_PORT="$(port_of {{PROJECT_SLUG}}-mcp {{ENV_PREFIX}}_MCP_PORT)"
+MCP_PORT="${MCP_PORT:-{{PROD_MCP_PORT}}}"
+MCP="http://127.0.0.1:$MCP_PORT"
+
+echo "==> Checking the MCP server (port $MCP_PORT)"
+wait_for "$MCP/health" \
+    || not_listening {{PROJECT_SLUG}}-mcp "$MCP_PORT" \
+        {{ENV_PREFIX}}_MCP_PORT mcp
+check "$MCP/health"
+
+#: end
 if [ "$FAILED" = "1" ]; then
     fail "a process did not answer as expected." \
         "tail -n 50 $APP_DIR/log/*.log" \
@@ -280,6 +305,9 @@ if [ "$PUBLIC" = "1" ]; then
     for page in / /privacy /robots.txt /sitemap.xml /css/output.css; do
         check "https://$DOMAIN$page"
     done
+#: end
+#: if mcpServer
+    check "https://mcp.$DOMAIN/health"
 #: end
 
     if [ "$FAILED" = "1" ]; then
@@ -301,4 +329,7 @@ echo "App:  https://app.$DOMAIN"
 #: end
 #: if server
 echo "API:  https://api.$DOMAIN"
+#: end
+#: if mcpServer
+echo "MCP:  https://mcp.$DOMAIN/mcp"
 #: end

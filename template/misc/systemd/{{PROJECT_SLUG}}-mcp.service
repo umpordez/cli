@@ -1,0 +1,42 @@
+[Unit]
+Description={{PROJECT_NAME}} MCP server
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{SERVER_USER}}
+Group={{SERVER_USER}}
+WorkingDirectory=/apps/{{PROJECT_SLUG}}/builds/mcp
+Environment=NODE_ENV=production
+Environment={{ENV_PREFIX}}_MCP_HOST=127.0.0.1
+Environment={{ENV_PREFIX}}_MCP_PORT={{PROD_MCP_PORT}}
+Environment={{ENV_PREFIX}}_MCP_ALLOWED_HOSTS=mcp.{{DOMAIN}}
+#: if server
+Environment={{ENV_PREFIX}}_MCP_API_URL=http://127.0.0.1:{{PROD_SITE_API_PORT}}
+#: end
+Environment=NODE_OPTIONS=--max-old-space-size=96
+ExecStart={{NODE_PATH}} dist/main.js --http
+Restart=always
+RestartSec=5
+MemoryAccounting=yes
+MemoryHigh=150M
+MemoryMax=200M
+StandardOutput=append:/apps/{{PROJECT_SLUG}}/log/mcp.log
+StandardError=append:/apps/{{PROJECT_SLUG}}/log/mcp.log
+SyslogIdentifier={{PROJECT_SLUG}}-mcp
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

@@ -38,8 +38,19 @@ export const PRESETS = {
     saas: {
         label: 'Full SaaS — everything above, store kit included',
         details: { components: componentsForPreset('everything') }
+    },
+    mcp: {
+        label: 'MCP server — tools for AI apps, over stdio and HTTP',
+        details: {
+            components: { server: false, adminUi: false, site: false,
+                          mobile: false, mcp: true }
+        }
     }
 };
+
+export function isMcpOnly(c) {
+    return !!c.mcp && !c.server && !c.adminUi && !c.site && !c.mobile;
+}
 
 export function slugify(text) {
     return text
@@ -97,6 +108,7 @@ export function resolveDetails(answers) {
         prodSitePort: '',
         prodApiPort: '',
         prodSiteApiPort: '',
+        prodMcpPort: '',
         outputDir: `./${slug}`,
         defaultTheme: 'light',
         iosBundleId: `${appId}.app`,
@@ -143,11 +155,15 @@ export const FLAGS = {
     'prod-site-port': 'prodSitePort',
     'prod-api-port': 'prodApiPort',
     'prod-site-api-port': 'prodSiteApiPort',
+    'prod-mcp-port': 'prodMcpPort',
 };
 
 export function presetName(details) {
     if (details.components.localWeb) {
         return 'local-web';
+    }
+    if (isMcpOnly(details.components)) {
+        return 'mcp';
     }
     return details.mobileStarter === 'local'
         ? 'local'
@@ -205,6 +221,7 @@ export const VALIDATORS = {
     prodSitePort: v => v === '' ? true : port(v),
     prodApiPort: v => v === '' ? true : port(v),
     prodSiteApiPort: v => v === '' ? true : port(v),
+    prodMcpPort: v => v === '' ? true : port(v),
     serverUser: matches(
         /^[a-z_][a-z0-9_-]*$/, 'Must be a Linux user name (e.g. ubuntu)'
     ),

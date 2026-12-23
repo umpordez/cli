@@ -196,8 +196,10 @@ function localeFiles(dir) {
 
 describe('languages', () => {
     const ALL = Object.keys(LANGUAGES);
+    const WITH_TEXTS = Object.keys(PRESETS)
+        .filter(preset => preset !== 'mcp');
 
-    for (const preset of Object.keys(PRESETS)) {
+    for (const preset of WITH_TEXTS) {
         it(`${preset}: every app ships every language`, async () => {
             const p = await scaffold(preset, `${preset}-all`, {
                 locales: ALL
@@ -622,11 +624,11 @@ describe('add', () => {
         assert.ok(p.has('server/worker/task.ts'));
         assert.ok(p.has('web/src/worker/i18n/locales/es.ts'));
         await addToProject('mcp', p.dir, { yes: true });
-        assert.ok(p.has('server/mcp/server.ts'));
+        assert.ok(p.has('server/mcp/runtime/server.ts'));
         assert.ok(p.has('web/src/mcp/i18n/locales/es.ts'));
     });
 
-    for (const piece of ['worker', 'mcp']) {
+    for (const piece of ['worker']) {
         it(`${piece} is only for local-web`, async () => {
             const p = await scaffold('local', `no-${piece}`);
             const before = snapshot(p.dir);
@@ -658,6 +660,7 @@ const LOCAL_WEB_PIECES = {
         trace: /worker/i,
         paths: /worker|systemd/i,
         files: ['misc/systemd/meu-app-worker.service'],
+        changes: [],
         env: 'server/worker/env.ts',
         port: { key: 'worker-port', name: 'MEU_APP_WORKER_PORT', after: 1 }
     },
@@ -665,6 +668,7 @@ const LOCAL_WEB_PIECES = {
         trace: /mcp/i,
         paths: /mcp/i,
         files: ['server/tools.ts', 'tests/mcp.test.ts'],
+        changes: ['package.json'],
         env: 'server/mcp/env.ts',
         port: { key: 'mcp-port', name: 'MEU_APP_MCP_PORT', after: 2 }
     }
@@ -749,6 +753,7 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
                     .filter(rel => plain[rel] !== grown[rel]);
                 assert.deepEqual(changed.sort(), [
                     '.env.sample', 'AGENTS.md', 'README.md',
+                    ...its.changes,
                     'server/extras.ts', 'web/src/i18n/extras.ts',
                     'web/src/pages/extras.ts'
                 ]);
@@ -1217,7 +1222,8 @@ describe('import bans', () => {
     const SIDES = {
         saas: ['server', 'ui/admin', 'ui/site', APP],
         local: [APP],
-        'local-web': ['server', 'web', 'shared']
+        'local-web': ['server', 'web', 'shared'],
+        mcp: ['mcp']
     };
     const KNOWS_SCREENS = /\/(pages|routes)\/|\/(router|app)\.tsx$/;
 
@@ -1380,6 +1386,35 @@ describe('import bans', () => {
             ['apps/shared/x.ts', '#api/create-app.js', /main API/],
             ['apps/api/routes/x.ts', '#core/db.js'],
             ['core/models/x.ts', 'knex']
+        ],
+        'mcp mcp': [
+            ['src/x.ts', '../../server/core/db.js', /package/],
+            ['tests/x.test.ts', '../../server/core/db.js', /package/],
+            ['src/tools/x/tool.ts', '../../services/notes.js', /kit/],
+            ['src/tools/x/tool.ts', '../read_note/tool.js', /another tool/],
+            ['src/tools/x/parts/y.ts', '../../read_note/tool.js', /kit/],
+            ['src/tools/x/tool.ts', '../registry.js', /another tool/],
+            ['src/tools/kit.ts', '../registry.js', /never the reverse/],
+            ['src/services/x.ts', '../registry.js', /never the reverse/],
+            ['src/services/x.ts', '../config.js', /never the reverse/],
+            ['src/prompts/x.ts', '../main.js', /never the reverse/],
+            ['src/errors.ts', './main.js', /never the reverse/],
+            ['src/auth.ts', './config.js', /never the reverse/],
+            ['src/server.ts', './errors.js', /same in every project/],
+            ['src/http.ts', './config.js', /same in every project/],
+            ['src/tool.ts', './registry.js', /same in every project/],
+            ['src/http.ts', './server.js'],
+            ['src/server.ts', './tool.js'],
+            ['src/auth.ts', './http.js'],
+            ['src/prompts/x.ts', '../server.js'],
+            ['src/tools/x/tool.ts', '../kit.js'],
+            ['src/tools/x/tool.test.ts', '../testing.js'],
+            ['src/tools/x/tool.test.ts', './tool.js'],
+            ['src/services/x.ts', '../errors.js'],
+            ['src/registry.ts', './tools/x/tool.js'],
+            ['src/main.ts', './registry.js'],
+            ['src/config.ts', './auth.js'],
+            ['tests/x.test.ts', '../src/registry.js']
         ],
         'local-web ': [
             ['server/x.ts', '../web/src/main', /UI/],

@@ -1,0 +1,7 @@
+Welcome to {{PROJECT_NAME}}
+
+This is an example note. find_notes lists it and read_note gives its
+text. Every .txt file of this folder is a note: its name is the id,
+its first line the title.
+
+Delete it once the server has tools of its own.

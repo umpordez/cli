@@ -1,0 +1,44 @@
+{
+    "name": "{{PROJECT_SLUG}}-mcp",
+    "version": "0.1.0",
+    "description": "{{PROJECT_DESCRIPTION}}",
+    "keywords": [
+        "mcp",
+        "model-context-protocol"
+    ],
+    "type": "module",
+    "bin": {
+        "{{PROJECT_SLUG}}-mcp": "bin/{{PROJECT_SLUG}}-mcp.cjs"
+    },
+    "files": [
+        "bin",
+        "dist",
+        "notes"
+    ],
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "scripts": {
+        "dev": "tsx watch --clear-screen=false src/main.ts --http",
+        "build": "rm -rf dist && tsc -p tsconfig.build.json",
+        "start": "node bin/{{PROJECT_SLUG}}-mcp.cjs",
+        "start:http": "node bin/{{PROJECT_SLUG}}-mcp.cjs --http",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint .",
+        "test": "node --import tsx --test \"src/**/*.test.ts\" \"tests/**/*.test.ts\"",
+        "prepublishOnly": "npm run typecheck && npm run lint && npm test && npm run build"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.3",
+        "jose": "^6.3.1",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@stylistic/eslint-plugin": "^6.1.0",
+        "@types/node": "^26.6.12",
+        "eslint": "^10.17.0",
+        "tsx": "^4.23.16",
+        "typescript": "~6.0.3",
+        "typescript-eslint": "^8.76.0"
+    }
+}

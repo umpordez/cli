@@ -32,7 +32,7 @@ function ignoreEnvFiles(buildDir) {
 }
 
 function changedDeps(appDir, buildDir) {
-    return [['server', 'server'], ['ui/site', 'ui/site']]
+    return [['server', 'server'], ['ui/site', 'ui/site'], ['mcp', 'mcp']]
         .filter(([from, to]) => {
             const source = path.join(appDir, from, 'package-lock.json');
             const built = path.join(buildDir, to, 'package-lock.json');
@@ -199,6 +199,30 @@ export async function startBuilds(buildDir, remote) {
     console.log('');
 }
 
+function buildMcp(mcpDir, outDir) {
+    run('npm run build', mcpDir);
+
+    const stays = ['node_modules', '.env', '.deployed-lock-sha'];
+    fs.mkdirSync(outDir, { recursive: true });
+    for (const name of fs.readdirSync(outDir)) {
+        if (!stays.includes(name)) {
+            fs.rmSync(path.join(outDir, name), { recursive: true });
+        }
+    }
+
+    const manifest = JSON.parse(
+        fs.readFileSync(path.join(mcpDir, 'package.json'), 'utf-8')
+    );
+    for (const name of [
+        ...manifest.files, 'package.json', 'package-lock.json'
+    ]) {
+        const source = path.join(mcpDir, name);
+        if (fs.existsSync(source)) {
+            fs.cpSync(source, path.join(outDir, name), { recursive: true });
+        }
+    }
+}
+
 export async function buildProject(appDir, buildDir) {
     appDir = path.resolve(appDir);
     buildDir = path.resolve(buildDir);
@@ -209,13 +233,15 @@ export async function buildProject(appDir, buildDir) {
     }
 
     const PARTS = [
-        ['Admin UI', 'ui/admin'], ['Site UI', 'ui/site'], ['Server', 'server']
+        ['Admin UI', 'ui/admin'], ['Site UI', 'ui/site'],
+        ['Server', 'server'], ['MCP', 'mcp']
     ].filter(([, dir]) => fs.existsSync(path.join(appDir, dir)));
     if (PARTS.length === 0) {
         console.log(red(`Nothing to build in ${appDir}.`));
-        console.log(dim('  A build takes ui/admin, ui/site and server, and '
-            + 'this project has none.'));
-        console.log(dim('  To add one: umpordez add site (or server, admin). '
+        console.log(dim('  A build takes ui/admin, ui/site, server and mcp, '
+            + 'and this project has none.'));
+        console.log(dim('  To add one: umpordez add site (or server, admin, '
+            + 'mcp). '
             + 'The mobile app ships through the stores.'));
         process.exit(1);
     }
@@ -412,6 +438,12 @@ export async function buildProject(appDir, buildDir) {
         }
     }
 
+    const mcpDir = path.join(appDir, 'mcp');
+    if (fs.existsSync(mcpDir)) {
+        console.log(green('[mcp]') + ' Building MCP server...');
+        buildMcp(mcpDir, path.join(buildDir, 'mcp'));
+    }
+
     fs.writeFileSync(buildNumberFile, String(nextNumber), 'utf-8');
     writeSource(appDir, buildDir);
 
@@ -490,12 +522,16 @@ export async function buildDeps(buildDir) {
 
     const buildServerOut = path.join(buildDir, 'server');
     const buildSiteOut = path.join(buildDir, 'ui', 'site');
+    const buildMcpOut = path.join(buildDir, 'mcp');
 
     if (fs.existsSync(buildServerOut)) {
         parts.push('server');
     }
     if (fs.existsSync(buildSiteOut)) {
         parts.push('site');
+    }
+    if (fs.existsSync(buildMcpOut)) {
+        parts.push('mcp');
     }
 
     if (parts.length === 0) {
@@ -534,6 +570,26 @@ export async function buildDeps(buildDir) {
         }
 
         run(installOf(buildSiteOut), buildSiteOut);
+
+        step++;
+    }
+
+    if (parts.includes('mcp')) {
+        console.log(
+            green(`[${step}/${total}]`)
+            + ' Installing MCP server dependencies...',
+        );
+
+        const mcpModules = path.join(buildMcpOut, 'node_modules');
+        if (fs.existsSync(mcpModules)) {
+            fs.rmSync(mcpModules, { recursive: true });
+        }
+
+        try {
+            run('npm ci --omit=dev', buildMcpOut);
+        } catch {
+            run('npm install --omit=dev', buildMcpOut);
+        }
 
         step++;
     }

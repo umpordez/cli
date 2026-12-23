@@ -41,7 +41,7 @@ export function includesForComponents(c) {
         return [];
     }
     const includes = [];
-    if (c.server || c.adminUi || c.site) {
+    if (c.server || c.adminUi || c.site || c.mcp) {
         includes.push('misc', 'scripts');
     }
     if (c.server) {
@@ -58,6 +58,9 @@ export function includesForComponents(c) {
         if (!includes.includes('scripts')) {
             includes.push('scripts');
         }
+    }
+    if (c.mcp) {
+        includes.push('mcp');
     }
     return includes;
 }
@@ -288,7 +291,8 @@ export function hostsFor(details) {
     return [
         ...(c.site ? [domain] : []),
         ...(c.adminUi ? [`app.${domain}`] : []),
-        ...(c.server ? [`api.${domain}`, `api-site.${domain}`] : [])
+        ...(c.server ? [`api.${domain}`, `api-site.${domain}`] : []),
+        ...(c.mcp ? [`mcp.${domain}`] : [])
     ];
 }
 
@@ -296,7 +300,8 @@ export function unitsFor(details) {
     const c = details.components;
     return [
         ...(c.server ? ['api', 'site-api'] : []),
-        ...(c.site ? ['site'] : [])
+        ...(c.site ? ['site'] : []),
+        ...(c.mcp ? ['mcp'] : [])
     ].map(name => `${details.slug}-${name}`);
 }
 
@@ -332,6 +337,8 @@ export function buildReplacements(details) {
         '{{PROD_API_PORT}}': details.prodApiPort || details.apiPort,
         '{{PROD_SITE_API_PORT}}':
             details.prodSiteApiPort || details.siteApiPort,
+        '{{PROD_MCP_PORT}}': details.prodMcpPort || details.mcpPort
+            || String(+details.webPort + 2),
         '{{SERVER_USER}}': details.serverUser ?? 'ubuntu',
         '{{NODE_PATH}}': details.nodePath ?? '/usr/bin/node',
         '{{BUILDS_REPO}}': details.buildsRepo ?? '',

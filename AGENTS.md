@@ -87,6 +87,30 @@ Blocks don't nest. A test renders every kind of project and checks
 that links and anchors resolve, that no absent piece is mentioned and
 that no other markdown file exists.
 
+**Change the MCP server.** `template/mcp/` is the package a project
+gets as `mcp/`: with `--preset mcp` it is the whole project, with
+`--mcp` or `umpordez add mcp` a piece of another (`components.mcp`,
+`hasMcpServer()`; the flags `mcpServer`, `mcpOnly` and `mcpApi` in the
+docs and scripts). Its documentation is the `MCP server` section of
+the template's `README.md` and `AGENTS.md`: the package has no
+markdown of its own. The protocol is the official SDK, used as little
+as possible; `src/server.ts`, `src/http.ts` and `src/tool.ts`
+(`MCP_RUNTIME` in `layers.mjs`) are what puts it to use and exist once:
+the `local-web-mcp` layer ships the same files as `server/mcp/runtime/`
+through `reuse`, and adds the SDK to that package with the version of
+`template/mcp/package.json`. So they import only each other and
+packages, take no placeholder, and pass both lint configs. A change
+there needs the tests of both generated projects (`mcp/` and a
+`local-web --mcp`). `src/auth.ts` (the token and OAuth, with `jose`)
+is of the package only. In production it is one more unit and one more
+host of the deploy kit (`mcpServer` blocks in `misc/` and the two
+scripts), and `umpordez build` copies what its `files` lists.
+The `mcp-api` layer is what the package gains next to a server: it
+replaces `registry.ts`, `tools/kit.ts` and `.env.sample`, and
+`tests/mcp.test.mjs` keeps each one the base file plus its own lines.
+The suite installs nothing, so after a change there: generate, then
+`npm i && npm run typecheck && npm run lint && npm test` in `mcp/`.
+
 **Change the deploy kit.** `template/misc/` (nginx before and after
 the certificate, systemd units, logrotate), `template/scripts/setup.sh`
 and `deploy.sh`, and "Production" in `template/README.md`; the
@@ -181,6 +205,7 @@ the `local` and the `saas` presets, their screens and data differ.
 | `mobile-api` | mobile + server |
 | `web` | server + admin + site |
 | `saas` | everything |
+| `mcp` | `mcp/`: an MCP server, stdio and HTTP; `--mcp` or `umpordez add mcp` puts it in any of the others but `local-web`, which has its own piece |
 
 **Change an import ban.** The borders of a generated project are the
 `no-restricted-imports` entries of each package's `eslint.config`

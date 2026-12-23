@@ -123,6 +123,7 @@ change only the groups you care about (ids, look, database, ports...).
 | `mobile-api` | Mobile app + Express API on your local PostgreSQL |
 | `web`        | API + admin webapp + public site |
 | `saas`       | Everything, store launch kit included |
+| `mcp`        | **An MCP server.** Tools for AI apps over stdio and HTTP, one folder per tool. `--mcp` puts it next to any other preset |
 | _custom_     | Pick the pieces one by one (interactive only) |
 
 Flags skip questions, and `--yes` skips all of them:
@@ -178,9 +179,41 @@ job-manager mcp --help          # what to paste in the AI app
 `job-manager mcp` speaks MCP over stdio, and `--http` on 127.0.0.1 for
 the apps that connect to an address. It starts with three tools over
 `items` (find, add, change; none deletes), one prompt, a "Your AI app"
-page with the config to copy, and no new dependency: the protocol is
-one file. A new tool is one entry in `server/tools.ts`. The two pieces
+page with the config to copy, and one new dependency: the official MCP
+SDK. A new tool is one entry in `server/tools.ts`. The two pieces
 are independent: a project can have the worker, MCP, both or neither.
+
+#### MCP server
+
+```bash
+umpordez create --preset mcp --name "Weather"     # the server is the product
+umpordez create --preset web --mcp --name "Shop"  # next to another preset
+umpordez add mcp                                  # or later, in the project
+cd weather && ./install.sh && ./dev.sh            # http://127.0.0.1:5860/mcp
+```
+
+The project gets `mcp/`, a package on the official SDK
+(`@modelcontextprotocol/sdk`) whose command (`weather-mcp`) speaks MCP
+over stdio and, with `--http`, Streamable HTTP. One registry feeds
+both. A tool is a folder (`src/tools/<name>/tool.ts` and its test) and
+one line in `src/registry.ts`; three examples show a pure tool, one
+that reads through a service and one that fails with an error a model
+can act on, next to a resource and a prompt. Inputs and outputs are
+zod schemas, results go out as text and `structuredContent`, what is
+read from outside is marked untrusted, and nothing deletes or returns
+a secret. HTTP is closed until configured: 127.0.0.1, `Host` and
+`Origin` checked, a body limit, no CORS unless listed, `/health`. Two
+ways in, both off until set and one of them required to serve more than
+this computer: a bearer token, or OAuth as a resource server (JWT
+access tokens of your authorization server, checked against its JWKS,
+with the protected-resource metadata and the 401 that points at it).
+The package is ready for `npm publish`, and the deploy kit hosts it:
+`mcp.<domain>` in nginx, a hardened systemd unit, a token written by
+`setup.sh`, `umpordez build` and `deploy.sh`. The local web app runs
+the same three runtime files. With a server in the project the package
+also gets a client of its public API and a first tool over it. The
+generated README has the config to paste in Claude Desktop, Claude Code
+or Cursor. `--mcp-port` picks the port.
 
 #### Local app
 
@@ -221,7 +254,7 @@ umpordez add site       # public site / landing page
 umpordez add mobile     # mobile app
 umpordez add store      # store listings as files, screenshots, release scripts
 umpordez add worker     # local-web: a background process
-umpordez add mcp        # local-web: an MCP server for your AI app
+umpordez add mcp        # an MCP server for AI apps (in local-web: over its data)
 umpordez add es         # a language, in every app: pt-BR, en, es
 ```
 

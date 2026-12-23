@@ -3,7 +3,7 @@ import inquirer from 'inquirer';
 import { presetName, resolveDetails } from './details.mjs';
 import { LANGUAGES } from './languages.mjs';
 import {
-    hasDeploy, hasMcp, hasWorker, isLocalApp, isLocalWeb
+    hasDeploy, hasMcp, hasMcpServer, hasWorker, isLocalApp, isLocalWeb
 } from './layers.mjs';
 import {
     detailsFromManifest,
@@ -17,6 +17,7 @@ const withComponents = extra => d => ({
 });
 
 const LOCAL_WEB_PIECES = ['worker', 'mcp'];
+const LOCAL_WEB_ONLY = ['worker'];
 
 export const PIECES = {
     server: {
@@ -56,9 +57,11 @@ export const PIECES = {
         change: () => ({ worker: true })
     },
     mcp: {
-        label: 'MCP server for your AI app (local web app only)',
-        has: hasMcp,
-        change: () => ({ mcp: true })
+        label: 'MCP server: tools for AI apps, over stdio and HTTP',
+        has: d => hasMcp(d) || hasMcpServer(d),
+        change: d => isLocalWeb(d)
+            ? { mcp: true }
+            : withComponents({ mcp: true })(d)
     },
     ...Object.fromEntries(Object.entries(LANGUAGES).map(
         ([code, { name }]) => [code, {
@@ -103,7 +106,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         process.exitCode = 1;
         return;
     }
-    if (LOCAL_WEB_PIECES.includes(piece) && !isLocalWeb(current)) {
+    if (LOCAL_WEB_ONLY.includes(piece) && !isLocalWeb(current)) {
         console.log(red(`${piece} is a piece of a local web app.`));
         process.exitCode = 1;
         return;
@@ -167,6 +170,11 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         return;
     }
     console.log(`  ${green('>')} ./install.sh`);
+    if (piece === 'mcp') {
+        console.log(`  ${green('>')} cd mcp && npm test   ${dim(
+            '(then README.md: "MCP server")'
+        )}`);
+    }
     if (details.components.server && !current.components.server) {
         console.log(`  ${green('>')} ./seed.sh   ${dim(
             `(creates the "${details.dbName}" PostgreSQL db)`
