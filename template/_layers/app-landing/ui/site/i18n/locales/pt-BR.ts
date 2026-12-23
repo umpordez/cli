@@ -1,10 +1,10 @@
 export default {
     meta: {
-        siteTitle: '{{PROJECT_NAME}} — para iOS e Android',
+        siteTitle: '{{PROJECT_NAME}} para iPhone e Android',
         siteDescription: '{{PROJECT_DESCRIPTION}}'
     },
     nav: {
-        features: 'Recursos',
+        features: 'O que faz',
         howItWorks: 'Como funciona',
         pricing: 'Preço',
         download: 'Baixar',
@@ -14,114 +14,87 @@ export default {
         language: 'Idioma'
     },
     hero: {
-        eyebrow: 'Agora no iOS e Android',
-        title1: 'O {{PROJECT_NAME}}',
-        title2: 'no seu bolso.',
+        eyebrow: 'No iPhone e no Android',
+        title1: '{{PROJECT_NAME}}',
+        title2: 'TODO: para que serve, em cinco palavras',
         subtitle: '{{PROJECT_DESCRIPTION}}',
         ctaIos: 'Baixar na App Store',
         ctaAndroid: 'Disponível no Google Play',
-        noSub: 'Grátis para começar. Sem cadastro.',
-        eyebrowSoon: 'Em breve no iOS e Android',
-        notYet: 'Ainda não está nas lojas. Os links para baixar vão aparecer '
-            + 'aqui.'
-    },
-    notIs: {
-        title: 'O que ele não é',
-        items: [
-            'Sem anúncios',
-            'Sem rastreadores',
-            'Sem cadastro obrigatório',
-            'Sem assinatura escondida'
-        ],
-        isTitle: 'É só o app que você queria.',
-        isBody: 'Rápido, direto ao ponto e feito para usar todo dia. '
-            + 'Abra e comece; a configuração fica para depois, se você '
-            + 'quiser.'
+        noSub: 'TODO: o preço e se precisa de conta, tipo "Grátis. Sem conta."',
+        eyebrowSoon: 'Em breve no iPhone e no Android',
+        notYet: 'Ainda não está nas lojas. Os botões para baixar aparecem aqui'
+            + ' quando estiver.'
     },
     flow: {
         eyebrow: 'Como funciona',
-        title: 'Três passos e pronto',
-        sub: 'Nada de tutorial longo. Você entende em segundos.',
+        title: 'TODO: de instalar ao primeiro resultado',
+        sub: 'TODO: quanto tempo isso leva, de verdade.',
         steps: [
             {
                 title: 'Baixe',
-                body: 'Instale pela App Store ou Google Play. Leva '
-                    + 'menos de um minuto.'
+                body: 'Na App Store ou no Google Play.'
             },
             {
-                title: 'Abra e use',
-                body: 'Sem tela de cadastro no caminho. Comece a usar '
-                    + 'na primeira tela.'
+                title: 'TODO: a primeira coisa a fazer',
+                body: 'TODO: o que a pessoa toca ou preenche quando o app '
+                    + 'abre.'
             },
             {
-                title: 'Leve com você',
-                body: 'Funciona quando você precisa, onde você estiver, '
-                    + 'no seu ritmo.'
+                title: 'TODO: o primeiro resultado',
+                body: 'TODO: o que ela vê quando funciona. Esta é a parte que '
+                    + 'vale descrever bem.'
             }
         ]
     },
     features: {
-        eyebrow: 'Recursos',
-        title: 'Feito para o dia a dia',
-        sub: 'O essencial, bem feito. Sem peso, sem enrolação.',
+        eyebrow: 'O que faz',
+        title: 'TODO: o que a pessoa resolve com o {{PROJECT_NAME}}',
+        sub: 'TODO: uma frase sobre para quem é e em que hora ela abre o app.',
         items: [
             {
-                title: 'Rápido de verdade',
-                body: 'Abre na hora e responde a cada toque. Nada de '
-                    + 'telas de carregamento.'
+                title: 'TODO: a coisa principal',
+                body: 'TODO: o que a pessoa faz e o que acontece depois. Um '
+                    + 'número ou um detalhe que só você sabe diz mais do que'
+                    + ' "rápido" ou "simples".'
             },
             {
-                title: 'Funciona offline',
-                body: 'Seus dados ficam no aparelho. Use no metrô, no '
-                    + 'avião, sem sinal.'
+                title: 'TODO: a segunda coisa',
+                body: 'TODO: se funciona sem sinal, guarda tudo no celular ou '
+                    + 'não pede conta, diga aqui, só se for verdade.'
             },
             {
-                title: 'Seus dados são seus',
-                body: 'Sem rastreadores e sem venda de dados. O que é '
-                    + 'seu, continua seu.'
-            },
-            {
-                title: 'Simples de aprender',
-                body: 'Interface limpa e direta. Você acha tudo sem '
-                    + 'precisar de manual.'
-            },
-            {
-                title: 'Backup quando quiser',
-                body: 'Exporte e restaure com um toque. Troque de '
-                    + 'aparelho sem perder nada.'
-            },
-            {
-                title: 'Claro e escuro',
-                body: 'Acompanha o tema do sistema ou fixe o seu '
-                    + 'favorito. Confortável a qualquer hora.'
+                title: 'TODO: a terceira coisa',
+                body: 'TODO: dois itens bons valem mais que seis que servem '
+                    + 'para qualquer app: apague este se não tiver o que '
+                    + 'dizer.'
             }
         ]
     },
     pricing: {
         eyebrow: 'Preço',
-        title: 'Um preço, tudo incluído',
-        sub: 'Sem pegadinha, sem plano premium escondido.',
-        price: 'Grátis',
-        priceNote: 'Baixe e comece agora mesmo.',
+        title: 'Quanto custa',
+        sub: 'TODO: uma frase, sem letra miúda escondida atrás.',
+        price: 'TODO: Grátis, ou o preço',
+        priceNote: 'TODO: por mês, uma vez só, ou o que o plano pago '
+            + 'acrescenta.',
         included: [
-            'Todos os recursos, sem trava',
-            'Funciona offline',
-            'Backup e restauração',
-            'Atualizações incluídas'
+            'TODO: o que vem junto, uma linha cada',
+            'TODO: só o que é verdade hoje'
         ],
-        cta: 'Baixar agora',
-        fine: 'Sem cartão de crédito. Sem cadastro.'
+        cta: 'Baixar',
+        fine: 'TODO: cartão, período de teste e como cancelar, se algo for '
+            + 'pago.'
     },
     cta: {
-        title: 'Pronto para começar?',
-        body: 'Baixe o {{PROJECT_NAME}} e veja em menos de um minuto.'
+        title: 'Baixe o {{PROJECT_NAME}}',
+        body: 'TODO: uma última linha para quem leu até aqui: para quem é e o '
+            + 'que a pessoa vai estar fazendo um minuto depois de instalar.'
     },
     footer: {
         tagline: '{{PROJECT_DESCRIPTION}}',
         product: 'Produto',
         support: 'Suporte',
         contact: 'Fale com a gente',
-        rights: 'Todos os direitos reservados.',
         terms: 'Termos de Uso',
         privacy: 'Privacidade'
     },

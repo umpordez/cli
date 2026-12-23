@@ -73,29 +73,7 @@
         </div>
     </section>
 
-    <section class="border-y border-zinc-800 bg-zinc-900/40">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20 grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-                <h2 class="font-bold text-2xl text-zinc-400 mb-6"><%= t('notIs.title') %></h2>
-                <ul class="space-y-3">
-                    <% t('notIs.items', { returnObjects: true }).forEach(function (item) { %>
-                    <li class="flex items-center gap-3 text-zinc-400">
-                        <svg aria-hidden="true" class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
-                        <span class="line-through decoration-zinc-500"><%= item %></span>
-                    </li>
-                    <% }); %>
-                </ul>
-            </div>
-            <div>
-                <h2 class="font-black text-4xl text-primary-bright mb-4"><%= t('notIs.isTitle') %></h2>
-                <p class="text-zinc-400 text-lg leading-relaxed"><%= t('notIs.isBody') %></p>
-            </div>
-        </div>
-    </section>
-
-    <section id="how-it-works" class="py-20 lg:py-28">
+    <section id="how-it-works" class="py-20 lg:py-28 border-t border-zinc-800">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="max-w-2xl mb-16">
                 <p class="text-primary-bright text-sm font-semibold tracking-wide uppercase mb-3"><%= t('flow.eyebrow') %></p>

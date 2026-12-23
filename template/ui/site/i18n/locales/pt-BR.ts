@@ -4,112 +4,81 @@ export default {
         siteDescription: '{{PROJECT_DESCRIPTION}}'
     },
     nav: {
-        features: 'Funcionalidades',
-        howItWorks: 'Como Funciona',
+        features: 'O que faz',
+        howItWorks: 'Como funciona',
         contact: 'Contato',
         login: 'Entrar',
-        ctaPrimary: 'Começar Agora',
+        ctaPrimary: 'Criar conta',
         skip: 'Ir para o conteúdo',
         main: 'Principal',
         menu: 'Menu',
         language: 'Idioma'
     },
     hero: {
-        badge: 'Plataforma completa para sua empresa',
-        titleEyebrow: '{{PROJECT_NAME}}',
+        badge: 'TODO: o que mais importa, tipo "grátis até 3 pessoas"',
+        title: '{{PROJECT_NAME}}',
         subtitle: '{{PROJECT_DESCRIPTION}}',
-        ctaPrimary: 'Começar Agora',
-        ctaSecondary: 'Saiba Mais',
-        trust: {
-            secure: 'Seguro',
-            cloud: '100% na Nuvem',
-            fast: 'Rápido'
-        }
+        ctaPrimary: 'Criar conta',
+        ctaSecondary: 'Ver o que faz'
     },
     features: {
-        eyebrow: 'Funcionalidades',
-        title: 'Tudo que você precisa em uma plataforma',
-        sub: 'Ferramentas poderosas para gerenciar sua operação com '
-            + 'eficiência e segurança.',
+        eyebrow: 'O que faz',
+        title: 'TODO: o que a pessoa resolve com o {{PROJECT_NAME}}',
+        sub: 'TODO: uma frase sobre para quem é e qual problema essa pessoa '
+            + 'tem hoje.',
         items: [
             {
-                title: 'Multi-Tenant',
-                body: 'Gerencie múltiplas contas e organizações com '
-                    + 'controle de acesso por papel e permissões '
-                    + 'granulares.'
+                title: 'TODO: a coisa principal',
+                body: 'TODO: o que a pessoa faz e o que acontece depois. Um '
+                    + 'número ou um detalhe que só você sabe diz mais do que'
+                    + ' "rápido" ou "simples".'
             },
             {
-                title: 'Seguro',
-                body: 'Autenticação robusta com cookies httpOnly, '
-                    + 'uploads seguros via S3 e validação em todas '
-                    + 'as camadas.'
+                title: 'TODO: a segunda coisa',
+                body: 'TODO: o que muda em relação à planilha, ou à outra '
+                    + 'ferramenta, que ela usa hoje.'
             },
             {
-                title: 'Moderno',
-                body: 'Interface responsiva com tema claro/escuro, '
-                    + 'componentes acessíveis e experiência fluida em '
-                    + 'qualquer dispositivo.'
-            },
-            {
-                title: 'Upload de Arquivos',
-                body: 'Envie e gerencie arquivos com armazenamento '
-                    + 'seguro na nuvem via AWS S3 e URLs assinadas.'
-            },
-            {
-                title: 'Emails Automáticos',
-                body: 'Notificações por email com templates bonitos '
-                    + 'para boas-vindas, recuperação de senha e '
-                    + 'alertas.'
-            },
-            {
-                title: 'Relatórios',
-                body: 'Dashboards com gráficos e métricas em tempo '
-                    + 'real para acompanhar o desempenho da sua '
-                    + 'operação.'
+                title: 'TODO: a terceira coisa',
+                body: 'TODO: só se for verdade e fizer diferença. Dois itens '
+                    + 'bons valem mais que seis que servem para qualquer '
+                    + 'produto: apague este se não tiver o que dizer.'
             }
         ]
     },
     howItWorks: {
-        eyebrow: 'Como Funciona',
-        title: 'Comece em poucos minutos',
-        sub: 'Um processo simples para você começar a usar hoje '
-            + 'mesmo.',
+        eyebrow: 'Como funciona',
+        title: 'TODO: do cadastro ao primeiro resultado',
+        sub: 'TODO: quanto tempo isso leva, de verdade.',
         steps: [
             {
                 title: 'Crie sua conta',
-                body: 'Cadastre-se gratuitamente em menos de um '
-                    + 'minuto. Sem cartão de crédito.'
+                body: 'Nome, e-mail e uma senha.'
             },
             {
-                title: 'Configure sua organização',
-                body: 'Adicione sua equipe, defina papéis e configure '
-                    + 'as permissões de acesso.'
+                title: 'TODO: a primeira coisa a fazer',
+                body: 'TODO: o que a pessoa cadastra ou configura primeiro, e '
+                    + 'quanto tempo leva.'
             },
             {
-                title: 'Comece a usar',
-                body: 'Sua plataforma está pronta. Gerencie tudo de '
-                    + 'um único lugar.'
+                title: 'TODO: o primeiro resultado',
+                body: 'TODO: o que ela vê quando funciona. Esta é a parte que '
+                    + 'vale descrever bem.'
             }
         ]
     },
-    trust: {
-        ssl: { title: 'SSL/TLS', sub: 'Criptografado' },
-        lgpd: { title: 'LGPD', sub: 'Compliant' },
-        cloud: { title: 'Cloud', sub: 'AWS' },
-        backup: { title: 'Backup', sub: 'Diário' }
-    },
     cta: {
-        title: 'Pronto para começar?',
-        body: 'Crie sua conta gratuitamente e descubra como o '
-            + '{{PROJECT_NAME}} pode transformar sua operação.',
-        primary: 'Criar Conta Grátis',
-        secondary: 'Falar com a Equipe'
+        title: 'Experimente o {{PROJECT_NAME}}',
+        body: 'TODO: quanto custa e o que acontece depois do cadastro. Se tem '
+            + 'plano grátis ou período de teste, diga por quanto tempo e se '
+            + 'pede cartão.',
+        primary: 'Criar conta',
+        secondary: 'Escrever para a gente'
     },
     footer: {
         product: 'Produto',
         support: 'Suporte',
         contact: 'Contato',
-        rights: 'Todos os direitos reservados.',
         terms: 'Termos de Uso',
         privacy: 'Privacidade'
     },

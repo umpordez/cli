@@ -1,12 +1,12 @@
 export default {
     meta: {
-        siteTitle: '{{PROJECT_NAME}} — for iOS and Android',
+        siteTitle: '{{PROJECT_NAME}} for iPhone and Android',
         siteDescription: '{{PROJECT_DESCRIPTION}}'
     },
     nav: {
-        features: 'Features',
+        features: 'What it does',
         howItWorks: 'How it works',
-        pricing: 'Pricing',
+        pricing: 'Price',
         download: 'Download',
         skip: 'Skip to content',
         main: 'Main',
@@ -14,113 +14,86 @@ export default {
         language: 'Language'
     },
     hero: {
-        eyebrow: 'Now on iOS and Android',
-        title1: '{{PROJECT_NAME}},',
-        title2: 'in your pocket.',
+        eyebrow: 'On iPhone and Android',
+        title1: '{{PROJECT_NAME}}',
+        title2: 'TODO: what it is for, in five words',
         subtitle: '{{PROJECT_DESCRIPTION}}',
         ctaIos: 'Download on the App Store',
         ctaAndroid: 'Get it on Google Play',
-        noSub: 'Free to start. No account needed.',
-        eyebrowSoon: 'Coming soon to iOS and Android',
-        notYet: 'Not in the stores yet. The download links will appear here.'
-    },
-    notIs: {
-        title: 'What it is not',
-        items: [
-            'No ads',
-            'No trackers',
-            'No forced sign-up',
-            'No hidden subscription'
-        ],
-        isTitle: 'Just the app you wanted.',
-        isBody: 'Fast, to the point, and built for daily use. Open it '
-            + 'and start; setup can wait until you want it.'
+        noSub: 'TODO: the price and whether it needs an account, like "Free. '
+            + 'No account."',
+        eyebrowSoon: 'Soon on iPhone and Android',
+        notYet: 'Not in the stores yet. The download buttons show up here when'
+            + ' it is.'
     },
     flow: {
         eyebrow: 'How it works',
-        title: 'Three steps, done',
-        sub: 'No long tutorial. You get it in seconds.',
+        title: 'TODO: from installing to the first result',
+        sub: 'TODO: how long that takes, honestly.',
         steps: [
             {
                 title: 'Download',
-                body: 'Install from the App Store or Google Play. Takes '
-                    + 'under a minute.'
+                body: 'From the App Store or Google Play.'
             },
             {
-                title: 'Open and use',
-                body: 'No sign-up screen in the way. Start on the very '
-                    + 'first screen.'
+                title: 'TODO: the first thing to do',
+                body: 'TODO: what the person taps or fills in when the app '
+                    + 'opens.'
             },
             {
-                title: 'Take it with you',
-                body: 'Works when you need it, wherever you are, at your '
-                    + 'own pace.'
+                title: 'TODO: the first result',
+                body: 'TODO: what they see when it works. This is the part '
+                    + 'worth describing well.'
             }
         ]
     },
     features: {
-        eyebrow: 'Features',
-        title: 'Built for every day',
-        sub: 'The essentials, done well. No bloat, no fuss.',
+        eyebrow: 'What it does',
+        title: 'TODO: what someone gets done with {{PROJECT_NAME}}',
+        sub: 'TODO: one sentence on who it is for and when they open the app.',
         items: [
             {
-                title: 'Genuinely fast',
-                body: 'Opens instantly and responds to every tap. No '
-                    + 'loading spinners.'
+                title: 'TODO: the main thing',
+                body: 'TODO: what the person does and what happens next. A '
+                    + 'number or a detail only you know says more than '
+                    + '"fast" or "simple".'
             },
             {
-                title: 'Works offline',
-                body: 'Your data lives on the device. Use it on the '
-                    + 'subway, on a plane, with no signal.'
+                title: 'TODO: the second thing',
+                body: 'TODO: if it works with no signal, keeps everything on '
+                    + 'the phone or needs no account, say it here, only if '
+                    + 'it is true.'
             },
             {
-                title: 'Your data is yours',
-                body: 'No trackers, no data selling. What is yours stays '
-                    + 'yours.'
-            },
-            {
-                title: 'Easy to learn',
-                body: 'A clean, direct interface. You find everything '
-                    + 'without a manual.'
-            },
-            {
-                title: 'Backup anytime',
-                body: 'Export and restore in one tap. Switch phones '
-                    + 'without losing a thing.'
-            },
-            {
-                title: 'Light and dark',
-                body: 'Follows the system theme or pin your favorite. '
-                    + 'Comfortable any time of day.'
+                title: 'TODO: the third thing',
+                body: 'TODO: two good items are better than six that fit any '
+                    + 'app: delete this one if you have nothing to say.'
             }
         ]
     },
     pricing: {
-        eyebrow: 'Pricing',
-        title: 'One price, everything included',
-        sub: 'No catch, no hidden premium tier.',
-        price: 'Free',
-        priceNote: 'Download and start right now.',
+        eyebrow: 'Price',
+        title: 'What it costs',
+        sub: 'TODO: one sentence, with no small print hiding behind it.',
+        price: 'TODO: Free, or the price',
+        priceNote: 'TODO: per month, once, or what the paid plan adds.',
         included: [
-            'Every feature, no locks',
-            'Works offline',
-            'Backup and restore',
-            'Updates included'
+            'TODO: what comes with it, one line each',
+            'TODO: only what is true today'
         ],
-        cta: 'Download now',
-        fine: 'No credit card. No sign-up.'
+        cta: 'Download',
+        fine: 'TODO: card, trial and how to cancel, if anything is paid.'
     },
     cta: {
-        title: 'Ready to start?',
-        body: 'Download {{PROJECT_NAME}} and see for yourself in under '
-            + 'a minute.'
+        title: 'Download {{PROJECT_NAME}}',
+        body: 'TODO: one last line for whoever read this far: who it is for '
+            + 'and what they will be doing a minute after installing.'
     },
     footer: {
         tagline: '{{PROJECT_DESCRIPTION}}',
         product: 'Product',
         support: 'Support',
-        contact: 'Get in touch',
-        rights: 'All rights reserved.',
+        contact: 'Write to us',
         terms: 'Terms of Use',
         privacy: 'Privacy'
     },

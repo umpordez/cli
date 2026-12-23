@@ -4,110 +4,82 @@ export default {
         siteDescription: '{{PROJECT_DESCRIPTION}}'
     },
     nav: {
-        features: 'Features',
-        howItWorks: 'How It Works',
+        features: 'What it does',
+        howItWorks: 'How it works',
         contact: 'Contact',
-        login: 'Sign In',
-        ctaPrimary: 'Get Started',
+        login: 'Sign in',
+        ctaPrimary: 'Create account',
         skip: 'Skip to content',
         main: 'Main',
         menu: 'Menu',
         language: 'Language'
     },
     hero: {
-        badge: 'Complete platform for your business',
-        titleEyebrow: '{{PROJECT_NAME}}',
+        badge: 'TODO: what matters most, like "free for up to 3 people"',
+        title: '{{PROJECT_NAME}}',
         subtitle: '{{PROJECT_DESCRIPTION}}',
-        ctaPrimary: 'Get Started',
-        ctaSecondary: 'Learn More',
-        trust: {
-            secure: 'Secure',
-            cloud: '100% Cloud',
-            fast: 'Fast'
-        }
+        ctaPrimary: 'Create account',
+        ctaSecondary: 'See what it does'
     },
     features: {
-        eyebrow: 'Features',
-        title: 'Everything you need in one platform',
-        sub: 'Powerful tools to manage your operation with '
-            + 'efficiency and security.',
+        eyebrow: 'What it does',
+        title: 'TODO: what someone gets done with {{PROJECT_NAME}}',
+        sub: 'TODO: one sentence on who it is for and the problem they have '
+            + 'today.',
         items: [
             {
-                title: 'Multi-Tenant',
-                body: 'Manage multiple accounts and organizations '
-                    + 'with role-based access and fine-grained '
-                    + 'permissions.'
+                title: 'TODO: the main thing',
+                body: 'TODO: what the person does and what happens next. A '
+                    + 'number or a detail only you know says more than '
+                    + '"fast" or "simple".'
             },
             {
-                title: 'Secure',
-                body: 'Robust authentication with httpOnly cookies, '
-                    + 'secure S3 uploads, and validation at every '
-                    + 'layer.'
+                title: 'TODO: the second thing',
+                body: 'TODO: what changes compared with the spreadsheet, or '
+                    + 'the other tool, they use today.'
             },
             {
-                title: 'Modern',
-                body: 'Responsive UI with light/dark themes, '
-                    + 'accessible components, and a smooth experience '
-                    + 'on any device.'
-            },
-            {
-                title: 'File Uploads',
-                body: 'Send and manage files with secure cloud '
-                    + 'storage via AWS S3 and signed URLs.'
-            },
-            {
-                title: 'Automated Emails',
-                body: 'Email notifications with polished templates '
-                    + 'for welcome, password recovery, and alerts.'
-            },
-            {
-                title: 'Reports',
-                body: 'Dashboards with real-time charts and metrics '
-                    + 'to track your operation\'s performance.'
+                title: 'TODO: the third thing',
+                body: 'TODO: only if it is true and it matters. Two good items'
+                    + ' are better than six that fit any product: delete '
+                    + 'this one if you have nothing to say.'
             }
         ]
     },
     howItWorks: {
-        eyebrow: 'How It Works',
-        title: 'Get started in minutes',
-        sub: 'A simple process so you can start using it today.',
+        eyebrow: 'How it works',
+        title: 'TODO: from signing up to the first result',
+        sub: 'TODO: how long that takes, honestly.',
         steps: [
             {
                 title: 'Create your account',
-                body: 'Sign up free in under a minute. No credit '
-                    + 'card required.'
+                body: 'A name, an email and a password.'
             },
             {
-                title: 'Set up your organization',
-                body: 'Add your team, define roles, and configure '
-                    + 'access permissions.'
+                title: 'TODO: the first thing to do',
+                body: 'TODO: what the person adds or sets up first, and how '
+                    + 'long it takes.'
             },
             {
-                title: 'Start using',
-                body: 'Your platform is ready. Manage everything '
-                    + 'from a single place.'
+                title: 'TODO: the first result',
+                body: 'TODO: what they see when it works. This is the part '
+                    + 'worth describing well.'
             }
         ]
     },
-    trust: {
-        ssl: { title: 'SSL/TLS', sub: 'Encrypted' },
-        lgpd: { title: 'LGPD', sub: 'Compliant' },
-        cloud: { title: 'Cloud', sub: 'AWS' },
-        backup: { title: 'Backup', sub: 'Daily' }
-    },
     cta: {
-        title: 'Ready to get started?',
-        body: 'Create your account for free and discover how '
-            + '{{PROJECT_NAME}} can transform your operation.',
-        primary: 'Create Free Account',
-        secondary: 'Talk to the Team'
+        title: 'Try {{PROJECT_NAME}}',
+        body: 'TODO: what it costs and what happens after signing up. If there'
+            + ' is a free plan or a trial, say for how long and whether it '
+            + 'asks for a card.',
+        primary: 'Create account',
+        secondary: 'Write to us'
     },
     footer: {
         product: 'Product',
         support: 'Support',
         contact: 'Contact',
-        rights: 'All rights reserved.',
-        terms: 'Terms of Service',
+        terms: 'Terms of Use',
         privacy: 'Privacy'
     },
     legal: {
