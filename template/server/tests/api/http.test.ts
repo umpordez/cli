@@ -245,6 +245,19 @@ test('errors: a body over the limit is a 413, bad JSON a 400', async () => {
         .send('{"email":');
     assert.equal(broken.status, 400);
     assert.equal(broken.body.code, 'bodyInvalid');
+
+    for (const [header, value] of [
+        ['Content-Type', 'application/json; charset=bogus'],
+        ['Content-Encoding', 'bogus'],
+        ['Content-Encoding', 'gzip']
+    ] as const) {
+        const unreadable = await request(app).post('/api/login')
+            .set('Content-Type', 'application/json')
+            .set(header, value)
+            .send('{"email":"a@b.co"}');
+        assert.equal(unreadable.status, 400, value);
+        assert.equal(unreadable.body.code, 'bodyInvalid');
+    }
 });
 
 test('errors: a file over the limit is a 413', async () => {

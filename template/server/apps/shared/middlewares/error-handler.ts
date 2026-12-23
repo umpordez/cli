@@ -5,12 +5,18 @@ import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
 import type { ErrorKey } from '#root/i18n/index.js';
 
+const UNREADABLE = [
+    'charset.unsupported', 'encoding.unsupported',
+    'request.aborted', 'request.size.invalid'
+];
+
 function clientError(err: Error): AppError | null {
     const { type, code } = err as { type?: string; code?: string };
     if (type === 'entity.too.large') {
         return new AppError('payloadTooLarge', 413);
     }
-    if (type === 'entity.parse.failed') {
+    if (type === 'entity.parse.failed' || UNREADABLE.includes(type ?? '')
+        || code?.startsWith('Z_')) {
         return new ValidationError('bodyInvalid');
     }
     if (code === 'LIMIT_FILE_SIZE') {
