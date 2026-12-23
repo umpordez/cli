@@ -83,9 +83,23 @@ Only for projects with a server and no admin webapp.
 <!-- end -->
 ```
 
-Blocks don't nest. A test renders every kind of project and checks
-that links and anchors resolve, that no absent piece is mentioned and
-that no other markdown file exists.
+Blocks don't nest, and one line takes its condition at the end:
+
+```md
+| `ui/site/` | Public site <!-- if site --> |
+the store listings in [STORE.md](./STORE.md), <!-- if storeKit -->
+```
+
+GitHub shows these files as they are, and a block between two rows of
+a table cuts the table there. So a row, a list item or a line of a
+paragraph that comes and goes carries its own condition (in a table,
+inside the last cell), and a block holds whole paragraphs, whole
+tables or a whole code fence, never part of one. `tests/docs.test.mjs`
+reads the files as GitHub does, then renders every combination of
+pieces and refuses a table without its header, a heading with nothing
+under it, steps that skip a number and a sentence cut in the middle.
+Another test checks that links and anchors resolve, that no absent
+piece is mentioned and that no other markdown file exists.
 
 **Change the MCP server.** `template/mcp/` is the package a project
 gets as `mcp/`: with `--preset mcp` it is the whole project, with

@@ -80,22 +80,38 @@ const BLOCKS = [
     [/\.(conf|service|sh)$/, /^[ ]*#: if (.+)\n([^]*?)^[ ]*#: end\n/gm]
 ];
 
+const LINE = /^(.*\S) +<!-- if (.+?) -->(.*)\n/gm;
+
+function holds(rel, condition, flags) {
+    return condition.trim().split(' ').every(word => {
+        const name = word.replace('!', '');
+        if (!Object.hasOwn(flags, name)) {
+            throw new Error(`Unknown flag in ${rel}: ${name}`);
+        }
+        return flags[name] !== word.startsWith('!');
+    });
+}
+
 function applyConditions(rel, text, flags) {
     const [, block] = BLOCKS.find(([files]) => files.test(rel)) ?? [];
-    if (!block || !block.test(text)) {
+    if (!block) {
         return text;
     }
-    block.lastIndex = 0;
-    return text.replace(
+    const out = text.replace(
         block,
-        (_, condition, body) => condition.trim().split(' ').every(word => {
-            const name = word.replace('!', '');
-            if (!Object.hasOwn(flags, name)) {
-                throw new Error(`Unknown flag in ${rel}: ${name}`);
-            }
-            return flags[name] !== word.startsWith('!');
-        }) ? body : ''
-    ).replace(/\n{3,}/g, '\n\n');
+        (_, condition, body) => holds(rel, condition, flags) ? body : ''
+    );
+    const lines = !rel.endsWith('.md') ? out : out.replace(
+        LINE,
+        (_, start, condition, end) => holds(rel, condition, flags)
+            ? `${start}${end}\n`
+            : ''
+    );
+    return lines === text ? text : lines.replace(/\n{3,}/g, '\n\n');
+}
+
+function closeGaps(rel, text) {
+    return rel.endsWith('.md') ? text.replace(/\n{3,}/g, '\n\n') : text;
 }
 
 function projectPath(rel, slug) {
@@ -150,7 +166,7 @@ export async function renderTemplate(details) {
         if (!isBinary(abs)) {
             let text = content.toString('utf8');
             text = applyConditions(rel, text, flags);
-            text = applyPlaceholders(text, replacements);
+            text = closeGaps(rel, applyPlaceholders(text, replacements));
             for (const [target, patch] of patches) {
                 if (target === rel) {
                     const json = JSON.parse(text);

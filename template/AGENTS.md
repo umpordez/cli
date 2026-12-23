@@ -11,72 +11,39 @@ this file.
 
 - **No comments in code.** Lint refuses them. What a line cannot say
   goes in a name or in the commit body.
-<!-- if storeKit -->
-- **Markdown is `README.md`, `CHANGELOG.md`, `ROADMAP.md`, `STORE.md`,
+- **Markdown is `README.md`, `CHANGELOG.md`, `ROADMAP.md`,
+  `STORE.md`, <!-- if storeKit -->
   `AGENTS.md` and `CLAUDE.md`.** Never create another, and never write
   documentation unless the owner asks: say it in the reply or in the
   commit.
-<!-- end -->
-<!-- if !storeKit -->
-- **Markdown is `README.md`, `CHANGELOG.md`, `ROADMAP.md`, `AGENTS.md`
-  and `CLAUDE.md`.** Never create another, and never write
-  documentation unless the owner asks: say it in the reply or in the
-  commit.
-<!-- end -->
 
 ## Where things are
 
 | Path | What it is |
 |---|---|
-<!-- if server -->
-| `server/apps/api/` | API used by the app and the admin, port {{API_PORT}} |
-| `server/apps/site-api/` | Public API, no login, port {{SITE_API_PORT}} |
-| `server/core/` | Models, database, email, S3: all the business logic |
-<!-- end -->
-<!-- if admin -->
-| `ui/admin/` | Admin webapp (React), port {{ADMIN_UI_PORT}} |
-<!-- end -->
-<!-- if site -->
-| `ui/site/` | Public site (Express + EJS), port {{SITE_PORT}} |
-<!-- end -->
-<!-- if mcpServer -->
-| `mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} |
-<!-- end -->
-<!-- if mobile -->
-| `mobile/{{PROJECT_SLUG}}/` | Mobile app (Expo) |
-| `scripts/` | Build, run, icons, versions, database |
-<!-- end -->
-<!-- if deploy -->
-| `misc/`, `scripts/setup.sh`, `scripts/deploy.sh` | Production: nginx, systemd, the two commands |
-<!-- end -->
+| `server/apps/api/` | API used by the app and the admin, port {{API_PORT}} <!-- if server --> |
+| `server/apps/site-api/` | Public API, no login, port {{SITE_API_PORT}} <!-- if server --> |
+| `server/core/` | Models, database, email, S3: all the business logic <!-- if server --> |
+| `ui/admin/` | Admin webapp (React), port {{ADMIN_UI_PORT}} <!-- if admin --> |
+| `ui/site/` | Public site (Express + EJS), port {{SITE_PORT}} <!-- if site --> |
+| `mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} <!-- if mcpServer --> |
+| `mobile/{{PROJECT_SLUG}}/` | Mobile app (Expo) <!-- if mobile --> |
+| `scripts/` | Build, run, icons, versions, database <!-- if mobile --> |
+| `misc/`, `scripts/setup.sh`, `scripts/deploy.sh` | Production: nginx, systemd, the two commands <!-- if deploy --> |
 
-```bash
-./install.sh     # dependencies and .env files
-<!-- if server -->
-./seed.sh        # create the database, migrate, seed the first admin
-<!-- end -->
-./dev.sh         # start everything
-```
+`./install.sh` brings the dependencies and the `.env` files,
+`./seed.sh` creates the database, migrates and seeds the first admin, <!-- if server -->
+and `./dev.sh` starts everything.
 
 Before finishing a change, run in each package you touched:
 
 | Package | Check |
 |---|---|
-<!-- if server -->
-| `server/` | `npx tsc --noEmit && npm run lint && npm test` |
-<!-- end -->
-<!-- if admin -->
-| `ui/admin/` | `npm run lint && npm run build` |
-<!-- end -->
-<!-- if site -->
-| `ui/site/` | `npx tsc --noEmit && npm run lint` |
-<!-- end -->
-<!-- if mobile -->
-| `mobile/{{PROJECT_SLUG}}/` | `npm run typecheck && npm run lint && npm test` |
-<!-- end -->
-<!-- if mcpServer -->
-| `mcp/` | `npm run typecheck && npm run lint && npm test` |
-<!-- end -->
+| `server/` | `npx tsc --noEmit && npm run lint && npm test` <!-- if server --> |
+| `ui/admin/` | `npm run lint && npm run build` <!-- if admin --> |
+| `ui/site/` | `npx tsc --noEmit && npm run lint` <!-- if site --> |
+| `mobile/{{PROJECT_SLUG}}/` | `npm run typecheck && npm run lint && npm test` <!-- if mobile --> |
+| `mcp/` | `npm run typecheck && npm run lint && npm test` <!-- if mcpServer --> |
 
 ## Style
 
@@ -98,32 +65,25 @@ Before finishing a change, run in each package you touched:
 - Never ignore an error: log it or do not catch it. An empty `catch`
   is a bug, and so is a `catch` that turns every error into the same
   quiet answer: name the error it expects and throw the rest.
-<!-- if server -->
-  In the server, log with `logger.error('{area} what failed', err)`.
-<!-- end -->
-<!-- if !server -->
-  Log with `console.error('[area] what failed', err)`.
-<!-- end -->
+  In the server, log with `logger.error('{area} what failed', err)`. <!-- if server -->
+  Log with `console.error('[area] what failed', err)`. <!-- if !server -->
+- Code, logs and what a model reads are in English. <!-- if mcpOnly -->
+
 <!-- if !mcpOnly -->
-- Code and logs in English. Everything a person reads goes through
-  `t()` and exists in every file of `i18n/locales/`: {{LOCALE_LIST}}.
-  A new text is one key, added to every language. To add a language:
-  `umpordez add <code>`.
-<!-- end -->
-<!-- if mcpOnly -->
-- Code, logs and what a model reads are in English.
+
+Code and logs are in English. Everything a person reads goes through
+`t()` and exists in every file of `i18n/locales/`: {{LOCALE_LIST}}.
+A new text is one key, added to every language. To add a language:
+`umpordez add <code>`.
+
 <!-- end -->
 
 | What | How | Example |
 |---|---|---|
 | Files | kebab-case | `fetch-api.ts`, `use-user.tsx` |
-<!-- if mobile -->
-| Screens and components in the mobile app | PascalCase | `Home.tsx` |
-<!-- end -->
-<!-- if server -->
-| Migrations | timestamp first | `20260208000000_create-products.ts` |
-| Database columns | snake_case | `utc_created_on` |
-<!-- end -->
+| Screens and components in the mobile app | PascalCase | `Home.tsx` <!-- if mobile --> |
+| Migrations | timestamp first | `20260208000000_create-products.ts` <!-- if server --> |
+| Database columns | snake_case | `utc_created_on` <!-- if server --> |
 | Variables and functions | camelCase | `accountRole` |
 
 ## Structure
@@ -149,60 +109,31 @@ to fit them.
    generated), its name or its folder says so.
 
 Import with the alias, never `../../`: lint refuses two `../` in a row.
-<!-- if mobile -->
-In the mobile app `@/` is `src/`.
-<!-- end -->
-<!-- if admin -->
-In the admin `@/` is `src/`.
-<!-- end -->
-<!-- if server -->
-In the server: `#core/`, `#shared/`, `#api/`, `#root/`, `#tests/`,
-ending in `.js` even for `.ts` files.
-<!-- end -->
-<!-- if site -->
-The site has no alias, and no file deep enough to need one.
-<!-- end -->
-<!-- if mcpServer -->
-The MCP server has no alias: a tool imports `../kit.js`.
-<!-- end -->
+In the mobile app `@/` is `src/`. <!-- if mobile -->
+In the admin `@/` is `src/`. <!-- if admin -->
+In the server: `#core/`, `#shared/`, `#api/`, `#root/`, `#tests/`, <!-- if server -->
+ending in `.js` even for `.ts` files. <!-- if server -->
+The site has no alias, and no file deep enough to need one. <!-- if site -->
+The MCP server has no alias: a tool imports `../kit.js`. <!-- if mcpServer -->
 
 | Package | A feature is | Lint refuses |
 |---|---|---|
-<!-- if mobile -->
-| `mobile/{{PROJECT_SLUG}}/` | `src/pages/<feature>/`: its screens, components, hooks and tests. Its data is `src/services/<feature>.ts` | another package; `../../`; a screen imported by shared code; another feature's folder |
-<!-- end -->
-<!-- if server -->
-| `server/` | `apps/api/routes/<name>.ts`, `core/models/<name>.ts` and its test, with the same name | another package; `../../`; `apps/` imported by `core/`, `i18n/`, `emails/` or `migrations/`; one API imported by the other; `knex` in `apps/` |
-<!-- end -->
-<!-- if admin -->
-| `ui/admin/` | `src/pages/<layout>/<feature>.tsx` and `src/hooks/queries/use-<feature>.ts` | another package; `../../`; `@/pages/…` anywhere but `src/router.tsx`; another folder of `src/pages/` |
-<!-- end -->
-<!-- if site -->
-| `ui/site/` | a view in `views/pages/`, its route in `app.ts`, its texts under one key | another package; `../../` |
-<!-- end -->
-<!-- if mcpServer -->
-| `mcp/` | `src/tools/<name>/`: `tool.ts` and its test. Its data is `src/services/<name>.ts` | another package; `../../`; another tool's folder; the registry, the configuration or `main.ts` imported by a tool, a service, a resource or a prompt; this server imported by `server.ts`, `http.ts` or `tool.ts` |
-<!-- end -->
+| `mobile/{{PROJECT_SLUG}}/` | `src/pages/<feature>/`: its screens, components, hooks and tests. Its data is `src/services/<feature>.ts` | another package; `../../`; a screen imported by shared code; another feature's folder <!-- if mobile --> |
+| `server/` | `apps/api/routes/<name>.ts`, `core/models/<name>.ts` and its test, with the same name | another package; `../../`; `apps/` imported by `core/`, `i18n/`, `emails/` or `migrations/`; one API imported by the other; `knex` in `apps/` <!-- if server --> |
+| `ui/admin/` | `src/pages/<layout>/<feature>.tsx` and `src/hooks/queries/use-<feature>.ts` | another package; `../../`; `@/pages/…` anywhere but `src/router.tsx`; another folder of `src/pages/` <!-- if admin --> |
+| `ui/site/` | a view in `views/pages/`, its route in `app.ts`, its texts under one key | another package; `../../` <!-- if site --> |
+| `mcp/` | `src/tools/<name>/`: `tool.ts` and its test. Its data is `src/services/<name>.ts` | another package; `../../`; another tool's folder; the registry, the configuration or `main.ts` imported by a tool, a service, a resource or a prompt; this server imported by `server.ts`, `http.ts` or `tool.ts` <!-- if mcpServer --> |
 
 | Name or folder | What it tells |
 |---|---|
 | `*.test.ts` | runs in `node:test`, never ships; no other file imports it |
-<!-- if !mcpOnly -->
-| `i18n/locales/<code>.ts` | texts only; the default language defines the keys |
-<!-- end -->
-<!-- if mcpServer -->
-| `mcp/src/tools/kit.ts` | all a tool may import from outside its folder |
-<!-- end -->
-<!-- if mobile -->
-| `components/ui/` in the mobile app | the UI kit: knows no feature and no data |
-<!-- end -->
-<!-- if admin -->
-| `components/ui/` in the admin | shadcn/ui as it came: not restyled, not linted for format |
-<!-- end -->
-<!-- if server -->
-| `migrations/` | ran somewhere already: never edited, only added |
-| `core/models/` | the only place with SQL |
-<!-- end -->
+| `i18n/locales/<code>.ts` | texts only; the default language defines the keys <!-- if !mcpOnly --> |
+| `mcp/src/tools/kit.ts` | all a tool may import from outside its folder <!-- if mcpServer --> |
+| `components/ui/` in the mobile app | the UI kit: knows no feature and no data <!-- if mobile --> |
+| `components/ui/` in the admin | shadcn/ui as it came: not restyled, not linted for format <!-- if admin --> |
+| `migrations/` | ran somewhere already: never edited, only added <!-- if server --> |
+| `core/models/` | the only place with SQL <!-- if server --> |
+
 <!-- if server -->
 
 ## Server
@@ -235,6 +166,7 @@ The MCP server has no alias: a tool imports `../kit.js`.
   signed URL. An upload has a list of allowed types and a maximum
   size.
 - **`app.ts` only listens.** The app is built in `create-app.ts`.
+
 <!-- end -->
 <!-- if admin -->
 
@@ -258,6 +190,7 @@ The MCP server has no alias: a tool imports `../kit.js`.
 - **Hiding a button is not security.** The API checks the role too.
 - **Only `router.tsx` imports a page.** The API's types are declared in
   `lib/types.ts`.
+
 <!-- end -->
 <!-- if site -->
 
@@ -273,6 +206,7 @@ The MCP server has no alias: a tool imports `../kit.js`.
 - A new page is also a path in `PUBLIC_PATHS`, which feeds the sitemap.
 - `SITE_URL` in production comes from the systemd unit, and what the
   unit sets wins over `.env`.
+
 <!-- end -->
 <!-- if mcpServer -->
 
@@ -303,6 +237,7 @@ The MCP server has no alias: a tool imports `../kit.js`.
   `src/config.ts`, parsed with zod, with a row in the README table and
   a line in `.env.sample`. Never an authorization server here: OAuth
   only checks the tokens of one.
+
 <!-- end -->
 <!-- if mobile -->
 
@@ -349,6 +284,7 @@ The MCP server has no alias: a tool imports `../kit.js`.
   `fastlane/metadata/android/`): a change to what the app does is a
   change to them, and to `STORE.md`. The version moves only with
   `scripts/bump-version.sh`.
+
 <!-- end -->
 <!-- if deploy -->
 
@@ -360,6 +296,7 @@ the file that names it, a unit valid as it is, production values in
 the unit and secrets in `.env`. Anything that changes how the project
 runs in production (env keys, ports, hosts, services) changes them
 together.
+
 <!-- end -->
 
 ## Commits and releases

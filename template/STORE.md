@@ -103,6 +103,7 @@ Pick the model before writing the copy: it decides what leads.
 | Free with a Premium unlock | The product ids are the same in both stores and in the app |
 
 <!-- if fullApp iap -->
+
 Product ids, as in `src/services/iap/index.ts`:
 
 ```
@@ -111,6 +112,7 @@ Product ids, as in `src/services/iap/index.ts`:
 ```
 
 <!-- end -->
+
 ## Only in the consoles
 
 No API takes these. Answer them once, and write the answer here so the
@@ -235,20 +237,14 @@ Accounts and consoles, once:
 - [ ] App Store Connect: a new app with bundle `{{IOS_BUNDLE_ID}}`,
   pricing, App Privacy, the age rating, export compliance (only HTTPS,
   so `ITSAppUsesNonExemptEncryption` is `false`).
-<!-- if apple -->
-- [ ] "Sign in with Apple" is on for that App ID.
-<!-- end -->
-<!-- if fullApp -->
-- [ ] Review notes: a test account that works in production.
-<!-- end -->
+- [ ] "Sign in with Apple" is on for that App ID. <!-- if apple -->
+- [ ] Review notes: a test account that works in production. <!-- if fullApp -->
 - [ ] Play Console: a new app, and every row of
   [Only in the consoles](#only-in-the-consoles). A personal developer
   account created after November 2023 needs a closed test with 12
   testers for 14 days before production: plan the date around it.
-<!-- if fullApp iap -->
-- [ ] The products exist in both stores with the exact ids above, each
-  with a price, a localized name and a review screenshot.
-<!-- end -->
+- [ ] The products exist in both stores with the exact ids above, each <!-- if fullApp iap -->
+  with a price, a localized name and a review screenshot. <!-- if fullApp iap -->
 - [ ] `https://{{DOMAIN}}/privacy` is live, and so is a support address
   that reaches you. Both stores open them during review.
 
@@ -267,22 +263,16 @@ them in a language other than your own:
 
 - [ ] A fresh install opens in under two seconds, with no flash of the
   wrong theme.
-<!-- if fullApp -->
-- [ ] Onboarding from start to end; sign up, sign out, sign in again;
-  forgot password sends the e-mail and the link works.
-<!-- end -->
-<!-- if localApp -->
-- [ ] Add, edit and delete an item; close the app and open it: the
-  data is still there.
-<!-- end -->
+- [ ] Onboarding from start to end; sign up, sign out, sign in again; <!-- if fullApp -->
+  forgot password sends the e-mail and the link works. <!-- if fullApp -->
+- [ ] Add, edit and delete an item; close the app and open it: the <!-- if localApp -->
+  data is still there. <!-- if localApp -->
 - [ ] Each tab opens, and the main action of each works. Airplane
   mode: what should work offline works, the rest says so.
 - [ ] Kill the app in the middle of something: opening it again loses
   and duplicates nothing.
-<!-- if fullApp iap -->
-- [ ] Buy with a sandbox account: Premium unlocks. Reinstall and
-  restore: it unlocks again.
-<!-- end -->
+- [ ] Buy with a sandbox account: Premium unlocks. Reinstall and <!-- if fullApp iap -->
+  restore: it unlocks again. <!-- if fullApp iap -->
 - [ ] Every skin, light and dark; every language, with no missing key
   and no text cut on a small phone; the largest system font size.
 
@@ -301,9 +291,7 @@ After it is live:
 - [ ] Fill `APP_STORE_ID` and `PLAY_PACKAGE` in
   `mobile/{{PROJECT_SLUG}}/src/config.ts`: "Rate the app" shows from
   the next build on.
-<!-- if site -->
-- [ ] Put the store links on the site: `APP_STORE_ID` and
-  `PLAY_STORE_ID` in its `.env`.
-<!-- end -->
+- [ ] Put the store links on the site: `APP_STORE_ID` and <!-- if site -->
+  `PLAY_STORE_ID` in its `.env`. <!-- if site -->
 - [ ] Read the first reviews and crash reports after a day and after a
   week.

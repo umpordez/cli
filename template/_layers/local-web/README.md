@@ -47,12 +47,8 @@ npm link                  # once
 {{PROJECT_SLUG}} setup          get the database ready, and open nothing
 {{PROJECT_SLUG}} status         where things stand, with nothing started
 {{PROJECT_SLUG}} doctor         checks all that it needs, and changes nothing
-<!-- if worker -->
-{{PROJECT_SLUG}} worker         only the worker, in this terminal
-<!-- end -->
-<!-- if mcp -->
-{{PROJECT_SLUG}} mcp            for your AI app: see "Use it from your AI app"
-<!-- end -->
+{{PROJECT_SLUG}} worker         only the worker, in this terminal <!-- if worker -->
+{{PROJECT_SLUG}} mcp            for your AI app: see "Use it from your AI app" <!-- if mcp -->
 {{PROJECT_SLUG}} --port 6000    use another port
 {{PROJECT_SLUG}} --db <url>     use another PostgreSQL
 {{PROJECT_SLUG}} --no-open      don't open the browser
@@ -73,15 +69,11 @@ After changing the code, `npm run build` again.
 | Port {{WEB_PORT}} is in use | It is probably already open. If not, use `--port 6000` |
 | It has not run with this database yet | Run `{{PROJECT_SLUG}}` once: it creates the tables |
 | PostgreSQL did not allow it | Your user has to own the database: `createdb {{DB_NAME}}`, or another one with `--db` |
-<!-- if worker -->
-| The worker did not start | The reason is in `~/.config/{{PROJECT_SLUG}}/worker.log` |
-| Port {{WORKER_PORT}} is taken | The worker needs it: set `{{ENV_PREFIX}}_WORKER_PORT` to a free one |
-| There is already a worker for this database | One is enough. If it is on another port, set `{{ENV_PREFIX}}_WORKER_PORT` to it |
-<!-- end -->
-<!-- if mcp -->
-| Your AI app does not see {{PROJECT_SLUG}} | Run `{{PROJECT_SLUG}} mcp --help`: it has what to paste, and `{{PROJECT_SLUG}}` has to have run once |
-| Port {{MCP_PORT}} is in use | `mcp --http` needs it: set `{{ENV_PREFIX}}_MCP_PORT` to a free one |
-<!-- end -->
+| The worker did not start | The reason is in `~/.config/{{PROJECT_SLUG}}/worker.log` <!-- if worker --> |
+| Port {{WORKER_PORT}} is taken | The worker needs it: set `{{ENV_PREFIX}}_WORKER_PORT` to a free one <!-- if worker --> |
+| There is already a worker for this database | One is enough. If it is on another port, set `{{ENV_PREFIX}}_WORKER_PORT` to it <!-- if worker --> |
+| Your AI app does not see {{PROJECT_SLUG}} | Run `{{PROJECT_SLUG}} mcp --help`: it has what to paste, and `{{PROJECT_SLUG}}` has to have run once <!-- if mcp --> |
+| Port {{MCP_PORT}} is in use | `mcp --http` needs it: set `{{ENV_PREFIX}}_MCP_PORT` to a free one <!-- if mcp --> |
 
 `DEBUG=1` shows the whole error.
 
@@ -186,18 +178,14 @@ server/db.ts              connection, creates the database, migrations
 server/console/           the terminal: colors and questions, doctor,
                           status, installing PostgreSQL, the npm notice
 server/extras.ts          the pieces `umpordez add` brought, if any
-<!-- if worker -->
-server/worker/            the second process: task.ts is what it does,
-                          runner.ts when, lock.ts why there is only one,
-                          keeper.ts how the site keeps it up
-<!-- end -->
-<!-- if mcp -->
-server/tools.ts           what an AI can do here: one entry per tool
-server/mcp/               the MCP server: app.ts builds it and picks
-                          stdio or HTTP, prompts.ts is what the AI is
-                          told, runtime/ is the official SDK put to use
-                          (the same three files in every project)
-<!-- end -->
+server/worker/            the second process: task.ts is what it does, <!-- if worker -->
+                          runner.ts when, lock.ts why there is only one, <!-- if worker -->
+                          keeper.ts how the site keeps it up <!-- if worker -->
+server/tools.ts           what an AI can do here: one entry per tool <!-- if mcp -->
+server/mcp/               the MCP server: app.ts builds it and picks <!-- if mcp -->
+                          stdio or HTTP, prompts.ts is what the AI is <!-- if mcp -->
+                          told, runtime/ is the official SDK put to use <!-- if mcp -->
+                          (the same three files in every project) <!-- if mcp -->
 server/routes/<name>.ts   validates with zod, calls the model
 server/models/<name>.ts   the only place with queries (Knex)
 shared/<name>.ts          types and constants of both sides
@@ -208,13 +196,9 @@ web/src/hooks/use-*.ts    React Query: one file per resource
 web/src/components/       DataTable, Field, SelectField, PageHeader
 web/src/components/ui/    shadcn/ui
 web/src/i18n/locales/     every text of the UI
-<!-- if worker -->
-web/src/worker/           its page, its hook and its texts
-misc/systemd/             services for the site and the worker (Linux)
-<!-- end -->
-<!-- if mcp -->
-web/src/mcp/              "Your AI app": its page, its hook, its texts
-<!-- end -->
+web/src/worker/           its page, its hook and its texts <!-- if worker -->
+misc/systemd/             services for the site and the worker (Linux) <!-- if worker -->
+web/src/mcp/              "Your AI app": its page, its hook, its texts <!-- if mcp -->
 tests/                    API tests on `{{DB_NAME}}_test`, and the terminal
 ```
 
@@ -237,12 +221,11 @@ The API answers JSON, always with `ok`. An error has a `code` from
 | `POST /api/items` | `name`, `status`, `notes`, `due_on` | `item` |
 | `PATCH /api/items/:id` | any of those fields | `item` |
 | `DELETE /api/items/:id` | | |
-<!-- if mcp -->
-| `GET /api/mcp` | | The `tools` an AI app gets, the `port` of `mcp --http` and whether it is `up` |
-<!-- end -->
+| `GET /api/mcp` | | The `tools` an AI app gets, the `port` of `mcp --http` and whether it is `up` <!-- if mcp --> |
+| `GET /api/worker` | | `up`, `problem`, `running`, `next`, and `run`: the last one <!-- if worker --> |
+| `POST /api/worker/run` | | 202: it started, follow it in `GET /api/worker` <!-- if worker --> |
+
 <!-- if worker -->
-| `GET /api/worker` | | `up`, `problem`, `running`, `next`, and `run`: the last one |
-| `POST /api/worker/run` | | 202: it started, follow it in `GET /api/worker` |
 
 The worker holds a PostgreSQL advisory lock while it lives, so a second
 one says so and leaves. The site checks on it every 15 seconds, starts
@@ -251,6 +234,7 @@ on `127.0.0.1:{{WORKER_PORT}}` (`GET /health`, `GET /state`,
 `POST /run`, `POST /quit`) for the site and the commands only, which go
 through `server/worker/client.ts`. Each run is a row of `worker_runs`;
 the last 100 are kept.
+
 <!-- end -->
 <!-- if mcp -->
 
@@ -263,6 +247,7 @@ a tool that fails answers with why and what to do next. The protocol
 is the official SDK (`@modelcontextprotocol/sdk`): `server/mcp/runtime/`
 turns the tools into its server, and `umpordez update` keeps those
 three files current.
+
 <!-- end -->
 
 ## Make it yours
@@ -275,12 +260,8 @@ three files current.
 | Add a command | Its name in `COMMANDS` (`cli.ts`), a line in `help()`, its `if` in `main()`. An error someone will run into gets a sentence in `explain()` and a row under "If something breaks" |
 | Add a setting | In the environment: `server/env.ts` and `.env.sample`. Saved on the computer: `server/config.ts`. Anything else belongs in the database |
 | Change the statuses | `shared/items.ts`, then `tsc` shows the rest |
-<!-- if worker -->
-| Change what runs on its own | `runTask()` and `EVERY` in `server/worker/task.ts`; what it returns is `RunResult` (`shared/worker.ts`); cover it in `tests/worker.test.ts` |
-<!-- end -->
-<!-- if mcp -->
-| Let the AI do one more thing | One entry in `makeTools` (`server/tools.ts`): `name`, `about` (all the AI knows of it), `input` (zod), `run`, and `changes: true` when it writes. Its text under `tools` in `web/src/mcp/i18n/locales/` |
-<!-- end -->
+| Change what runs on its own | `runTask()` and `EVERY` in `server/worker/task.ts`; what it returns is `RunResult` (`shared/worker.ts`); cover it in `tests/worker.test.ts` <!-- if worker --> |
+| Let the AI do one more thing | One entry in `makeTools` (`server/tools.ts`): `name`, `about` (all the AI knows of it), `input` (zod), `run`, and `changes: true` when it writes. Its text under `tools` in `web/src/mcp/i18n/locales/` <!-- if mcp --> |
 | Change the texts, the colors | `web/src/i18n/locales/`, `web/src/index.css` |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |
 | Change the name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |

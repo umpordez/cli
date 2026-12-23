@@ -52,7 +52,8 @@ export function docFlags(details) {
         apple: details.authApple !== false,
         google: details.authGoogle !== false,
         iap: details.iap !== false,
-        storeKit: hasStoreKit(details)
+        storeKit: hasStoreKit(details),
+        templateSource: false
     };
 }
 
