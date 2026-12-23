@@ -3,7 +3,7 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
-## [Unreleased]
+## 1.17.0
 
 - **MCP on version 2 of the official SDK.** `@modelcontextprotocol/sdk`
   left; `server`, `node` and `client` of `@modelcontextprotocol` came,
