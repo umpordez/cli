@@ -92,7 +92,7 @@ const COMMANDS = {
             Object.keys(FLAGS).map(f => `--${f}`).join(' '),
             `--languages takes ${Object.keys(LANGUAGES).join(',')}`
                 + ': the first is the default',
-            'e.g. umpordez create --preset local --name "Meu App" --yes'
+            'e.g. umpordez create --preset local --name "My App" --yes'
         ]
     },
     add: {
@@ -111,7 +111,7 @@ const COMMANDS = {
             'Derived values follow: a new domain moves the bundle ids,',
             'unless you changed them. Edited files are asked about;',
             '--yes keeps them. `umpordez set` lists the current values.',
-            'e.g. umpordez set domain app.minhaempresa.com.br'
+            'e.g. umpordez set domain app.mycompany.com'
         ]
     },
     update: {

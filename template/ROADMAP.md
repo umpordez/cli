@@ -7,7 +7,7 @@ lines in _italics_ are prompts: replace them.
 
 ## Who it is for
 
-_One person, described so you would recognise them: what they are
+_One person, described so you would recognize them: what they are
 trying to get done, what they use today, where that fails them._
 
 ## The promise

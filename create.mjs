@@ -123,7 +123,7 @@ const GROUPS = {
             ask(d, 'slug', 'Project slug:'),
             ask(d, 'description', 'Short description:'),
             ...(isLocalWeb(d) ? [] : [
-                ask(d, 'domain', 'Domain (e.g. "minhaempresa.com.br"):'),
+                ask(d, 'domain', 'Domain (e.g. "mycompany.com"):'),
             ]),
             ask(d, 'outputDir', 'Output directory:', {
                 default: undefined,
@@ -353,7 +353,7 @@ async function promptProjectDetails(given) {
         const { name } = await inquirer.prompt([{
             type: 'input',
             name: 'name',
-            message: 'Project name (e.g. "Minha Empresa"):',
+            message: 'Project name (e.g. "My Company"):',
             validate: VALIDATORS.name,
         }]);
         answers = { ...answers, name: name.trim() };

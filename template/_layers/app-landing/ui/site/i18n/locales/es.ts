@@ -114,7 +114,7 @@ export default {
                     + 'este es su sitio, en {{DOMAIN}}. '
                     + 'Esta política vale para los dos. Para hablar de tus '
                     + 'datos, escribe a '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             },
             {
                 title: 'Qué se queda en tu dispositivo',
@@ -154,7 +154,7 @@ export default {
                 body: 'Quitar la app borra lo que está guardado en tu '
                     + 'dispositivo. Para borrar una cuenta y los datos '
                     + 'guardados en nuestros servidores, escribe a '
-                    + 'contato@{{DOMAIN}}. También '
+                    + 'contact@{{DOMAIN}}. También '
                     + 'puedes pedir ver, corregir o exportar tus datos: leyes '
                     + 'como la LGPD (Brasil) y el RGPD (Unión Europea) lo '
                     + 'garantizan.'
@@ -215,7 +215,7 @@ export default {
                 title: 'Cambios y contacto',
                 body: 'Cuando estos términos cambien, esta página y la fecha '
                     + 'de arriba cambian con ellos. Dudas: '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             }
         ]
     },

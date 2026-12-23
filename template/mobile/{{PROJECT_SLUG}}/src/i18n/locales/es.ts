@@ -273,6 +273,7 @@ export default {
         iapConnection: 'no se pudo conectar con la tienda. revisa tu cuenta.',
         iapOwned:
             'ya tienes una suscripción activa. toca "restaurar compra".',
+        iapTimeout: 'la tienda tardó demasiado. ciérrala e inténtalo de nuevo.',
         iapFailed: 'la compra no se completó.'
     }
 };

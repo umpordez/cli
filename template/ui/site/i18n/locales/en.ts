@@ -97,7 +97,7 @@ export default {
                     + 'at {{DOMAIN}}. This policy covers '
                     + 'this site and the service. To talk to us about your '
                     + 'data, write to '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             },
             {
                 title: 'What we collect',
@@ -139,7 +139,7 @@ export default {
                     + 'data, and to withdraw a consent you gave. Laws such as '
                     + 'the LGPD (Brazil) and the GDPR (European Union) '
                     + 'guarantee this. Write to '
-                    + 'contato@{{DOMAIN}} and we will '
+                    + 'contact@{{DOMAIN}} and we will '
                     + 'answer.'
             },
             {
@@ -199,7 +199,7 @@ export default {
                 title: 'Changes and contact',
                 body: 'When these terms change, this page and the date at the '
                     + 'top change with them. Questions: '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             }
         ]
     },

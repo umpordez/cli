@@ -113,7 +113,7 @@ export default {
                     + 'celular; este é o site dele, em '
                     + '{{DOMAIN}}. Esta política vale '
                     + 'para os dois. Para falar sobre os seus dados, escreva '
-                    + 'para contato@{{DOMAIN}}.'
+                    + 'para contact@{{DOMAIN}}.'
             },
             {
                 title: 'O que fica no seu aparelho',
@@ -152,7 +152,7 @@ export default {
                 body: 'Remover o app apaga o que está guardado no seu '
                     + 'aparelho. Para apagar uma conta e os dados guardados '
                     + 'nos nossos servidores, escreva para '
-                    + 'contato@{{DOMAIN}}. Você também '
+                    + 'contact@{{DOMAIN}}. Você também '
                     + 'pode pedir para ver, corrigir ou exportar os seus '
                     + 'dados: leis como a LGPD (Brasil) e o GDPR (União '
                     + 'Europeia) garantem isso.'
@@ -213,7 +213,7 @@ export default {
                 title: 'Mudanças e contato',
                 body: 'Quando estes termos mudarem, esta página e a data no '
                     + 'topo mudam junto. Dúvidas: '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             }
         ]
     },

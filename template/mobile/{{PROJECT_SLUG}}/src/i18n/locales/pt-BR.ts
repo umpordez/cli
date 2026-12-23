@@ -276,6 +276,7 @@ export default {
             'não foi possível conectar à loja. verifique sua conta.',
         iapOwned:
             'você já tem uma assinatura ativa. toque em "restaurar compra".',
+        iapTimeout: 'a loja demorou demais. feche e tente novamente.',
         iapFailed: 'a compra não foi concluída.'
     }
 };

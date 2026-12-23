@@ -198,8 +198,8 @@ export default {
     },
     action: {
         title: 'primary action',
-        body: 'replace this with your product\'s core action. tranqs '
-            + 'uses this slot for the guided practice flow.',
+        body: 'replace this screen with the main thing people do in '
+            + 'your app.',
         cta: 'start'
     },
     library: {
@@ -275,6 +275,7 @@ export default {
         iapConnection: 'couldn\'t reach the store. check your account.',
         iapOwned:
             'you already have an active subscription. tap "restore purchase".',
+        iapTimeout: 'the store took too long. close it and try again.',
         iapFailed: 'the purchase wasn\'t completed.'
     }
 };

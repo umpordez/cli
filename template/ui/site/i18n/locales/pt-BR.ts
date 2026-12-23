@@ -97,7 +97,7 @@ export default {
                     + '{{DOMAIN}}. Esta política vale '
                     + 'para este site e para o serviço. Para falar sobre os '
                     + 'seus dados, escreva para '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             },
             {
                 title: 'O que coletamos',
@@ -138,7 +138,7 @@ export default {
                     + 'os seus dados, e retirar um consentimento que deu. Leis '
                     + 'como a LGPD (Brasil) e o GDPR (União Europeia) garantem '
                     + 'isso. Escreva para '
-                    + 'contato@{{DOMAIN}} e nós '
+                    + 'contact@{{DOMAIN}} e nós '
                     + 'respondemos.'
             },
             {
@@ -197,7 +197,7 @@ export default {
                 title: 'Mudanças e contato',
                 body: 'Quando estes termos mudarem, esta página e a data no '
                     + 'topo mudam junto. Dúvidas: '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             }
         ]
     },

@@ -111,7 +111,7 @@ export default {
                 body: '{{PROJECT_NAME}} is a mobile app; this is '
                     + 'its site, at {{DOMAIN}}. This '
                     + 'policy covers both. To talk to us about your data, '
-                    + 'write to contato@{{DOMAIN}}.'
+                    + 'write to contact@{{DOMAIN}}.'
             },
             {
                 title: 'What stays on your device',
@@ -149,7 +149,7 @@ export default {
                 title: 'Deleting your data',
                 body: 'Removing the app deletes what is stored on your device. '
                     + 'To delete an account and the data kept on our servers, '
-                    + 'write to contato@{{DOMAIN}}. You '
+                    + 'write to contact@{{DOMAIN}}. You '
                     + 'can also ask to see, correct or export your data: laws '
                     + 'such as the LGPD (Brazil) and the GDPR (European Union) '
                     + 'guarantee this.'
@@ -211,7 +211,7 @@ export default {
                 title: 'Changes and contact',
                 body: 'When these terms change, this page and the date at the '
                     + 'top change with them. Questions: '
-                    + 'contato@{{DOMAIN}}.'
+                    + 'contact@{{DOMAIN}}.'
             }
         ]
     },

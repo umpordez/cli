@@ -1,17 +1,16 @@
 {
-    "version": 1,
     "items": [
         {
             "id": "welcome",
             "type": "post",
-            "title": "Bem-vindo!",
-            "body": "Edite server/content/catalog.json para publicar o conteúdo do seu app. A versão é detectada via hash: incremente após qualquer mudança e o cliente faz pull no próximo foreground."
+            "title": "Welcome!",
+            "body": "Edit server/content/catalog.json to publish content to the app without a store release. Its version is a hash of the file: the app sees that it changed and downloads it the next time it opens."
         },
         {
             "id": "getting-started",
             "type": "post",
-            "title": "Como funciona",
-            "body": "O catálogo viaja por inteiro até o SQLite local. Itens com asset_path apontam para arquivos no S3 que o cliente baixa sob demanda via URLs assinadas, que só quem está logado recebe."
+            "title": "How it works",
+            "body": "The app keeps the whole catalog in its own database, so it reads it offline. The larger files stay on S3, under content/, and the app downloads each one when it needs it, with a signed URL that only a signed-in user gets."
         }
     ]
 }

@@ -169,9 +169,7 @@ export async function purchaseSubscription(
             }
             settled = true;
             cleanup();
-            reject(new Error(
-                'Tempo esgotado. Feche e tente novamente.'
-            ));
+            reject(new Error(i18n.t('errors.iapTimeout')));
         }, PURCHASE_TIMEOUT_MS);
 
         const updateSub = iap.purchaseUpdatedListener(purchase => {
@@ -232,7 +230,7 @@ export async function purchaseSubscription(
             cleanup();
             reject(new Error(
                 (err as Error)?.message
-                ?? 'Falha ao abrir a loja.'
+                ?? i18n.t('errors.iapConnection')
             ));
         });
     });
@@ -343,7 +341,8 @@ export async function validateWithServer(
     } catch (err) {
         return {
             ok: false,
-            message: (err as Error).message ?? 'Erro de rede.'
+            message: (err as Error).message
+                ?? i18n.t('errors.network')
         };
     }
 }

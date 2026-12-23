@@ -196,7 +196,7 @@ export const VALIDATORS = {
     ),
     domain: matches(
         /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i,
-        'Must be a domain like minhaempresa.com.br'
+        'Must be a domain like mycompany.com'
     ),
     locales: v => {
         const codes = parseLocales(v);
