@@ -3,7 +3,7 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
-## [Unreleased]
+## 1.16.0
 
 A security and typing audit of the template. After `umpordez update`,
 run the new migrations (`npm run migrate:latest` in `server/`).
