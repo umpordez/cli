@@ -52,7 +52,8 @@ test('status: 503 when the database is down', async () => {
 });
 
 test('headers: hardened, and CORS only for the allowed origins', async () => {
-    const [allowed] = loadConfig().corsOrigins;
+    const [allowed = ''] = loadConfig().corsOrigins;
+    assert.ok(allowed);
     const res = await request(app).get('/api/status').set('Origin', allowed);
 
     assert.equal(res.headers['x-content-type-options'], 'nosniff');

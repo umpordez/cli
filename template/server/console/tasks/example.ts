@@ -11,7 +11,7 @@ const task: ConsoleTask = {
         const knex = context.auth.knex;
 
         const [result] = await knex('users').count('id as count');
-        logger.info(`Total users in database: ${result.count}`);
+        logger.info(`Total users in database: ${result?.count ?? 0}`);
 
         if (args.verbose) {
             const users = await knex('users').select('id', 'email', 'name');

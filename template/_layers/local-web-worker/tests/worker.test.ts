@@ -115,7 +115,7 @@ test('the site finds its worker, and asks for a run', async () => {
 
 test('off is an answer, and another program is a problem', async () => {
     const free = await serve(() => {});
-    servers.pop()!.close();
+    servers.pop()?.close();
     const off = await new Worker(free, db).state();
     assert.deepEqual(
         [off.up, off.problem, off.running], [false, '', false]

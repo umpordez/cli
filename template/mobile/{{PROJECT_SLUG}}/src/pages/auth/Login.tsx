@@ -14,10 +14,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { ChevronLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { AuthStackParamList } from '@/routes/types';
+import type { AuthStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 

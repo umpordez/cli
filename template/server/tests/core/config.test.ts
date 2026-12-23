@@ -75,7 +75,7 @@ test('production warns about optional pieces left as samples', () => {
         AWS_SECRET_ACCESS_KEY: undefined
     });
     assert.equal(warnings.length, 2);
-    assert.match(warnings[0], /EMAIL_PASSWORD/);
+    assert.match(warnings[0] ?? '', /EMAIL_PASSWORD/);
 });
 
 test('production refuses the secrets of .env.sample', () => {

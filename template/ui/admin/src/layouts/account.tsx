@@ -52,7 +52,7 @@ function AccountLayoutInner() {
             localStorage.setItem('lastAccountId', accountId);
         } catch (err) {
             showError(err);
-            navigate('/user/select-account');
+            void navigate('/user/select-account');
         }
     }, [accountId, navigate]);
 
@@ -61,7 +61,7 @@ function AccountLayoutInner() {
         if (userId) {
             void reload();
         } else if (!loading) {
-            navigate(loginUrl(), { replace: true });
+            void navigate(loginUrl(), { replace: true });
         }
     }, [userId, loading, reload, navigate]);
 
@@ -70,26 +70,25 @@ function AccountLayoutInner() {
     }
 
     const base = `/account/${accountId}`;
-    const sections: NavSection[] = [
-        {
-            title: t('nav.main'),
-            items: [
-                {
-                    label: t('nav.dashboard'),
-                    href: `${base}/dashboard`,
-                    icon: LayoutDashboard
-                },
-                { label: t('nav.users'), href: `${base}/members`, icon: Users }
-            ]
-        }
-    ];
+    const main: NavSection = {
+        title: t('nav.main'),
+        items: [
+            {
+                label: t('nav.dashboard'),
+                href: `${base}/dashboard`,
+                icon: LayoutDashboard
+            },
+            { label: t('nav.users'), href: `${base}/members`, icon: Users }
+        ]
+    };
     if (current.role !== 'user') {
-        sections[0].items.push({
+        main.items.push({
             label: t('nav.settings'),
             href: `${base}/settings`,
             icon: Settings
         });
     }
+    const sections = [main];
     if (user.role === 'admin') {
         sections.push({
             title: t('nav.system'),

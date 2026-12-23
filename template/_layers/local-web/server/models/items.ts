@@ -2,11 +2,13 @@ import type { Knex } from 'knex';
 import {
     STATUSES,
     type Item,
+    type ItemChanges,
     type ItemFilters,
     type ItemInput,
     type ItemPage,
     type Status
 } from '../../shared/items.js';
+import { one } from '../db.js';
 import { HttpError } from '../errors.js';
 
 export class ItemModel {
@@ -48,12 +50,11 @@ export class ItemModel {
     }
 
     async create(input: ItemInput): Promise<Item> {
-        const [item] = await this.db<Item>('items')
-            .insert(input).returning('*');
-        return item;
+        return one(await this.db<Item>('items')
+            .insert(input).returning('*'));
     }
 
-    async update(id: string, changes: Partial<ItemInput>): Promise<Item> {
+    async update(id: string, changes: ItemChanges): Promise<Item> {
         const [item] = await this.db('items')
             .where({ id })
             .update({ ...changes, utc_updated_on: this.db.fn.now() })

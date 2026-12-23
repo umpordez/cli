@@ -1,4 +1,5 @@
-import { Children, Fragment, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Children, Fragment } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import Card from './Card';

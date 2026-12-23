@@ -26,9 +26,11 @@ export interface Found {
     container: boolean;
 }
 
+type Command = [string, ...string[]];
+
 export interface Fix {
     label: string;
-    commands: string[][];
+    commands: Command[];
     db?: string;
     env?: Record<string, string>;
     optional?: number;
@@ -76,7 +78,7 @@ export function fixesFor(
     const { platform, user, brew, formula, apt, server } = found;
     const linux = platform === 'linux';
     const fixes: Fix[] = [];
-    const role = [
+    const role: Command = [
         'sudo', '-u', 'postgres', 'createuser', '--createdb', user
     ];
 
@@ -155,7 +157,7 @@ function byHand({ platform, docker }: Found): string {
 }
 
 function run(
-    [command, ...args]: string[], env?: Record<string, string>
+    [command, ...args]: Command, env?: Record<string, string>
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const child = spawn(command, args, {

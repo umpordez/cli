@@ -15,9 +15,13 @@ export interface Item extends ItemInput {
     utc_updated_on: string;
 }
 
+export type ItemChanges = {
+    [K in keyof ItemInput]?: ItemInput[K] | undefined;
+};
+
 export interface ItemFilters {
-    search?: string;
-    status?: Status;
+    search?: string | undefined;
+    status?: Status | undefined;
     page: number;
     limit: number;
 }

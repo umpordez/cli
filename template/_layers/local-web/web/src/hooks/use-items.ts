@@ -16,7 +16,7 @@ export function useItems(filters: ItemFilters) {
 
 export function useSaveItem() {
     return useMutation({
-        mutationFn: ({ id, ...data }: Partial<ItemInput> & { id?: string }) =>
+        mutationFn: ({ id, ...data }: Partial<ItemInput> & { id?: string | undefined }) =>
             id
                 ? fetchApi(`items/${id}`, data, 'PATCH')
                 : fetchApi('items', data, 'POST'),

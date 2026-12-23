@@ -39,7 +39,7 @@ export class Keeper {
         const out = fs.openSync(log, 'w', 0o600);
         const child = spawn(
             process.execPath,
-            [...process.execArgv, process.argv[1], 'worker'],
+            [...process.execArgv, ...process.argv.slice(1, 2), 'worker'],
             {
                 detached: true,
                 windowsHide: true,

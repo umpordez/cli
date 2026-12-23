@@ -28,7 +28,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { backupToCloud } from '../services/backup';
 import { hideSplash } from '../services/splash';
 import { flushPendingTarget, navigationRef } from './navigation';
-import {
+import type {
     AuthStackParamList,
     AppStackParamList,
     MainTabsParamList,
@@ -336,12 +336,14 @@ function useAutoBackup() {
         }
     }, [signed, isPremium, ensureFreshToken]);
 
-    useEffect(() => { tryBackup(); }, [tryBackup]);
+    useEffect(() => {
+        void tryBackup();
+    }, [tryBackup]);
 
     useEffect(() => {
         const sub = AppState.addEventListener('change', state => {
             if (state === 'active') {
-                tryBackup();
+                void tryBackup();
             }
         });
         return () => sub.remove();

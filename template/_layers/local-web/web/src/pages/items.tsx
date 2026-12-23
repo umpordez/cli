@@ -133,7 +133,7 @@ export default function ItemsPage() {
                                     size="icon"
                                     className="text-destructive"
                                     title={t('common.delete')}
-                                    onClick={() => handleDelete(item)}
+                                    onClick={() => void handleDelete(item)}
                                 >
                                     <Trash2 />
                                 </Button>
@@ -181,7 +181,7 @@ const EMPTY: ItemInput = {
     name: '', status: STATUSES[0], notes: '', due_on: null
 };
 
-function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
+function ItemForm({ item, onClose }: { item?: Item | undefined; onClose: () => void }) {
     const { t } = useTranslation();
     const notesId = useId();
     const save = useSaveItem();

@@ -3,7 +3,7 @@ import {
     MIGRATIONS,
     USER_TABLES,
     SHARED_TABLES,
-    Migration
+    type Migration
 } from './migrations';
 
 const DB_FILENAME = '{{PROJECT_SLUG}}.db';

@@ -9,10 +9,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
-import { OnboardingStackParamList } from '@/routes/types';
+import type { OnboardingStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Onboarding'>;
 
@@ -96,6 +96,10 @@ export default function OnboardingScreen({ navigation }: Props) {
 
     function skip() {
         navigation.replace('FirstAction');
+    }
+
+    if (!current) {
+        return null;
     }
 
     return (

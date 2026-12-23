@@ -11,7 +11,7 @@ import ErrorPage from '@/pages/public/error';
 
 type Load = () => Promise<{ default: ComponentType }>;
 
-function lazy(load: Load): RouteObject['lazy'] {
+function lazy(load: Load): NonNullable<RouteObject['lazy']> {
     return async () => ({ Component: (await load()).default });
 }
 

@@ -16,7 +16,7 @@ export function parseArgs(argv: string[]): ConsoleTaskArgs {
 
     for (const arg of argv.slice(2)) {
         if (arg.startsWith('--')) {
-            const [key, value] = arg.substring(2).split('=');
+            const [key = '', value] = arg.substring(2).split('=');
             args[key] = value ?? true;
         }
     }

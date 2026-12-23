@@ -23,6 +23,14 @@ const migrationSource: Knex.MigrationSource<string> = {
     })
 };
 
+export function one<T>(rows: T[]): T {
+    const [row] = rows;
+    if (row === undefined) {
+        throw new Error('The database answered no row where one is certain');
+    }
+    return row;
+}
+
 export function connectionTo(
     url: string | undefined, database?: string
 ): { database: string } | { connectionString: string } {
@@ -44,11 +52,12 @@ async function createIfMissing(url?: string): Promise<void> {
         if ((err as { code?: string }).code !== '3D000') {
             throw err;
         }
+        const name = client.database ?? '';
         const admin = new pg.Client(connectionTo(url, 'postgres'));
         await admin.connect();
         try {
             await admin.query(
-                `CREATE DATABASE ${pg.escapeIdentifier(client.database!)}`
+                `CREATE DATABASE ${pg.escapeIdentifier(name)}`
             );
         } catch (err) {
             if (!['42P04', '23505'].includes(

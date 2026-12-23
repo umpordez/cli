@@ -22,26 +22,22 @@ interface NativeNotificationsModule {
 const Native = NativeModules.AppNotifications as
     NativeNotificationsModule | undefined;
 
-function isAvailable(): boolean {
-    return !!Native;
-}
-
 export async function requestNotificationPermission(): Promise<
     'granted' | 'denied' | 'undetermined'
 > {
-    if (!isAvailable()) {
+    if (!Native) {
         return 'undetermined';
     }
-    return Native!.requestPermission();
+    return Native.requestPermission();
 }
 
 export async function getNotificationStatus(): Promise<
     'granted' | 'denied' | 'undetermined'
 > {
-    if (!isAvailable()) {
+    if (!Native) {
         return 'undetermined';
     }
-    return Native!.getStatus();
+    return Native.getStatus();
 }
 
 export interface ScheduledNotification {
@@ -55,24 +51,24 @@ export interface ScheduledNotification {
 export async function scheduleNotification(
     n: ScheduledNotification
 ): Promise<void> {
-    if (!isAvailable()) {
+    if (!Native) {
         return;
     }
-    await Native!.schedule(n);
+    await Native.schedule(n);
 }
 
 export async function cancelNotification(id: string): Promise<void> {
-    if (!isAvailable()) {
+    if (!Native) {
         return;
     }
-    await Native!.cancel(id);
+    await Native.cancel(id);
 }
 
 export async function cancelAllNotifications(): Promise<void> {
-    if (!isAvailable()) {
+    if (!Native) {
         return;
     }
-    await Native!.cancelAll();
+    await Native.cancelAll();
 }
 
 export async function consumePendingNotification(): Promise<{
@@ -80,10 +76,10 @@ export async function consumePendingNotification(): Promise<{
     body: string;
     data: Record<string, string>;
 } | null> {
-    if (!isAvailable()) {
+    if (!Native) {
         return null;
     }
-    return Native!.consumePending();
+    return Native.consumePending();
 }
 
 export const NotificationsAvailable = Platform.select({

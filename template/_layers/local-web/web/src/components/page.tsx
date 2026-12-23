@@ -124,7 +124,7 @@ export function EmptyState({ icon: Icon = Inbox, title, description, action, bar
 export function ErrorState({ title, error, onRetry, bare }: {
     title?: ReactNode;
     error?: unknown;
-    onRetry?: () => void;
+    onRetry?: (() => unknown) | undefined;
     bare?: boolean;
 }) {
     const { t } = useTranslation();

@@ -26,7 +26,7 @@ export default function ResetPasswordPage() {
             fetchApi(`reset-password/${token}`, { password }, 'POST'),
         onSuccess: () => {
             toast.success(t('reset.success'));
-            navigate('/login');
+            void navigate('/login');
         }
     });
 

@@ -1,5 +1,6 @@
 import { Pressable, View } from 'react-native';
-import Toast, { ToastConfigParams } from 'react-native-toast-message';
+import type { ToastConfigParams } from 'react-native-toast-message';
+import Toast from 'react-native-toast-message';
 import {
     CircleAlert,
     CircleCheck,
@@ -20,10 +21,10 @@ interface UndoProps {
 }
 
 interface ToastProps {
-    text1?: string;
-    text2?: string;
+    text1?: string | undefined;
+    text2?: string | undefined;
     type: ToastType;
-    undo?: UndoProps;
+    undo?: UndoProps | undefined;
 }
 
 const UNDO_MS = 5000;
@@ -36,7 +37,7 @@ export function showToast(
     if (type === 'error') {
         noteTrouble();
     }
-    Toast.show({ type, text1, text2 });
+    Toast.show({ type, text1, ...text2 !== undefined && { text2 } });
 }
 
 export function showUndo(message: string, onUndo: () => void) {

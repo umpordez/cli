@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';

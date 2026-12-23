@@ -1,6 +1,6 @@
 import {
     createNavigationContainerRef,
-    NavigationContainerRefWithCurrent
+    type NavigationContainerRefWithCurrent
 } from '@react-navigation/native';
 import type { AppStackParamList } from './types';
 

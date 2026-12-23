@@ -20,7 +20,7 @@ export default async function fetchApi<T = { ok: boolean }>(
         response = await fetch(`/api/${path}?${query}`, {
             method,
             headers: { 'Content-Type': 'application/json' },
-            body: isGet ? undefined : JSON.stringify(body)
+            ...!isGet && { body: JSON.stringify(body) }
         });
     } catch (err) {
         console.error(err);

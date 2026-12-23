@@ -33,8 +33,9 @@ export function NavUser() {
     }
 
     const initials = user.name
-        ? user.name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
-        : user.email[0].toUpperCase();
+        ? user.name.split(' ').map(n => n.charAt(0)).join('')
+            .toUpperCase().slice(0, 2)
+        : user.email.charAt(0).toUpperCase();
 
     return (
         <SidebarMenu>
@@ -75,17 +76,17 @@ export function NavUser() {
                         align="start"
                         sideOffset={4}
                     >
-                        <DropdownMenuItem onClick={() => navigate('/user/profile')}>
+                        <DropdownMenuItem onClick={() => void navigate('/user/profile')}>
                             <UserCircle className="mr-2 h-4 w-4" />
                             {t('nav.myProfile')}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => navigate('/user/select-account')}>
+                        <DropdownMenuItem onClick={() => void navigate('/user/select-account')}>
                             <Building2 className="mr-2 h-4 w-4" />
                             {t('nav.myAccounts')}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            onClick={logout}
+                            onClick={() => void logout()}
                             className="text-destructive focus:text-destructive"
                         >
                             <LogOut className="mr-2 h-4 w-4" />

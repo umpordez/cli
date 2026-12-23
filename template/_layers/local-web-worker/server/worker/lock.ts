@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import pg from 'pg';
-import { connectionTo } from '../db.js';
+import { connectionTo, one } from '../db.js';
 
 const WORKING = '{{PROJECT_SLUG}}:worker';
 
@@ -10,10 +10,10 @@ export async function takePlace(
     const client = new pg.Client(connectionTo(url));
     client.on('error', onLost);
     await client.connect();
-    const { rows: [{ isMine }] } = await client.query<{ isMine: boolean }>(
+    const { rows } = await client.query<{ isMine: boolean }>(
         'SELECT pg_try_advisory_lock(hashtext($1)) AS "isMine"', [WORKING]
     );
-    if (!isMine) {
+    if (!one(rows).isMine) {
         await client.end();
         return null;
     }
@@ -21,9 +21,9 @@ export async function takePlace(
 }
 
 export async function databaseId(db: Knex): Promise<string> {
-    const { rows: [{ id }] } = await db.raw<{ rows: { id: string }[] }>(`
+    const { rows } = await db.raw<{ rows: { id: string }[] }>(`
         SELECT system_identifier || '/' || current_database() AS id
         FROM pg_control_system()
     `);
-    return id;
+    return one(rows).id;
 }

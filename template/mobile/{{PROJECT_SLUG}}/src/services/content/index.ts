@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { getDb } from '../db';
 
 export interface CatalogItem {
@@ -12,10 +13,17 @@ interface CatalogRow {
     data: string;
 }
 
+const fields = z.record(z.string(), z.unknown());
+
 function parseRow(row: CatalogRow): CatalogItem {
     try {
-        return { ...JSON.parse(row.data), id: row.id, type: row.type };
-    } catch {
+        return {
+            ...fields.parse(JSON.parse(row.data)),
+            id: row.id,
+            type: row.type
+        };
+    } catch (err) {
+        console.warn(`[content] ${row.type}/${row.id} cannot be read`, err);
         return { id: row.id, type: row.type };
     }
 }

@@ -1427,3 +1427,55 @@ describe('import bans', () => {
         });
     }
 });
+
+describe('strictness', () => {
+    const FLAGS = ['strict', 'noUncheckedIndexedAccess',
+        'exactOptionalPropertyTypes', 'noImplicitReturns',
+        'noImplicitOverride', 'noFallthroughCasesInSwitch',
+        'noUnusedLocals', 'noUnusedParameters'];
+    const RULES = ['@typescript-eslint/no-floating-promises',
+        '@typescript-eslint/no-misused-promises',
+        '@typescript-eslint/consistent-type-imports',
+        '@typescript-eslint/no-non-null-assertion',
+        '@typescript-eslint/switch-exhaustiveness-check',
+        'eqeqeq', 'no-empty'];
+
+    for (const [preset, options] of [
+        ['saas', {}], ['local', {}], ['local-web', { worker: true }]
+    ]) {
+        it(`${preset}: every tsconfig and lint config asks for all of it`,
+            async () => {
+                const p = await scaffold(preset, `strict-${preset}`, options);
+                const files = Object.keys(snapshot(p.dir));
+                const configs = files.filter(rel =>
+                    /(^|\/)tsconfig\.json$/.test(rel));
+                assert.ok(configs.length, preset);
+                for (const rel of configs) {
+                    const { compilerOptions } = JSON.parse(p.read(rel));
+                    for (const flag of FLAGS) {
+                        assert.equal(
+                            compilerOptions[flag], true, `${rel} ${flag}`
+                        );
+                    }
+                }
+                const lint = files.filter(rel =>
+                    /(^|\/)eslint\.config\.m?js$/.test(rel));
+                assert.ok(lint.length, preset);
+                for (const rel of lint) {
+                    for (const rule of RULES) {
+                        assert.match(
+                            p.read(rel),
+                            new RegExp(`["']${rule}["']: \\[?["']error`),
+                            `${rel} ${rule}`
+                        );
+                    }
+                }
+                for (const rel of files.filter(file =>
+                    /\.(ts|tsx)$/.test(file))) {
+                    assert.doesNotMatch(
+                        p.read(rel), /\w!\.|\w!;|catch \{\s*\}/, rel
+                    );
+                }
+            });
+    }
+});

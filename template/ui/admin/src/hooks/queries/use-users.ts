@@ -18,11 +18,11 @@ export interface User {
 }
 
 export interface SaveUserData {
-    id?: string;
+    id?: string | undefined;
     name: string;
     email: string;
     role: Role;
-    password?: string;
+    password?: string | undefined;
 }
 
 const refresh = () => invalidate(

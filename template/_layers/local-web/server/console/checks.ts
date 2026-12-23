@@ -4,7 +4,7 @@ import knex, { type Knex } from 'knex';
 import pg from 'pg';
 import { APP } from '../app.js';
 import { fileFor, readConfig } from '../config.js';
-import { connectionTo } from '../db.js';
+import { connectionTo, one } from '../db.js';
 import { EXTRAS } from '../extras.js';
 import { PACKAGE, ROOT, VERSION } from '../root.js';
 import { isRefused } from './database-setup.js';
@@ -23,8 +23,10 @@ export interface Check {
 export const NODE = [22, 12];
 
 export function nodeCheck(version = process.versions.node): Check {
-    const [major, minor] = version.split('.').map(Number);
-    const isEnough = major > NODE[0] || (major === NODE[0] && minor >= NODE[1]);
+    const [major = 0, minor = 0] = version.split('.').map(Number);
+    const [needMajor = 0, needMinor = 0] = NODE;
+    const isEnough = major > needMajor
+        || (major === needMajor && minor >= needMinor);
     return {
         name: 'Node.js',
         state: isEnough ? 'ok' : 'fail',
@@ -131,7 +133,9 @@ async function versionCheck(isOffline: boolean): Promise<Check> {
         : { name, state: 'ok', text: VERSION + (latest ? ', the newest' : '') };
 }
 
-function configCheck(given?: string): Check & { url?: string } {
+function configCheck(
+    given?: string
+): Check & { url?: string | undefined } {
     const name = 'Database';
     try {
         const saved = readConfig().db;
@@ -151,7 +155,7 @@ const extraChecks = (db: Knex | null): Promise<Check[]> =>
     Promise.all(EXTRAS.map(extra => extra.check(db)));
 
 export async function examine({ given, port, isOffline }: {
-    given?: string;
+    given?: string | undefined;
     port: number;
     isOffline: boolean;
 }): Promise<Check[]> {
@@ -168,9 +172,10 @@ export async function examine({ given, port, isOffline }: {
         });
         try {
             await client.connect();
-            const { rows: [{ version }] } = await client.query<{
+            const { rows } = await client.query<{
                 version: string;
             }>("SELECT current_setting('server_version') AS version");
+            const { version } = one(rows);
             checks.push({
                 name, state: 'ok',
                 text: `answers, version ${version.split(' ')[0]}`

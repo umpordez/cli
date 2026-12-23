@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Lock } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import config from '../config';

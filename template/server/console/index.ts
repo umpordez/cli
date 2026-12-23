@@ -17,6 +17,5 @@ if (!args.task) {
     process.exit(0);
 }
 
-runTask(tasks, args.task as string, args).then(() => {
-    process.exit(0);
-});
+await runTask(tasks, args.task as string, args);
+process.exit(0);

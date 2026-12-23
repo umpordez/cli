@@ -24,7 +24,7 @@ export default function LoginPage() {
             const home = user.role === 'admin'
                 ? '/admin/dashboard'
                 : last ? `/account/${last}` : '/user/select-account';
-            navigate(returnTo() ?? home, { replace: true });
+            void navigate(returnTo() ?? home, { replace: true });
         }
     });
 

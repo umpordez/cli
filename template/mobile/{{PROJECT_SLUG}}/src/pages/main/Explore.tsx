@@ -20,7 +20,7 @@ export default function ExploreScreen() {
     return (
         <Screen title={t('explore.title')} subtitle={t('explore.sub')}>
             {cards.map((card, i) => {
-                const { Icon, tone } = LOOKS[i % LOOKS.length];
+                const { Icon, tone } = LOOKS[i % LOOKS.length] ?? LOOKS[0];
                 return (
                     <Card
                         key={card.title}

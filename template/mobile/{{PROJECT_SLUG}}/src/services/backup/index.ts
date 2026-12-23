@@ -1,46 +1,48 @@
+import { z } from 'zod';
 import { fetchApi } from '../fetch-api';
 import { exportUserTables, importUserTables } from './export';
 
+const infoResponse = z.object({
+    ok: z.boolean(),
+    exists: z.boolean().optional(),
+    lastModified: z.string().optional(),
+    size: z.number().optional(),
+    message: z.string().optional()
+});
+
+const urlResponse = z.object({
+    ok: z.boolean(),
+    url: z.string().optional(),
+    message: z.string().optional()
+});
+
+const promoteResponse = z.object({
+    ok: z.boolean(),
+    message: z.string().optional()
+});
+
+const backupPayload = z.object({
+    version: z.number(),
+    exportedAt: z.string(),
+    tables: z.record(
+        z.string(),
+        z.array(z.record(z.string(), z.unknown()))
+    )
+});
+
 export interface BackupInfo {
     exists: boolean;
-    lastModified?: string;
-    size?: number;
-}
-
-interface UploadUrlResponse {
-    ok: boolean;
-    url: string;
-    message?: string;
-}
-
-interface DownloadUrlResponse {
-    ok: boolean;
-    url: string;
-    message?: string;
-}
-
-interface BackupInfoResponse {
-    ok: boolean;
-    exists: boolean;
-    lastModified?: string;
-    size?: number;
-    message?: string;
-}
-
-interface PromoteResponse {
-    ok: boolean;
-    message?: string;
+    lastModified?: string | undefined;
+    size?: number | undefined;
 }
 
 export async function getBackupInfo(token: string): Promise<BackupInfo> {
-    const data = await fetchApi<BackupInfoResponse>('/api/backup/info', {
-        token
-    });
+    const data = await fetchApi('/api/backup/info', infoResponse, { token });
     if (!data.ok) {
         throw new Error(data.message ?? 'Failed to get backup info');
     }
     return {
-        exists: data.exists,
+        exists: data.exists === true,
         lastModified: data.lastModified,
         size: data.size
     };
@@ -52,10 +54,10 @@ export async function backupToCloud(
     const backup = await exportUserTables();
     const body = JSON.stringify(backup);
 
-    const urlData = await fetchApi<UploadUrlResponse>(
-        '/api/backup/upload-url',
-        { method: 'POST', token }
-    );
+    const urlData = await fetchApi('/api/backup/upload-url', urlResponse, {
+        method: 'POST',
+        token
+    });
     if (!urlData.ok || !urlData.url) {
         throw new Error(urlData.message ?? 'Failed to get upload URL');
     }
@@ -69,8 +71,9 @@ export async function backupToCloud(
         throw new Error(`S3 upload failed: ${uploadRes.status}`);
     }
 
-    const promoteData = await fetchApi<PromoteResponse>(
+    const promoteData = await fetchApi(
         '/api/backup/promote',
+        promoteResponse,
         { method: 'POST', token }
     );
     if (!promoteData.ok) {
@@ -85,8 +88,9 @@ export async function backupToCloud(
 export async function restoreFromCloud(
     token: string
 ): Promise<{ restoredAt: string } | null> {
-    const urlData = await fetchApi<DownloadUrlResponse>(
+    const urlData = await fetchApi(
         '/api/backup/download-url',
+        urlResponse,
         { token }
     );
     if (!urlData.ok || !urlData.url) {
@@ -97,9 +101,8 @@ export async function restoreFromCloud(
     if (!dlRes.ok) {
         throw new Error(`S3 download failed: ${dlRes.status}`);
     }
-    const backup = await dlRes.json();
 
-    await importUserTables(backup);
+    await importUserTables(backupPayload.parse(await dlRes.json()));
     return { restoredAt: new Date().toISOString() };
 }
 

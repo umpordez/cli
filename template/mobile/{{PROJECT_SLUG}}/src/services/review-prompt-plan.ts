@@ -1,4 +1,4 @@
-import { today } from '../utils/date';
+import { partsOf, today } from '../utils/date';
 
 export const REVIEW_RULES = {
     minDays: 3,
@@ -38,8 +38,8 @@ export function withReviewDefaults(saved: unknown): ReviewHistory {
 }
 
 export function daysBetween(a: string, b: string): number {
-    const [ay, am, ad] = a.split('-').map(Number);
-    const [by, bm, bd] = b.split('-').map(Number);
+    const [ay, am, ad] = partsOf(a);
+    const [by, bm, bd] = partsOf(b);
     const ms = Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad);
     return Math.round(ms / (24 * 60 * 60 * 1000));
 }

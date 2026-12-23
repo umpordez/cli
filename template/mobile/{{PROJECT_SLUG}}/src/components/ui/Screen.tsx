@@ -1,4 +1,9 @@
-import { ReactNode, useContext, useEffect, useState } from 'react';
+import type { ReactNode} from 'react';
+import { useContext, useEffect, useState } from 'react';
+import type {
+    StyleProp,
+    ViewStyle
+} from 'react-native';
 import {
     ActivityIndicator,
     Keyboard,
@@ -6,9 +11,7 @@ import {
     Platform,
     Pressable,
     ScrollView,
-    StyleProp,
-    View,
-    ViewStyle
+    View
 } from 'react-native';
 import {
     SafeAreaView,
@@ -25,7 +28,7 @@ import T from './Text';
 interface Props {
     children?: ReactNode;
     title?: string;
-    subtitle?: string;
+    subtitle?: string | undefined;
     back?: boolean;
     right?: ReactNode;
     scroll?: boolean;

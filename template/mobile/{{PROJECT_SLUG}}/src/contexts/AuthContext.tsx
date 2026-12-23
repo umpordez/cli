@@ -3,13 +3,19 @@ import {
     useState,
     useContext,
     useEffect,
-    ReactNode
+    type ReactNode
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import i18n from '../i18n';
-import { api, ApiUser, AuthResponse } from '../services/api';
-import { ApiError } from '../services/fetch-api';
+import { z } from 'zod';
+import {
+    api,
+    apiUser,
+    type ApiUser,
+    type AuthResponse
+} from '../services/api';
+import type { ApiError } from '../services/fetch-api';
 import {
     initDb,
     setDbSigned,
@@ -70,6 +76,23 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 let _refreshInFlight: Promise<RefreshOutcome> | null = null;
 
+const FIVE_MINUTES = 5 * 60 * 1000;
+
+const tokenClaims = z.object({ exp: z.number() });
+
+function expiresAtOf(jwt: string): number {
+    const [, claims = ''] = jwt.split('.');
+    try {
+        const { exp } = tokenClaims.parse(
+            JSON.parse(atob(claims.replace(/-/g, '+').replace(/_/g, '/')))
+        );
+        return exp * 1000;
+    } catch (err) {
+        console.warn('[auth] token cannot be read, it will be renewed:', err);
+        return 0;
+    }
+}
+
 async function moveToSecureStore(
     oldKey: string,
     secret: string
@@ -97,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         useState<boolean>(false);
 
     useEffect(() => {
-        loadStorage();
+        void loadStorage();
     }, []);
 
     async function loadStorage() {
@@ -121,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
 
             if (storedUser) {
-                setUser(JSON.parse(storedUser) as ApiUser);
+                setUser(apiUser.parse(JSON.parse(storedUser)));
                 if (storedToken) {
                     setToken(storedToken);
                 }
@@ -189,7 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(userData);
         AsyncStorage
             .setItem(KEYS.user, JSON.stringify(userData))
-            .catch(() => {  });
+            .catch(err => console.warn('[auth] user not saved:', err));
     }
 
     async function doRefresh(refreshToken: string): Promise<RefreshOutcome> {
@@ -223,7 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         userRefreshToken?: string | null
     ) {
         const prevUserId = await AsyncStorage.getItem(KEYS.lastUserId);
-        const nextUserId = userData?.id != null ? String(userData.id) : null;
+        const nextUserId = userData.id ? String(userData.id) : null;
         if (prevUserId && nextUserId && prevUserId !== nextUserId) {
             await clearUserData();
         }
@@ -347,8 +370,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (token) {
                 if (user?.is_premium && !token.startsWith('mock_')) {
                     try {
-                        const fresh =
-                            await ensureFreshToken().catch(() => token);
+                        const fresh = await ensureFreshToken();
                         if (fresh) {
                             await backupToCloud(fresh);
                         }
@@ -375,17 +397,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return null;
         }
 
-        try {
-            const parts = current.split('.');
-            if (parts.length === 3) {
-                const payload = JSON.parse(atob(parts[1])) as { exp?: number };
-                const expiresAt = (payload.exp ?? 0) * 1000;
-                const fiveMinutes = 5 * 60 * 1000;
-                if (expiresAt - Date.now() > fiveMinutes) {
-                    return current;
-                }
-            }
-        } catch {
+        if (expiresAtOf(current) - Date.now() > FIVE_MINUTES) {
+            return current;
         }
 
         const stored = await SecureStore.getItemAsync(SECRETS.refresh);

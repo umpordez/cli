@@ -77,19 +77,21 @@ export function ago(date: string | Date, now = Date.now()): string {
 }
 
 export function closest(typed: string, known: string[]): string | undefined {
+    const cell = (cells: number[], at: number): number =>
+        cells[at] ?? Infinity;
     const distance = (a: string, b: string): number => {
         let row = [...Array(b.length + 1).keys()];
         for (let i = 1; i <= a.length; i++) {
             const next = [i];
             for (let j = 1; j <= b.length; j++) {
                 next[j] = Math.min(
-                    row[j] + 1, next[j - 1] + 1,
-                    row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+                    cell(row, j) + 1, cell(next, j - 1) + 1,
+                    cell(row, j - 1) + (a[i - 1] === b[j - 1] ? 0 : 1)
                 );
             }
             row = next;
         }
-        return row[b.length];
+        return cell(row, b.length);
     };
     const [best] = known
         .map(name => ({ name, far: distance(typed.toLowerCase(), name) }))
@@ -230,8 +232,12 @@ export async function choose<T extends Option>(
     }
     readline.moveCursor(stdout, 0, -lines().length);
     readline.clearScreenDown(stdout);
-    console.log(`  ${mark('ok')} ${options[at].label}`);
-    return options[at];
+    const chosen = options[at];
+    if (!chosen) {
+        throw new Error('There was nothing to choose from');
+    }
+    console.log(`  ${mark('ok')} ${chosen.label}`);
+    return chosen;
 }
 
 export interface Spinner {
@@ -251,7 +257,7 @@ export function spin(text = ''): Spinner {
         frame = (frame + 1) % FRAMES.length;
         clear();
         process.stdout.write(
-            `  ${paint('cyan', FRAMES[frame])} ${fit(now, 4)}`
+            `  ${paint('cyan', FRAMES.charAt(frame))} ${fit(now, 4)}`
         );
     };
     const timer = setInterval(draw, 80);

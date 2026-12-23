@@ -5,8 +5,13 @@ export function today(date: Date = new Date()): string {
     return `${y}-${m}-${d}`;
 }
 
+export function partsOf(day: string): [number, number, number] {
+    const [y = NaN, m = NaN, d = NaN] = day.split('-').map(Number);
+    return [y, m, d];
+}
+
 export function addDays(day: string, days: number): string {
-    const [y, m, d] = day.split('-').map(Number);
+    const [y, m, d] = partsOf(day);
     return today(new Date(y, m - 1, d + days));
 }
 

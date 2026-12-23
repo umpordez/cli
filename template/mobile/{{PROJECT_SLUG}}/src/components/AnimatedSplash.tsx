@@ -5,11 +5,10 @@ import {
     StyleSheet,
     Dimensions
 } from 'react-native';
-import { SKINS } from '../theme/colors';
+import { getSkin } from '../theme/colors';
 
 const { width, height } = Dimensions.get('window');
-const BG = SKINS[0].dark.bg;
-const GLOW_COLOR = SKINS[0].dark.primary;
+const { bg: BG, primary: GLOW_COLOR } = getSkin(null).dark;
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const SPLASH_ICON = require('../../assets/splash-icon.png');

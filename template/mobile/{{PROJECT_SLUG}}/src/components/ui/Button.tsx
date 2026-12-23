@@ -1,10 +1,12 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import type {
+    StyleProp,
+    ViewStyle
+} from 'react-native';
 import {
     ActivityIndicator,
     Pressable,
-    StyleProp,
-    View,
-    ViewStyle
+    View
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/contexts/ThemeContext';

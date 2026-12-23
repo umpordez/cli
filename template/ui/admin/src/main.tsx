@@ -7,7 +7,12 @@ import { ConfirmProvider } from './hooks/use-confirm';
 import App from './app';
 import './index.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root');
+if (!root) {
+    throw new Error('index.html has no #root');
+}
+
+ReactDOM.createRoot(root).render(
     <React.StrictMode>
         <QueryClientProvider client={queryClient}>
             <ConfirmProvider>

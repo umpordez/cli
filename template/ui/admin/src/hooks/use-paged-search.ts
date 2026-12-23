@@ -7,7 +7,7 @@ export function usePagedSearch() {
     const [filters, setFilters] = useState<{
         page: number;
         limit: number;
-        search?: string;
+        search?: string | undefined;
     }>({ page: 1, limit: PAGE_SIZE });
 
     useEffect(() => {

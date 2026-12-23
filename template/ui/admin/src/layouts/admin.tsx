@@ -17,7 +17,7 @@ function AdminLayoutInner() {
         if (loading || allowed) {
             return;
         }
-        navigate(user ? '/user/select-account' : loginUrl(), {
+        void navigate(user ? '/user/select-account' : loginUrl(), {
             replace: true
         });
     }, [user, allowed, loading, navigate]);

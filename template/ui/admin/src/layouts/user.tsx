@@ -21,7 +21,7 @@ function UserLayoutInner() {
 
     useEffect(() => {
         if (!loading && !user) {
-            navigate(loginUrl(), { replace: true });
+            void navigate(loginUrl(), { replace: true });
         }
     }, [user, loading, navigate]);
 
@@ -89,7 +89,7 @@ function UserLayoutInner() {
 
                         <button
                             type="button"
-                            onClick={logout}
+                            onClick={() => void logout()}
                             className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
                             aria-label={t('nav.logout')}
                         >

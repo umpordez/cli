@@ -1,13 +1,13 @@
 import {
-    ComponentRef,
     createContext,
-    ReactNode,
     useCallback,
     useContext,
     useEffect,
     useMemo,
     useRef,
-    useState
+    useState,
+    type ComponentRef,
+    type ReactNode
 } from 'react';
 import {
     AccessibilityInfo,

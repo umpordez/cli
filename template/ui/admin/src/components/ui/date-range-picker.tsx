@@ -14,7 +14,7 @@ import {
 import type { Locale } from "date-fns/locale";
 import type { TFunction } from "i18next";
 import { Calendar as CalendarIcon } from "lucide-react";
-import { DateRange } from "react-day-picker";
+import type { DateRange } from "react-day-picker";
 
 import { useTranslation } from "react-i18next";
 
@@ -102,6 +102,7 @@ export function DateRangePicker({
     const locale = useDateLocale();
     const [open, setOpen] = useState(false);
     const [tempRange, setTempRange] = useState<DateRange | undefined>(value);
+    const firstMonth = tempRange?.from || value?.from;
 
     const handleOpenChange = (isOpen: boolean) => {
         if (isOpen) {
@@ -184,7 +185,7 @@ export function DateRangePicker({
                         <div>
                             <Calendar
                                 mode="range"
-                                defaultMonth={tempRange?.from || value?.from}
+                                {...firstMonth && { defaultMonth: firstMonth }}
                                 selected={tempRange}
                                 onSelect={handleSelect}
                                 numberOfMonths={2}

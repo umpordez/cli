@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import config from '../config';
 import { getCurrentLocale } from '../i18n';
 
@@ -14,8 +15,25 @@ interface FetchApiOptions extends Omit<RequestInit, 'body'> {
 
 const DEFAULT_TIMEOUT = 15_000;
 
-export async function fetchApi<T = unknown>(
+const failure = z.object({ message: z.string() });
+
+function bodyOf(text: string): unknown {
+    if (!text) {
+        return null;
+    }
+    try {
+        return JSON.parse(text);
+    } catch (err) {
+        if (!(err instanceof SyntaxError)) {
+            throw err;
+        }
+        return text;
+    }
+}
+
+export async function fetchApi<T>(
     path: string,
+    schema: z.ZodType<T>,
     opts: FetchApiOptions = {}
 ): Promise<T> {
     const { body, token, timeoutMs = DEFAULT_TIMEOUT, headers, ...rest } = opts;
@@ -51,31 +69,26 @@ export async function fetchApi<T = unknown>(
         response = await fetch(url, {
             ...rest,
             headers: finalHeaders,
-            body: finalBody,
+            ...finalBody !== undefined && { body: finalBody },
             signal: controller.signal
         });
     } finally {
         clearTimeout(timer);
     }
 
-    let payload: unknown = null;
-    const text = await response.text();
-    if (text) {
-        try {
-            payload = JSON.parse(text);
-        } catch {
-            payload = text;
-        }
-    }
+    const payload = bodyOf(await response.text());
 
     if (!response.ok) {
-        const message = (payload as { message?: string })?.message
-            ?? `Request failed with status ${response.status}`;
-        const err = new Error(message) as ApiError;
+        const said = failure.safeParse(payload);
+        const err: ApiError = new Error(
+            said.success
+                ? said.data.message
+                : `Request failed with status ${response.status}`
+        );
         err.status = response.status;
         err.payload = payload;
         throw err;
     }
 
-    return payload as T;
+    return schema.parse(payload);
 }

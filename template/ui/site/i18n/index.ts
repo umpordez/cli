@@ -65,7 +65,7 @@ export function localeMiddleware(
     res: Response,
     next: NextFunction
 ): void {
-    const segment = req.path.split('/')[1];
+    const segment = req.path.split('/')[1] ?? '';
     const prefixed = LOCALES
         .find(l => l.toLowerCase() === segment.toLowerCase());
     const locale = prefixed ?? DEFAULT_LOCALE;
@@ -87,7 +87,7 @@ export function localeMiddleware(
     const urlForLocale = (l: Locale): string =>
         siteUrl() + localePath(path, l);
     const hrefFor = (target: string): string => {
-        const [page, hash] = target.split('#');
+        const [page = '', hash] = target.split('#');
         return localePath(page, locale) + (hash ? `#${hash}` : '');
     };
 

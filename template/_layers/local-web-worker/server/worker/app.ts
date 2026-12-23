@@ -14,7 +14,7 @@ const ALONE = 60_000;
 
 export function makeWorker(db: Knex, { runner, quit }: {
     runner: Runner;
-    quit?: () => void;
+    quit?: (() => void) | undefined;
 }): Express {
     const app = makeApp();
     const runs = new WorkerRunModel(db);
@@ -87,8 +87,8 @@ export async function startWorker({ db, url, port, attached }: {
         await runner.close();
         process.exit(0);
     };
-    process.on('SIGINT', leave);
-    process.on('SIGTERM', leave);
+    process.on('SIGINT', () => void leave());
+    process.on('SIGTERM', () => void leave());
 
     const server = http.createServer(makeWorker(db, {
         runner, quit: attached ? () => void leave() : undefined

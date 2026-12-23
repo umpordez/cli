@@ -16,8 +16,10 @@ function flatten(tree: Tree, prefix = '', out = new Map<string, string>()) {
             const names = new Set(
                 (out.get(base) ?? '').split(',').filter(Boolean)
             );
-            for (const match of value.matchAll(/\{\{\s*(\w+)\s*\}\}/g)) {
-                names.add(match[1]);
+            for (const [, name = ''] of value.matchAll(
+                /\{\{\s*(\w+)\s*\}\}/g
+            )) {
+                names.add(name);
             }
             if (PLURAL.test(path)) {
                 names.delete('count');

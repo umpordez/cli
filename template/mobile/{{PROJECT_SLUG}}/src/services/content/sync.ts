@@ -1,26 +1,21 @@
+import { z } from 'zod';
 import { fetchApi } from '../fetch-api';
 import { getDb } from '../db';
 
 const VERSION_PREF_KEY = '@{{PROJECT_SLUG}}:content_version';
 
-interface VersionResponse {
-    ok: boolean;
-    version: string;
-    generatedAt: string;
-}
+const versionResponse = z.object({
+    ok: z.boolean(),
+    version: z.string()
+});
 
-interface CatalogItem {
-    id: string;
-    type: string;
-    [key: string]: unknown;
-}
+const catalogItem = z.looseObject({ id: z.string(), type: z.string() });
 
-interface CatalogResponse {
-    ok: boolean;
-    version: string;
-    generatedAt: string;
-    items: CatalogItem[];
-}
+type CatalogItem = z.infer<typeof catalogItem>;
+
+const catalogResponse = versionResponse.extend({
+    items: z.array(catalogItem)
+});
 
 let _firstSyncSettled = false;
 let _firstSyncPromise: Promise<void> | null = null;
@@ -86,8 +81,9 @@ export async function syncAllContent(): Promise<{
     version: string;
 }> {
     try {
-        const versionRes = await fetchApi<VersionResponse>(
+        const versionRes = await fetchApi(
             '/api/content/version',
+            versionResponse,
             { timeoutMs: 5000 }
         );
         if (!versionRes.ok) {
@@ -100,8 +96,9 @@ export async function syncAllContent(): Promise<{
             return { changed: false, version: versionRes.version };
         }
 
-        const catalog = await fetchApi<CatalogResponse>(
+        const catalog = await fetchApi(
             '/api/content/catalog',
+            catalogResponse,
             { timeoutMs: 30_000 }
         );
         if (!catalog.ok) {

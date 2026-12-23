@@ -85,7 +85,7 @@ export const worker: Extra = {
             process.exit(0);
         };
         for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
-            process.once(signal, leave);
+            process.once(signal, () => void leave());
         }
     },
 

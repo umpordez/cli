@@ -1,8 +1,9 @@
 import { Platform } from 'react-native';
 import config from '@/config';
 import i18n from '@/i18n';
+import { z } from 'zod';
 import { fetchApi } from '../fetch-api';
-import type { ApiUser } from '../api';
+import { apiUser } from '../api';
 
 interface IAPNative {
     initConnection: () => Promise<unknown>;
@@ -30,8 +31,6 @@ interface IAPNative {
 }
 
 {{IAP_REQUIRE_BLOCK}}
-
-const isAvailable = !!_iap;
 
 export const PRODUCT_IDS = {
     monthly: '{{PROJECT_SLUG_UNDERSCORE}}_premium_monthly',
@@ -67,14 +66,15 @@ interface NativePurchase {
 let _connected = false;
 
 export async function connectIAP(): Promise<boolean> {
-    if (!isAvailable) {
+    const iap = _iap;
+    if (!iap) {
         return false;
     }
     if (_connected) {
         return true;
     }
     try {
-        await _iap!.initConnection();
+        await iap.initConnection();
         _connected = true;
         return true;
     } catch (err) {
@@ -84,10 +84,11 @@ export async function connectIAP(): Promise<boolean> {
 }
 
 export function disconnectIAP(): void {
-    if (!isAvailable) {
+    const iap = _iap;
+    if (!iap) {
         return;
     }
-    _iap!.endConnection();
+    iap.endConnection();
     _connected = false;
 }
 
@@ -102,12 +103,13 @@ function localizedPriceOf(product: RawProduct): string {
 }
 
 export async function fetchProducts(): Promise<Product[]> {
-    if (!isAvailable) {
+    const iap = _iap;
+    if (!iap) {
         return [];
     }
     await connectIAP();
     try {
-        const subs = await _iap!.fetchProducts({
+        const subs = await iap.fetchProducts({
             skus: PRODUCT_ID_LIST as unknown as string[],
             type: 'subs'
         });
@@ -128,7 +130,8 @@ export async function purchaseSubscription(
     productId: string,
     offerToken: string | null = null
 ): Promise<NativePurchase> {
-    if (!isAvailable) {
+    const iap = _iap;
+    if (!iap) {
         throw new Error(i18n.t('errors.iapUnavailable'));
     }
 
@@ -171,20 +174,20 @@ export async function purchaseSubscription(
             ));
         }, PURCHASE_TIMEOUT_MS);
 
-        const updateSub = _iap!.purchaseUpdatedListener(purchase => {
+        const updateSub = iap.purchaseUpdatedListener(purchase => {
             if (settled) {
                 return;
             }
             settled = true;
             cleanup();
             if (Platform.OS === 'ios') {
-                _iap!.finishTransaction({ purchase, isConsumable: false })
+                iap.finishTransaction({ purchase, isConsumable: false })
                     .catch(() => {  });
             }
             resolve(purchase);
         });
 
-        const errorSub = _iap!.purchaseErrorListener(err => {
+        const errorSub = iap.purchaseErrorListener(err => {
             if (settled) {
                 return;
             }
@@ -202,7 +205,7 @@ export async function purchaseSubscription(
                 code === 'already-owned'
                 || code === 'E_ALREADY_OWNED'
             ) {
-                _iap!.getAvailablePurchases()
+                iap.getAvailablePurchases()
                     .then(purchases => {
                         const match = purchases?.find(
                             p => p.productId === productId
@@ -221,7 +224,7 @@ export async function purchaseSubscription(
             reject(new Error(err?.message ?? i18n.t('errors.iapFailed')));
         });
 
-        _iap!.requestPurchase({ request, type: 'subs' }).catch(err => {
+        iap.requestPurchase({ request, type: 'subs' }).catch(err => {
             if (settled) {
                 return;
             }
@@ -236,12 +239,13 @@ export async function purchaseSubscription(
 }
 
 export async function restorePurchases(): Promise<NativePurchase | null> {
-    if (!isAvailable) {
+    const iap = _iap;
+    if (!iap) {
         return null;
     }
     await connectIAP();
     try {
-        const purchases = await _iap!.getAvailablePurchases();
+        const purchases = await iap.getAvailablePurchases();
         if (!purchases?.length) {
             return null;
         }
@@ -266,15 +270,16 @@ export async function restorePurchases(): Promise<NativePurchase | null> {
 }
 
 export async function openSubscriptionManagement(): Promise<boolean> {
-    if (!isAvailable) {
+    const iap = _iap;
+    if (!iap) {
         return false;
     }
     try {
         if (Platform.OS === 'ios') {
-            await _iap!.deepLinkToSubscriptions?.();
+            await iap.deepLinkToSubscriptions?.();
             return true;
         }
-        await _iap!.deepLinkToSubscriptions?.({
+        await iap.deepLinkToSubscriptions?.({
             packageNameAndroid: '{{ANDROID_PACKAGE}}',
             skuAndroid: PRODUCT_IDS.annual
         });
@@ -288,12 +293,19 @@ export async function openSubscriptionManagement(): Promise<boolean> {
     }
 }
 
-interface ValidateResponse {
-    ok: boolean;
-    is_premium?: boolean;
-    user?: ApiUser;
-    message?: string;
-}
+const validateResponse = z.object({
+    ok: z.boolean(),
+    is_premium: z.boolean().optional(),
+    user: apiUser.optional(),
+    message: z.string().optional()
+});
+
+type ValidateResponse = z.infer<typeof validateResponse>;
+
+const statusResponse = z.object({
+    ok: z.boolean(),
+    is_premium: z.boolean()
+});
 
 export async function validateWithServer(
     purchase: NativePurchase,
@@ -323,7 +335,7 @@ export async function validateWithServer(
     }
 
     try {
-        return await fetchApi<ValidateResponse>('/api/iap/validate', {
+        return await fetchApi('/api/iap/validate', validateResponse, {
             method: 'POST',
             token,
             body
@@ -344,7 +356,7 @@ export async function fetchPremiumStatus(token: string): Promise<{
         return { ok: false, is_premium: false };
     }
     try {
-        return await fetchApi('/api/iap/status', { token });
+        return await fetchApi('/api/iap/status', statusResponse, { token });
     } catch (err) {
         console.warn(
             '[iap] fetchPremiumStatus failed:',

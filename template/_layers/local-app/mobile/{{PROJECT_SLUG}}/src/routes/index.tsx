@@ -13,7 +13,7 @@ import { hideSplash } from '../services/splash';
 import HomeScreen from '../pages/Home';
 import SettingsScreen from '../pages/Settings';
 import { flushPendingTarget, navigationRef } from './navigation';
-import { AppStackParamList, TabsParamList } from './types';
+import type { AppStackParamList, TabsParamList } from './types';
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
 const TabsNav = createBottomTabNavigator<TabsParamList>();

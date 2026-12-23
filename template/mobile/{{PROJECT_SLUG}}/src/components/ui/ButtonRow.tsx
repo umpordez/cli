@@ -1,17 +1,17 @@
 import {
     Children,
-    ReactElement,
-    ReactNode,
     cloneElement,
     isValidElement,
-    useState
+    useState,
+    type ReactElement,
+    type ReactNode
 } from 'react';
 import {
     PixelRatio,
-    StyleProp,
     useWindowDimensions,
     View,
-    ViewStyle
+    type StyleProp,
+    type ViewStyle
 } from 'react-native';
 import { PAD_X, ROW_FONT } from './Button';
 

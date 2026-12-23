@@ -58,7 +58,7 @@ describe('[i18n] errors', () => {
             const { status, body } = await get('/zod', locale);
             assert.equal(status, 400);
             assert.equal(body.message, t('errors.emailInvalid'));
-            assert.equal(body.errors?.[0].field, 'email');
+            assert.equal(body.errors?.[0]?.field, 'email');
         }
     });
 

@@ -80,9 +80,18 @@ Before finishing a change, run in each package you touched:
 - Less code. Reuse what exists before writing a helper; add an
   abstraction when there is a second use, not before.
 - Strict TypeScript. No `any`: use `unknown` and narrow it. `interface`
-  for objects, explicit return types on exported functions.
+  for objects, explicit return types on exported functions. No `!`
+  after a value: `rows[0]` and `map.get(key)` may be `undefined`, so
+  check, give a default or throw. An optional property that may be
+  handed `undefined` says so (`name?: string | undefined`).
+- What comes from outside has no type until it is parsed: a request,
+  an answer of `fetch`, `JSON.parse`, a stored value go through a zod
+  schema, never through `as`.
+- A promise is awaited, returned, or marked `void` when nobody waits
+  for it on purpose. `import type` for what is only a type. `===`.
 - Never ignore an error: log it or do not catch it. An empty `catch`
-  is a bug.
+  is a bug, and so is a `catch` that turns every error into the same
+  quiet answer: name the error it expects and throw the rest.
 <!-- if server -->
   In the server, log with `logger.error('{area} what failed', err)`.
 <!-- end -->

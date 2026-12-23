@@ -5,16 +5,18 @@ import {
     useEffect,
     type ReactNode
 } from 'react';
+import { z } from 'zod';
 import fetchApi, { clearSession } from '@/lib/fetch-api';
-import type { Role } from '@/lib/types';
 
-interface User {
-    id: string;
-    email: string;
-    name: string;
-    role: Role;
-    avatar_url: string | null;
-}
+const userSchema = z.object({
+    id: z.string(),
+    email: z.string(),
+    name: z.string(),
+    role: z.enum(['admin', 'owner', 'manager', 'user']),
+    avatar_url: z.string().nullable()
+});
+
+type User = z.infer<typeof userSchema>;
 
 interface UserContextType {
     user: User | null;
@@ -33,9 +35,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
     async function loadUser() {
         try {
             setLoading(true);
-            const res = await fetchApi<{ user: User }>('auth');
-            setUser(res.user);
-            localStorage.setItem('user', JSON.stringify(res.user));
+            const res = await fetchApi<{ user: unknown }>('auth');
+            const fresh = userSchema.parse(res.user);
+            setUser(fresh);
+            localStorage.setItem('user', JSON.stringify(fresh));
         } catch (err) {
             console.error(err);
             setUser(null);
@@ -60,12 +63,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
         const cached = localStorage.getItem('user');
         if (cached) {
             try {
-                setUser(JSON.parse(cached));
+                setUser(userSchema.parse(JSON.parse(cached)));
             } catch (err) {
                 console.error(err);
             }
         }
-        loadUser();
+        void loadUser();
     }, []);
 
     return (

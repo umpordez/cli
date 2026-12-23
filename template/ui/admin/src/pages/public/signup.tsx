@@ -29,7 +29,7 @@ export default function SignupPage() {
         }, 'POST'),
         onSuccess: res => {
             localStorage.setItem('user', JSON.stringify(res.user));
-            navigate(`/account/${res.account.id}`);
+            void navigate(`/account/${res.account.id}`);
         }
     });
 

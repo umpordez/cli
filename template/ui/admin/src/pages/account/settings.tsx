@@ -81,7 +81,7 @@ function DangerZone() {
         remove.mutate(undefined, {
             onSuccess: () => {
                 toast.success(t('settings.deleted'));
-                navigate('/user/select-account');
+                void navigate('/user/select-account');
             }
         });
     }

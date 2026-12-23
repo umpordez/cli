@@ -18,7 +18,10 @@ export const HOW_TO_UPDATE = `npx ${PACKAGE}@latest, or `
     + `npm install -g ${PACKAGE}`;
 
 export function isNewer(one: string, than: string): boolean {
-    const [a, b] = [one, than].map(version => version.split('.').map(Number));
+    const numbers = (version: string): number[] =>
+        version.split('.').map(Number);
+    const a = numbers(one);
+    const b = numbers(than);
     if ([...a, ...b].some(Number.isNaN)) {
         return false;
     }

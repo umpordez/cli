@@ -148,7 +148,8 @@ export const LAYERS = [
                     'expo-crypto',
                     'expo-file-system',
                     'expo-secure-store',
-                    'expo-web-browser'
+                    'expo-web-browser',
+                    'zod'
                 ]) {
                     delete json.dependencies[dep];
                 }

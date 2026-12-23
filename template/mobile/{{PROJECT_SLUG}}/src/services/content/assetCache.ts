@@ -1,11 +1,11 @@
+import { z } from 'zod';
 import { fetchApi } from '../fetch-api';
 
-interface SignResponse {
-    ok: boolean;
-    url: string;
-    size?: number;
-    message?: string;
-}
+const signResponse = z.object({
+    ok: z.boolean(),
+    url: z.string().optional(),
+    message: z.string().optional()
+});
 
 const PRESIGN_TTL_MS = 55 * 60 * 1000;
 const _cache = new Map<string, { url: string; expiresAt: number }>();
@@ -14,16 +14,13 @@ async function fetchPresigned(
     contentPath: string,
     token: string
 ): Promise<string> {
-    const res = await fetchApi<SignResponse>('/api/content/sign', {
+    const res = await fetchApi('/api/content/sign', signResponse, {
         method: 'POST',
         token,
         body: { path: contentPath }
     });
     if (!res.ok || !res.url) {
-        const err = new Error(res.message ?? 'Sign failed') as Error & {
-            status?: number;
-        };
-        throw err;
+        throw new Error(res.message ?? 'Sign failed');
     }
     return res.url;
 }

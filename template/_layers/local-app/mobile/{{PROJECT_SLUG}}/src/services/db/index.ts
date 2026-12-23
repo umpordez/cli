@@ -20,10 +20,10 @@ async function runMigrations(db: SQLite.SQLiteDatabase): Promise<void> {
     );
     const done = row?.user_version ?? 0;
 
-    for (let i = done; i < MIGRATIONS.length; i++) {
+    for (const [at, migration] of MIGRATIONS.slice(done).entries()) {
         await db.withTransactionAsync(async () => {
-            await db.execAsync(MIGRATIONS[i]);
-            await db.execAsync(`PRAGMA user_version = ${i + 1}`);
+            await db.execAsync(migration);
+            await db.execAsync(`PRAGMA user_version = ${done + at + 1}`);
         });
     }
 }

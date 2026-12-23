@@ -21,7 +21,7 @@ export function DataTable<T extends { id: string }>({
     paging: PagedSearch;
     data: Page<T> | undefined;
     error?: unknown;
-    onRetry?: () => void;
+    onRetry?: (() => unknown) | undefined;
     columns: Column<T>[];
     count: string;
     searchPlaceholder: string;

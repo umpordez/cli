@@ -9,7 +9,7 @@ const TOKEN_IN_PATH = /(\/(?:reset-password|recover)\/)[^/?#]+/g;
 const MAX_DEPTH = 6;
 
 export function redactUrl(url: string): string {
-    const [path, query] = url.split('?', 2);
+    const [path = '', query] = url.split('?', 2);
     const safePath = path.replace(TOKEN_IN_PATH, `$1${REDACTED}`);
 
     if (query === undefined) {
@@ -17,7 +17,7 @@ export function redactUrl(url: string): string {
     }
 
     const safeQuery = query.split('&').map(pair => {
-        const key = pair.split('=', 1)[0];
+        const [key = ''] = pair.split('=', 1);
         return SENSITIVE_PARAM.test(key) ? `${key}=${REDACTED}` : pair;
     }).join('&');
 

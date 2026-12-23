@@ -209,7 +209,8 @@ async function main(): Promise<void> {
     try {
         parsed = readFlags();
     } catch (err) {
-        refuse((err as Error).message.split('. ')[0].replace(/\.?$/, '.'));
+        const [first = ''] = (err as Error).message.split('. ');
+        refuse(first.replace(/\.?$/, '.'));
     }
     const { values: flags, positionals: [command] } = parsed;
     const extra = EXTRAS.find(({ name }) => name === command);

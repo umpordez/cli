@@ -104,6 +104,20 @@ run the new migrations (`npm run migrate:latest` in `server/`).
   back in silence. The lint rule that keeps packages apart also
   refuses an absolute path and a `file:` address.
 
+- **Stricter TypeScript and lint, in every package.** Each
+  `tsconfig.json` turns on `noUncheckedIndexedAccess`,
+  `exactOptionalPropertyTypes`, `noImplicitReturns`,
+  `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noUnusedLocals`
+  and `noUnusedParameters`; lint reads types and refuses a promise
+  nobody waits for, a promise where `void` is expected, `!`, `==`, an
+  empty block, an import of a type without `import type` and a
+  `switch` that forgets a case. The template was fixed to pass, with
+  no `!` and no cast: about a hundred places. The app's `fetchApi`
+  takes a zod schema and parses every answer; the stored user, the
+  token claims and a downloaded backup are parsed too, as is the
+  admin's user. After `umpordez update`, your own code will get the
+  same findings: `npm run lint` and `npx tsc --noEmit` list them.
+
 ## 1.15.0
 
 Two rules, for the CLI and for every project it makes: no comments in

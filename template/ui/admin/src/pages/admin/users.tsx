@@ -123,7 +123,7 @@ export default function AdminUsersPage() {
                                     title={t('common.delete')}
                                     aria-label={t('common.delete')}
                                     disabled={remove.isPending}
-                                    onClick={() => handleDelete(user)}
+                                    onClick={() => void handleDelete(user)}
                                 >
                                     <Trash2 />
                                 </Button>

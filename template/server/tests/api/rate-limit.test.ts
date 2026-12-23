@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import createApp from '#api/create-app.js';
 import createSiteApp from '#root/apps/site-api/create-app.js';
-import { LOCALES, translator } from '#root/i18n/index.js';
+import { DEFAULT_LOCALE, translator } from '#root/i18n/index.js';
 import { createUser, PASSWORD, testEmail } from '#tests/helpers.js';
 
 const app = createApp();
 
 function login(email: string, password: string) {
     return request(app).post('/api/login')
-        .set('Accept-Language', LOCALES[0])
+        .set('Accept-Language', DEFAULT_LOCALE)
         .send({ email, password });
 }
 
@@ -26,7 +26,7 @@ test('login: the 6th wrong password for an email is refused', async () => {
     assert.deepEqual(res.body, {
         ok: false,
         code: 'tooManyRequests',
-        message: translator(LOCALES[0])('errors.tooManyRequests')
+        message: translator(DEFAULT_LOCALE)('errors.tooManyRequests')
     });
     assert.ok(Number(res.headers['retry-after']) > 0);
 

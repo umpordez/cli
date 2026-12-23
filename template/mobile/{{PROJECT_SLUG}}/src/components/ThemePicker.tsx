@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
-import { SKINS, Skin, ThemeMode } from '../theme/colors';
+import type { Skin, ThemeMode } from '../theme/colors';
+import { SKINS } from '../theme/colors';
 import { Card, PickerSheet, Row, Segmented } from './ui';
 
 const MODES: ThemeMode[] = ['light', 'dark', 'system'];

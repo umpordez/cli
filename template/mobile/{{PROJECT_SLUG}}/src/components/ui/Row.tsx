@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -51,7 +51,7 @@ export default function Row({
                     </T>
                 )}
             </View>
-            {right != null ? (
+            {right !== null && right !== undefined ? (
                 <View style={{ flexShrink: 1, maxWidth: '45%' }}>
                     {right}
                 </View>

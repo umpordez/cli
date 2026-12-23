@@ -1,4 +1,5 @@
-import { Platform, Text, TextProps, TextStyle } from 'react-native';
+import type { TextProps, TextStyle } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { ThemePalette } from '@/theme/colors';
 
@@ -55,7 +56,7 @@ type Tone = 'text' | 'textSec' | 'textMuted' | 'primary' | 'accent'
 interface Props extends TextProps {
     variant?: TextVariant;
     tone?: Tone;
-    color?: string;
+    color?: string | undefined;
     center?: boolean;
 }
 

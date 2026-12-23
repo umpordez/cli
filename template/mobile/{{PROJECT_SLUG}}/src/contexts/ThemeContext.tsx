@@ -3,16 +3,16 @@ import {
     useState,
     useContext,
     useEffect,
-    ReactNode
+    type ReactNode
 } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     getSkin,
-    Skin,
-    SkinId,
-    ThemeMode,
-    ThemePalette
+    type Skin,
+    type SkinId,
+    type ThemeMode,
+    type ThemePalette
 } from '../theme/colors';
 
 const MODE_KEY = '@{{PROJECT_SLUG}}:theme';
@@ -49,11 +49,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         AsyncStorage.multiGet([MODE_KEY, SKIN_KEY])
-            .then(([[, savedMode], [, savedSkin]]) => {
+            .then(pairs => {
+                const saved = new Map(pairs);
+                const savedMode = saved.get(MODE_KEY) ?? null;
                 if (isMode(savedMode)) {
                     setModeState(savedMode);
                 }
-                setSkinState(getSkin(savedSkin));
+                setSkinState(getSkin(saved.get(SKIN_KEY) ?? null));
             })
             .catch(err => console.error('[theme] load failed', err))
             .finally(() => setReady(true));

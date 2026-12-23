@@ -24,7 +24,7 @@ import { useQuery } from '../hooks/useQuery';
 import {
     createItem,
     deleteItem,
-    Item,
+    type Item,
     listItems,
     restoreItem,
     setItemDone
@@ -142,7 +142,7 @@ export default function HomeScreen() {
                 />
                 <IconButton
                     icon={<Plus size={22} color={colors.onPrimary} />}
-                    onPress={handleAdd}
+                    onPress={() => void handleAdd()}
                     label={t('home.add')}
                     background={colors.primary}
                     size={48}

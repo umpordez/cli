@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import type { Run } from '../../shared/worker.js';
+import { one } from '../db.js';
 
 const KEEP = 100;
 
@@ -7,8 +8,8 @@ export class WorkerRunModel {
     constructor(private readonly db: Knex) {}
 
     async add(run: Omit<Run, 'id'>): Promise<Run> {
-        const [saved] = await this.db<Run>('worker_runs')
-            .insert(run).returning('*');
+        const saved = one(await this.db<Run>('worker_runs')
+            .insert(run).returning('*'));
         await this.db.raw(`
             DELETE FROM worker_runs
             WHERE id NOT IN (

@@ -1,7 +1,7 @@
 export interface PaginationFilters {
     page?: number;
     limit?: number;
-    search?: string;
+    search?: string | undefined;
 }
 
 export const queryKeys = {

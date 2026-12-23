@@ -15,14 +15,14 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import Toast from 'react-native-toast-message';
 import { Svg, Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import config from '@/config';
 import { api } from '@/services/api';
 import { newPkce } from '@/services/pkce';
-import { AuthStackParamList } from '@/routes/types';
+import type { AuthStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'AuthLanding'>;
 type ProviderId = 'google' | 'apple' | null;

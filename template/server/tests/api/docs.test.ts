@@ -15,7 +15,7 @@ function declaredEndpoints(): string[] {
             const base = code.match(/app\.use\(\s*'([^']+)'/)?.[1] ?? '';
             return [...code.matchAll(
                 /router\.(get|post|put|patch|delete)\(\s*'([^']+)'/g
-            )].map(([, method, route]) =>
+            )].map(([, method = '', route = '']) =>
                 `${method.toUpperCase()} ${base}${route}`
             );
         });

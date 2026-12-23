@@ -138,7 +138,7 @@ export default function AccountMembersPage() {
                                         title={t('common.remove')}
                                         aria-label={t('common.remove')}
                                         disabled={remove.isPending}
-                                        onClick={() => handleRemove(member)}
+                                        onClick={() => void handleRemove(member)}
                                     >
                                         <Trash2 />
                                     </Button>
