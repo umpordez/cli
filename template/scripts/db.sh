@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-db — open the app's SQLite database from your machine.
+db: open the app's SQLite database from your machine.
 
 Works with the booted iOS simulator (the file lives on your disk).
 The app must have been opened at least once.
@@ -34,7 +34,7 @@ fi
 
 DB="$DATA/Documents/SQLite/{{PROJECT_SLUG}}.db"
 if [[ ! -f "$DB" ]]; then
-    echo "No database yet at $DB — open the app once." >&2
+    echo "No database yet at $DB: open the app once." >&2
     exit 1
 fi
 

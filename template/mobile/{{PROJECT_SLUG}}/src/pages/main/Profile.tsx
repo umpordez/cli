@@ -78,11 +78,11 @@ export default function ProfileScreen() {
             {signed && (
                 <RowGroup>
                     <Row
-                        title={user?.display_name ?? user?.name ?? '—'}
+                        title={user?.display_name ?? user?.name ?? '-'}
                         subtitle={t('profile.nameLabel')}
                     />
                     <Row
-                        title={user?.email ?? '—'}
+                        title={user?.email ?? '-'}
                         subtitle={t('profile.emailLabel')}
                         titleLines={1}
                     />

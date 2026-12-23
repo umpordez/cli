@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
     cat <<'HELP'
 
-screenshots-capture — run the Maestro flow for every language of the
+screenshots-capture: run the Maestro flow for every language of the
 app on one simulator / emulator.
 
 The app must already be installed: scripts/shots.sh does it all

@@ -171,7 +171,7 @@ function prompt(question) {
 
 function previewDiff(rel, projectBuf, templateBuf) {
     if (isBinary(rel)) {
-        console.log(dim(`  (binary file — diff omitted)`));
+        console.log(dim(`  (binary file, diff omitted)`));
         return;
     }
     const a = projectBuf.toString('utf8').split('\n');
@@ -192,7 +192,7 @@ function previewDiff(rel, projectBuf, templateBuf) {
         }
     }
     if (shown === 0) {
-        console.log(dim('  (no line-level changes — likely whitespace)'));
+        console.log(dim('  (no line-level changes, likely whitespace)'));
     } else if (shown >= 20) {
         console.log(dim('  ... (truncated)'));
     }
@@ -200,7 +200,7 @@ function previewDiff(rel, projectBuf, templateBuf) {
 
 async function askPerFile(rel, projectBuf, templateBuf, mode) {
     console.log('');
-    console.log(yellow(`  ${rel}`) + dim(` — ${mode}`));
+    console.log(yellow(`  ${rel}`) + dim(` (${mode})`));
     previewDiff(rel, projectBuf, templateBuf);
     const ans = await prompt(
         '  override? [y/N/d=show full diff/a=accept all] '

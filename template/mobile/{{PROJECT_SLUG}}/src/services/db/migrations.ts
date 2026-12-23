@@ -7,7 +7,7 @@ export interface Migration {
 export const MIGRATIONS: Migration[] = [
     {
         version: 1,
-        description: 'Initial schema — example user-scoped tables',
+        description: 'Initial schema: example user-scoped tables',
         up: `
             CREATE TABLE IF NOT EXISTS prefs (
                 key         TEXT NOT NULL PRIMARY KEY,

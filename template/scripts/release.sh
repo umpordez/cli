@@ -4,7 +4,7 @@ set -u
 
 usage() {
     cat <<'HELP'
-release — the one command of a store release: runs the preflight,
+release: the one command of a store release: runs the preflight,
 then says what comes next for each store, with this version's
 numbers. It sends nothing unless a flag asks for it.
 

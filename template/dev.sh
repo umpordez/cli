@@ -83,7 +83,7 @@ if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
 fi
 if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" != "1" ]; then
     echo ""
-    echo "  (Mobile skipped — drop --no-mobile to include it.)"
+    echo "  (Mobile skipped: drop --no-mobile to include it.)"
 fi
 echo ""
 

@@ -63,7 +63,7 @@ function problems(preset, info, bytes) {
         const short = Math.min(w, h);
         const long = Math.max(w, h);
         if (short < lo || long > hi) {
-            out.push(`sides must be ${lo}–${hi} px`);
+            out.push(`sides must be ${lo} to ${hi} px`);
         }
         if (long > short * preset.ratio) {
             out.push(`long side over ${preset.ratio} × the short one`);
@@ -134,7 +134,7 @@ for (const [name, preset] of Object.entries(PRESETS)) {
         const min = preset.min ?? 1;
         if (files.length < min || files.length > preset.max) {
             console.log(`  ✗ ${locale}: ${files.length} images, `
-                + `${preset.store} takes ${min}–${preset.max}`);
+                + `${preset.store} takes ${min} to ${preset.max}`);
             bad++;
             errors++;
         }

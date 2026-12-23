@@ -4,7 +4,7 @@ set -u
 
 usage() {
     cat <<'HELP'
-release-preflight — local checks before a store build. Reads only:
+release-preflight: local checks before a store build. Reads only:
 never builds, uploads or changes a file of the project.
 
 Usage (from anywhere):

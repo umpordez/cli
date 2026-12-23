@@ -72,7 +72,7 @@ function Numbers({ state }: { state: WorkerState }) {
                 label={t('worker.found')}
                 value={run?.result
                     ? t('worker.overdue', { count: run.result.overdue })
-                    : '—'}
+                    : '-'}
             />
         </div>
     );

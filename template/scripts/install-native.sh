@@ -29,7 +29,7 @@ if [[ -n "$IOS_DEST" && -d "$IOS_DEST" ]]; then
     cp "$APP_DIR/native/ios/"*.swift "$IOS_DEST/"
     cp "$APP_DIR/native/ios/"*.m     "$IOS_DEST/"
 else
-    echo "  iOS: skipping ($IOS_DEST not found — run prebuild first)" >&2
+    echo "  iOS: skipping ($IOS_DEST not found, run prebuild first)" >&2
 fi
 
 ANDROID_PKG_PATH="${ANDROID_PACKAGE//.//}"
@@ -42,13 +42,13 @@ if [[ -d "$ANDROID_DEST" ]]; then
         "${SED_INPLACE[@]}" "s|<ANDROID_PACKAGE>|$ANDROID_PACKAGE|g" "$f"
     done
 else
-    echo "  Android: skipping ($ANDROID_DEST not found — run prebuild first)" >&2
+    echo "  Android: skipping ($ANDROID_DEST not found, run prebuild first)" >&2
 fi
 
 cat <<'PATCH'
 
 ==> Manual patches needed (the install script never edits AppDelegate
-    or MainActivity automatically — Expo and other plugins regenerate
+    or MainActivity automatically: Expo and other plugins regenerate
     those files, and clobbering them would lose other customizations).
 
 ────────────────────────────────────────────────────────────────────

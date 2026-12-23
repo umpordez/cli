@@ -8,7 +8,7 @@ import {
 
 export const PRESETS = {
     local: {
-        label: 'Local app — just mobile, data in SQLite on the device',
+        label: 'Local app: just mobile, data in SQLite on the device',
         details: {
             components: { server: false, adminUi: false,
                           site: false, mobile: true },
@@ -17,14 +17,14 @@ export const PRESETS = {
         }
     },
     'local-web': {
-        label: 'Local web — UI over your PostgreSQL, opens with one command',
+        label: 'Local web: UI over your PostgreSQL, opens with one command',
         details: {
             components: { server: false, adminUi: false, site: false,
                           mobile: false, localWeb: true }
         }
     },
     'mobile-api': {
-        label: 'Mobile + API — app, Express and your local PostgreSQL',
+        label: 'Mobile + API: app, Express and your local PostgreSQL',
         details: {
             components: componentsForPreset('mobile-and-server'),
             authApple: false,
@@ -34,15 +34,15 @@ export const PRESETS = {
         }
     },
     web: {
-        label: 'Web SaaS — API, admin webapp and public site',
+        label: 'Web SaaS: API, admin webapp and public site',
         details: { components: componentsForPreset('web-only') }
     },
     saas: {
-        label: 'Full SaaS — everything above, store kit included',
+        label: 'Full SaaS: everything above, store kit included',
         details: { components: componentsForPreset('everything') }
     },
     mcp: {
-        label: 'MCP server — tools for AI apps, over stdio and HTTP',
+        label: 'MCP server: tools for AI apps, over stdio and HTTP',
         details: {
             components: { server: false, adminUi: false, site: false,
                           mobile: false, mcp: true }

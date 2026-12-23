@@ -405,7 +405,7 @@ export function buildReplacements(details) {
                 + '} catch {\n'
                 + '    console.info(\n'
                 + '        \'[iap] expo-iap not available (Expo Go)'
-                + ' — IAP disabled\'\n'
+                + ': IAP disabled\'\n'
                 + '    );\n'
                 + '}',
     };

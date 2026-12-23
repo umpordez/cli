@@ -1,5 +1,5 @@
 {
-    "$comment": "Project-wide Claude Code settings. Allowlist below covers routine commands so Claude doesn't ask permission for every npm/git/knex call. Anything destructive (rm -rf, force-push, etc.) is intentionally NOT here — those still prompt.",
+    "$comment": "Project-wide Claude Code settings. Allowlist below covers routine commands so Claude doesn't ask permission for every npm/git/knex call. Anything destructive (rm -rf, force-push, etc.) is intentionally NOT here: those still prompt.",
 
     "permissions": {
         "allow": [

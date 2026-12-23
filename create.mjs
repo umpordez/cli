@@ -286,7 +286,7 @@ async function promptKind() {
             ...Object.entries(PRESETS).map(([value, p]) => ({
                 name: p.label, value
             })),
-            { name: 'Custom — pick the pieces one by one',
+            { name: 'Custom: pick the pieces one by one',
                 value: 'custom' },
         ],
     }]);

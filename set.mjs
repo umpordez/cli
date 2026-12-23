@@ -129,7 +129,7 @@ export async function setInProject(key, value, projectDir, opts = {}) {
     const changed = Object.keys(details)
         .filter(k => show(details[k]) !== show(current[k] ?? ''));
     if (!changed.length) {
-        console.log(`Nothing to do — ${key} already is ${value}.`);
+        console.log(`Nothing to do: ${key} already is ${value}.`);
         return;
     }
     console.log('');

@@ -5,7 +5,7 @@ set -euo pipefail
 usage() {
     cat <<'HELP'
 
-build-android — build the Android app locally with EAS, on this
+build-android: build the Android app locally with EAS, on this
 machine (no EAS build queue, no cloud minutes).
 
 Default is the store artifact: a production AAB. The APK profiles

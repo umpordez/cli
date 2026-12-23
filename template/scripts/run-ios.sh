@@ -5,7 +5,7 @@ set -euo pipefail
 usage() {
     cat <<'HELP'
 
-run-ios — build and run on iOS without opening Xcode.
+run-ios: build and run on iOS without opening Xcode.
 
 Default: physical device if connected, otherwise simulator.
 

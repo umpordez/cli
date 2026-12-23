@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
     cat <<'HELP'
 
-shots — store screenshots in one command: start the simulators and
+shots: store screenshots in one command: start the simulators and
 emulators, build the app, capture every language, frame the images
 at the store sizes and check them.
 

@@ -90,7 +90,7 @@ const COMMANDS = {
                 + 'one for your AI app to work on the data',
             Object.keys(FLAGS).map(f => `--${f}`).join(' '),
             `--languages takes ${Object.keys(LANGUAGES).join(',')}`
-                + ' — the first is the default',
+                + ': the first is the default',
             'e.g. umpordez create --preset local --name "Meu App" --yes'
         ]
     },

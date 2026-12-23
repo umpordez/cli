@@ -5,7 +5,7 @@
             "id": "welcome",
             "type": "post",
             "title": "Bem-vindo!",
-            "body": "Edite server/content/catalog.json para publicar o conteúdo do seu app. A versão é detectada via hash — incremente após qualquer mudança e o cliente faz pull no próximo foreground."
+            "body": "Edite server/content/catalog.json para publicar o conteúdo do seu app. A versão é detectada via hash: incremente após qualquer mudança e o cliente faz pull no próximo foreground."
         },
         {
             "id": "getting-started",

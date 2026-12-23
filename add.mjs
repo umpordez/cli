@@ -121,7 +121,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         return;
     }
     if (PIECES[piece].has(current)) {
-        console.log(`Nothing to do — the project already has: ${piece}.`);
+        console.log(`Nothing to do: the project already has ${piece}.`);
         return;
     }
 
@@ -149,7 +149,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     if (kept.length) {
         console.log(yellow(
             '  You edited these, so they stayed as they were. The '
-            + 'template\n  has a new version of each — merge by hand '
+            + 'template\n  has a new version of each: merge by hand '
             + 'if you need it:'
         ));
         for (const rel of kept) {
@@ -182,7 +182,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         if (isLocalApp(details)) {
             console.log(dim(
                 '  The app keeps working offline. Call the API with '
-                + 'fetchApi()\n  from src/services/fetch-api.ts — it '
+                + 'fetchApi()\n  from src/services/fetch-api.ts: it '
                 + 'points at the public Site API\n  '
             ) + cyan(`(http://<your machine>:${details.siteApiPort})`));
         }

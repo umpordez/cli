@@ -38,7 +38,7 @@ export default {
                 {
                     eyebrow: 'FIRST STEP',
                     question: 'what brought you\nhere?',
-                    sub: "no wrong answers — pick what fits.",
+                    sub: "no wrong answers, pick what fits.",
                     options: [
                         {
                             id: 'curious',

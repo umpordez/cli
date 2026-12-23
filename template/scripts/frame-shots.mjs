@@ -219,7 +219,7 @@ function frameAll(base, opts) {
         }
         const rawRoot = join(base, RAW[source]);
         if (!existsSync(rawRoot)) {
-            console.log(`  – ${name}: skipped (no ${RAW[source]}/)`);
+            console.log(`  - ${name}: skipped (no ${RAW[source]}/)`);
             continue;
         }
         for (const locale of localeDirs(rawRoot)) {

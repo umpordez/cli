@@ -5,7 +5,7 @@ set -euo pipefail
 usage() {
     cat <<'HELP'
 
-release-android — build a production AAB locally with EAS, submit it
+release-android: build a production AAB locally with EAS, submit it
 to Google Play (internal track), then delete the AAB on success.
 
 The build itself is build-android.sh; this script is the "and ship
