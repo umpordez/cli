@@ -1,4 +1,6 @@
 import { DEFAULT_LOCALES, LANGUAGES, parseLocales } from './languages.mjs';
+import { STYLES } from './brand/styles.mjs';
+import { GLYPH_NAMES } from './brand/marks.mjs';
 import {
     componentsForPreset,
     presetNameForComponents
@@ -115,6 +117,8 @@ export function resolveDetails(answers) {
         androidPackage: appId,
         mobileScheme: slug.replace(/^(?=\d)/, 'app-'),
         splashStyle: 'instant',
+        brandStyle: 'monogram',
+        brandMark: '',
         ...given,
         ...(local && { authApple: false, authGoogle: false, iap: false }),
         slug,
@@ -135,6 +139,8 @@ export const FLAGS = {
     languages: 'locales',
     out: 'outputDir',
     color: 'primaryColor',
+    brand: 'brandStyle',
+    mark: 'brandMark',
     theme: 'defaultTheme',
     'bundle-id': 'iosBundleId',
     'android-package': 'androidPackage',
@@ -202,6 +208,13 @@ export const VALIDATORS = {
     primaryColor: matches(
         /^#?[0-9a-f]{6}$/i, 'Must be a hex color (e.g. #2563eb)'
     ),
+    brandStyle: v => STYLES.includes(v)
+        ? true
+        : `Pick from: ${STYLES.join(', ')}`,
+    brandMark: v => v === '' || GLYPH_NAMES.includes(v)
+        || /^[\p{L}\p{N}]{1,3}$/u.test(v)
+        ? true
+        : `Up to 3 letters, or one of: ${GLYPH_NAMES.join(', ')}`,
     defaultTheme: matches(
         /^(light|dark|system)$/, 'Must be light, dark or system'
     ),

@@ -29,7 +29,7 @@ function AdminLayoutInner() {
     return (
         <AppShell
             brand={{
-                icon: '{{PROJECT_NAME_INITIAL}}',
+                icon: '/logo.svg',
                 title: '{{PROJECT_NAME}}',
                 subtitle: t('nav.administration'),
                 href: '/admin/dashboard'

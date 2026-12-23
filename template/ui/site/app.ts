@@ -42,15 +42,6 @@ app.use(express.static(publicDir, {
     }
 }));
 
-app.get('/favicon.svg', (_req, res) => {
-    res.type('image/svg+xml')
-        .set('Cache-Control', 'public, max-age=86400')
-        .render('icon');
-});
-app.get('/favicon.ico', (_req, res) => {
-    res.redirect(301, '/favicon.svg');
-});
-
 const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
     "script-src 'self'",

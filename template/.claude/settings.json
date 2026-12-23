@@ -31,7 +31,7 @@
             "Bash(./scripts/run-ios.sh:*)",
             "Bash(./scripts/bump-version.sh:*)",
             "Bash(./scripts/install-native.sh)",
-            "Bash(./scripts/generate-icons.sh:*)",
+            "Bash(./scripts/brand.sh:*)",
             "Bash(./server/knex.sh:*)",
             "Bash(./server/tests/test.sh:*)",
             "Bash(git status)",

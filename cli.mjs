@@ -5,10 +5,10 @@ import { createRequire } from 'node:module';
 
 import { createProject } from './create.mjs';
 import { buildDeps, buildProject, startBuilds } from './build.mjs';
-import { generateIcons } from './icons.mjs';
+import { BRAND_GLYPHS, BRAND_STYLES, generateIcons } from './brand.mjs';
 import { updateProject } from './update.mjs';
 import { addToProject, PIECES } from './add.mjs';
-import { setInProject, SETTABLE } from './set.mjs';
+import { redrawBrand, setInProject, SETTABLE } from './set.mjs';
 import { LANGUAGES } from './languages.mjs';
 import { FLAGS, PRESETS, VALIDATORS } from './details.mjs';
 import { cyan, dim, green, red } from './colors.mjs';
@@ -148,12 +148,27 @@ const COMMANDS = {
             'e.g. umpordez build-deps ../builds'
         ]
     },
+    brand: {
+        args: '[path] [--style s] [--mark m]',
+        about: 'Draw the icons, logo and images again',
+        more: () => [
+            `--style <${BRAND_STYLES.join('|')}>`,
+            '--mark <letters>  up to 3, in place of the initials; or one of',
+            `  ${BRAND_GLYPHS.join(', ')}`,
+            'Your own logo: save it as brand/logo.svg (or .png) and run',
+            'this again. Every file is then made from it.',
+            'A file you replaced by hand is kept and listed; --all draws',
+            'those again too. --yes keeps the other files you edited.',
+            'e.g. umpordez brand --style tile --mark spark'
+        ]
+    },
     icons: {
-        args: '[--from logo.png]',
-        about: 'Generate mobile icons',
+        args: '--out <dir>',
+        about: 'Only the mobile icon set, outside a project',
         more: () => [
             '--out <dir> (./assets)  --primary <hex>  --letter <A>',
-            '--from <png>  a 1024×1024 image instead of the letter'
+            `--style <${BRAND_STYLES.join('|')}>  --mark <letters or glyph>`,
+            '--from <svg or png>  your own logo in place of the letter'
         ]
     }
 };
@@ -227,7 +242,7 @@ async function runBuild(args) {
     await buildProject(appDir, buildDir);
 }
 
-const SWITCHES = new Set(['yes', 'worker', 'mcp']);
+const SWITCHES = new Set(['yes', 'worker', 'mcp', 'all']);
 
 function parseFlags(args) {
     const flags = {};
@@ -252,38 +267,46 @@ function parseFlags(args) {
 async function runIcons(args) {
     const flags = parseFlags(args.slice(1));
     const out = flags.out ?? './assets';
-    const primary = flags.primary ?? '#2563eb';
-    const letter = flags.letter ?? 'A';
-    const sourcePath = typeof flags.from === 'string' ? flags.from : null;
-
-    if (!flags.primary) {
-        console.log(dim(`No --primary given, using default ${primary}`));
+    const style = flags.style ?? 'monogram';
+    if (!BRAND_STYLES.includes(style)) {
+        fail(`--style is one of: ${BRAND_STYLES.join(', ')}`);
     }
-    if (!flags.letter && !sourcePath) {
-        console.log(dim(`No --letter given, using default ${letter}`));
-    }
-
-    console.log('');
-    console.log(green('  Generating icons'));
-    console.log(dim(`  Output: ${out}`));
-    console.log(dim(`  Primary: ${primary}`));
-    if (sourcePath) {
-        console.log(dim(`  Source: ${sourcePath}`));
-    } else {
-        console.log(dim(`  Letter: ${letter}`));
-    }
-    console.log('');
-
     const written = await generateIcons({
         outDir: out,
-        primaryColor: primary,
-        letter: letter.charAt(0).toUpperCase(),
-        sourcePath
+        primaryColor: flags.primary ?? '#2563eb',
+        name: flags.letter ?? 'A',
+        mark: flags.mark ?? flags.letter ?? 'A',
+        style,
+        sourcePath: typeof flags.from === 'string' ? flags.from : null
     });
+    console.log('');
     for (const p of written) {
         console.log(`  ${green('✓')} ${p}`);
     }
     console.log('');
+}
+
+async function runBrand(args) {
+    const flags = parseFlags(args.slice(1));
+    const [dir] = positional(args.slice(1));
+    await redrawBrand(dir ?? '.', {
+        brand: flags.style,
+        mark: flags.mark,
+        all: !!flags.all,
+        yes: !!flags.yes
+    });
+}
+
+function positional(args) {
+    const out = [];
+    for (let i = 0; i < args.length; i++) {
+        if (!args[i].startsWith('--')) {
+            out.push(args[i]);
+        } else if (!SWITCHES.has(args[i].slice(2))) {
+            i++;
+        }
+    }
+    return out;
 }
 
 async function runBuilds(args) {
@@ -345,6 +368,8 @@ if (args.includes('--help') || args.includes('-h')) {
     await runBuildDeps(args);
 } else if (command === 'icons') {
     await runIcons(args);
+} else if (command === 'brand') {
+    await runBrand(args);
 } else if (command === 'update') {
     const flags = parseFlags(args.slice(1));
     const projectPath = args[1] && !args[1].startsWith('--')

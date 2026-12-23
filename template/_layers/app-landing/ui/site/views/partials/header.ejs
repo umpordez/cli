@@ -30,9 +30,7 @@
         <nav aria-label="<%= t('nav.main') %>" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <a href="<%= hrefFor('/') %>" class="flex items-center gap-2.5">
-                    <span aria-hidden="true" class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center font-black text-on-primary text-lg leading-none">
-                        {{PROJECT_NAME_INITIAL}}
-                    </span>
+                    <img src="/favicon.svg?v=<%= assetVersion %>" alt="" width="32" height="32" class="w-8 h-8">
                     <span class="text-lg font-bold tracking-tight text-zinc-100">{{PROJECT_NAME}}</span>
                 </a>
 

@@ -82,9 +82,13 @@ function AppSidebar({ brand, sections }: AppShellProps) {
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
                             <Link to={brand.href}>
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-sm font-bold">
-                                    {brand.icon}
-                                </div>
+                                {typeof brand.icon === 'string' ? (
+                                    <img src={brand.icon} alt="" className="h-8 w-8 shrink-0" />
+                                ) : (
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-sm font-bold">
+                                        {brand.icon}
+                                    </div>
+                                )}
                                 <div className="grid flex-1 text-left text-sm leading-tight">
                                     <span className="truncate font-semibold">{brand.title}</span>
                                     <span className="truncate text-xs text-muted-foreground">

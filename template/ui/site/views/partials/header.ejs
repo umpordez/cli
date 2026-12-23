@@ -32,8 +32,8 @@
     <header class="bg-white/95 backdrop-blur-md shadow-xs sticky top-0 z-50 border-b border-gray-100">
         <nav aria-label="<%= t('nav.main') %>" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16 lg:h-20">
-                <a href="<%= hrefFor('/') %>" class="text-xl font-bold text-gray-900 hover:text-gray-700 transition-colors">
-                    {{PROJECT_NAME}}
+                <a href="<%= hrefFor('/') %>" class="inline-flex items-center hover:opacity-80 transition-opacity">
+                    <img src="/img/logo.svg?v=<%= assetVersion %>" alt="{{PROJECT_NAME}}" height="32" class="h-8 w-auto">
                 </a>
 
                 <div class="hidden lg:flex items-center gap-1">

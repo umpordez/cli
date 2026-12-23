@@ -20,10 +20,9 @@ import {
 } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
 import {
-    SITE_IMAGE_DIR,
-    generateIcons,
-    generateSiteImages
-} from './icons.mjs';
+    BRAND_GLYPHS,
+    generateBrand
+} from './brand.mjs';
 import { writeInitialManifest } from './update.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
@@ -113,6 +112,9 @@ function ask(details, name, message, extra = {}) {
     };
 }
 
+const hasBrand = d => d.components.mobile || d.components.site
+    || d.components.adminUi;
+
 const GROUPS = {
     identity: {
         label: 'Names & output (slug, description, domain, directory)',
@@ -132,10 +134,29 @@ const GROUPS = {
         ],
     },
     look: {
-        label: 'Look (primary color, theme, splash)',
+        label: 'Look (primary color, icon and logo, theme, splash)',
         when: () => true,
         questions: d => [
             ask(d, 'primaryColor', 'Primary color (hex):'),
+            ...(hasBrand(d) ? [{
+                type: 'select',
+                name: 'brandStyle',
+                message: 'Icon and logo:',
+                choices: [
+                    { name: 'Monogram: the initials over a gradient',
+                        value: 'monogram' },
+                    { name: 'Tile: a colored tile on a light background',
+                        value: 'tile' },
+                    { name: 'Wordmark: lowercase and a dot, on black',
+                        value: 'wordmark' },
+                    { name: 'Serif: an emblem on paper',
+                        value: 'serif' },
+                ],
+                default: d.brandStyle,
+            }, ask(d, 'brandMark',
+                `Mark (empty = initials; letters, or ${
+                    BRAND_GLYPHS.join(', ')}):`
+            )] : []),
             {
                 type: 'select',
                 name: 'defaultTheme',
@@ -542,34 +563,18 @@ export async function scaffoldProject(resolved) {
         green('[1/3]') + ` Template files... ${dim(`(${files.size})`)}`
     );
 
-    const written = [...files.keys()];
-    if (details.components.mobile) {
-        const icons = await generateIcons({
-            outDir: path.join(
-                projectDir, 'mobile', details.slug, 'assets'
-            ),
-            primaryColor: details.primaryColor,
-            letter: details.name.charAt(0).toUpperCase()
-        });
-        written.push(...icons.map(p => path.relative(projectDir, p)));
-        console.log(green('[2/3]') + ' Branded icons...');
-    } else {
-        console.log(green('[2/3]') + dim(' Skipping icons (no mobile)'));
-    }
-    if (details.components.site) {
-        const images = await generateSiteImages({
-            outDir: path.join(projectDir, SITE_IMAGE_DIR),
-            primaryColor: details.primaryColor,
-            name: details.name
-        });
-        written.push(...images.map(p => path.relative(projectDir, p)));
-    }
+    const brand = await generateBrand({ projectDir, details });
+    console.log(brand.length
+        ? green('[2/3]') + ` Brand: icons, logo, images... ${
+            dim(`(${brand.length}, ${details.brandStyle})`)}`
+        : green('[2/3]') + dim(' No brand files for this kind'));
 
     await writeInitialManifest({
         projectDir,
         preset: presetName(details),
         details,
-        files: written
+        files: [...files.keys(), ...brand],
+        brand
     });
     execSync('git init', { cwd: projectDir, stdio: 'ignore' });
     console.log(green('[3/3]') + ' Manifest + git init...');

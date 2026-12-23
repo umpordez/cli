@@ -44,9 +44,10 @@ function UserLayoutInner() {
                 <div className="container mx-auto px-4 h-14 flex items-center justify-between gap-2">
                     <Link
                         to="/user/select-account"
-                        className="min-w-0 truncate text-lg font-semibold hover:opacity-80 transition-opacity"
+                        className="flex min-w-0 items-center gap-2 text-lg font-semibold hover:opacity-80 transition-opacity"
                     >
-                        {'{{PROJECT_NAME}}'}
+                        <img src="/logo.svg" alt="" className="h-7 w-7 shrink-0" />
+                        <span className="truncate">{'{{PROJECT_NAME}}'}</span>
                     </Link>
 
                     <nav className="flex shrink-0 items-center gap-1">

@@ -172,7 +172,9 @@ describe('deploy kit', () => {
                     p.has('scripts/bump-version.sh'), p.has('mobile')
                 );
                 if (!p.has('mobile')) {
-                    assert.deepEqual(p.list('scripts'), SCRIPTS);
+                    assert.deepEqual(p.list('scripts'), p.has('ui')
+                        ? ['scripts/brand.sh', ...SCRIPTS]
+                        : SCRIPTS);
                 }
 
                 for (const rel of [...p.list('misc'), ...SCRIPTS,

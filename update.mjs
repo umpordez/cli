@@ -14,13 +14,7 @@ import {
     isBinary
 } from './render.mjs';
 import { DEFAULT_LOCALES } from './languages.mjs';
-import {
-    ICON_TARGETS,
-    SITE_IMAGES,
-    SITE_IMAGE_DIR,
-    generateIcons,
-    generateSiteImages
-} from './icons.mjs';
+import { brandFiles, generateBrand } from './brand.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +30,8 @@ export function detailsFromManifest(manifest) {
         prodApiPort: '',
         prodSiteApiPort: '',
         prodMcpPort: '',
+        brandStyle: 'monogram',
+        brandMark: '',
         ...withoutSecrets(details),
         locales: details.locales ?? DEFAULT_LOCALES,
         components: details.components ?? componentsForPreset(preset),
@@ -54,18 +50,8 @@ const NEVER_OVERWRITE = new Set([
     'ui/site/package-lock.json'
 ]);
 
-function isGeneratedAsset(rel) {
-    if (SITE_IMAGES.some(name => rel === `${SITE_IMAGE_DIR}/${name}`)) {
-        return true;
-    }
-    if (!rel.startsWith('mobile/')) {
-        return false;
-    }
-    const tail = rel.split('/').slice(2).join('/');
-    return ICON_TARGETS.some(t => tail === `assets/${t.name}`);
-}
-
 const MOVED = {
+    'scripts/generate-icons.sh': 'scripts/brand.sh',
     'mobile/{{PROJECT_SLUG}}/CHANGELOG.md': 'CHANGELOG.md',
     'docs/store.md': 'STORE.md',
     'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'STORE.md',
@@ -237,6 +223,49 @@ async function askPerFile(rel, projectBuf, templateBuf, mode) {
     return 'skip';
 }
 
+function hashOf(projectDir, rel) {
+    const abs = path.join(projectDir, rel);
+    return fs.existsSync(abs) ? sha256(fs.readFileSync(abs)) : null;
+}
+
+export function brandState(projectDir, details, recorded = {}) {
+    const state = { missing: [], ours: [], theirs: [] };
+    for (const rel of brandFiles(details)) {
+        const hash = hashOf(projectDir, rel);
+        if (!hash) {
+            state.missing.push(rel);
+        } else if (hash === recorded[rel]) {
+            state.ours.push(rel);
+        } else {
+            state.theirs.push(rel);
+        }
+    }
+    return state;
+}
+
+async function drawBrand(projectDir, details, recorded = {}) {
+    const { missing, ours, theirs } = brandState(
+        projectDir, details, recorded
+    );
+    const hashes = Object.fromEntries(
+        ours.map(rel => [rel, recorded[rel]])
+    );
+    const fresh = {};
+    if (missing.length) {
+        console.log(
+            green('  ↺') + ' drawing the brand '
+            + dim(`(${missing.length} files)`)
+        );
+        const written = await generateBrand({
+            projectDir, details, only: missing, handMade: theirs
+        });
+        for (const rel of written) {
+            fresh[rel] = hashOf(projectDir, rel);
+        }
+    }
+    return { fresh, hashes: { ...hashes, ...fresh } };
+}
+
 export async function updateProject(projectDirArg, opts = {}) {
     const projectDir = path.resolve(projectDirArg);
     if (!fs.existsSync(projectDir)) {
@@ -363,6 +392,7 @@ export async function updateProject(projectDirArg, opts = {}) {
 
     const removed = [];
     const dropped = [];
+    const drawn = brandFiles(details);
     for (const rel of Object.keys(oldHashes)) {
         if (template.has(rel)) {
             continue;
@@ -372,9 +402,8 @@ export async function updateProject(projectDirArg, opts = {}) {
             continue;
         }
 
-        if (isGeneratedAsset(rel)) {
-            const projBuf = await fs.promises.readFile(projAbs);
-            newHashes[rel] = sha256(projBuf);
+        if (drawn.includes(rel)) {
+            newHashes[rel] = oldHashes[rel];
             continue;
         }
 
@@ -408,55 +437,8 @@ export async function updateProject(projectDirArg, opts = {}) {
         }
     }
 
-    const mobileSlug = details.slug;
-    const mobileAssets = path.join(
-        projectDir, 'mobile', mobileSlug, 'assets'
-    );
-    if (fs.existsSync(path.join(projectDir, 'mobile', mobileSlug))) {
-        const missing = ICON_TARGETS.some(t =>
-            !fs.existsSync(path.join(mobileAssets, t.name))
-        );
-        if (missing) {
-            console.log(
-                green('  ↺')
-                + ' regenerating mobile icons '
-                + dim('(missing from assets/)')
-            );
-            await generateIcons({
-                outDir: mobileAssets,
-                primaryColor: details.primaryColor,
-                letter: details.name.charAt(0).toUpperCase()
-            });
-            for (const t of ICON_TARGETS) {
-                const abs = path.join(mobileAssets, t.name);
-                const rel = path.relative(projectDir, abs);
-                newHashes[rel] = sha256(
-                    await fs.promises.readFile(abs)
-                );
-            }
-        }
-    }
-
-    const siteImages = path.join(projectDir, SITE_IMAGE_DIR);
-    const missingImages = SITE_IMAGES.filter(name =>
-        !fs.existsSync(path.join(siteImages, name)));
-    if (details.components.site && missingImages.length) {
-        console.log(
-            green('  ↺') + ' drawing the site images '
-            + dim(`(missing from ${SITE_IMAGE_DIR}/)`)
-        );
-        const images = await generateSiteImages({
-            outDir: siteImages,
-            primaryColor: details.primaryColor,
-            name: details.name,
-            only: missingImages
-        });
-        for (const abs of images) {
-            newHashes[path.relative(projectDir, abs)] = sha256(
-                await fs.promises.readFile(abs)
-            );
-        }
-    }
+    const brand = await drawBrand(projectDir, details, manifest.brand);
+    Object.assign(newHashes, brand.fresh);
 
     await writeManifest(projectDir, {
         templateVersion: getCurrentTemplateVersion(),
@@ -464,7 +446,8 @@ export async function updateProject(projectDirArg, opts = {}) {
         updatedAt: new Date().toISOString(),
         preset: opts.preset ?? manifest.preset,
         details,
-        files: newHashes
+        files: newHashes,
+        brand: brand.hashes
     });
 
     console.log('');
@@ -486,7 +469,8 @@ export async function writeInitialManifest({
     projectDir,
     preset,
     details,
-    files
+    files,
+    brand = []
 }) {
     const hashes = {};
     for (const rel of files) {
@@ -499,6 +483,7 @@ export async function writeInitialManifest({
         generatedAt: new Date().toISOString(),
         preset,
         details,
-        files: hashes
+        files: hashes,
+        brand: Object.fromEntries(brand.map(rel => [rel, hashes[rel]]))
     });
 }

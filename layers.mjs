@@ -69,9 +69,11 @@ const DEPLOY_KIT = [
 const SERVER_UNITS = [`${UNITS}-api.service`, `${UNITS}-site-api.service`];
 const SITE_UNITS = [`${UNITS}-site.service`];
 const MCP_UNITS = [`${UNITS}-mcp.service`];
+const BRAND_SCRIPT = 'brand.sh';
+const hasBrand = c => !!(c.mobile || c.site || c.adminUi);
 const MOBILE_SCRIPTS = fs
     .readdirSync(new URL('./template/scripts', import.meta.url))
-    .filter(name => !DEPLOY_SCRIPTS.includes(name))
+    .filter(name => !DEPLOY_SCRIPTS.includes(name) && name !== BRAND_SCRIPT)
     .map(name => `scripts/${name}`);
 
 export const MCP_RUNTIME = ['server.ts', 'http.ts', 'tool.ts'];
@@ -89,7 +91,10 @@ export const LAYERS = [
             ...(details.components.server ? [] : SERVER_UNITS),
             ...(details.components.site ? [] : SITE_UNITS),
             ...(hasMcpServer(details) ? [] : MCP_UNITS),
-            ...(details.components.mobile ? [] : MOBILE_SCRIPTS)
+            ...(details.components.mobile ? [] : MOBILE_SCRIPTS),
+            ...(hasBrand(details.components)
+                ? []
+                : [`scripts/${BRAND_SCRIPT}`])
         ]
     },
     {

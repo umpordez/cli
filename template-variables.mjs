@@ -1,4 +1,6 @@
 import { LANGUAGES } from './languages.mjs';
+import { brandPalette } from './brand/color.mjs';
+import { FLAT } from './brand/styles.mjs';
 
 export const LEGACY_PRESET_COMPONENTS = {
     everything:          { server: true,  adminUi: true,
@@ -358,6 +360,10 @@ export function buildReplacements(details) {
         '{{DATE_FNS_ENTRIES}}': details.locales
             .map(c => `'${c}': ${LANGUAGES[c].dateFns}`).join(',\n    '),
         '{{PRIMARY_COLOR}}': details.primaryColor,
+        '{{BRAND_BACKGROUND}}': FLAT[details.brandStyle](
+            brandPalette(details.primaryColor)
+        ),
+        '{{BRAND_STYLE}}': details.brandStyle,
         '{{BRAND_PRIMARY}}': tones.primary,
         '{{PRIMARY_COLOR_DARK}}': tones.primaryDark,
         '{{ACCENT_COLOR}}': tones.accent,

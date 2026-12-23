@@ -54,7 +54,9 @@
             "allowBackup": false,
             "adaptiveIcon": {
                 "foregroundImage": "./assets/adaptive-icon.png",
-                "backgroundColor": "{{PRIMARY_COLOR}}"
+                "backgroundImage": "./assets/adaptive-background.png",
+                "monochromeImage": "./assets/adaptive-monochrome.png",
+                "backgroundColor": "{{BRAND_BACKGROUND}}"
             },
             "permissions": [
                 "android.permission.INTERNET"{{IAP_BILLING_PERMISSION_JSON}}
@@ -75,7 +77,7 @@
                     "image": "./assets/splash-icon.png",
                     "imageWidth": 200,
                     "resizeMode": "contain",
-                    "backgroundColor": "{{PRIMARY_COLOR}}"
+                    "backgroundColor": "{{BRAND_BACKGROUND}}"
                 }
             ],
             [
