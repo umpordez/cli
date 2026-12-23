@@ -23,13 +23,10 @@ and the rules for writing code here in [AGENTS.md](./AGENTS.md).
 Needs Node (see `.nvmrc`) and PostgreSQL running locally.
 
 ```bash
-./install.sh    # dependencies + .env files
+./install.sh    # dependencies + .env files: check DB_* in server/.env
 ./seed.sh       # create the database and the first admin user
 ./dev.sh        # start everything, Ctrl+C stops
 ```
-
-Check the database user and password in `server/.env` before
-`./seed.sh`.
 
 | What | Where |
 |---|---|
@@ -100,11 +97,8 @@ Languages: {{LOCALE_LIST}}, in every app. Each one keeps its texts in
 
 ## Server
 
-```
-route  →  model  →  PostgreSQL
-  │         └─ the rules and the SQL, one class per entity
-  └─ reads the request, calls a model, answers
-```
+A route reads the request, calls a model and answers; the model has
+the rules and the SQL.
 
 ```
 server/
@@ -122,8 +116,7 @@ server/
 └── tests/                 node:test
 ```
 
-- **Two APIs, one core.** `apps/api` serves signed-in clients and
-  `apps/site-api` the public. For a third one, copy `site-api`.
+- **A third API** is a copy of `apps/site-api`.
 - **A `Context` per request** holds the models and the language:
   `req.context.user.list()` in a route, `this.context.user` in a model.
 - **Many accounts in one database.** A user belongs to accounts with a
@@ -233,8 +226,8 @@ table below: `npm test` in `server/` fails when one is missing or left
 over.
 
 - **Access:** `public` needs no login, `user` is signed in, `member`
-  belongs to `:accountId`, `manager` and `owner` are roles in it,
-  `admin` is `users.role = 'admin'` and passes as owner anywhere.
+  belongs to `:accountId`, `manager` and `owner` are roles in it, and
+  `admin` passes as owner anywhere.
 - **Language:** send `Accept-Language`; messages and emails come in it.
 - **Success** is `{ "ok": true, … }`. **Errors** carry a status, a
   stable `code` to use in code and a translated `message`: `{ "ok":
@@ -637,12 +630,8 @@ modal opened from Profile or from a `PremiumGate`.
 (`expo-secure-store`), and Android backups are off (`allowBackup`).
 Email and password work out of the box; the rest needs setup in
 `server/.env`.
-
-<!-- end -->
-<!-- if fullApp server apple -->
-
-Apple: `APPLE_BUNDLE_ID={{IOS_BUNDLE_ID}}`, and the "Sign in with
-Apple" capability in Xcode and in the Apple Developer portal.
+Apple: `APPLE_BUNDLE_ID={{IOS_BUNDLE_ID}}`, and the "Sign in with <!-- if apple -->
+Apple" capability in Xcode and in the Apple Developer portal. <!-- if apple -->
 
 <!-- end -->
 <!-- if fullApp server google -->
@@ -886,10 +875,9 @@ Once the app is published, `APP_STORE_ID` and `PLAY_STORE_ID` go in
 <!-- end -->
 <!-- if deploy -->
 
-**Every deploy after.** `umpordez build . ../builds` on your machine,
-then on the server `cd ~/{{PROJECT_SLUG}} && git pull &&
-./scripts/deploy.sh` (`./scripts/setup.sh` first when `misc/` changed).
-It installs dependencies only when a lockfile changed,
+**Every deploy after** is the build, then `git pull` and `deploy.sh`
+in `~/{{PROJECT_SLUG}}` on the server (`setup.sh` first when `misc/`
+changed). It installs dependencies only when a lockfile changed,
 runs the migrations, <!-- if server -->
 restarts the units and fetches every address, from the process and
 through nginx. When one is not a 200 it ends with an error that says
@@ -947,9 +935,9 @@ run until the policy names it.
 <!-- if storeKit -->
 
 `./scripts/release.sh` runs the preflight, stops when a check fails,
-and then says what is next for each store with the version's numbers.
-Nothing is sent without a flag, and nothing here sends a version for
-review. The order, as it works:
+and then says what is next for each store with the version's numbers:
+run it before each build. Nothing is sent without a flag, and nothing
+here sends a version for review. The order, as it works:
 
 1. **Bump.** `./scripts/bump-version.sh patch|minor|major`, or
    `<version> <build>`. To replace a build that was uploaded, bump only
@@ -960,16 +948,15 @@ review. The order, as it works:
    in `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`.
 3. **Pods.** `cd mobile/{{PROJECT_SLUG}}/ios && pod install`, after a
    bump or a new native package.
-4. **Check.** `./scripts/release.sh`.
-5. **iOS build.** Open the `.xcworkspace` in Xcode, never the
+4. **iOS build.** Open the `.xcworkspace` in Xcode, never the
    `.xcodeproj` (that one fails with "Expo.modulemap not found"):
    Product → Archive → Distribute App. Or `eas build --platform ios`.
-6. **App Store listing.** `./scripts/release.sh --listing`. Answer the
+5. **App Store listing.** `./scripts/release.sh --listing`. Answer the
    age rating in App Store Connect, attach the build, send for review.
-7. **Android build.** `./scripts/release.sh --android`: the `.aab`,
+6. **Android build.** `./scripts/release.sh --android`: the `.aab`,
    the internal track, the release notes. The first release of a new
    app is uploaded by hand in the Play Console.
-8. **Play listing.** It went with `--listing`;
+7. **Play listing.** It went with `--listing`;
    `node scripts/play-listing.mjs --check` shows what Play has. Promote
    the internal release to production in the console.
 
@@ -1003,11 +990,5 @@ screenshots and the release scripts.
 | Let an AI app do one more thing | [MCP server](#mcp-server): add a tool <!-- if mcpServer --> |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them <!-- if !mcpOnly --> |
 | Change the domain, name, color… | `umpordez set <key> <value>`; `umpordez set` lists them |
-
-The CLI that created the project also grows it, and keeps the files
-you edited:
-
-```bash
-umpordez add server|admin|site|mobile|store|mcp
-umpordez update .     # get fixes from newer template versions
-```
+| Add a piece: server, admin, site, mobile, store, mcp | `umpordez add <piece>` |
+| Get the fixes of newer template versions | `umpordez update .`, which keeps the files you edited |
