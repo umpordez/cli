@@ -8,6 +8,7 @@ import { buildDeps, buildProject, startBuilds } from './build.mjs';
 import { BRAND_GLYPHS, BRAND_STYLES, generateIcons } from './brand.mjs';
 import { updateProject } from './update.mjs';
 import { addToProject, PIECES } from './add.mjs';
+import { runScript } from './run.mjs';
 import { redrawBrand, setInProject, SETTABLE } from './set.mjs';
 import { LANGUAGES } from './languages.mjs';
 import { FLAGS, PRESETS, VALIDATORS } from './details.mjs';
@@ -119,6 +120,16 @@ const COMMANDS = {
         more: () => [
             'Untouched files are updated, edited ones are asked about.',
             '--yes takes the template version of every edited file.'
+        ]
+    },
+    run: {
+        args: '[script] [flags]',
+        about: 'Run a script of the project, from any folder in it',
+        more: () => [
+            'With no script, lists the ones this project has.',
+            'The flags go to the script: umpordez run ios --help.',
+            'e.g. umpordez run ios  builds, installs and opens the app on',
+            '     your iPhone, in Release, and gives the terminal back'
         ]
     },
     builds: {
@@ -341,7 +352,9 @@ async function runBuildDeps(args) {
 const args = process.argv.slice(2);
 const command = args[0];
 
-if (args.includes('--help') || args.includes('-h')) {
+if (command === 'run' && args[1] && !args[1].startsWith('-')) {
+    process.exitCode = runScript(args[1], args.slice(2));
+} else if (args.includes('--help') || args.includes('-h')) {
     if (Object.hasOwn(COMMANDS, command)) {
         showCommandHelp(command);
     } else {
@@ -350,6 +363,8 @@ if (args.includes('--help') || args.includes('-h')) {
 } else if (!command || command === 'create') {
     showBanner();
     await runCreate(args.slice(1));
+} else if (command === 'run') {
+    process.exitCode = runScript();
 } else if (command === 'add') {
     const [piece, dir] = args.slice(1).filter(a => !a.startsWith('--'));
     await addToProject(piece, dir ?? '.', {

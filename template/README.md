@@ -734,7 +734,7 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 |---|---|
 | `prebuild.sh` | `expo prebuild` that never deletes native code. Before any native build |
 | `install-native.sh` | Copies `native/` into `ios/` and `android/`, prints the edits to make by hand <!-- if fullApp --> |
-| `run-ios.sh` | Build and run on iOS without Xcode: `--simulator`, `--device "Name"`, `--clean` |
+| `run-ios.sh` | The app on your iPhone in Release, without Xcode, from any folder with `umpordez run ios`: `--debug`, `--simulator`, `--device "Name"`, `--clean` |
 | `bump-version.sh` | Moves the version in every file that holds it: `patch`, `minor`, `major` or `<version> <build>` |
 | `db.sh` | The app's SQLite database on the booted simulator |
 | `brand.sh` | Draws the icons, the splash and the logo again: [Icon and logo](#icon-and-logo) |

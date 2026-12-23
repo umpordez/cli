@@ -270,6 +270,8 @@ umpordez create [flags]           same; flags skip questions
 umpordez add <piece> [path]       grow a project
 umpordez set <key> <value> [path] change a detail
 umpordez update <path> [--yes]    pull template changes into a project
+umpordez run [script] [flags]     a script of the project, from any folder in it
+umpordez run ios                  the app on your iPhone, in Release
 umpordez brand [path]             draw the icons, logo and site images again
 umpordez icons --out <dir>        only the mobile icon set, outside a project
 umpordez builds <builds> [url]    start the builds repository

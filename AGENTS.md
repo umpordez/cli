@@ -32,6 +32,7 @@ details.mjs              presets, defaults and validation of the answers
 layers.mjs               variations of the template, flags for the docs
 languages.mjs            languages that ship, i18n/locales/index.ts
 template-variables.mjs   {{PLACEHOLDERS}}, theme colors, hosts and units
+run.mjs                  umpordez run: a script of the project, by name
 build.mjs                production build
 brand.mjs, brand/        icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
