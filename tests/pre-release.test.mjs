@@ -407,6 +407,10 @@ cat "$REPLIES/$n"`);
         assert.equal(status, 0, out);
         assert.equal(app().version, '0.1.0');
         assert.equal(app().android.versionCode, 1);
+        assert.match(
+            fs.readFileSync(path.join(replies, 'prompt-1'), 'utf8'),
+            /earlier draft of the notes of this same version/
+        );
         assert.equal(
             read('CHANGELOG.md'),
             '# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - 2026-01-02\n\n'
