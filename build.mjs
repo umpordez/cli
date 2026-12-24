@@ -42,12 +42,29 @@ function hasMcpPackage(appDir) {
 
 const has = (appDir, dir) => fs.existsSync(path.join(appDir, dir));
 
+const SITE_FOLDERS = ['ui/site', 'site'];
+
+function runsOnServer(dir) {
+    if (!isPackage(dir)) {
+        return false;
+    }
+    const { scripts = {} } = manifestOf(dir);
+    return Boolean(scripts.build && scripts.start);
+}
+
+function siteFolderOf(appDir) {
+    const [standard, atRoot] = SITE_FOLDERS;
+    return !has(appDir, standard) && runsOnServer(path.join(appDir, atRoot))
+        ? atRoot
+        : standard;
+}
+
 function piecesOnDisk(appDir) {
     const isMcpApp = has(appDir, 'server/apps/mcp');
     return {
         api: has(appDir, 'server')
             && (!isMcpApp || has(appDir, 'server/apps/api')),
-        site: has(appDir, 'ui/site'),
+        site: has(appDir, siteFolderOf(appDir)),
         admin: has(appDir, 'ui/admin'),
         mcp: isMcpApp || hasMcpPackage(appDir)
     };
@@ -73,7 +90,9 @@ export function serverPieces(appDir) {
 }
 
 function folderOf(appDir, piece) {
-    const folders = { admin: 'ui/admin', site: 'ui/site', api: 'server' };
+    const folders = {
+        admin: 'ui/admin', site: siteFolderOf(appDir), api: 'server'
+    };
     return folders[piece] ?? (hasMcpPackage(appDir) ? 'mcp' : 'server');
 }
 
@@ -128,14 +147,12 @@ function sayNext(appDir, { only, isRelease, depsChanged }) {
 }
 
 function changedDeps(appDir, buildDir) {
-    return [['server', 'server'], ['ui/site', 'ui/site'], ['mcp', 'mcp']]
-        .filter(([from, to]) => {
-            const source = path.join(appDir, from, 'package-lock.json');
-            const built = path.join(buildDir, to, 'package-lock.json');
-            return fs.existsSync(source) && fs.existsSync(built)
-                && !fs.readFileSync(source).equals(fs.readFileSync(built));
-        })
-        .map(([from]) => from);
+    return ['server', siteFolderOf(appDir), 'mcp'].filter(dir => {
+        const source = path.join(appDir, dir, 'package-lock.json');
+        const built = path.join(buildDir, dir, 'package-lock.json');
+        return fs.existsSync(source) && fs.existsSync(built)
+            && !fs.readFileSync(source).equals(fs.readFileSync(built));
+    });
 }
 
 function writeSource(appDir, buildDir) {
@@ -400,8 +417,9 @@ export async function buildProject(
         process.exit(1);
     }
 
+    const siteFolder = siteFolderOf(appDir);
     const PARTS = [
-        ['Admin UI', 'ui/admin'], ['Site UI', 'ui/site'],
+        ['Admin UI', 'ui/admin'], ['Site UI', siteFolder],
         ['Server', 'server'], ['MCP', 'mcp']
     ].filter(([, dir]) => dir === 'mcp'
         ? hasMcpPackage(appDir)
@@ -464,8 +482,8 @@ export async function buildProject(
         run(`rsync -av dist/* "${buildAdminOut}"`, adminDir);
     }
 
-    const siteDir = path.join(appDir, 'ui', 'site');
-    if (builds('ui/site')) {
+    const siteDir = path.join(appDir, siteFolder);
+    if (builds(siteFolder)) {
         console.log(green('[2/3]') + ' Building Site UI...');
 
         const siteBuildDir = path.join(siteDir, 'build');
@@ -475,7 +493,7 @@ export async function buildProject(
 
         run('npm run build', siteDir);
 
-        const buildSiteOut = path.join(buildDir, 'ui', 'site');
+        const buildSiteOut = path.join(buildDir, siteFolder);
 
         const tmpModules = `/tmp/_umpordez_site_modules_${nextNumber}`;
         const siteModules = path.join(buildSiteOut, 'node_modules');
@@ -694,7 +712,9 @@ export async function buildDeps(buildDir) {
     const parts = [];
 
     const buildServerOut = path.join(buildDir, 'server');
-    const buildSiteOut = path.join(buildDir, 'ui', 'site');
+    const buildSiteOut = path.join(buildDir, SITE_FOLDERS.find(
+        dir => isPackage(path.join(buildDir, dir))
+    ) ?? SITE_FOLDERS[0]);
     const buildMcpOut = path.join(buildDir, 'mcp');
 
     if (fs.existsSync(buildServerOut)) {

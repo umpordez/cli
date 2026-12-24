@@ -218,6 +218,48 @@ describe('build', () => {
         assert.equal(git(out, 'tag').split('\n').length, 2);
     });
 
+    function siteAt(folder, scripts) {
+        const { dir, remote } = scratch();
+        const out = path.join(dir, 'builds');
+        builds(out, remote);
+        const site = path.join(dir, 'app', folder);
+        fs.mkdirSync(path.join(site, 'views'), { recursive: true });
+        fs.writeFileSync(path.join(site, 'views/home.ejs'), 'hi');
+        fs.writeFileSync(path.join(site, 'package.json'), JSON.stringify({
+            name: 'x-site', scripts
+        }));
+        const build = () => execFileSync(
+            'node', [CLI, 'build', path.join(dir, 'app'), out],
+            { env: { ...process.env, ...IDENTITY }, stdio: 'pipe' }
+        ).toString();
+        return { out, build };
+    }
+    const SITE_SCRIPTS = {
+        build: 'mkdir -p build && echo built > build/app.js',
+        start: 'node app.js'
+    };
+
+    it('a site at the root of the project stays at the root', () => {
+        const { out, build } = siteAt('site', SITE_SCRIPTS);
+        fs.mkdirSync(path.join(out, 'site/node_modules/ejs'), {
+            recursive: true
+        });
+        fs.writeFileSync(path.join(out, 'site/.env'), 'PORT=1');
+        assert.match(build(), /Site UI:.*builds\/site/);
+        assert.deepEqual(fs.readdirSync(path.join(out, 'site')).sort(), [
+            '.env', 'app.js', 'node_modules', 'package.json', 'views'
+        ]);
+        assert.ok(!fs.existsSync(path.join(out, 'ui')));
+        assert.ok(git(out, 'ls-files').split('\n')
+            .includes('site/views/home.ejs'));
+    });
+
+    it('a site folder that no server runs is not a piece', () => {
+        const { build } = siteAt('site', { build: 'exit 1' });
+        assert.throws(build,
+            err => /Nothing to build/.test(String(err.stdout)));
+    });
+
     describe('inside a project', () => {
         const URL = 'git@example.com:me/app-builds.git';
 

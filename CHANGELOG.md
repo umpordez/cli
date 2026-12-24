@@ -3,6 +3,16 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.30.1
+
+- **`umpordez build` takes a site that lives in `site/`.** It only knew
+  `ui/site/`, so in a project adopted with the site at its root it built
+  the server, skipped the site and said nothing. Now the site goes to
+  the same place in the builds repository, `builds/site/`, with its
+  `.env` and its `node_modules` kept, and `umpordez build-deps` installs
+  it there. The folder counts when its `package.json` has `build` and
+  `start`. A project with `ui/site/` is the same as before.
+
 ## 1.30.0
 
 - **`umpordez release` is one family: `mobile`, `github`, `server` and

@@ -271,6 +271,8 @@ cd /apps/<slug>/app && git pull && ./scripts/deploy.sh --only api   # the server
 `./scripts/deploy.sh`. Both warn when the project has commits that are
 not pushed, since the server pulls the project too.
 `umpordez build --only <piece>` is the build alone.
+A project that was adopted can have its site in `site/`: it is built the
+same way, into `builds/site/`.
 `umpordez push builds` is the push alone, for a build that did not
 reach the remote: no network, or no remote yet.
 
