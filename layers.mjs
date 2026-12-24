@@ -341,6 +341,7 @@ export const LAYERS = [
         when: d => d.storeKit === false,
         exclude: [
             STORE_DOC,
+            `${MOBILE}/.env.sample`,
             `${MOBILE}/eas.json`,
             `${MOBILE}/fastlane`,
             `${MOBILE}/store.config.json`,

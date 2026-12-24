@@ -224,7 +224,8 @@ and a folder in its `fastlane/metadata/android/`.
 read and send them are `template/scripts/check-store.mjs`,
 `store-screenshots.mjs`, `submit-review.mjs` (`umpordez release`, the
 only one that sends for review; the App Store Connect API is in
-`scripts/store/apple.mjs`), `play-listing.mjs` (paths and locale matching
+`scripts/store/apple.mjs`, with a key of the project or, without one,
+the session of eas, taken from inside `eas-cli`), `play-listing.mjs` (paths and locale matching
 in `scripts/store/lib.mjs`), `store-listing.mjs`, `pre-release.mjs`,
 `archive-ios.sh`, `bump-version.sh`, `release-preflight.sh` and
 `release.sh`. The ones that are commands are `RELEASE_SCRIPTS` in

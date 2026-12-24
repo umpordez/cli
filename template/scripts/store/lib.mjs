@@ -2,7 +2,8 @@ import {
     existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync,
     writeFileSync
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -19,6 +20,53 @@ export function readJson(file) {
     return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+const isFilled = ({ file, id }) => Boolean(file || id);
+
+function keyIn(env, folder) {
+    return {
+        file: env.EXPO_ASC_API_KEY_PATH
+            && resolve(folder, env.EXPO_ASC_API_KEY_PATH),
+        id: env.EXPO_ASC_KEY_ID,
+        issuer: env.EXPO_ASC_ISSUER_ID
+    };
+}
+
+function keyInEnvFiles() {
+    return [APP, join(REPO, 'server'), REPO]
+        .filter(folder => existsSync(join(folder, '.env')))
+        .map(folder => keyIn(
+            parseEnv(readFileSync(join(folder, '.env'), 'utf8')), folder
+        ))
+        .find(isFilled) ?? null;
+}
+
+function keyInEasJson() {
+    const file = join(APP, 'eas.json');
+    const ios = existsSync(file)
+        ? readJson(file).submit?.production?.ios ?? {} : {};
+    return {
+        file: ios.ascApiKeyPath && resolve(APP, ios.ascApiKeyPath),
+        id: ios.ascApiKeyId,
+        issuer: ios.ascApiKeyIssuerId
+    };
+}
+
+export function appleKey() {
+    return [keyInEasJson(), keyInEnvFiles(), keyIn(process.env, '.')]
+        .find(key => key && isFilled(key)) ?? null;
+}
+
+function keyForEas() {
+    const key = keyInEnvFiles();
+    return key?.file && key.id
+        ? {
+            EXPO_ASC_API_KEY_PATH: key.file,
+            EXPO_ASC_KEY_ID: key.id,
+            EXPO_ASC_ISSUER_ID: key.issuer ?? ''
+        }
+        : {};
+}
+
 export function easEnv() {
     const { teamId, providerId } =
         readJson(join(APP, 'package.json')).appleAccount ?? {};
@@ -26,7 +74,8 @@ export function easEnv() {
         ...(teamId ? { EXPO_APPLE_TEAM_ID: String(teamId) } : {}),
         ...(providerId
             ? { EXPO_APPLE_PROVIDER_ID: String(providerId) } : {}),
-        ...process.env
+        ...process.env,
+        ...keyForEas()
     };
 }
 

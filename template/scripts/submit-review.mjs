@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { appleAccess, appleApi } from './store/apple.mjs';
+import { appleApi, appleAppId } from './store/apple.mjs';
 import {
     APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, elapsed, isStarter,
     playLocales, readJson
@@ -45,8 +45,20 @@ Then it puts right what differs and sends:
 - git: the tag v<version>, or <app>-v<version> in a project with more
   than one app. It is not pushed: git push is yours.
 
-A second run skips what was already sent. The App Store needs an App
-Store Connect API key: run it without one and it says how to make it.`;
+A second run skips what was already sent.
+
+It talks to the App Store with the Apple login of eas, the same one of
+\`eas metadata:push\`: nothing to set up. With an App Store Connect API
+key there is no login, for a CI or for who prefers it. The first of
+these that has one is used:
+
+  ${APP_PATH}/eas.json, submit.production.ios: ascApiKeyPath,
+    ascApiKeyId and ascApiKeyIssuerId
+  the .env of ${APP_PATH}/, of server/ or of the root:
+    EXPO_ASC_API_KEY_PATH, EXPO_ASC_KEY_ID and EXPO_ASC_ISSUER_ID
+  the same three in the environment
+
+Google Play uses the key of the other commands, google-play-key.json.`;
 
 const VALUED = ['--rollout', '--at'];
 const FLAGS = ['--ios', '--android', '--dry', '--yes', ...VALUED];
@@ -316,9 +328,8 @@ async function differentNotes(call, versionId) {
 }
 
 async function checkApple() {
-    const access = appleAccess();
-    const { appId } = access;
-    const call = appleApi(access);
+    const appId = appleAppId();
+    const call = await appleApi();
     const { data: versions = [] } = await call(
         'GET', `/apps/${appId}/appStoreVersions`
             + '?filter[platform]=IOS&include=build&limit=200'

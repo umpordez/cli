@@ -407,12 +407,97 @@ describe('release', () => {
         assert.match(out, /NOT sent for review/);
     });
 
-    it('without the key of Apple says how to make one', () => {
-        const { EXPO_ASC_KEY_ID } = env;
-        delete env.EXPO_ASC_KEY_ID;
-        const result = release('--yes');
-        env.EXPO_ASC_KEY_ID = EXPO_ASC_KEY_ID;
-        assertNothingSent(result, /No App Store Connect API key[^]*team key/);
+    function withoutShellKey(work, more = {}) {
+        const before = { ...env };
+        for (const name of Object.keys(env)) {
+            if (name.startsWith('EXPO_ASC')) {
+                delete env[name];
+            }
+        }
+        Object.assign(env, more);
+        try {
+            work();
+        } finally {
+            Object.assign(env, before);
+        }
+    }
+
+    it('with no key uses the login of eas, inside the project', () => {
+        const eas = path.join(root, 'eas-cli');
+        const login = path.join(eas, 'build/credentials/ios/appstore');
+        const utils = path.join(eas, 'node_modules/@expo/apple-utils');
+        for (const dir of [login, utils, path.join(eas, 'bin')]) {
+            fs.mkdirSync(dir, { recursive: true });
+        }
+        fs.writeFileSync(path.join(eas, 'package.json'), '{}');
+        fs.writeFileSync(path.join(eas, 'bin/eas'), '', { mode: 0o755 });
+        fs.writeFileSync(path.join(login, 'authenticate.js'),
+            `exports.authenticateAsync = async () => {
+    if (process.env.NO_LOGIN) {
+        throw new Error('wrong password');
+    }
+    return { authState: { context: { providerId: 7 } } };
+};`);
+        fs.writeFileSync(path.join(utils, 'index.js'), `exports.Session = {
+    getSessionForProviderIdAsync: async id => ({ jar: 'jar' + id })
+};
+exports.getRequestClient = () => ({ request: async options => {
+    if (options.jar !== 'jar7' || !options.url.includes('/iris/v1/')) {
+        throw new Error('not the session');
+    }
+    const answer = await fetch(options.url.replace('/iris', ''), {
+        method: options.method, body: options.data
+    });
+    return { status: answer.status, data: await answer.text() };
+} });`);
+        const PATH = `${path.join(eas, 'bin')}${path.delimiter}${env.PATH}`;
+        withoutShellKey(() => {
+            assertNothingSent(
+                release('--yes'), /login of eas did not work: wrong password/
+            );
+        }, { PATH, NO_LOGIN: '1' });
+        delete env.NO_LOGIN;
+        withoutShellKey(() => {
+            const { status, out } = release('--yes');
+            assert.equal(status, 0, out);
+            assert.match(out, /with the Apple login of eas/);
+            assert.equal(state().versions[0].state, 'WAITING_FOR_REVIEW');
+        }, { PATH });
+    });
+
+    it('takes the key of the project, from .env or eas.json', () => {
+        const pem = fs.readFileSync(env.EXPO_ASC_API_KEY_PATH);
+        const key = at(`${APP}/app-store-key.p8`);
+        const dotenv = at(`${APP}/.env`);
+        withoutShellKey(() => {
+            fs.writeFileSync(key, pem);
+            fs.writeFileSync(dotenv, 'EXPO_ASC_KEY_ID=K\n');
+            assertNothingSent(release('--yes'), /half filled in/);
+            fs.appendFileSync(
+                dotenv, 'EXPO_ASC_API_KEY_PATH=./app-store-key.p8\n'
+            );
+            const fromEnv = release('--ios', '--dry');
+            assert.equal(fromEnv.status, 0, fromEnv.out);
+            assert.doesNotMatch(fromEnv.out, /login of eas/);
+            fs.rmSync(dotenv);
+
+            const file = at(`${APP}/eas.json`);
+            const eas = readJson(file);
+            Object.assign(eas.submit.production.ios, {
+                ascApiKeyPath: './app-store-key.p8', ascApiKeyId: 'K'
+            });
+            writeJson(file, eas);
+            git('commit', '-qam', 'release 0.1.0');
+            const fromEas = release('--ios', '--dry');
+            assert.equal(fromEas.status, 0, fromEas.out);
+
+            const ignore = fs.readFileSync(at('.gitignore'), 'utf8');
+            fs.writeFileSync(
+                at('.gitignore'), ignore.replace('*.p8\n', '')
+            );
+            assertNothingSent(release('--yes'), /git does not ignore/);
+        });
+        fs.rmSync(key);
     });
 
     it('names the app in the tag when there is more than one', () => {

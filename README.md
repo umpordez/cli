@@ -310,7 +310,9 @@ it commits or sends.
 everything is committed, that both stores have the version with its
 build, and that the notes there are the ones here; with one problem it
 sends nothing. `--dry` only checks, `--rollout 10` starts small on Google
-Play. The App Store part needs an App Store Connect API key.
+Play. It enters the App Store with the Apple login of `eas`, or with an
+App Store Connect API key of the project: in `eas.json`, or in the `.env`
+of the app, which has a `.env.sample`.
 
 The listings are files of the app: `store.config.json` goes to the App
 Store with `eas metadata:push`, `fastlane/metadata/android/<locale>/`

@@ -1157,9 +1157,10 @@ umpordez store-listing              # only the pages, with no version
    that differ, attaches the build, sends to review in the App Store,
    puts the versionCode in production on Google Play (`--rollout 20` for
    20% of the people) and tags the commit of the release. `--dry` only
-   checks, and a second run skips what was sent. The App Store part
-   needs an App Store Connect API key: without one it says how to make
-   it. The age rating is answered in App Store Connect.
+   checks, and a second run skips what was sent. It enters the App
+   Store with the Apple login of `eas`, so there is nothing to set up;
+   an App Store Connect API key, in `eas.json` or in the `.env` of the
+   app (`.env.sample` has the names), takes the login away. The age rating is answered in App Store Connect.
    The App Store keeps the page with the version. Google Play does not:
    its page goes public when Google approves it. With Managed publishing
    on (Play Console → Publishing overview) it waits for your click, with

@@ -238,6 +238,10 @@ Accounts and consoles, once:
 - [ ] `mobile/{{PROJECT_SLUG}}/google-play-key.json`: the Play service
   account, with the Google Play Android Developer API on in its Google
   Cloud project, invited to the app in Play Console.
+- [ ] Only for a CI, or to never log in to Apple: an App Store Connect
+  API key (Users and Access → Integrations). Copy `.env.sample` to `.env`
+  in `mobile/{{PROJECT_SLUG}}/` and fill in `EXPO_ASC_*`; the path of the
+  `.p8` starts at that folder. Without it, the login of `eas` is used.
 - [ ] `store.config.json` → `apple.copyright`, `apple.categories` and
   `apple.review`: who App Review calls, and the notes it reads first.
 - [ ] App Store Connect: a new app with bundle `{{IOS_BUNDLE_ID}}`,

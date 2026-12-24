@@ -7,8 +7,8 @@ const APP_PATH = process.env.UMPORDEZ_APP || '{{MOBILE_DIR}}';
 const REPO_ROOT = path.resolve(__dirname, '..');
 const OUT_PATH = path.join(REPO_ROOT, APP_PATH, 'google-play-key.json');
 const KEY_NAME = 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON';
-const KEY_LINE = new RegExp(`^${KEY_NAME}=(.*)$`, 'm');
-const ENV_FILES = ['server/.env', '.env'];
+const KEY_LINE = new RegExp(`^${KEY_NAME}=(.+)$`, 'm');
+const ENV_FILES = [`${APP_PATH}/.env`, 'server/.env', '.env'];
 
 function fail(msg) {
     console.error(`[extract-play-key] ${msg}`);

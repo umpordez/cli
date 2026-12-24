@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
-    APP, APP_PATH, SHOTS, STORE_CONFIG, easEnv, images, language, readJson,
-    saveImages, whileWaiting
+    APP, APP_PATH, SHOTS, STORE_CONFIG, appleKey, easEnv, images, language,
+    readJson, saveImages, whileWaiting
 } from './store/lib.mjs';
 
 const HELP = `app-store-pull: writes what the App Store has now over
@@ -23,8 +23,8 @@ ${APP_PATH}/store.config.json. Sends nothing.
                                              only these, for --public
 
 eas can log in from a terminal, or with an App Store Connect API key
-(EXPO_ASC_API_KEY_PATH, EXPO_ASC_KEY_ID and EXPO_ASC_ISSUER_ID, or
-ascApiKeyPath and the others in eas.json).
+(ascApiKeyPath and the others in eas.json, or EXPO_ASC_API_KEY_PATH,
+EXPO_ASC_KEY_ID and EXPO_ASC_ISSUER_ID in the .env of the app).
 
 The public page has the name, subtitle, description, What's New, links,
 screenshots, categories and copyright. It does not have the keywords, the promo text or the
@@ -94,10 +94,7 @@ function saveConfig(config, before) {
 }
 
 function canLogIn() {
-    const { ascApiKeyPath } =
-        readJson(join(APP, 'eas.json')).submit?.production?.ios ?? {};
-    return Boolean(process.stdin.isTTY || ascApiKeyPath
-        || process.env.EXPO_ASC_API_KEY_PATH);
+    return Boolean(process.stdin.isTTY || appleKey()?.file);
 }
 
 function pullWithEas() {
