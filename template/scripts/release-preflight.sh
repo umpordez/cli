@@ -16,7 +16,8 @@ Checks, in order:
   2. `expo install --check`: native packages match the Expo SDK
   3. the same version and build number in package.json, app.json,
      store.config.json (apple.version) and, once they exist,
-     android/ and ios/ (pbxproj, Info.plist)
+     android/ and ios/ (pbxproj, Info.plist); ios/ has the scene
+     life cycle, without which iOS 27 closes the app as it opens
   4. CHANGELOG.md has a dated `## [<version>] - YYYY-MM-DD` section,
      or one that ends in (Android versionCode N, iOS build N)
   5. store listings: check-store.mjs (limits, languages, screenshots
@@ -235,6 +236,13 @@ else
     else
         record "ios/ agrees" FAIL \
             "(pbxproj or Info.plist differs: run scripts/bump-version.sh)"
+    fi
+    if grep -rq UIApplicationSceneManifest "$M/ios" --include=Info.plist \
+        --exclude-dir=Pods --exclude-dir=build; then
+        record "opens on iOS 27" PASS
+    else
+        record "opens on iOS 27" FAIL \
+            "(no UIApplicationSceneManifest: iOS 27 closes the app)"
     fi
 fi
 

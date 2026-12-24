@@ -150,6 +150,7 @@ function addNativeProject() {
         `${ios}/Info.plist`,
         '<key>CFBundleShortVersionString</key>\n<string>0.1.0</string>\n'
             + '<key>CFBundleVersion</key>\n<string>1</string>\n'
+            + '<key>UIApplicationSceneManifest</key>\n<dict/>\n'
     );
 }
 

@@ -3,6 +3,15 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.29.0
+
+- **An app that iOS 27 would close is not sent.** Built with Xcode 27 and
+  without the scene life cycle, an app closes as soon as it opens. Apple
+  takes the upload all the same, and it only shows on the phone. The
+  preflight now fails before the build, and `push-ios` and `archive` look
+  at the built app again. Expo has the scenes from SDK 58; an older app
+  needs `UIApplicationSceneManifest` and a `SceneDelegate`.
+
 ## 1.28.6
 
 - **Android builds of several apps in a row no longer run out of memory.**

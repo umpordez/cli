@@ -135,6 +135,10 @@ if [ "$action" = archive ]; then
     mkdir -p "$archive"
     sed "s/>BUILD</>$ARCHIVED_BUILD</" "$ARCHIVE_INFO" \\
         > "$archive/Info.plist"
+    if [ -n "$APP_PLIST" ]; then
+        mkdir -p "$archive/Products/Applications/Archiver.app"
+        cp "$APP_PLIST" "$archive/Products/Applications/Archiver.app/Info.plist"
+    fi
     echo "** ARCHIVE SUCCEEDED **"
     exit 0
 fi
@@ -395,6 +399,21 @@ console.log('notes ' + args);
             [], { ARCHIVE_ERROR: `${falseAlarm}\na.swift:1:1: error: no` }
         );
         assert.equal(tries(real.log), 1);
+    });
+
+    it('does not send an app that iOS 27 closes as it opens', () => {
+        const APP_PLIST = path.join(root, 'app.plist');
+        const upload = (sdk, more = {}) => {
+            write(APP_PLIST, plist({ DTSDKName: `iphoneos${sdk}`, ...more }));
+            return archive(['--upload'], { APP_PLIST });
+        };
+        const refused = upload('27.3');
+        assert.equal(refused.status, 1);
+        assert.match(refused.stderr, /closes as soon as it opens on iOS 27/);
+        assert.doesNotMatch(refused.log, /-exportArchive/);
+        const adopted = upload('27.3', { UIApplicationSceneManifest: 'yes' });
+        assert.equal(adopted.status, 0, adopted.stderr);
+        assert.equal(upload('26.2').status, 0);
     });
 
     it('does not send an archive with another build number', () => {

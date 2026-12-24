@@ -330,6 +330,26 @@ read_archive() {
     fi
 }
 
+check_scenes() {
+    local plist sdk
+    plist="$(find "$ARCHIVE/Products/Applications" -maxdepth 2 \
+        -name Info.plist 2>/dev/null | head -1 || true)"
+    if [[ -z "$plist" ]]; then
+        return
+    fi
+    sdk="$(plist_value "$plist" DTSDKName)"
+    sdk="${sdk#iphoneos}"
+    sdk="${sdk%%.*}"
+    if [[ "$sdk" =~ ^[0-9]+$ ]] && (( sdk >= 27 )) \
+        && ! grep -aq UIApplicationSceneManifest "$plist"; then
+        fail "this app closes as soon as it opens on iOS 27." \
+            "Built with the iOS $sdk SDK, it needs the scene life cycle:" \
+            "UIApplicationSceneManifest in Info.plist and a SceneDelegate" \
+            "that creates the window. Expo has it from SDK 58." \
+            "Nothing was sent. The archive: $ARCHIVE"
+    fi
+}
+
 check_bundle_id() {
     local wanted
     wanted="$(app_field ios?.bundleIdentifier)"
@@ -448,6 +468,7 @@ if [[ -n "$ARCHIVE" ]]; then
     ARCHIVE="$(cd "$ARCHIVE" && pwd)"
     read_archive
     check_bundle_id
+    check_scenes
 else
     VERSION="$(app_field version)"
     BUILD="$(app_field ios?.buildNumber)"
@@ -466,6 +487,7 @@ if [[ -z "$ARCHIVE" ]]; then
     build_archive
     read_archive
     check_archived_version
+    check_scenes
 fi
 
 echo "==> $ARCHIVE_ID $ARCHIVE_VERSION (build $ARCHIVE_BUILD)," \
