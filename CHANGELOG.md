@@ -17,6 +17,11 @@ What each version of `umpordez` brought. After installing one, run
   of the version in production. The App Store part works without a login
   from the public page, all but the keywords and the promo text. With
   `--missing` it writes only what the files here do not have.
+- **With several apps, a release script run by hand asks which one.** It
+  took the first, so it could send the wrong app.
+- **"TODO DIA" is not a starter text.** The word in capitals in a
+  Portuguese or Spanish text no longer stops a release.
+- **Google Play gets the first 8 screenshots of each kind**, its limit.
 - **The preflight skips a script the app does not have** (typecheck, lint
   or test) and says so. A language with no listing is a warning, no
   longer an error.

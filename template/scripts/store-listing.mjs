@@ -5,8 +5,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
-    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, easEnv, playLocales,
-    readJson
+    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, easEnv, isStarter,
+    playLocales, readJson
 } from './store/lib.mjs';
 
 const HELP = `store-listing: sends the store pages to the App Store and to
@@ -87,7 +87,7 @@ function filesWithTodo(stores) {
             )) : [])
     ];
     return files.filter(file => existsSync(file)
-        && readFileSync(file, 'utf8').includes('TODO'));
+        && isStarter(readFileSync(file, 'utf8')));
 }
 
 function checkApple() {

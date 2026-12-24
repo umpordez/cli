@@ -321,6 +321,21 @@ export function mobileApps({ mobileApps: apps, slug }) {
     return apps?.length ? apps : [{ name: slug, dir: `mobile/${slug}` }];
 }
 
+const NO_APP = 'which app? umpordez <command> --app <name>, or '
+    + 'UMPORDEZ_APP=<its folder>';
+
+export function withoutDefaultApp(text, details) {
+    if (mobileApps(details).length === 1) {
+        return text;
+    }
+    return text
+        .replaceAll('${UMPORDEZ_APP:-{{MOBILE_DIR}}}',
+            () => `\${UMPORDEZ_APP:?${NO_APP}}`)
+        .replaceAll("process.env.UMPORDEZ_APP || '{{MOBILE_DIR}}'",
+            () => 'process.env.UMPORDEZ_APP\n    || process.exit('
+                + `console.error('${NO_APP}') ?? 1)`);
+}
+
 export function buildReplacements(details) {
     const hosts = hostsFor(details);
     const theme = generateThemeFromColor(details.primaryColor);

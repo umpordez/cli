@@ -39,7 +39,7 @@ What goes, from ${APP_PATH}/:
   feature-graphic/<language>.png, all made by ./scripts/shots.sh,
   and assets/icon.png at 512 px. A kind with no file here is left
   as Play has it; one with files is replaced, so a second run sends
-  the same set;
+  the same set. Play takes 8 of each kind: the first 8 go;
 - contact e-mail and website: what store.config.json gives Apple
   (apple.review.email, marketingUrl); default language: the app's.
   fastlane/metadata/android/details.json, which --pull writes, wins.
@@ -84,6 +84,7 @@ const API = 'https://androidpublisher.googleapis.com';
 const ICON = join(APP, 'assets', 'icon.png');
 const ICON_SIZE = 512;
 const RETRIES = 3;
+const PLAY_SHOTS = 8;
 const JSON_BODY = { 'Content-Type': 'application/json' };
 const KINDS = {
     icon: 'icon',
@@ -117,7 +118,8 @@ function graphic(locale) {
 }
 
 function listing(locale) {
-    const tablet = images('androidtablet', locale);
+    const shots = preset => images(preset, locale).slice(0, PLAY_SHOTS);
+    const tablet = shots('androidtablet');
     return {
         texts: Object.fromEntries(Object.entries(TEXTS).map(
             ([field, [name]]) => [field, readFileSync(
@@ -127,7 +129,7 @@ function listing(locale) {
         images: {
             icon: existsSync(ICON) ? [ICON] : [],
             featureGraphic: graphic(locale),
-            phoneScreenshots: images('android', locale),
+            phoneScreenshots: shots('android'),
             sevenInchScreenshots: tablet,
             tenInchScreenshots: tablet
         }
@@ -409,9 +411,13 @@ async function pullImages(call, locale) {
     };
     const report = [];
     for (const [kind, [folder, mine]] of Object.entries(targets)) {
-        const { images: remote = [] } = await call(
-            'GET', `/listings/${locale}/${kind}`
-        );
+        const read = async name => (await call(
+            'GET', `/listings/${locale}/${name}`
+        )).images ?? [];
+        const own = await read(kind);
+        const remote = own.length || kind !== 'tenInchScreenshots'
+            ? own
+            : await read('sevenInchScreenshots');
         if (mine.length && !has('--images')) {
             report.push(`${KINDS[kind]} ${mine.length} here kept, `
                 + `${remote.length} on Play`);

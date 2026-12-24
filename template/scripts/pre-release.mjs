@@ -10,7 +10,7 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { isatty } from 'node:tty';
 import {
     APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, count, easEnv,
-    playLocales, readJson
+    isStarter, playLocales, readJson
 } from './store/lib.mjs';
 
 const HELP = `pre-release: cuts a version and leaves it ready for its binaries.
@@ -490,7 +490,7 @@ function textProblems(where, text, limit) {
         [SPACED_HYPHEN.test(text), 'has a hyphen as a separator'],
         [EMOJI.test(text), 'has an emoji'],
         [CONTROL.test(text), 'has a control character'],
-        [text.includes('TODO'), 'still says TODO']
+        [isStarter(text), 'still says TODO']
     ].filter(([isWrong]) => isWrong).map(([, why]) => `${where}: ${why}`);
 }
 

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeProjectFile } from './render.mjs';
-import { mobileApps } from './template-variables.mjs';
+import { mobileApps, withoutDefaultApp } from './template-variables.mjs';
 import { kitVersion, readManifest, writeManifest } from './update.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
@@ -27,6 +27,8 @@ export const RELEASE_KIT = [
     'store-screenshots.mjs',
     'store/lib.mjs'
 ];
+
+const KEEPS_DEFAULT = ['shots/lib.mjs'];
 
 const sha256 = text => crypto.createHash('sha256').update(text).digest('hex');
 
@@ -90,10 +92,17 @@ function detailsOf(projectDir, manifest, apps) {
     return { name, slug, ...manifest?.details, mobileApps: apps };
 }
 
+function withKitRules(name, details) {
+    const text = fs.readFileSync(path.join(SCRIPTS, name), 'utf8');
+    return KEEPS_DEFAULT.includes(name)
+        ? text
+        : withoutDefaultApp(text, details);
+}
+
 function renderKit(details) {
     return RELEASE_KIT.map(name => [
         `scripts/${name}`,
-        fs.readFileSync(path.join(SCRIPTS, name), 'utf8')
+        withKitRules(name, details)
             .replaceAll('{{MOBILE_DIR}}', () => mobileApps(details)[0].dir)
     ]);
 }

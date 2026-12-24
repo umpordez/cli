@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
     APP, APP_PATH, PLAY_LISTING, STORE_CONFIG, appLocales, count,
-    language, playLocales, readJson
+    isStarter, language, playLocales, readJson
 } from './store/lib.mjs';
 
 const HELP = `check-store: checks the store listings before they go out.
@@ -80,7 +80,7 @@ function check(where, value, [min, max]) {
     if (n < min || n > max) {
         errors.push(`${where}: ${n} chars, limit ${min}-${max}`);
     }
-    if (value.includes('TODO')) {
+    if (isStarter(value)) {
         todos += 1;
     }
 }
@@ -216,8 +216,9 @@ function checkApple() {
     if (!categories.length || categories.length > 2) {
         errors.push('apple categories: one primary and at most one more');
     }
-    if (JSON.stringify([apple.copyright, categories, apple.review])
-        .includes('TODO')) {
+    if (isStarter(
+        JSON.stringify([apple.copyright, categories, apple.review])
+    )) {
         todos += 1;
     }
 }

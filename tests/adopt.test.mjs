@@ -7,6 +7,7 @@ import path from 'node:path';
 import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { RELEASE_KIT } from '../adopt.mjs';
+import { isStarter } from '../template/scripts/store/lib.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -140,10 +141,31 @@ describe('adopt', () => {
         assert.equal(cli(one, 'add', 'site', '--yes').status, 1);
     });
 
+    it('knows a starter text from the word TODO in capitals', () => {
+        for (const text of ['TODO: a line', 'TODO_ID', 'TODO']) {
+            assert.ok(isStarter(text), text);
+        }
+        for (const text of ['PARA USAR TODO DIA', 'O DIA TODO']) {
+            assert.ok(!isStarter(text), text);
+        }
+    });
+
     it('asks which app, takes the one of the folder, or all', () => {
         const adopted = cli(two, 'adopt', '--app', 'free=mobile/shop:Shop',
             '--app', 'pro=mobile/shop-pro:Shop Pro');
         assert.equal(adopted.status, 0, adopted.out);
+        const byHand = spawnSync(
+            'bash', [path.join(two, 'scripts/release-android.sh')],
+            { encoding: 'utf8' }
+        );
+        assert.notEqual(byHand.status, 0);
+        assert.match(byHand.stderr, /which app\?/);
+        const checked = spawnSync(
+            process.execPath, [path.join(two, 'scripts/play-listing.mjs')],
+            { encoding: 'utf8' }
+        );
+        assert.equal(checked.status, 1);
+        assert.match(checked.stderr, /which app\?/);
         const unknown = cli(two, 'pre-release', '--dry');
         assert.equal(unknown.status, 1);
         assert.match(unknown.out, /--app pro/);

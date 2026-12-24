@@ -306,7 +306,8 @@ for file in "$M/eas.json" "$M/store.config.json" "$play"; do
         files+=("$file")
     fi
 done
-hits=$(grep -rnE "TODO|00000-0000" "${files[@]}" 2>/dev/null)
+hits=$(grep -rnE "TODO|00000-0000" "${files[@]}" 2>/dev/null \
+    | grep -vE "TODO [A-Z]|[A-Z] TODO")
 if [ -z "$hits" ]; then
     record "no TODO in app.json, eas.json and the listings" PASS
 else

@@ -47,7 +47,10 @@ const LINKS = {
     'hand.raised': 'privacyPolicyUrl'
 };
 const SCREENS = [
-    { slot: 'APP_IPHONE_67', preset: 'iphone69', widths: [1320, 1290, 1260] },
+    {
+        slot: 'APP_IPHONE_67', preset: 'iphone69', older: 'iphone',
+        widths: [1320, 1290, 1260]
+    },
     { slot: 'APP_IPHONE_65', preset: 'iphone65', widths: [1284, 1242] },
     { slot: 'APP_IPAD_PRO_3GEN_129', preset: 'ipad', widths: [2064, 2048] }
 ];
@@ -221,7 +224,10 @@ function widthOf(file) {
 
 async function pullScreenshots({ locale, shots }) {
     const local = SCREENS.map(screen => ({
-        ...screen, files: images(screen.preset, locale)
+        ...screen,
+        files: [screen.preset, screen.older ?? screen.preset]
+            .map(preset => images(preset, locale))
+            .find(files => files.length) ?? []
     })).filter(({ files }) => files.length);
     const isKept = local.length > 0 && !has('--images');
     const found = isKept ? local : await downloadScreens(locale, shots);
