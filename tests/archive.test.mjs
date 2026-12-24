@@ -239,6 +239,27 @@ describe('archive', () => {
         assert.equal(stdout, 'got --upload --no-pods\n');
     });
 
+    it('push-stores sends iOS, then Android even when iOS fails', () => {
+        const project = path.resolve(ios, '..', '..', '..');
+        const scripts = ['archive-ios.sh', 'release-android.sh']
+            .map(name => path.join(project, 'scripts', name));
+        const real = scripts.map(file => fs.readFileSync(file));
+        fs.writeFileSync(scripts[0], 'echo "ios $*"\nexit 65\n');
+        fs.writeFileSync(scripts[1], 'echo "android $*"\n');
+        const push = flags => spawnSync(
+            'node', [CLI, 'push-stores', ...flags],
+            { cwd: project, encoding: 'utf8' }
+        );
+        const { status, stdout } = push([]);
+        const refused = push(['--path', 'x']);
+        scripts.forEach((file, i) => fs.writeFileSync(file, real[i]));
+        assert.equal(status, 1);
+        assert.match(stdout, /ios --upload\n[^]*android \n/);
+        assert.match(stdout, /push-ios: failed\n.*push-android: sent/);
+        assert.equal(refused.status, 1);
+        assert.doesNotMatch(refused.stdout, /ios --upload|android \n/);
+    });
+
     it('opens or uploads an archive that exists, with no build', () => {
         archiveAt(path.join(root, 'old one.xcarchive'), { build: '7' });
         fs.rmSync(ios, { recursive: true });

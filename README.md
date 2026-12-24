@@ -296,6 +296,7 @@ a server with no clone of the project.
 umpordez pre-release minor            # version, changelog, notes in every language, App Store texts
 umpordez push-ios                  # iOS archive → App Store Connect, no Xcode open
 umpordez push-android              # build → Play internal track → release notes
+umpordez push-stores               # both: iOS first, then Android
 umpordez store-listing                # store pages: texts and images; --ios, --android, --dry, --check
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
 ```
@@ -324,6 +325,7 @@ umpordez pre-release [bump]       a version ready for the stores, all but the bi
 umpordez archive [flags]          the iOS archive, open in Xcode's Organizer
 umpordez push-ios              the iOS archive, sent to App Store Connect
 umpordez push-android          the Android build, to the internal track
+umpordez push-stores           both stores: iOS first, then Android
 umpordez store-listing [flags]    the store pages: texts and images
 umpordez brand [path] [flags]     change the icon and logo; no flags: it asks
 umpordez icons --out <dir>        only the mobile icon set, outside a project

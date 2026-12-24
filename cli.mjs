@@ -13,7 +13,12 @@ import {
 } from './brand.mjs';
 import { findProject, updateProject } from './update.mjs';
 import { addToProject, PIECES } from './add.mjs';
-import { RELEASE_SCRIPTS, runRelease, runScript } from './run.mjs';
+import {
+    pushStores,
+    RELEASE_SCRIPTS,
+    runRelease,
+    runScript
+} from './run.mjs';
 import {
     changeBrand, redrawBrand, setInProject, SETTABLE
 } from './set.mjs';
@@ -154,6 +159,16 @@ const COMMANDS = {
     'push-android': {
         args: '[flags]',
         about: 'Build the Android app, send it to the internal track'
+    },
+    'push-stores': {
+        args: '',
+        about: 'Send the build to both stores: iOS first, then Android',
+        more: () => [
+            'Runs push-ios and then push-android, with no flag. When',
+            'one fails the other still goes, and the end says which',
+            'one was sent. For one store, with its flags, use its own',
+            'command.'
+        ]
     },
     'store-listing': {
         args: '[flags]',
@@ -428,6 +443,8 @@ if (command === 'run' && args[1] && !args[1].startsWith('-')) {
     } else {
         showHelp();
     }
+} else if (command === 'push-stores') {
+    process.exitCode = pushStores(args.slice(1));
 } else if (!command || command === 'create') {
     showBanner();
     await runCreate(args.slice(1));

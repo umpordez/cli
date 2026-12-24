@@ -3,6 +3,14 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.26.1
+
+- **`umpordez push-stores`** sends the build to both stores in one
+  command: `push-ios` first, then `push-android`. When one fails the
+  other still goes, the end says which one was sent, and the command
+  fails if either did. It takes no flag: for one store with its flags,
+  use its own command.
+
 ## 1.26.0
 
 - **`umpordez push-ios` and `umpordez push-android`** are the new names

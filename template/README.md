@@ -1144,7 +1144,9 @@ umpordez store-listing --android
    "Expo.modulemap not found").
 3. `push-android` builds the `.aab` and sends it to the internal
    track with its notes. The first release of a new app is uploaded by
-   hand in the Play Console.
+   hand in the Play Console. `umpordez push-stores` runs the two in a
+   row, iOS first; when one fails the other still goes, and the end
+   says which one was sent.
 4. App Store Connect: answer the age rating, attach the build, send for
    review. Play Console: promote the internal release to production.
 5. `store-listing --android`, once that version is in production. The

@@ -12,6 +12,8 @@ export const RELEASE_SCRIPTS = {
     'store-listing': ['store-listing']
 };
 
+const STORE_PUSHES = ['push-ios', 'push-android'];
+
 const RUNNERS = { '.sh': 'bash', '.mjs': 'node', '.js': 'node' };
 
 function scriptsOf(projectDir) {
@@ -80,4 +82,28 @@ export function runRelease(command, args, from = '.') {
         return 1;
     }
     return runScript(name, [...always, ...args], from, from);
+}
+
+export function pushStores(args, from = '.') {
+    if (args.length) {
+        console.log(red(`push-stores takes no flag: ${args.join(' ')}`));
+        console.log(dim('  For one store, with its flags: umpordez '
+            + 'push-ios, umpordez push-android'));
+        return 1;
+    }
+    if (!findProject(from)) {
+        console.log(red('Not inside an umpordez project.'));
+        return 1;
+    }
+    const failed = STORE_PUSHES.filter(command => {
+        console.log(green.bold(`\n==> umpordez ${command}`));
+        return runRelease(command, [], from) !== 0;
+    });
+    console.log('');
+    for (const command of STORE_PUSHES) {
+        console.log(failed.includes(command)
+            ? red(`  ${command}: failed`)
+            : green(`  ${command}: sent`));
+    }
+    return failed.length ? 1 : 0;
 }
