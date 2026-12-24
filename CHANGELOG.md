@@ -3,6 +3,19 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.28.2
+
+- **Sending to Google Play says what it is doing.** It printed one line
+  per language, at the end of each, and looked stuck for minutes. Now
+  every step has a line before it, with the image, its number and its
+  size, and a slow answer says how long it has been waiting.
+- **No request to Google waits forever.** Each one has a time limit, and
+  is repeated only when that is safe. An upload whose answer was lost is
+  looked up before it goes again, so no image is there twice, and saving
+  the edit is never sent twice.
+- **`pre-release` and the App Store pull name their quiet steps too:** the
+  checks, `pod install`, the login of eas and the wait when Apple is busy.
+
 ## 1.28.1
 
 - **The Google Play page goes in a project that came with `adopt`.** The

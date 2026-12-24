@@ -7,7 +7,7 @@ import { join, relative, sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
     APP, APP_PATH, SHOTS, STORE_CONFIG, easEnv, images, language, readJson,
-    saveImages
+    saveImages, whileWaiting
 } from './store/lib.mjs';
 
 const HELP = `app-store-pull: writes what the App Store has now over
@@ -130,6 +130,8 @@ async function get(url, waits = RETRY_WAITS) {
     });
     const isBusy = response.status === 429 || response.status >= 500;
     if (isBusy && waits.length) {
+        console.log(`  ${new URL(url).host}: ${response.status}, trying `
+            + `again in ${waits[0] / 1000} s`);
         await sleep(waits[0]);
         return get(url, waits.slice(1));
     }
@@ -280,7 +282,10 @@ function wantedLocales() {
 
 async function pullFromPage() {
     const locales = wantedLocales();
-    const answers = await Promise.allSettled(locales.map(readPage));
+    console.log(`  reading the public page in ${locales.length} languages`);
+    const answers = await whileWaiting(
+        'Apple', () => Promise.allSettled(locales.map(readPage))
+    );
     const failed = answers.filter(({ reason }) => reason);
     if (failed.length === locales.length) {
         throw failed[0].reason;

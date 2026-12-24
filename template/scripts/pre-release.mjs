@@ -464,6 +464,7 @@ function treeProblem(options) {
 }
 
 function easProblem() {
+    console.log('Checking eas and its login');
     if (!isInstalled('eas')) {
         return 'eas is not installed: npm install -g eas-cli '
             + '(or --no-push)';
@@ -905,7 +906,7 @@ function installPods() {
             + 'for the one that archives.');
         return;
     }
-    console.log('\n==> pod install');
+    console.log('\n==> pod install\n    it can take some minutes');
     const log = join(mkdtempSync(join(tmpdir(), 'pre-release-')), 'pods.log');
     const { status, stdout, stderr, error } = spawnSync('pod', ['install'], {
         cwd: ios, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024
@@ -1142,6 +1143,7 @@ function preRelease(options) {
     if (dirty && !isDry) {
         throw new Stop(dirty);
     }
+    console.log('Checking the store listings and the native packages');
     const notReady = checkEarly(options);
     if (notReady && !isDry) {
         throw new Stop(notReady);

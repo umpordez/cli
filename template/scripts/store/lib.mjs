@@ -2,7 +2,7 @@ import {
     existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync,
     writeFileSync
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -12,6 +12,8 @@ export const STORE_CONFIG = join(APP, 'store.config.json');
 export const PLAY_LISTING = join(APP, 'fastlane', 'metadata', 'android');
 export const PLAY_DETAILS = join(PLAY_LISTING, 'details.json');
 export const SHOTS = join(APP, 'screenshots', 'store');
+const HEARTBEAT = 10 * 1000;
+const DOWNLOAD_SECONDS = 120;
 
 export function readJson(file) {
     return JSON.parse(readFileSync(file, 'utf8'));
@@ -86,22 +88,78 @@ export function images(preset, locale) {
         .map(name => join(base, folder, name));
 }
 
-export async function saveImages(urls, folder, only = null) {
-    const files = await Promise.all(urls.map(async (url, i) => {
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`${response.status} on the image ${url}`);
-        }
-        const isJpeg = /jpe?g/.test(response.headers.get('content-type'));
-        const name = only ?? String(i + 1).padStart(2, '0');
+export function fileSize(bytes) {
+    return bytes < 1000 * 1000
+        ? `${Math.ceil(bytes / 1000)} KB`
+        : `${(bytes / 1000 / 1000).toFixed(1)} MB`;
+}
+
+export function elapsed(since) {
+    const seconds = Math.round((Date.now() - since) / 1000);
+    return seconds < 60
+        ? `${seconds} s`
+        : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
+export async function whileWaiting(who, work) {
+    const since = Date.now();
+    const beat = setInterval(() => {
+        console.log(`    still waiting for ${who}, ${elapsed(since)}`);
+    }, HEARTBEAT);
+    try {
+        return await work();
+    } finally {
+        clearInterval(beat);
+    }
+}
+
+export async function answerTo(url, options, seconds, read = 'text') {
+    try {
+        const response = await fetch(url, {
+            ...options, signal: AbortSignal.timeout(seconds * 1000)
+        });
         return {
-            file: join(folder, `${name}.${isJpeg ? 'jpg' : 'png'}`),
-            bytes: Buffer.from(await response.arrayBuffer())
+            isOk: response.ok,
+            status: response.status,
+            type: response.headers.get('content-type'),
+            body: await response[read]()
         };
-    }));
-    if (!files.length) {
+    } catch (err) {
+        return {
+            isOk: false,
+            status: null,
+            body: err.name === 'TimeoutError'
+                ? `nothing in ${seconds} s`
+                : `${err.message} ${err.cause?.message ?? ''}`.trim()
+        };
+    }
+}
+
+async function download(url) {
+    const { isOk, status, type, body } = await answerTo(
+        url, {}, DOWNLOAD_SECONDS, 'arrayBuffer'
+    );
+    if (!isOk) {
+        throw new Error(`${status ?? body} on the image ${url}`);
+    }
+    return { isJpeg: /jpe?g/.test(type), bytes: Buffer.from(body) };
+}
+
+export async function saveImages(urls, folder, only = null) {
+    if (!urls.length) {
         return [];
     }
+    console.log(`  downloading ${urls.length} `
+        + `${urls.length === 1 ? 'image' : 'images'} for ${basename(folder)}`);
+    const found = await whileWaiting(
+        'the images', () => Promise.all(urls.map(download))
+    );
+    const files = found.map(({ isJpeg, bytes }, i) => {
+        const name = only ?? String(i + 1).padStart(2, '0');
+        return {
+            file: join(folder, `${name}.${isJpeg ? 'jpg' : 'png'}`), bytes
+        };
+    });
     if (!only && existsSync(folder)) {
         for (const name of readdirSync(folder)
             .filter(name => /\.(png|jpe?g)$/i.test(name))) {

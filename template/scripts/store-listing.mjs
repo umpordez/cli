@@ -90,6 +90,7 @@ function filesWithTodo(stores) {
 }
 
 function checkApple() {
+    console.log('\nChecking eas and its login');
     const version = eas('--version').stdout ?? '';
     const major = Number(/^eas-cli\/(\d+)\./.exec(version)?.[1] ?? 0);
     if (major < EAS_WITH_SCREENSHOTS) {
@@ -199,7 +200,8 @@ async function main() {
         return;
     }
     if (stores.ios) {
-        console.log('\n==> App Store (eas metadata:push)');
+        console.log('\n==> App Store (eas metadata:push)\n  eas sends '
+            + 'every screenshot too: it can take some minutes');
         const { status } = spawnSync(
             'eas', ['metadata:push'],
             { cwd: APP, env: easEnv(), stdio: 'inherit' }
@@ -215,7 +217,7 @@ async function main() {
     if (stores.android) {
         console.log('\n==> Google Play (play-listing.mjs)');
         if (!script('play-listing.mjs')) {
-            console.error('Google Play kept what it had.'
+            console.error('Google Play did not finish: the reason is above.'
                 + (stores.ios ? ' The App Store listing was sent.' : ''));
             process.exitCode = 1;
         }

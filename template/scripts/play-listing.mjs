@@ -2,13 +2,14 @@
 
 import { createHash, createSign } from 'node:crypto';
 import {
-    existsSync, mkdirSync, readFileSync, writeFileSync
+    existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
     APP, APP_PATH, PLAY_DETAILS, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG,
-    appLocales, count, images, language, matchLocale, playLocales, readJson,
-    saveImages
+    answerTo, appLocales, count, elapsed, fileSize, images, language,
+    matchLocale, playLocales, readJson, saveImages, whileWaiting
 } from './store/lib.mjs';
 
 const args = process.argv.slice(2);
@@ -85,6 +86,11 @@ const API = 'https://androidpublisher.googleapis.com';
 const ICON = join(APP, 'assets', 'icon.png');
 const ICON_SIZE = 512;
 const RETRIES = 3;
+const RETRY_WAIT = 2000;
+const REQUEST_SECONDS = 60;
+const UPLOAD_SECONDS = 240;
+const COMMIT_SECONDS = 180;
+const DROP_SECONDS = 20;
 const PLAY_SHOTS = 8;
 const JSON_BODY = { 'Content-Type': 'application/json' };
 const KINDS = {
@@ -213,26 +219,30 @@ function explain(what, status, body) {
         + (hint ? `\n\n${hint}` : '');
 }
 
-async function request(what, url, options) {
+class NoAnswer extends Error {}
+
+class LostCommit extends Error {}
+
+async function request(
+    what, url, options, { seconds = REQUEST_SECONDS, retries = RETRIES } = {}
+) {
     for (let attempt = 1; ; attempt += 1) {
-        let response = null;
-        let body = '';
-        try {
-            response = await fetch(url, options);
-            body = await response.text();
-        } catch (err) {
-            response = null;
-            body = `${err.message} ${err.cause?.message ?? ''}`;
-        }
-        if (response?.ok) {
+        const { isOk, status, body } = await whileWaiting(
+            'Google', () => answerTo(url, options, seconds)
+        );
+        if (isOk) {
             return body ? JSON.parse(body) : {};
         }
-        const status = response?.status ?? 'no answer';
-        if ((response && status < 500) || attempt > RETRIES) {
-            throw new Error(explain(what, status, body));
+        const message = explain(what, status ?? 'no answer,', body);
+        if (status !== null && status < 500) {
+            throw new Error(message);
         }
-        console.log(`  ${what}: ${status}, trying again (${attempt})`);
-        await new Promise(done => setTimeout(done, attempt * 2000));
+        if (attempt > retries) {
+            throw new NoAnswer(message);
+        }
+        console.log(`  ${what}: ${status ?? body}, trying again `
+            + `(${attempt} of ${retries})`);
+        await sleep(attempt * RETRY_WAIT);
     }
 }
 
@@ -263,43 +273,72 @@ async function token() {
 }
 
 async function withEdit(work) {
+    console.log('  signing in to Google');
     const bearer = { Authorization: `Bearer ${await token()}` };
     const app = `/androidpublisher/v3/applications/${packageName}`;
-    const api = (method, url, body, headers = {}) =>
-        request(`${method} ${url.split(packageName)[1]}`, url, {
+    const api = (method, url, body, headers = {}, limits = {}) =>
+        request(limits.what ?? `${method} ${url.split(packageName)[1]}`, url, {
             method, body, headers: { ...bearer, ...headers }
-        });
+        }, limits);
+    console.log('  opening an edit: nothing changes on Play until it is '
+        + 'saved at the end');
     const { id } = await api('POST', `${API}${app}/edits`);
     const edit = `${API}${app}/edits/${id}`;
     const call = (method, path, body, headers) =>
         api(method, `${edit}${path}`, body, headers);
-    const upload = (path, bytes, type) => api(
+    const upload = (what, path, bytes, type) => api(
         'POST', `${API}/upload${app}/edits/${id}${path}?uploadType=media`,
-        bytes, { 'Content-Type': type }
+        bytes, { 'Content-Type': type },
+        { what, seconds: UPLOAD_SECONDS, retries: 0 }
     );
-    let isCommitted = false;
+    const drop = () => api('DELETE', edit, undefined, {}, {
+        seconds: DROP_SECONDS, retries: 0
+    }).catch(err => {
+        console.error(`The edit stays open, unpublished, until Google `
+            + `drops it: ${err.message}`);
+    });
     try {
         if (await work(call, upload)) {
             await commit(api, edit);
-            isCommitted = true;
+            return;
         }
-    } finally {
-        if (!isCommitted) {
-            await api('DELETE', edit).catch(err => {
-                console.error(`The edit stays open: ${err.message}`);
-            });
+    } catch (err) {
+        if (!(err instanceof LostCommit)) {
+            console.error('  stopped: nothing changed on Google Play');
+            await drop();
         }
+        throw err;
+    }
+    await drop();
+}
+
+async function sendCommit(api, url) {
+    try {
+        await api('POST', url, undefined, {}, {
+            what: 'saving the edit', seconds: COMMIT_SECONDS, retries: 0
+        });
+    } catch (err) {
+        throw err instanceof NoAnswer
+            ? new LostCommit(`${err.message}\n\nGoogle may have saved it or `
+                + 'not: all of it or nothing, never a part. It was not sent '
+                + 'twice. See what Play has with\n  node '
+                + 'scripts/play-listing.mjs --check\nand run this again if '
+                + 'it is not there: that is safe.')
+            : err;
     }
 }
 
 async function commit(api, edit) {
+    console.log('  saving the edit: Google checks all of it, it can take '
+        + 'a minute');
     try {
-        await api('POST', `${edit}:commit`);
+        await sendCommit(api, `${edit}:commit`);
     } catch (err) {
-        if (!/changesNotSentForReview/.test(err.message)) {
+        if (err instanceof LostCommit
+            || !/changesNotSentForReview/.test(err.message)) {
             throw err;
         }
-        await api('POST', `${edit}:commit?changesNotSentForReview=true`);
+        await sendCommit(api, `${edit}:commit?changesNotSentForReview=true`);
         console.log('Saved, not sent for review: Play Console → '
             + 'Publishing overview → send the changes.');
     }
@@ -307,29 +346,83 @@ async function commit(api, edit) {
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-async function sendImages({ call, upload, path, files }) {
+async function countArrived({ call, path }, expected) {
+    const { images: there = [] } = await call('GET', path);
+    if (there.length === expected || there.length === expected + 1) {
+        return there.length;
+    }
+    await call('DELETE', path);
+    return 0;
+}
+
+async function uploadInOrder(set) {
+    const { call, upload, path, files, name } = set;
+    let at = 0;
+    let failures = 0;
+    while (at < files.length) {
+        const { bytes, type } = files[at];
+        const what = `${name} ${at + 1}/${files.length}`;
+        console.log(`  ${what}, ${fileSize(bytes.length)}`);
+        try {
+            await upload(what, path, bytes, type);
+            at += 1;
+        } catch (err) {
+            failures += 1;
+            if (!(err instanceof NoAnswer) || failures > RETRIES) {
+                throw err;
+            }
+            console.log(`  ${err.message}\n  looking at what arrived, to go `
+                + `on from there (${failures} of ${RETRIES})`);
+            await sleep(failures * RETRY_WAIT);
+            at = await countArrived(set, at);
+        }
+    }
+    if (failures) {
+        const { images: there = [] } = await call('GET', path);
+        if (there.length !== files.length) {
+            throw new Error(`${name}: Play has ${there.length} images and `
+                + `${files.length} were sent. Run this again.`);
+        }
+    }
+}
+
+async function sendImages(set) {
+    const { call, path, files, name } = set;
     const { images: remote = [] } = await call('GET', path);
     const isSame = remote.length === files.length && files.every(
         ({ bytes }, i) => sha256(bytes) === remote[i].sha256
     );
     if (isSame) {
+        console.log(`  ${name}: ${files.length} already the same on Play, `
+            + 'skipped');
         return `${files.length} (the same)`;
     }
     await call('DELETE', path);
-    for (const { bytes, type } of files) {
-        await upload(path, bytes, type);
-    }
+    await uploadInOrder(set);
     return remote.length
         ? `${files.length} (in place of ${remote.length})`
         : files.length;
 }
 
+function showPlan(locales) {
+    const files = locales
+        .flatMap(locale => Object.values(listing(locale).images).flat());
+    const bytes = files.reduce((sum, file) => sum + statSync(file).size, 0);
+    console.log(`${packageName} in ${locales.join(', ')}: up to `
+        + `${files.length} images, ${fileSize(bytes)}. They go one at a `
+        + 'time, and a set that is the same on Play is skipped.');
+}
+
 async function send(locales) {
+    const since = Date.now();
+    showPlan(locales);
     const icon = existsSync(ICON) ? await storeIcon() : null;
     await withEdit(async (call, upload) => {
         const current = (await call('GET', '/listings')).listings ?? [];
         for (const locale of locales) {
+            const localeSince = Date.now();
             const { texts, images: files } = listing(locale);
+            console.log(`  ${locale} texts`);
             await call('PUT', `/listings/${locale}`, JSON.stringify({
                 language: locale,
                 ...texts,
@@ -343,6 +436,7 @@ async function send(locales) {
                         call,
                         upload,
                         path: `/listings/${locale}/${kind}`,
+                        name: `${locale} ${KINDS[kind]}`,
                         files: list.map(file => ({
                             bytes: file === ICON ? icon : readFileSync(file),
                             type: /\.jpe?g$/i.test(file)
@@ -351,15 +445,18 @@ async function send(locales) {
                     })
                     : 'kept';
             }
-            console.log(`  ${locale}: texts, ${counts(sent)}`);
+            console.log(`  ${locale} done in ${elapsed(localeSince)}: `
+                + `texts, ${counts(sent)}`);
         }
+        console.log('  contact and default language');
         await call(
             'PATCH', '/details', JSON.stringify(details(locales)), JSON_BODY
         );
         return true;
     });
-    console.log(`Play listing of ${packageName} sent. To see what Play `
-        + 'has: node scripts/play-listing.mjs --check');
+    console.log(`Play listing of ${packageName} sent in `
+        + `${elapsed(since)}. To see what Play has: `
+        + 'node scripts/play-listing.mjs --check');
 }
 
 async function check(locales) {
@@ -530,6 +627,8 @@ function notesOf(locales, versionCode, flag) {
 async function start(locales, versionCode) {
     const releaseNotes = notesOf(locales, versionCode, '--start');
     await withEdit(async call => {
+        console.log(`  the ${track} track, with notes in `
+            + `${releaseNotes.length} languages`);
         const { releases = [] } = await call('GET', `/tracks/${track}`);
         const sent = releases.find(hasBuild(versionCode));
         const draft = { name: versionName, status: 'draft', releaseNotes };
@@ -549,6 +648,8 @@ async function start(locales, versionCode) {
 async function notes(locales, versionCode) {
     const releaseNotes = notesOf(locales, versionCode, '--notes');
     await withEdit(async call => {
+        console.log(`  the ${track} track, with notes in `
+            + `${releaseNotes.length} languages`);
         const current = await call('GET', `/tracks/${track}`);
         const release = (current.releases ?? []).find(
             hasBuild(versionCode)

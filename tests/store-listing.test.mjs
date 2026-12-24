@@ -141,9 +141,15 @@ if (arg === 'send') {
         assert.equal(play.status, 1);
         assert.match(play.out, /The App Store listing was sent/);
     });
+});
 
-    it('replaces on Play only the images that changed', () => {
-        const real = path.join(project, 'scripts', 'real-play.mjs');
+describe('play-listing', () => {
+    const real = path.join(project, 'scripts', 'real-play.mjs');
+    const google = path.join(root, 'google.mjs');
+    const hashes = {};
+    let locales = [];
+
+    before(() => {
         fs.copyFileSync(path.join(project, 'real-play-listing.mjs'), real);
         const shots = path.join(app, 'screenshots', 'store', 'android');
         fs.rmSync(path.join(project, 'scripts', 'shots', 'texts.json'));
@@ -152,10 +158,9 @@ if (arg === 'send') {
         fs.writeFileSync(path.join(resvg, 'index.js'), `exports.Resvg =
     class { render() { return { pixels: [0, 0, 0, 0], width: 1, height: 1 }; } };
 `);
-        const locales = fs.readdirSync(
+        locales = fs.readdirSync(
             path.join(app, 'fastlane', 'metadata', 'android')
         ).filter(name => !name.endsWith('.json'));
-        const hashes = {};
         for (const locale of locales) {
             fs.mkdirSync(path.join(shots, locale), { recursive: true });
             hashes[locale] = ['1', '2'].map(name => {
@@ -171,53 +176,187 @@ if (arg === 'send') {
             privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
             publicKeyEncoding: { type: 'spki', format: 'pem' }
         });
-        const key = path.join(app, 'google-play-key.json');
-        fs.writeFileSync(key, JSON.stringify({
-            client_email: 'a@b.c', private_key: privateKey,
-            token_uri: 'https://token.test'
-        }));
-        const google = path.join(root, 'google.mjs');
+        fs.writeFileSync(
+            path.join(app, 'google-play-key.json'),
+            JSON.stringify({
+                client_email: 'a@b.c', private_key: privateKey,
+                token_uri: 'https://token.test'
+            })
+        );
         fs.writeFileSync(google, `import fs from 'node:fs';
-const hashes = JSON.parse(process.env.HASHES);
-globalThis.fetch = async (url, { method = 'GET' } = {}) => {
+import { createHash } from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
+import timers from 'node:timers/promises';
+const { FAIL = '', FAIL_AT = '', FAIL_TIMES = '1', SENT } = process.env;
+const onPlay = JSON.parse(process.env.HASHES);
+const realInterval = globalThis.setInterval;
+const realTimeout = AbortSignal.timeout;
+globalThis.setInterval = (work, ms) => realInterval(work, ms / 200);
+AbortSignal.timeout = ms => realTimeout.call(AbortSignal, ms / 1000);
+timers.setTimeout = async () => {};
+syncBuiltinESMExports();
+let left = Number(FAIL_TIMES);
+let uploads = 0;
+const never = signal => new Promise((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason)));
+globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
     const { pathname } = new URL(url);
-    fs.appendFileSync(process.env.SENT, method + ' ' + pathname + '\\n');
+    fs.appendFileSync(SENT, method + ' ' + pathname + '\\n');
     const [, locale] = /listings\\/([^/]+)\\/phone/.exec(pathname) ?? [];
+    const isUpload = locale && method === 'POST';
+    uploads += isUpload ? 1 : 0;
+    const isHit = left > 0 && (FAIL_AT === 'upload'
+        ? isUpload && uploads >= 2 : FAIL_AT && pathname.endsWith(FAIL_AT));
+    left -= isHit ? 1 : 0;
+    if (isHit && FAIL === 'refused') {
+        return new Response('no', { status: 400 });
+    }
+    if (isHit && FAIL === 'hung') {
+        return never(signal);
+    }
+    if (locale && method === 'DELETE') {
+        onPlay[locale] = [];
+    }
+    if (isUpload) {
+        onPlay[locale].push(
+            createHash('sha256').update(body).digest('hex')
+        );
+    }
+    if (isHit && FAIL === 'lost') {
+        throw new TypeError('fetch failed');
+    }
+    if (pathname.endsWith(':commit')) {
+        fs.writeFileSync(SENT + '.play', JSON.stringify(onPlay));
+    }
     return new Response(JSON.stringify({
         id: 'e1', access_token: 't',
-        images: (hashes[locale] ?? []).map(sha256 => ({ sha256 }))
+        images: (onPlay[locale] ?? []).map(sha256 => ({ sha256 }))
     }));
 };
 `);
-        const send = remote => {
-            fs.rmSync(log, { force: true });
-            const { status, stdout, stderr } = spawnSync(
-                'node', ['--import', google, real], {
-                    encoding: 'utf8',
-                    env: {
-                        ...process.env, SENT: log,
-                        HASHES: JSON.stringify(remote)
-                    }
-                }
-            );
-            assert.equal(status, 0, stdout + stderr);
-            return sent().split('\n')
-                .filter(line => /phoneScreenshots/.test(line)
-                    && !line.startsWith('GET'));
-        };
+    });
 
-        assert.deepEqual(send(hashes), []);
-        assert.match(sent(), /:commit/);
-        assert.match(sent(), /POST .*\/icon/);
-        const [first] = locales;
-        const swapped = {
-            ...hashes, [first]: hashes[first].toReversed()
+    beforeEach(() => {
+        fs.rmSync(log, { force: true });
+        fs.rmSync(`${log}.play`, { force: true });
+    });
+
+    const swapped = () => ({
+        ...hashes, [locales[0]]: hashes[locales[0]].toReversed()
+    });
+
+    function send(remote, env = {}) {
+        const { status, stdout, stderr } = spawnSync(
+            'node', ['--import', google, real], {
+                encoding: 'utf8',
+                env: {
+                    ...process.env, SENT: log,
+                    HASHES: JSON.stringify(remote), ...env
+                }
+            }
+        );
+        const lines = sent().split('\n');
+        return {
+            status,
+            out: stdout + stderr,
+            lines,
+            phones: lines.filter(line => /phoneScreenshots/.test(line)
+                && !line.startsWith('GET')),
+            commits: lines.filter(line => line.endsWith(':commit')).length,
+            drops: lines.filter(line => /^DELETE .*edits\/e1$/.test(line))
+                .length
         };
-        const writes = send(swapped);
-        assert.equal(writes.length, 3, writes.join('\n'));
-        assert.match(writes[0], /^DELETE /);
-        assert.ok(writes.every(line => line.includes(`/${first}/`)));
-        fs.rmSync(key);
-        fs.rmSync(real);
+    }
+
+    const saved = () => JSON.parse(fs.readFileSync(`${log}.play`, 'utf8'));
+
+    it('replaces on Play only the images that changed', () => {
+        const same = send(hashes);
+        assert.equal(same.status, 0, same.out);
+        assert.deepEqual(same.phones, []);
+        assert.equal(same.commits, 1);
+        assert.match(sent(), /POST .*\/icon/);
+        assert.match(same.out, /phone: 2 already the same on Play, skipped/);
+        fs.rmSync(log);
+
+        const [first] = locales;
+        const { status, out, phones } = send(swapped());
+        assert.equal(status, 0, out);
+        assert.equal(phones.length, 3, phones.join('\n'));
+        assert.match(phones[0], /^DELETE /);
+        assert.ok(phones.every(line => line.includes(`/${first}/`)));
+    });
+
+    it('says each step before it, and what it took', () => {
+        const { out } = send(swapped());
+        const [first] = locales;
+        const steps = [
+            'up to', 'signing in', 'opening an edit', `${first} texts`,
+            `${first} phone 1/2, 1 KB`, `${first} phone 2/2, 1 KB`,
+            `${first} done in`, 'saving the edit', 'sent in'
+        ].map(step => out.indexOf(step));
+        assert.ok(steps.every(at => at !== -1), out);
+        assert.deepEqual(steps, steps.toSorted((a, b) => a - b), out);
+    });
+
+    it('a hung upload is named, and goes again', () => {
+        const { status, out, phones } = send(
+            swapped(), { FAIL: 'hung', FAIL_AT: 'upload' }
+        );
+        assert.equal(status, 0, out);
+        assert.match(out, /still waiting for Google/);
+        assert.match(out, /phone 2\/2: no answer, nothing in 240 s/);
+        assert.equal(phones.length, 4, phones.join('\n'));
+        assert.deepEqual(saved(), hashes);
+    });
+
+    it('an upload that arrived without an answer is not repeated', () => {
+        const { status, out, phones } = send(
+            swapped(), { FAIL: 'lost', FAIL_AT: 'upload' }
+        );
+        assert.equal(status, 0, out);
+        assert.equal(phones.length, 3, phones.join('\n'));
+        assert.deepEqual(saved(), hashes);
+    });
+
+    it('an upload that never goes leaves Play as it was', () => {
+        for (const env of [
+            { FAIL: 'hung', FAIL_TIMES: '99' }, { FAIL: 'refused' }
+        ]) {
+            fs.rmSync(log, { force: true });
+            const { status, out, commits, drops } = send(
+                swapped(), { FAIL_AT: 'upload', ...env }
+            );
+            assert.equal(status, 1, out);
+            assert.match(out, /phone 2\/2: /);
+            assert.match(out, /nothing changed on Google Play/);
+            assert.equal(commits, 0);
+            assert.equal(drops, 1);
+        }
+    });
+
+    it('a request that is safe to repeat goes again, a few times', () => {
+        const once = send(hashes, { FAIL: 'hung', FAIL_AT: '/details' });
+        assert.equal(once.status, 0, once.out);
+        assert.match(once.out, /nothing in 60 s, trying again \(1 of 3\)/);
+        const never = send(
+            hashes, { FAIL: 'hung', FAIL_AT: '/edits', FAIL_TIMES: '99' }
+        );
+        assert.equal(never.status, 1);
+        assert.match(never.out, /\/edits: no answer/);
+    });
+
+    it('a commit with no answer is never sent twice', () => {
+        for (const FAIL of ['hung', 'lost']) {
+            fs.rmSync(log, { force: true });
+            const { status, out, commits, drops } = send(
+                hashes, { FAIL, FAIL_AT: ':commit' }
+            );
+            assert.equal(status, 1);
+            assert.match(out, /Google may have saved it or not/);
+            assert.doesNotMatch(out, /nothing changed/);
+            assert.equal(commits, 1);
+            assert.equal(drops, 0);
+        }
     });
 });
