@@ -50,7 +50,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --path)
             shift
-            if [[ $# -eq 0 ]]; then
+            if [[ -z "${1:-}" || "$1" == --* ]]; then
                 echo "ERROR: --path needs an .aab path" >&2
                 exit 1
             fi
@@ -71,6 +71,11 @@ done
 
 if [[ -n "$AAB_PATH" && "$AAB_PATH" != /* && -f "$AAB_PATH" ]]; then
     AAB_PATH="$(cd "$(dirname "$AAB_PATH")" && pwd)/$(basename "$AAB_PATH")"
+fi
+
+if ! command -v eas >/dev/null; then
+    echo "ERROR: eas-cli not found: npm install -g eas-cli" >&2
+    exit 1
 fi
 
 cd "$APP_DIR"

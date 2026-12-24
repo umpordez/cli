@@ -23,9 +23,9 @@ is pasted into a console.
 
 ```bash
 node scripts/check-store.mjs           # limits, keywords, languages, files
-./scripts/release.sh --listing         # both stores, after the preflight
-node scripts/play-listing.mjs --dry    # what would go to Play
-node scripts/play-listing.mjs --check  # what Play has now
+umpordez store-listing --dry           # what would go to the stores
+umpordez store-listing                 # both, asks first; --ios, --android
+umpordez store-listing --check         # what Play has now
 ```
 
 Every starter text says `TODO`, and `./scripts/release-preflight.sh`

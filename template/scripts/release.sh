@@ -13,15 +13,14 @@ Usage (from anywhere):
   ./scripts/release.sh --quick     # the preflight without its slow
                                    # checks (typecheck, lint, tests)
   ./scripts/release.sh --listing   # then send texts and images to
-                                   # both stores: `eas metadata:push`
-                                   # and play-listing.mjs
+                                   # both stores (store-listing.mjs)
   ./scripts/release.sh --android   # then build the .aab and send it
                                    # to the Play internal track
                                    # (release-android.sh)
 
 A failed preflight stops everything. Never done from here: the iOS
-archive and its upload (Xcode), sending a version for review, and
-promoting a Play release to production. Those are yours.
+archive (archive-ios.sh), sending a version for review, and promoting
+a Play release to production. The last two are yours.
 HELP
 }
 
@@ -66,23 +65,7 @@ CODE="$(field android.versionCode)"
 
 if [ $LISTING -eq 1 ]; then
     echo ""
-    echo "==> App Store listing (eas metadata:push)"
-    major="$(eas --version 2>/dev/null \
-        | sed -nE 's|^eas-cli/([0-9]+)\..*|\1|p')"
-    if [ -z "$major" ]; then
-        echo "ERROR: eas-cli not found: npm install -g eas-cli" >&2
-        exit 1
-    fi
-    if [ "$major" -lt 28 ]; then
-        echo "ERROR: eas-cli $major is too old to send screenshots:" >&2
-        echo "       npm install -g eas-cli" >&2
-        exit 1
-    fi
-    (cd "$M" && eas metadata:push) || exit 1
-
-    echo ""
-    echo "==> Play listing (play-listing.mjs)"
-    node "$SCRIPT_DIR/play-listing.mjs" || exit 1
+    node "$SCRIPT_DIR/store-listing.mjs" --yes || exit 1
 fi
 
 if [ $ANDROID -eq 1 ]; then
@@ -90,13 +73,6 @@ if [ $ANDROID -eq 1 ]; then
     "$SCRIPT_DIR/release-android.sh" || exit 1
 fi
 
-workspace="$(find "$M/ios" -maxdepth 1 -name '*.xcworkspace' \
-    2>/dev/null | head -1)"
-if [ -n "$workspace" ]; then
-    open_step="open $APP/ios/$(basename "$workspace")"
-else
-    open_step="./scripts/prebuild.sh, then open the .xcworkspace in $APP/ios"
-fi
 checklist="README.md (Release the app) and STORE.md"
 
 cat <<EOF
@@ -104,24 +80,23 @@ cat <<EOF
 Next, for $VERSION (iOS build $IOS_BUILD, Android versionCode $CODE):
 
 iOS
-  1. cd $APP/ios && pod install
-     (after a version bump or a new native package)
-  2. $open_step
-     The workspace, never the .xcodeproj: Product → Archive →
-     Distribute App → App Store Connect.
-  3. ./scripts/release.sh --listing
-     (texts and screenshots; or: cd $APP && eas metadata:push)
-  4. App Store Connect: answer the age rating, attach the build,
+  1. umpordez archive
+     (pod install, the archive, the Organizer: Distribute App.
+     With --upload it goes to App Store Connect by itself)
+  2. umpordez store-listing --ios
+     (texts and screenshots; the pre-release already sent them)
+  3. App Store Connect: answer the age rating, attach the build,
      send the version for review.
 
 Android
-  1. ./scripts/release.sh --android
+  1. umpordez release-android
      The first release of a new app goes by hand: build it with
      ./scripts/build-android.sh and upload the .aab in Play Console →
      Testing → Internal testing.
-  2. node scripts/play-listing.mjs --check
-     (what Play has: texts, images, the builds on each track)
-  3. Play Console: promote the internal release to production.
+  2. Play Console: promote the internal release to production.
+  3. umpordez store-listing --android
+     (once it is in production: the page of a published app changes
+     for everybody. --check says what Play has now)
 
 Every step, with what only the consoles can do: $checklist
 EOF

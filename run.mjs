@@ -4,6 +4,13 @@ import { spawnSync } from 'node:child_process';
 import { dim, green, red } from './colors.mjs';
 import { findProject } from './update.mjs';
 
+export const RELEASE_SCRIPTS = {
+    'pre-release': 'pre-release',
+    archive: 'archive-ios',
+    'release-android': 'release-android',
+    'store-listing': 'store-listing'
+};
+
 const RUNNERS = { '.sh': 'bash', '.mjs': 'node', '.js': 'node' };
 
 function scriptsOf(projectDir) {
@@ -34,7 +41,7 @@ function showScripts(projectDir, scripts) {
     console.log(dim('  umpordez run <script> --help  what one takes'));
 }
 
-export function runScript(name, args, from = '.') {
+export function runScript(name, args, from = '.', cwd = findProject(from)) {
     const projectDir = findProject(from);
     if (!projectDir) {
         console.log(red('Not inside an umpordez project.'));
@@ -54,10 +61,22 @@ export function runScript(name, args, from = '.') {
     }
     const { status, error } = spawnSync(
         script.runner, [script.file, ...args],
-        { cwd: projectDir, stdio: 'inherit' }
+        { cwd, stdio: 'inherit' }
     );
     if (error) {
         console.log(red(`Could not start ${name}: ${error.message}`));
     }
     return status ?? 1;
+}
+
+export function runRelease(command, args, from = '.') {
+    const name = RELEASE_SCRIPTS[command];
+    const projectDir = findProject(from);
+    if (projectDir && !scriptsOf(projectDir).some(s => s.name === name)) {
+        console.log(red(`This project has no scripts/${name} yet.`));
+        console.log(dim('  With the store kit: umpordez update'));
+        console.log(dim('  Without it:         umpordez add store'));
+        return 1;
+    }
+    return runScript(name, args, from, from);
 }

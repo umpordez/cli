@@ -293,18 +293,21 @@ a server with no clone of the project.
 ## Mobile release
 
 ```bash
-./scripts/bump-version.sh patch       # every file that holds the version
-./scripts/release.sh                  # preflight, then the next step for each store
-./scripts/release.sh --listing        # texts and images to both stores
-./scripts/release.sh --android        # build → Play internal track → release notes
+umpordez pre-release minor            # version, changelog, notes in every language, App Store texts
+umpordez archive                      # iOS archive, open in Xcode's Organizer; --upload sends it
+umpordez release-android              # build → Play internal track → release notes
+umpordez store-listing                # store pages: texts and images; --ios, --android, --dry, --check
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
 ```
+
+After the first command only the binaries are missing. It shows the
+notes and asks before it commits or sends. Nothing here sends a version
+for review: that click is yours.
 
 The listings are files of the app: `store.config.json` goes to the App
 Store with `eas metadata:push`, `fastlane/metadata/android/<locale>/`
 to Google Play with `scripts/play-listing.mjs` (the Play Developer
-API, no fastlane). iOS is an Archive in Xcode or `eas build`. The
-project's `README.md` has the order of a release and `STORE.md` walks
+API, no fastlane). The project's `README.md` has the order of a release and `STORE.md` walks
 the first one.
 
 ## Commands
@@ -317,6 +320,10 @@ umpordez set <key> <value> [path] change a detail
 umpordez update <path> [--yes]    pull template changes into a project
 umpordez run [script] [flags]     a script of the project, from any folder in it
 umpordez run ios                  the app on your iPhone, in Release
+umpordez pre-release [bump]       a version ready for the stores, all but the binary
+umpordez archive [flags]          the iOS archive, for App Store Connect
+umpordez release-android          the Android build, to the internal track
+umpordez store-listing [flags]    the store pages: texts and images
 umpordez brand [path] [flags]     change the icon and logo; no flags: it asks
 umpordez icons --out <dir>        only the mobile icon set, outside a project
 umpordez builds [builds] [url]    start the builds repository

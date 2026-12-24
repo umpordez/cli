@@ -51,6 +51,15 @@ if (has('--help') || has('-h')) {
     process.exit(0);
 }
 
+const FLAGS = ['--dry', '--check', '--notes', '--track'];
+const strange = args.find((arg, i) => !FLAGS.includes(arg)
+    && !['--notes', '--track'].includes(args[i - 1]));
+if (strange) {
+    console.error(`Unknown argument: ${strange}. Nothing was sent.\n`
+        + 'Try: node scripts/play-listing.mjs --help');
+    process.exit(1);
+}
+
 const API = 'https://androidpublisher.googleapis.com';
 const ICON = join(APP, 'assets', 'icon.png');
 const ICON_SIZE = 512;

@@ -870,6 +870,9 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `bump-version.sh` | Moves the version in every file that holds it: `patch`, `minor`, `major` or `<version> <build>` |
 | `db.sh` | The app's SQLite database on the booted simulator |
 | `brand.sh` | Changes the icon, the splash and the logo: [Icon and logo](#icon-and-logo) |
+| `pre-release.mjs` | Prepares a version, all but the binary: number, changelog, release notes in every language, App Store texts <!-- if storeKit --> |
+| `archive-ios.sh` | The iOS archive, opened in Xcode's Organizer; `--upload` sends it to App Store Connect <!-- if storeKit --> |
+| `store-listing.mjs` | Sends the store pages: `--ios`, `--android`, `--dry`, `--check` <!-- if storeKit --> |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
 | `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones <!-- if storeKit --> |
 | `check-store.mjs` | Limits, keywords, languages and files of the listings <!-- if storeKit --> |
@@ -1114,30 +1117,41 @@ or one of another host does not run until the policy names it.
 <!-- end -->
 <!-- if storeKit -->
 
-`./scripts/release.sh` runs the preflight, stops when a check fails,
-then says what is next for each store. Nothing is sent without a flag,
-and nothing here sends a version for review. The order:
+Four commands, from any folder of the project. Each one is a script of
+`scripts/`, has `--help`, and none sends a version for review:
 
-1. Bump. `./scripts/bump-version.sh patch|minor|major`, or
-   `<version> <build>`. To replace a build that was uploaded, bump only
-   the build: a version code Play has seen can never be used again.
-2. Texts. Move `[Unreleased]` of [CHANGELOG.md](./CHANGELOG.md)
-   under `## [<version>] - <date>`. Write What's New in
-   `store.config.json` (`releaseNotes`, per locale) and the Play notes
-   in `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`.
-3. Pods. `cd mobile/{{PROJECT_SLUG}}/ios && pod install`, after a
-   bump or a new native package.
-4. iOS build. Open the `.xcworkspace` in Xcode, never the
-   `.xcodeproj` (that one fails with "Expo.modulemap not found"):
-   Product → Archive → Distribute App. Or `eas build --platform ios`.
-5. App Store listing. `./scripts/release.sh --listing`. Answer the
-   age rating in App Store Connect, attach the build, send for review.
-6. Android build. `./scripts/release.sh --android`: the `.aab`,
-   the internal track, the release notes. The first release of a new
-   app is uploaded by hand in the Play Console.
-7. Play listing. It went with `--listing`;
-   `node scripts/play-listing.mjs --check` shows what Play has. Promote
-   the internal release to production in the console.
+```bash
+umpordez pre-release                # or patch, minor, major
+umpordez archive                    # --upload sends it too
+umpordez release-android
+umpordez store-listing --android
+```
+
+1. `pre-release` prepares everything but the binaries. It bumps the
+   version, moves `[Unreleased]` of [CHANGELOG.md](./CHANGELOG.md) under
+   it, writes the release notes of both stores in every language (with
+   the `claude` command when you have it, or from `--notes <file>`),
+   shows them to you, runs the preflight, commits, and sends the texts
+   to the App Store. `--dry` only shows it. A version that was cut
+   and never got to the App Store is taken up again; `patch`, `minor`
+   or `major` asks for a new number.
+2. `archive` runs `pod install`, builds the archive and opens it in the
+   Organizer: Distribute App. In Xcode by hand, open the
+   `.xcworkspace`, never the `.xcodeproj` (that one fails with
+   "Expo.modulemap not found").
+3. `release-android` builds the `.aab` and sends it to the internal
+   track with its notes. The first release of a new app is uploaded by
+   hand in the Play Console.
+4. App Store Connect: answer the age rating, attach the build, send for
+   review. Play Console: promote the internal release to production.
+5. `store-listing --android`, once that version is in production. The
+   App Store keeps the texts with the version; the Play page changes
+   for everybody, whatever version they have.
+
+To replace a build that was uploaded, bump only the build with
+`./scripts/bump-version.sh <version> <build>`: a number a store has
+seen can never be used again. `./scripts/release.sh` runs only the
+preflight and says what is next.
 
 Translated iOS permission texts (Expo's `locales/<code>.json`) go under
 the `"ios"` key of each file: at the top level the Android release

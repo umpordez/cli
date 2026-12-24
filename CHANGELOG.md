@@ -3,6 +3,27 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.25.0
+
+- **`umpordez pre-release`.** A version ready for the stores, all but
+  the binary: the number, the changelog, the release notes of both
+  stores in every language, the preflight, the commit and the App Store
+  texts. The notes come from `[Unreleased]`, written by the `claude`
+  command when you have it, and you read them before anything goes. A
+  version that was cut and never got to the App Store is taken up, not
+  skipped, and one that is open in App Store Connect is updated.
+- **`umpordez archive`.** The iOS archive from the terminal, with the
+  version checked before and after, open in Xcode's Organizer.
+  `--upload` sends it to App Store Connect.
+- **`umpordez store-listing`.** Texts and images of the store pages, to
+  both stores or one (`--ios`, `--android`). It shows what goes and
+  asks. `--check` prints what Google Play has now.
+- **`umpordez release-android`** is a command too, from any folder.
+- **A wrong flag never sends.** `play-listing.mjs` took one it did not
+  know as "send the listing". Now it stops.
+- `build-android.sh --install` without `--apk` fails before the build,
+  not after it, and `release-android.sh --path ""` no longer builds.
+
 ## 1.24.0
 
 - **The builds repository is saved in the project.** `umpordez builds

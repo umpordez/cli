@@ -13,7 +13,7 @@ import {
 } from './brand.mjs';
 import { findProject, updateProject } from './update.mjs';
 import { addToProject, PIECES } from './add.mjs';
-import { runScript } from './run.mjs';
+import { RELEASE_SCRIPTS, runRelease, runScript } from './run.mjs';
 import {
     changeBrand, redrawBrand, setInProject, SETTABLE
 } from './set.mjs';
@@ -138,6 +138,22 @@ const COMMANDS = {
             'e.g. umpordez run ios  builds, installs and opens the app on',
             '     your iPhone, in Release, and gives the terminal back'
         ]
+    },
+    'pre-release': {
+        args: '[patch|minor|major]',
+        about: 'Prepare a version for the stores: all but the binary'
+    },
+    archive: {
+        args: '[flags]',
+        about: 'Archive the iOS app for App Store Connect'
+    },
+    'release-android': {
+        args: '[flags]',
+        about: 'Build the Android app, send it to the internal track'
+    },
+    'store-listing': {
+        args: '[flags]',
+        about: 'Send the store pages: texts, images, every language'
     },
     builds: {
         args: '[builds] [git url]',
@@ -400,6 +416,8 @@ const command = args[0];
 
 if (command === 'run' && args[1] && !args[1].startsWith('-')) {
     process.exitCode = runScript(args[1], args.slice(2));
+} else if (Object.hasOwn(RELEASE_SCRIPTS, command)) {
+    process.exitCode = runRelease(command, args.slice(1));
 } else if (args.includes('--help') || args.includes('-h')) {
     if (Object.hasOwn(COMMANDS, command)) {
         showCommandHelp(command);

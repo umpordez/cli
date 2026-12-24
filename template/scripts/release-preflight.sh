@@ -17,7 +17,8 @@ Checks, in order:
   3. the same version and build number in package.json, app.json,
      store.config.json (apple.version) and, once they exist,
      android/ and ios/ (pbxproj, Info.plist)
-  4. CHANGELOG.md has a dated `## [<version>] - YYYY-MM-DD` section
+  4. CHANGELOG.md has a dated `## [<version>] - YYYY-MM-DD` section,
+     or one that ends in (Android versionCode N, iOS build N)
   5. store listings: check-store.mjs (limits, languages, screenshots
      the config lists are on disk), Play release notes for this
      versionCode in every locale, the Play service account key
@@ -235,8 +236,9 @@ if [ -z "$version" ]; then
     record "CHANGELOG.md has the version" FAIL "(no version to look for)"
 elif [ ! -f "$log" ]; then
     record "CHANGELOG.md has [$version]" FAIL "(CHANGELOG.md missing)"
-elif grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" \
-    "$log"; then
+elif grep -E "^## \[${version//./\\.}\]" "$log" | grep -qE \
+    -e '\] - [0-9]{4}-[0-9]{2}-[0-9]{2}' \
+    -e '\(Android versionCode [0-9]+, iOS build [0-9]+\)'; then
     record "CHANGELOG.md has a dated [$version]" PASS
 elif grep -qE "^## \[${version//./\\.}\]" "$log"; then
     record "CHANGELOG.md has a dated [$version]" FAIL \

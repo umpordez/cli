@@ -345,12 +345,14 @@ export const LAYERS = [
             `${MOBILE}/fastlane`,
             `${MOBILE}/store.config.json`,
             'scripts/appstore-resize.sh',
+            'scripts/archive-ios.sh',
             'scripts/build-android.sh',
             'scripts/check-store.mjs',
             'scripts/extract-play-key.js',
             'scripts/frame-shots.mjs',
             'scripts/gen-mockups.mjs',
             'scripts/play-listing.mjs',
+            'scripts/pre-release.mjs',
             'scripts/release-android.sh',
             'scripts/release-preflight.sh',
             'scripts/release.sh',
@@ -359,6 +361,7 @@ export const LAYERS = [
             'scripts/shots',
             'scripts/shots.sh',
             'scripts/store',
+            'scripts/store-listing.mjs',
             'scripts/store-screenshots.mjs'
         ],
         patch: {

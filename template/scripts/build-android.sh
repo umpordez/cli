@@ -72,6 +72,16 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+if [[ $INSTALL -eq 1 && "$PROFILE" == "production" ]]; then
+    echo "ERROR: --install needs an APK; run with --apk" >&2
+    exit 1
+fi
+
+if ! command -v eas >/dev/null; then
+    echo "ERROR: eas-cli not found: npm install -g eas-cli" >&2
+    exit 1
+fi
+
 cd "$APP_DIR"
 
 project_id="$(node -p \

@@ -46,11 +46,13 @@ function fake(name, body) {
     );
 }
 
-function run(args, { devices = [], cwd = inside, expoExit = 0 } = {}) {
+function run(args, {
+    devices = [], cwd = inside, expoExit = 0, command = ['run']
+} = {}) {
     const list = path.join(root, 'devices.json');
     fs.writeFileSync(list, JSON.stringify({ result: { devices } }));
     const { status, stdout, stderr } = spawnSync(
-        'node', [CLI, 'run', ...args], {
+        'node', [CLI, ...command, ...args], {
             cwd,
             encoding: 'utf8',
             env: {
@@ -138,5 +140,35 @@ describe('run', () => {
         assert.match(listed.stdout, /umpordez run bump-version/);
         assert.equal(run(['../cli']).status, 1);
         assert.equal(run(['ios'], { cwd: root }).status, 1);
+    });
+
+    it('has the release scripts as commands, with the store kit', () => {
+        const without = run([], { command: ['store-listing'] });
+        assert.equal(without.status, 1);
+        assert.match(without.stdout, /umpordez add store/);
+        execFileSync(
+            'node', [CLI, 'add', 'store', project, '--yes'],
+            { stdio: 'pipe' }
+        );
+        for (const [name, title] of [
+            ['pre-release', /pre-release/], ['archive', /archive-ios/],
+            ['release-android', /release-android: build/],
+            ['store-listing', /store-listing: sends/]
+        ]) {
+            const help = run(['--help'], { command: [name] });
+            assert.equal(help.status, 0, name);
+            assert.match(help.stdout, title);
+            const wrong = run(['--not-a-flag'], { command: [name] });
+            assert.equal(wrong.status, 1, name);
+            const outside = run([], { command: [name], cwd: root });
+            assert.equal(outside.status, 1, name);
+            assert.match(outside.stdout, /Not inside/);
+        }
+    });
+
+    it('sends nothing to Play on a flag it does not know', () => {
+        const { status, stderr } = run(['play-listing', '--chek']);
+        assert.equal(status, 1);
+        assert.match(stderr, /Nothing was sent/);
     });
 });
