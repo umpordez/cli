@@ -186,15 +186,24 @@ function pushBoth(args, from, env) {
             + 'push-ios, umpordez push-android'));
         return 1;
     }
-    const failed = STORE_PUSHES.filter(command => {
+    const failed = STORE_PUSHES.findIndex(command => {
         console.log(green.bold(`\n==> umpordez ${command}`));
         return startRelease(command, [], from, env) !== 0;
     });
     console.log('');
-    for (const command of STORE_PUSHES) {
-        console.log(failed.includes(command)
-            ? red(`  ${command}: failed`)
-            : green(`  ${command}: sent`));
+    for (const [i, command] of STORE_PUSHES.entries()) {
+        if (failed === -1 || i < failed) {
+            console.log(green(`  ${command}: sent`));
+        } else if (i === failed) {
+            console.log(red(`  ${command}: FAILED, the reason is above`));
+        } else {
+            console.log(red(`  ${command}: not started, nothing was sent`));
+        }
     }
-    return failed.length ? 1 : 0;
+    if (failed === -1) {
+        return 0;
+    }
+    console.log(dim(`  Once it is fixed: ${STORE_PUSHES.slice(failed)
+        .map(command => `umpordez ${command}`).join(' && ')}`));
+    return 1;
 }

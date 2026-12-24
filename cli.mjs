@@ -181,10 +181,10 @@ const COMMANDS = {
         args: '',
         about: 'Send the build to both stores: iOS first, then Android',
         more: () => [
-            'Runs push-ios and then push-android, with no flag. When',
-            'one fails the other still goes, and the end says which',
-            'one was sent. For one store, with its flags, use its own',
-            'command.'
+            'Runs push-ios and then push-android, with no flag. It',
+            'stops at the first that fails, and the end says which',
+            'one was sent, which failed and which did not start. For',
+            'one store, with its flags, use its own command.'
         ]
     },
     'store-listing': {

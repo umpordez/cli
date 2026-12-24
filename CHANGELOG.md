@@ -3,6 +3,19 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.28.4
+
+- **`push-stores` stops at the first store that fails.** It went on to
+  Android after a failed iOS archive. The end now says which was sent,
+  which failed and which did not start, with the command to go on.
+- **`push-android` asks Google Play instead of guessing.** Before the
+  build it stops if that versionCode is there already. When the submit
+  ends in an error it looks again: a build that arrived is not reported
+  as lost, and it gets its release notes.
+- **A false alarm of Xcode does not end the archive.** When the only error
+  is "failed with exit code 0", of a step that ended well, it archives
+  once more. Any other error still stops at once.
+
 ## 1.28.3
 
 - **The store check stops on a letter the App Store refuses.** An accented

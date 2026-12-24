@@ -24,6 +24,10 @@ After the upload it writes the release notes of this versionCode
 (fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt)
 on that release, with play-listing.mjs --notes.
 
+It asks Google Play for this versionCode before the build, and stops
+if it is there already. When the submit ends in an error it asks again:
+the upload may have arrived, and then the script goes on.
+
 Two things Play never takes:
   - the first release of a new app through the API: upload that
     .aab by hand (Play Console → Testing → Internal testing);
@@ -94,7 +98,30 @@ if [[ ! -f google-play-key.json ]]; then
     exit 1
 fi
 
+CODE="$(node -p "require('./app.json').expo.android.versionCode")"
+BUILT_HERE=0
+
+is_on_play() {
+    local status=0
+    node "$SCRIPT_DIR/play-listing.mjs" --on-play "$CODE" || status=$?
+    return "$status"
+}
+
 if [[ -z "$AAB_PATH" ]]; then
+    echo "==> Asking Google Play for versionCode $CODE..."
+    there=0
+    is_on_play || there=$?
+    if [[ $there -eq 0 ]]; then
+        echo "ERROR: Google Play already has versionCode $CODE, and never" >&2
+        echo "       takes one twice. Nothing was built or sent now." >&2
+        echo "       For a new build, bump the build number:" >&2
+        echo "       ./scripts/bump-version.sh <version> <build + 1>" >&2
+        exit 1
+    fi
+    if [[ $there -ne 3 ]]; then
+        echo "WARN: Google Play did not say. Building anyway." >&2
+    fi
+    BUILT_HERE=1
     artifact_file="$(mktemp "${TMPDIR:-/tmp}/release-android.XXXXXX")"
     trap 'rm -f "$artifact_file"' EXIT
 
@@ -118,6 +145,10 @@ if eas submit --platform android --profile production \
     --path "$AAB_PATH" --non-interactive; then
     echo "==> Submit succeeded: deleting $AAB_PATH"
     rm "$AAB_PATH"
+elif echo "==> The submit ended in an error. Asking Google Play..." \
+    && is_on_play && [[ $BUILT_HERE -eq 1 ]]; then
+    echo "==> The build arrived all the same: deleting $AAB_PATH"
+    rm "$AAB_PATH"
 else
     echo "ERROR: submit failed. Keeping $AAB_PATH so you can retry:" >&2
     echo "       ./scripts/release-android.sh --path $AAB_PATH" >&2
@@ -129,7 +160,6 @@ else
     exit 1
 fi
 
-CODE="$(node -p "require('./app.json').expo.android.versionCode")"
 echo "==> Release notes of versionCode $CODE..."
 if ! node "$SCRIPT_DIR/play-listing.mjs" --notes "$CODE"; then
     echo "WARN: release notes not written. Once they are right:" >&2

@@ -30,6 +30,8 @@ service account key signs its own token.
                                             before its build is there
   node scripts/play-listing.mjs --notes 12  release notes of the
                                             build with versionCode 12
+  node scripts/play-listing.mjs --on-play 12
+                                            is versionCode 12 there?
 
 What goes, from ${APP_PATH}/:
 
@@ -60,6 +62,9 @@ on the release that carries that build (release-android.sh calls it
 after the upload; --track picks another track than eas.json's) and
 takes the empty draft of --start away.
 
+--on-play sends nothing: it names the track that has that build and
+ends with 0, or ends with 3 when Google Play does not have it.
+
 The key is the file eas.json names in
 submit.production.android.serviceAccountKeyPath. Only the console
 can do the rest: category, privacy policy URL, content rating, data
@@ -70,7 +75,8 @@ if (has('--help') || has('-h')) {
     process.exit(0);
 }
 
-const VALUED = ['--start', '--notes', '--track'];
+const NOT_ON_PLAY = 3;
+const VALUED = ['--start', '--notes', '--on-play', '--track'];
 const FLAGS = [
     '--dry', '--check', '--pull', '--images', '--missing', ...VALUED
 ];
@@ -669,6 +675,28 @@ async function notes(locales, versionCode) {
         + releaseNotes.map(note => note.language).join(', '));
 }
 
+async function onPlay(versionCode) {
+    await withEdit(async call => {
+        const { tracks = [] } = await call('GET', '/tracks');
+        const found = tracks.filter(({ releases = [] }) =>
+            releases.some(hasBuild(versionCode)));
+        const { bundles = [] } = found.length
+            ? {} : await call('GET', '/bundles');
+        const isUploaded = bundles.some(bundle =>
+            String(bundle.versionCode) === versionCode);
+        if (found.length || isUploaded) {
+            console.log(`Google Play has versionCode ${versionCode}: `
+                + (found.map(({ track: name }) => name).join(', ')
+                    || 'uploaded, on no track'));
+        } else {
+            console.log(`Google Play does not have versionCode `
+                + `${versionCode}`);
+            process.exitCode = NOT_ON_PLAY;
+        }
+        return false;
+    });
+}
+
 async function main() {
     const locales = playLocales();
     if (!locales.length && !has('--pull')) {
@@ -691,6 +719,8 @@ async function main() {
         await pull();
     } else if (has('--check')) {
         await check(locales);
+    } else if (has('--on-play')) {
+        await onPlay(value('--on-play'));
     } else if (has('--start')) {
         await start(locales, value('--start'));
     } else if (has('--notes')) {

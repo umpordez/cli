@@ -230,6 +230,8 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
     }
     return new Response(JSON.stringify({
         id: 'e1', access_token: 't',
+        tracks: [{ track: 'internal', releases: [{ versionCodes: ['7'] }] }],
+        bundles: [{ versionCode: 8 }],
         images: (onPlay[locale] ?? []).map(sha256 => ({ sha256 }))
     }));
 };
@@ -245,9 +247,9 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
         ...hashes, [locales[0]]: hashes[locales[0]].toReversed()
     });
 
-    function send(remote, env = {}) {
+    function send(remote, env = {}, args = []) {
         const { status, stdout, stderr } = spawnSync(
-            'node', ['--import', google, real], {
+            'node', ['--import', google, real, ...args], {
                 encoding: 'utf8',
                 env: {
                     ...process.env, SENT: log,
@@ -297,6 +299,18 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
         ].map(step => out.indexOf(step));
         assert.ok(steps.every(at => at !== -1), out);
         assert.deepEqual(steps, steps.toSorted((a, b) => a - b), out);
+    });
+
+    it('says whether Google Play has a build, and saves nothing', () => {
+        const ask = code => send({}, {}, ['--on-play', code]);
+        const [onTrack, uploaded, absent] = ['7', '8', '9'].map(ask);
+        assert.equal(onTrack.status, 0, onTrack.out);
+        assert.match(onTrack.out, /has versionCode 7: internal/);
+        assert.equal(uploaded.status, 0);
+        assert.match(uploaded.out, /has versionCode 8: uploaded/);
+        assert.equal(absent.status, 3);
+        assert.match(absent.out, /does not have versionCode 9/);
+        assert.equal(onTrack.commits + uploaded.commits + absent.commits, 0);
     });
 
     it('a hung upload is named, and goes again', () => {

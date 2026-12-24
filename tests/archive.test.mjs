@@ -124,7 +124,9 @@ done
 if [ "$action" = archive ]; then
     echo "CompileC a.o a.m (in target 'Archiver' from project 'Archiver')"
     echo "Ld a (in target 'Archiver' from project 'Archiver')"
-    if [ -n "$ARCHIVE_ERROR" ]; then
+    tries="$(grep -c '^xcodebuild archive' "$CALLS")"
+    if [ -n "$ARCHIVE_ERROR" ] \
+        && [ "$tries" -le "\${ARCHIVE_ERROR_TIMES:-9}" ]; then
         echo "noise that stays in the log"
         echo "$ARCHIVE_ERROR"
         echo "** ARCHIVE FAILED **"
@@ -176,8 +178,25 @@ describe('archive', () => {
         fake('pod', 'echo "pod ran in $PWD"\nexit "${POD_EXIT:-0}"');
         fake('xcrun', 'exit 1');
         fake('eas', 'if [ "$1" = build ]; then echo > build-9.aab; fi\n'
+            + 'if [ "$1" = submit ]; then exit "${EAS_SUBMIT_EXIT:-0}"; fi\n'
             + 'exit "${EAS_EXIT:-0}"');
     });
+
+    function playAnswers(...codes) {
+        const file = path.join(root, 'answers.json');
+        write(file, JSON.stringify(codes));
+        write(path.join(app, 'google-play-key.json'), '{}');
+        write(path.join(project, 'scripts', 'play-listing.mjs'),
+            `import fs from 'node:fs';
+const args = process.argv.slice(2);
+if (args[0] === '--on-play') {
+    const [code, ...rest] = JSON.parse(fs.readFileSync('${file}'));
+    fs.writeFileSync('${file}', JSON.stringify(rest));
+    process.exit(code);
+}
+console.log('notes ' + args);
+`);
+    }
 
     after(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -239,7 +258,7 @@ describe('archive', () => {
         assert.equal(stdout, 'got --upload --no-pods\n');
     });
 
-    it('push-stores sends iOS, then Android even when iOS fails', () => {
+    it('push-stores stops when iOS fails, and says what was sent', () => {
         const project = path.resolve(ios, '..', '..', '..');
         const scripts = ['archive-ios.sh', 'release-android.sh']
             .map(name => path.join(project, 'scripts', name));
@@ -251,11 +270,18 @@ describe('archive', () => {
             { cwd: project, encoding: 'utf8' }
         );
         const { status, stdout } = push([]);
+        fs.writeFileSync(scripts[0], 'echo "ios $*"\n');
+        const both = push([]);
         const refused = push(['--path', 'x']);
         scripts.forEach((file, i) => fs.writeFileSync(file, real[i]));
         assert.equal(status, 1);
-        assert.match(stdout, /ios --upload\n[^]*android \n/);
-        assert.match(stdout, /push-ios: failed\n.*push-android: sent/);
+        assert.match(stdout, /ios --upload\n/);
+        assert.doesNotMatch(stdout, /android \n/);
+        assert.match(stdout, /push-ios: FAILED[^]*push-android: not started/);
+        assert.match(stdout, /umpordez push-ios && umpordez push-android/);
+        assert.equal(both.status, 0);
+        assert.match(both.stdout, /ios --upload\n[^]*android \n/);
+        assert.match(both.stdout, /push-ios: sent\n.*push-android: sent/);
         assert.equal(refused.status, 1);
         assert.doesNotMatch(refused.stdout, /ios --upload|android \n/);
     });
@@ -351,6 +377,25 @@ describe('archive', () => {
         assert.match(fs.readFileSync(file, 'utf8'), /noise/);
     });
 
+    it('archives again, once, when a step that ended well is the error', () => {
+        const falseAlarm = 'error: the following command failed with exit '
+            + 'code 0 but produced no further output';
+        const tries = log => log.match(/^xcodebuild archive/gm).length;
+        const passed = archive(
+            [], { ARCHIVE_ERROR: falseAlarm, ARCHIVE_ERROR_TIMES: '1' }
+        );
+        assert.equal(passed.status, 0, passed.stderr);
+        assert.equal(tries(passed.log), 2);
+        const failed = archive(['--upload'], { ARCHIVE_ERROR: falseAlarm });
+        assert.equal(failed.status, 1);
+        assert.equal(tries(failed.log), 2);
+        assert.doesNotMatch(failed.log, /-exportArchive/);
+        const real = archive(
+            [], { ARCHIVE_ERROR: `${falseAlarm}\na.swift:1:1: error: no` }
+        );
+        assert.equal(tries(real.log), 1);
+    });
+
     it('does not send an archive with another build number', () => {
         const { status, stderr, log } = archive(
             ['--upload'], { ARCHIVED_BUILD: '5' }
@@ -382,14 +427,36 @@ describe('archive', () => {
 
     it('builds for Android, submits, writes the notes', () => {
         write(path.join(app, 'google-play-key.json'), '{}');
-        write(path.join(project, 'scripts', 'play-listing.mjs'),
-            'console.log(`notes ${process.argv.slice(2)}`);\n');
+        playAnswers(3);
         const { status, stdout, stderr, log } = script('release-android', []);
         assert.equal(status, 0, stderr);
         assert.match(log, /^eas build .*--profile production --local/m);
         assert.match(log, /^eas submit .*--path build-9\.aab/m);
         assert.match(stdout, /notes --notes,1/);
         assert.ok(!fs.existsSync(path.join(app, 'build-9.aab')));
+    });
+
+    it('builds nothing when Google Play has the build already', () => {
+        playAnswers(0);
+        const { status, stderr, log } = script('release-android', []);
+        assert.equal(status, 1);
+        assert.match(stderr, /already has versionCode 1/);
+        assert.doesNotMatch(log, /^eas build/m);
+    });
+
+    it('asks Google Play when the submit ends in an error', () => {
+        const env = { EAS_SUBMIT_EXIT: '1' };
+        playAnswers(3, 0);
+        const arrived = script('release-android', [], env);
+        assert.equal(arrived.status, 0, arrived.stderr);
+        assert.match(arrived.stdout, /arrived all the same/);
+        assert.match(arrived.stdout, /notes --notes,1/);
+        playAnswers(3, 3);
+        const lost = script('release-android', [], env);
+        assert.equal(lost.status, 1);
+        assert.match(lost.stderr, /submit failed\. Keeping/);
+        assert.ok(fs.existsSync(path.join(app, 'build-9.aab')));
+        fs.rmSync(path.join(app, 'build-9.aab'));
     });
 
     it('starts no Android build on wrong arguments', () => {

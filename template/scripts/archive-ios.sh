@@ -256,12 +256,13 @@ progress() {
     '
 }
 
+ERROR_LINES='^[[:space:]]*[A-Za-z]*[Ee]rror: |: (fatal )?error: '
+ERROR_LINES="$ERROR_LINES|^(ld: |Undefined symbol)"
+FALSE_ALARM='command failed with exit code 0 but produced no further output'
+
 show_errors() {
     local errors
-    errors="$(grep -E \
-        -e '^[[:space:]]*[A-Za-z]*[Ee]rror: ' \
-        -e ': (fatal )?error: ' \
-        -e '^(ld: |Undefined symbol)' "$1" \
+    errors="$(grep -E "$ERROR_LINES" "$1" \
         | grep -v 'warning: ' | awk '!seen[$0]++' | head -20 || true)"
     if [[ -z "$errors" ]]; then
         errors="$(tail -20 "$1")"
@@ -269,6 +270,20 @@ show_errors() {
     echo "" >&2
     sed 's/^/  /' <<<"$errors" >&2
     echo "" >&2
+}
+
+run_archive() {
+    NSUnbufferedIO=YES xcodebuild archive \
+        -workspace "$WORKSPACE" -scheme "$SCHEME" \
+        -configuration Release -destination 'generic/platform=iOS' \
+        -archivePath "$ARCHIVE" -allowProvisioningUpdates \
+        2>&1 | tee "$1" | progress
+}
+
+is_false_alarm() {
+    local errors
+    errors="$(grep -E "$ERROR_LINES" "$1" | grep -v 'warning: ' || true)"
+    [[ -n "$errors" ]] && ! grep -qvF "$FALSE_ALARM" <<<"$errors"
 }
 
 build_archive() {
@@ -280,11 +295,18 @@ build_archive() {
     echo "==> Archiving $SCHEME $VERSION (build $BUILD)..."
     echo "    log: $log"
     SECONDS=0
-    if ! NSUnbufferedIO=YES xcodebuild archive \
-        -workspace "$WORKSPACE" -scheme "$SCHEME" \
-        -configuration Release -destination 'generic/platform=iOS' \
-        -archivePath "$ARCHIVE" -allowProvisioningUpdates \
-        2>&1 | tee "$log" | progress; then
+    if ! run_archive "$log"; then
+        if is_false_alarm "$log"; then
+            echo "==> The only error is of a step that ended well" \
+                "(exit code 0). Archiving once more..."
+            log="$LOGS/archive-2.log"
+            echo "    log: $log"
+            rm -rf "$ARCHIVE"
+            if run_archive "$log"; then
+                echo "==> Archived in $((SECONDS / 60))m$((SECONDS % 60))s."
+                return
+            fi
+        fi
         show_errors "$log"
         fail "the archive failed. Nothing was sent. Full log:" "$log"
     fi
