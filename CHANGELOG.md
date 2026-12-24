@@ -3,7 +3,7 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
-## 1.29.0
+## 1.28.7
 
 - **An app that iOS 27 would close is not sent.** Built with Xcode 27 and
   without the scene life cycle, an app closes as soon as it opens. Apple
