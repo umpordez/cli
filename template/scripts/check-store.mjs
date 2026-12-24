@@ -58,6 +58,8 @@ const APPLE_KEYWORDS = 100;
 const APPLE_SHOTS = 10;
 const REVIEW_NOTES = 4000;
 
+const EAS_REFUSED = /[\p{L}\p{N}]*beta[\p{L}\p{N}]*/giu;
+const EAS_READS = ['title', 'subtitle', 'description', 'keywords'];
 const APPLE_REFUSED = /[\u1f00-\u1fff]|\p{Emoji_Presentation}/gu;
 
 const PLAY = {
@@ -192,6 +194,15 @@ function checkApple() {
             if (refused.length) {
                 errors.push(`apple ${locale}.${field}: App Store Connect `
                     + `refuses ${refused.join(' ')}, write it without`);
+            }
+        }
+        for (const field of EAS_READS) {
+            const found = new Set(
+                [l[field] ?? ''].flat().join(' ').match(EAS_REFUSED)
+            );
+            if (found.size) {
+                errors.push(`apple ${locale}.${field}: eas refuses "beta", `
+                    + `inside a word too: ${[...found].join(', ')}`);
             }
         }
         for (const field of ['marketingUrl', 'supportUrl',

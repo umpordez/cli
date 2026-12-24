@@ -3,6 +3,13 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.28.5
+
+- **`check-store` stops on "beta" inside a word.** eas refuses an App
+  Store name, subtitle, description or keyword with those four letters in
+  a row, and the Dutch "betalen" (to pay) has them. It only showed up in
+  the middle of a send. The check now names the word before it.
+
 ## 1.28.4
 
 - **`push-stores` stops at the first store that fails.** It went on to

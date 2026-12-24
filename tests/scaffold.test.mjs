@@ -423,6 +423,17 @@ describe('store kit', () => {
         const refused = run(p, 'node', 'scripts/check-store.mjs');
         assert.equal(refused.code, 1);
         assert.match(refused.out, /en-US\.releaseNotes: .*refuses ἀ,/);
+
+        const words = config(p);
+        words.apple.info['en-US'].releaseNotes = 'Eenmalig betalen, beta';
+        words.apple.info['en-US'].description = 'Een app: eenmalig betalen';
+        words.apple.info['en-US'].keywords = ['alfabeta'];
+        p.write(`${APP}/store.config.json`, JSON.stringify(words));
+        const beta = run(p, 'node', 'scripts/check-store.mjs');
+        assert.equal(beta.code, 1);
+        assert.match(beta.out, /en-US\.description: .*"beta".*: betalen/);
+        assert.match(beta.out, /en-US\.keywords: .*"beta".*: alfabeta/);
+        assert.doesNotMatch(beta.out, /releaseNotes: .*"beta"/);
     });
 });
 
