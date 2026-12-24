@@ -152,8 +152,8 @@ describe('run', () => {
         );
         for (const [name, title] of [
             ['pre-release', /pre-release/], ['archive', /archive-ios/],
-            ['release-ios', /archive-ios/],
-            ['release-android', /release-android: build/],
+            ['push-ios', /archive-ios/],
+            ['push-android', /release-android: build/],
             ['store-listing', /store-listing: sends/]
         ]) {
             const help = run(['--help'], { command: [name] });

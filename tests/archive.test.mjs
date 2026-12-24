@@ -226,13 +226,13 @@ describe('archive', () => {
         assert.match(stdout, /Uploaded\. Next/);
     });
 
-    it('release-ios uploads without being told to', () => {
+    it('push-ios uploads without being told to', () => {
         const project = path.resolve(ios, '..', '..', '..');
         const script = path.join(project, 'scripts', 'archive-ios.sh');
         const real = fs.readFileSync(script);
         fs.writeFileSync(script, 'echo "got $*"\n');
         const { stdout } = spawnSync(
-            'node', [CLI, 'release-ios', '--no-pods'],
+            'node', [CLI, 'push-ios', '--no-pods'],
             { cwd: project, encoding: 'utf8' }
         );
         fs.writeFileSync(script, real);

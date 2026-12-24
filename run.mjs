@@ -7,8 +7,8 @@ import { findProject } from './update.mjs';
 export const RELEASE_SCRIPTS = {
     'pre-release': ['pre-release'],
     archive: ['archive-ios'],
-    'release-ios': ['archive-ios', '--upload'],
-    'release-android': ['release-android'],
+    'push-ios': ['archive-ios', '--upload'],
+    'push-android': ['release-android'],
     'store-listing': ['store-listing']
 };
 

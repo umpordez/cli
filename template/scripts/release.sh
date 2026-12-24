@@ -80,7 +80,7 @@ cat <<EOF
 Next, for $VERSION (iOS build $IOS_BUILD, Android versionCode $CODE):
 
 iOS
-  1. umpordez release-ios
+  1. umpordez push-ios
      (pod install, the archive, the upload to App Store Connect.
      umpordez archive opens it in the Organizer instead)
   2. umpordez store-listing --ios
@@ -89,7 +89,7 @@ iOS
      send the version for review.
 
 Android
-  1. umpordez release-android
+  1. umpordez push-android
      The first release of a new app goes by hand: build it with
      ./scripts/build-android.sh and upload the .aab in Play Console →
      Testing → Internal testing.

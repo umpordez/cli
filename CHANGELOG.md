@@ -3,6 +3,13 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.26.0
+
+- **`umpordez push-ios` and `umpordez push-android`** are the new names
+  of `release-ios` and `release-android`. They send a build to App Store
+  Connect and to the Play testing track; releasing it is still your
+  click. The scripts of the project keep their names.
+
 ## 1.25.0
 
 - **`umpordez pre-release`.** A version ready for the stores, all but

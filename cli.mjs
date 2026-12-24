@@ -147,11 +147,11 @@ const COMMANDS = {
         args: '[flags]',
         about: 'Archive the iOS app and open it in Xcode, to look first'
     },
-    'release-ios': {
+    'push-ios': {
         args: '[flags]',
         about: 'Archive the iOS app, send it to App Store Connect'
     },
-    'release-android': {
+    'push-android': {
         args: '[flags]',
         about: 'Build the Android app, send it to the internal track'
     },
