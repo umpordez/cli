@@ -3,7 +3,7 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
-## 1.29.0
+## 1.28.8
 
 - **`umpordez release` sends the version for review, in both stores.** It
   comes after `pre-release` and `push-stores`. It first checks that
