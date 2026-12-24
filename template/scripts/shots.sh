@@ -206,6 +206,7 @@ ios_simulator() {
     open -a Simulator --args -CurrentDeviceUDID "$udid" 2>/dev/null \
         || open "$(xcode-select -p)/Applications/Simulator.app" \
             --args -CurrentDeviceUDID "$udid" 2>/dev/null \
+        || open -b com.apple.dt.Devices 2>/dev/null \
         || true
     echo "$udid"
 }

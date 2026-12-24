@@ -3,6 +3,18 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.30.3
+
+- **`umpordez run ios` works with Xcode 27.3 in a project on an older
+  Expo.** That Xcode has DeviceHub in the place of Simulator.app, and an
+  older Expo stops at "Can't determine id of Simulator app", even to
+  install on an iPhone. When the Expo of the project does not know
+  DeviceHub and there is no Simulator.app, `run-ios.sh` builds with
+  Xcode, installs and opens the app itself. With a newer Expo, or with
+  Simulator.app, nothing changes. `umpordez update` brings it to an
+  existing project.
+- **`shots.sh` opens DeviceHub** when there is no Simulator.app.
+
 ## 1.30.1
 
 - **`umpordez build` takes a site that lives in `site/`.** It only knew

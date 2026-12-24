@@ -58,7 +58,7 @@ function run(args, {
             env: {
                 ...process.env,
                 PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-                DEVICES: list,
+                DEVICE_LIST: list,
                 EXPO_EXIT: String(expoExit)
             }
         }
@@ -71,7 +71,7 @@ describe('run', () => {
     before(() => {
         fs.mkdirSync(bin);
         fake('npx', 'echo "npx $*"\nexit "$EXPO_EXIT"');
-        fake('xcrun', 'cp "$DEVICES" "${@: -1}"');
+        fake('xcrun', 'cp "$DEVICE_LIST" "${@: -1}"');
         execFileSync('node', [
             CLI, 'create', '--preset', 'local', '--name', 'Runner',
             '--out', project, '--yes'
@@ -117,6 +117,64 @@ describe('run', () => {
         const debug = run(['ios', '--debug']);
         assert.equal(debug.status, 1);
         assert.equal(debug.expo, undefined);
+    });
+
+    it('builds with Xcode when Expo needs a Simulator.app that is gone', () => {
+        const app = path.join(project, 'mobile', 'runner');
+        const expo = path.join(
+            app, 'node_modules/@expo/cli/build/src/start/platforms/ios'
+        );
+        const opener = path.join(expo, 'ensureSimulatorAppRunning.js');
+        const native = path.join(app, 'ios');
+        fs.mkdirSync(expo, { recursive: true });
+        fs.writeFileSync(opener, 'Simulator');
+        fs.mkdirSync(path.join(native, 'Pods'), { recursive: true });
+        fs.mkdirSync(path.join(native, 'Runner.xcworkspace'));
+        fs.writeFileSync(path.join(native, 'Podfile.lock'), 'same');
+        fs.writeFileSync(path.join(native, 'Pods/Manifest.lock'), 'same');
+        fake('xcode-select', `echo "${root}/no-xcode"`);
+        fake('plutil', 'echo com.example.runner');
+        fake('xcodebuild', 'echo "error: broken"; exit "$EXPO_EXIT"');
+        fake('xcrun', 'if [[ "$2 $3" == "list devices" ]]; then '
+            + 'cp "$DEVICE_LIST" "${@: -1}"; else echo "xcrun $*"; fi');
+        const named = {
+            ...PHONE, deviceProperties: { name: 'My Phone' }
+        };
+        try {
+            const only = run(['ios'], { devices: [named, AWAY] });
+            assert.equal(only.status, 0, only.stderr);
+            assert.equal(only.expo, undefined);
+            assert.match(only.stdout, /install app --device PHONE-1 .*app/);
+            assert.match(
+                only.stdout, /launch .*PHONE-1 com\.example\.runner/
+            );
+            const byName = run(
+                ['ios', '--device', 'My Phone'], { devices: [SECOND, named] }
+            );
+            assert.match(byName.stdout, /install app --device PHONE-1/);
+            const two = run(['ios'], { devices: [named, SECOND] });
+            assert.equal(two.status, 1);
+            assert.match(two.stderr, /My Phone/);
+            const broken = run(
+                ['ios'], { devices: [named], expoExit: 65 }
+            );
+            assert.equal(broken.status, 65);
+            assert.match(broken.stderr, /error: broken/);
+            assert.doesNotMatch(broken.stdout, /On the device in/);
+
+            fs.writeFileSync(opener, 'Simulator DeviceHub');
+            assert.match(
+                run(['ios'], { devices: [named] }).expo,
+                /^npx expo run:ios --device PHONE-1/
+            );
+        } finally {
+            fs.rmSync(path.join(app, 'node_modules'), { recursive: true });
+            fs.rmSync(native, { recursive: true });
+            for (const name of ['xcode-select', 'plutil', 'xcodebuild']) {
+                fs.rmSync(path.join(bin, name));
+            }
+            fake('xcrun', 'cp "$DEVICE_LIST" "${@: -1}"');
+        }
     });
 
     it('fails when the build fails, and does not say it is done', () => {

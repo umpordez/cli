@@ -72,11 +72,116 @@ if [[ $CLEAN -eq 1 ]]; then
     rm -rf ios/build
 fi
 
+EXPO_CLI="node_modules/@expo/cli/build/src/start/platforms/ios"
+
+expo_can_open_devices() {
+    [[ -d "$(xcode-select -p 2>/dev/null)/Applications/Simulator.app" ]] \
+        || [[ ! -d "$EXPO_CLI" ]] \
+        || grep -rq DeviceHub "$EXPO_CLI"
+}
+
+build_with_xcode() {
+    local configuration="$1" platform="$2" workspace scheme log products
+    shift 2
+    if [[ ! -d ios ]]; then
+        "$SCRIPT_DIR/prebuild.sh" --platform ios
+    fi
+    if ! cmp -s ios/Podfile.lock ios/Pods/Manifest.lock; then
+        (cd ios && pod install)
+    fi
+    workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' | head -1)"
+    scheme="$(basename "$workspace" .xcworkspace)"
+    log="ios/build/run-ios.log"
+    products="ios/build/run/Build/Products/$configuration-$platform"
+    mkdir -p ios/build
+    echo "==> Building with Xcode, log: $APP_DIR/$log"
+    if ! xcodebuild -workspace "$workspace" -scheme "$scheme" \
+        -configuration "$configuration" -derivedDataPath ios/build/run \
+        "$@" build >"$log" 2>&1; then
+        grep -E 'error:|BUILD FAILED' "$log" | sort -u | head -20 >&2 || true
+        echo "Build failed: $APP_DIR/$log" >&2
+        exit 65
+    fi
+    BUILT_APP="$products/$scheme.app"
+    BUNDLE_ID="$(plutil -extract CFBundleIdentifier raw -o - \
+        "$BUILT_APP/Info.plist")"
+}
+
+open_with_metro() {
+    (
+        until curl -sf http://localhost:8081/status >/dev/null; do
+            sleep 1
+        done
+        "$@"
+    ) &
+    exec npx expo start
+}
+
+run_on_simulator_with_xcode() {
+    local udid
+    udid="$(xcrun simctl list devices booted | grep iPhone \
+        | grep -oE '[0-9A-F-]{36}' | head -1 || true)"
+    if [[ -z "$udid" ]]; then
+        udid="$(xcrun simctl list devices available | grep iPhone \
+            | grep -oE '[0-9A-F-]{36}' | head -1 || true)"
+        if [[ -z "$udid" ]]; then
+            echo "No iPhone simulator in this Xcode." >&2
+            exit 1
+        fi
+        xcrun simctl boot "$udid"
+    fi
+    open -b com.apple.dt.Devices 2>/dev/null || true
+    build_with_xcode Debug iphonesimulator -destination "id=$udid"
+    xcrun simctl install "$udid" "$BUILT_APP"
+    open_with_metro xcrun simctl launch --terminate-running-process \
+        "$udid" "$BUNDLE_ID"
+}
+
+run_on_device_with_xcode() {
+    local name="${1:-}" found udid configuration=Release
+    found="$(paired_devices)"
+    if [[ -n "$name" ]]; then
+        found="$(awk -F'\t' -v name="$name" \
+            '$1 == name || $2 == name' <<<"$found")"
+    fi
+    if [[ -z "$found" ]]; then
+        echo "iPhone not found: connect it, unlock it, trust this Mac." >&2
+        exit 1
+    fi
+    if [[ "$(grep -c . <<<"$found")" -gt 1 ]]; then
+        echo "Choose one with --device \"<name>\":" >&2
+        cut -f2 <<<"$found" >&2
+        exit 1
+    fi
+    udid="$(cut -f1 <<<"$found")"
+    if [[ $DEBUG -eq 1 ]]; then
+        configuration=Debug
+    fi
+    build_with_xcode "$configuration" iphoneos -destination "id=$udid" \
+        -allowProvisioningUpdates -allowProvisioningDeviceRegistration
+    xcrun devicectl device install app --device "$udid" "$BUILT_APP"
+    set -- xcrun devicectl device process launch --terminate-existing \
+        --device "$udid" "$BUNDLE_ID"
+    if [[ $DEBUG -eq 1 ]]; then
+        open_with_metro "$@"
+    fi
+    "$@"
+}
+
 run_on_simulator() {
+    if ! expo_can_open_devices; then
+        run_on_simulator_with_xcode
+    fi
     exec npx expo run:ios
 }
 
 run_on_device() {
+    if ! expo_can_open_devices; then
+        SECONDS=0
+        run_on_device_with_xcode "$@"
+        echo "==> On the device in $((SECONDS / 60))m$((SECONDS % 60))s."
+        return
+    fi
     if [[ $DEBUG -eq 1 ]]; then
         exec npx expo run:ios --device "$@"
     fi
@@ -85,7 +190,7 @@ run_on_device() {
     echo "==> On the device in $((SECONDS / 60))m$((SECONDS % 60))s."
 }
 
-reachable_devices() {
+paired_devices() {
     local list
     list="$(mktemp)"
     if xcrun devicectl list devices --json-output "$list" >/dev/null; then
@@ -101,7 +206,8 @@ reachable_devices() {
                     && reality === "physical"
                     && pairingState === "paired"
                     && tunnelState !== "unavailable") {
-                    console.log(udid);
+                    const { name } = device.deviceProperties ?? {};
+                    console.log(`${udid}\t${name ?? ""}`);
                 }
             }
         ' "$list"
@@ -120,7 +226,7 @@ if [[ -n "$DEVICE_NAME" ]]; then
     exit 0
 fi
 
-DEVICES="$(reachable_devices)"
+DEVICES="$(paired_devices | cut -f1)"
 COUNT="$(grep -c . <<<"$DEVICES" || true)"
 
 if [[ $FORCE_DEVICE -eq 1 || $COUNT -gt 1 ]]; then
