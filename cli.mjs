@@ -430,58 +430,88 @@ async function runBuildDeps(args) {
     await buildDeps(buildDir);
 }
 
-const args = process.argv.slice(2);
-const command = args[0];
+function withoutFlags(args) {
+    return args.filter(a => !a.startsWith('--'));
+}
 
-if (command === 'run' && args[1] && !args[1].startsWith('-')) {
-    process.exitCode = runScript(args[1], args.slice(2));
-} else if (Object.hasOwn(RELEASE_SCRIPTS, command)) {
-    process.exitCode = runRelease(command, args.slice(1));
-} else if (args.includes('--help') || args.includes('-h')) {
-    if (Object.hasOwn(COMMANDS, command)) {
-        showCommandHelp(command);
-    } else {
-        showHelp();
-    }
-} else if (command === 'push-stores') {
-    process.exitCode = pushStores(args.slice(1));
-} else if (!command || command === 'create') {
-    showBanner();
-    await runCreate(args.slice(1));
-} else if (command === 'run') {
-    process.exitCode = runScript();
-} else if (command === 'add') {
-    const [piece, dir] = args.slice(1).filter(a => !a.startsWith('--'));
-    await addToProject(piece, dir ?? '.', {
-        yes: args.includes('--yes')
-    });
-} else if (command === 'set') {
-    const [key, value, dir] = args.slice(1).filter(a => !a.startsWith('--'));
+async function runAdd(args) {
+    const [piece, dir] = withoutFlags(args.slice(1));
+    await addToProject(piece, dir ?? '.', { yes: args.includes('--yes') });
+}
+
+async function runSet(args) {
+    const [key, value, dir] = withoutFlags(args.slice(1));
     await setInProject(key, value, dir ?? '.', {
         yes: args.includes('--yes')
     });
-} else if (command === 'build') {
-    await runBuild(args);
-} else if (command === 'builds') {
-    await runBuilds(args);
-} else if (command === 'build-deps') {
-    await runBuildDeps(args);
-} else if (command === 'icons') {
-    await runIcons(args);
-} else if (command === 'brand') {
-    await runBrand(args);
-} else if (command === 'update') {
+}
+
+async function runUpdate(args) {
     const flags = parseFlags(args.slice(1));
     const projectPath = args[1] && !args[1].startsWith('--')
         ? args[1]
         : '.';
     await updateProject(projectPath, { yes: !!flags.yes });
-} else if (command === 'help') {
+}
+
+const HANDLERS = {
+    create: async args => {
+        showBanner();
+        await runCreate(args.slice(1));
+    },
+    'push-stores': args => {
+        process.exitCode = pushStores(args.slice(1));
+    },
+    run: () => {
+        process.exitCode = runScript();
+    },
+    add: runAdd,
+    set: runSet,
+    update: runUpdate,
+    build: runBuild,
+    builds: runBuilds,
+    'build-deps': runBuildDeps,
+    icons: runIcons,
+    brand: runBrand,
+    help: () => showHelp(),
+    '--version': () => showVersion(),
+    '-v': () => showVersion()
+};
+
+function showHelpFor(command) {
+    if (Object.hasOwn(COMMANDS, command)) {
+        showCommandHelp(command);
+        return;
+    }
     showHelp();
-} else if (command === '--version' || command === '-v') {
-    showVersion();
-} else {
+}
+
+function failUnknown(command) {
     console.log(red(`Unknown command: ${command}`));
     console.log(`Run ${green('umpordez --help')} to see available commands.`);
     process.exit(1);
 }
+
+async function main(args) {
+    const command = args[0];
+
+    if (command === 'run' && args[1] && !args[1].startsWith('-')) {
+        process.exitCode = runScript(args[1], args.slice(2));
+        return;
+    }
+    if (Object.hasOwn(RELEASE_SCRIPTS, command)) {
+        process.exitCode = runRelease(command, args.slice(1));
+        return;
+    }
+    if (args.includes('--help') || args.includes('-h')) {
+        showHelpFor(command);
+        return;
+    }
+    const name = command || 'create';
+    if (!Object.hasOwn(HANDLERS, name)) {
+        failUnknown(command);
+    }
+    await HANDLERS[name](args);
+}
+
+await main(process.argv.slice(2));

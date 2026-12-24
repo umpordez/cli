@@ -72,44 +72,46 @@ async function look(): Promise<Found> {
     };
 }
 
-export function fixesFor(
-    found: Found, refused: boolean, password: string
-): Fix[] {
+function hostFix(found: Found, refused: boolean): Fix | null {
     const { platform, user, brew, formula, apt, server } = found;
     const linux = platform === 'linux';
-    const fixes: Fix[] = [];
     const role: Command = [
         'sudo', '-u', 'postgres', 'createuser', '--createdb', user
     ];
 
+    if (refused && linux) {
+        return {
+            label: `Let your user "${user}" create databases`,
+            commands: [role], db: SOCKET, optional: 0
+        };
+    }
     if (refused) {
-        if (linux) {
-            fixes.push({
-                label: `Let your user "${user}" create databases`,
-                commands: [role], db: SOCKET, optional: 0
-            });
-        }
-    } else if (formula) {
-        fixes.push({
+        return null;
+    }
+    if (formula) {
+        return {
             label: 'Start the PostgreSQL you have',
             commands: [['brew', 'services', 'start', formula]]
-        });
-    } else if (brew) {
-        fixes.push({
+        };
+    }
+    if (brew) {
+        return {
             label: 'Install PostgreSQL with Homebrew',
             commands: [
                 ['brew', 'install', `postgresql@${VERSION}`],
                 ['brew', 'services', 'start', `postgresql@${VERSION}`]
             ]
-        });
-    } else if (linux && server) {
-        fixes.push({
+        };
+    }
+    if (linux && server) {
+        return {
             label: 'Start the PostgreSQL you have',
             commands: [['sudo', 'systemctl', 'start', 'postgresql'], role],
             db: SOCKET, optional: 1
-        });
-    } else if (linux && apt) {
-        fixes.push({
+        };
+    }
+    if (linux && apt) {
+        return {
             label: 'Install PostgreSQL with apt',
             commands: [
                 ['sudo', 'apt-get', 'install', '-y', 'postgresql'],
@@ -117,33 +119,46 @@ export function fixesFor(
                 role
             ],
             db: SOCKET, optional: 2
-        });
+        };
     }
+    return null;
+}
 
-    if (found.docker === 'running') {
-        if (found.container) {
-            fixes.unshift({
-                label: 'Start the one {{PROJECT_SLUG}} made in Docker',
-                commands: [['docker', 'start', CONTAINER]]
-            });
-        } else {
-            fixes.push({
-                label: 'Run PostgreSQL in Docker',
-                commands: [[
-                    'docker', 'run', '-d', '--name', CONTAINER,
-                    '--restart', 'unless-stopped',
-                    '-p', `127.0.0.1:${DOCKER_PORT}:5432`,
-                    '-v', '{{PROJECT_SLUG}}-data:/var/lib/postgresql',
-                    '-e', 'POSTGRES_PASSWORD',
-                    `postgres:${VERSION}`
-                ]],
-                env: { POSTGRES_PASSWORD: password },
-                db: `postgres://postgres:${password}`
-                    + `@127.0.0.1:${DOCKER_PORT}/{{DB_NAME}}`
-            });
-        }
+const START_CONTAINER: Fix = {
+    label: 'Start the one {{PROJECT_SLUG}} made in Docker',
+    commands: [['docker', 'start', CONTAINER]]
+};
+
+function newContainer(password: string): Fix {
+    return {
+        label: 'Run PostgreSQL in Docker',
+        commands: [[
+            'docker', 'run', '-d', '--name', CONTAINER,
+            '--restart', 'unless-stopped',
+            '-p', `127.0.0.1:${DOCKER_PORT}:5432`,
+            '-v', '{{PROJECT_SLUG}}-data:/var/lib/postgresql',
+            '-e', 'POSTGRES_PASSWORD',
+            `postgres:${VERSION}`
+        ]],
+        env: { POSTGRES_PASSWORD: password },
+        db: `postgres://postgres:${password}`
+            + `@127.0.0.1:${DOCKER_PORT}/{{DB_NAME}}`
+    };
+}
+
+export function fixesFor(
+    found: Found, refused: boolean, password: string
+): Fix[] {
+    const onHost = hostFix(found, refused);
+    const fixes = onHost ? [onHost] : [];
+
+    if (found.docker !== 'running') {
+        return fixes;
     }
-    return fixes;
+    if (found.container) {
+        return [START_CONTAINER, ...fixes];
+    }
+    return [...fixes, newContainer(password)];
 }
 
 function byHand({ platform, docker }: Found): string {
