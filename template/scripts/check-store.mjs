@@ -58,6 +58,8 @@ const APPLE_KEYWORDS = 100;
 const APPLE_SHOTS = 10;
 const REVIEW_NOTES = 4000;
 
+const APPLE_REFUSED = /[\u1f00-\u1fff]|\p{Emoji_Presentation}/gu;
+
 const PLAY = {
     'title.txt': [2, 30],
     'short_description.txt': [10, 80],
@@ -186,6 +188,11 @@ function checkApple() {
                 continue;
             }
             check(`apple ${locale}.${field}`, l[field], limits);
+            const refused = [...new Set(l[field].match(APPLE_REFUSED))];
+            if (refused.length) {
+                errors.push(`apple ${locale}.${field}: App Store Connect `
+                    + `refuses ${refused.join(' ')}, write it without`);
+            }
         }
         for (const field of ['marketingUrl', 'supportUrl',
             'privacyPolicyUrl']) {

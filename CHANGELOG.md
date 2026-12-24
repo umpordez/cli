@@ -3,6 +3,14 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.28.3
+
+- **The store check stops on a letter the App Store refuses.** An accented
+  letter of ancient Greek or an emoji in a text made `eas metadata:push`
+  fail halfway, with a second error about a new language that had nothing
+  to do with it. Now the pre-release names the text and the letter before
+  anything is sent.
+
 ## 1.28.2
 
 - **Sending to Google Play says what it is doing.** It printed one line

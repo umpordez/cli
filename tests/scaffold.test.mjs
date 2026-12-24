@@ -416,6 +416,13 @@ describe('store kit', () => {
             ['APP_IPAD_PRO_3GEN_129']
         );
         assert.equal(run(p, 'node', 'scripts/check-store.mjs').code, 0);
+
+        const notes = config(p);
+        notes.apple.info['en-US'].releaseNotes = 'The name is ἀπορία now ©';
+        p.write(`${APP}/store.config.json`, JSON.stringify(notes));
+        const refused = run(p, 'node', 'scripts/check-store.mjs');
+        assert.equal(refused.code, 1);
+        assert.match(refused.out, /en-US\.releaseNotes: .*refuses ἀ,/);
     });
 });
 
