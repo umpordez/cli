@@ -464,6 +464,18 @@ cat "$REPLIES/$n"`);
         assert.equal(git('log', '-1', '--format=%s'), 'a change\n');
         assert.doesNotMatch(calls(), /metadata:push/);
         assert.match(out, /1\. Commit the files of the release/);
+        assert.match(out, /NOTHING WAS SENT/);
+    });
+
+    it('a stray Enter is not an answer', () => {
+        const { status, out } = cut(
+            ['--quick', '--notes', notesFile(goodNotes())],
+            { input: 'a\n\n\ny\n\ny\n' }
+        );
+        assert.equal(status, 0, out);
+        assert.equal(git('log', '-1', '--format=%s'), 'release 0.1.1\n');
+        assert.match(calls(), /metadata:push/);
+        assert.match(out, /App Store Connect has its texts and notes/);
     });
 
     it('a failed push says what is there and how to repeat it', () => {

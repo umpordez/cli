@@ -201,8 +201,18 @@ function ask(question) {
 }
 
 function confirm(question, options) {
-    return options.flags.has('--yes')
-        || ['y', 'yes'].includes(ask(`${question} [y/N]`));
+    if (options.flags.has('--yes')) {
+        return true;
+    }
+    for (;;) {
+        const answer = ask(`${question} Type y or n:`);
+        if (['y', 'yes', 's', 'sim'].includes(answer)) {
+            return true;
+        }
+        if (answer === null || ['n', 'no', 'nao', 'não'].includes(answer)) {
+            return false;
+        }
+    }
 }
 
 function findSection(lines, pattern) {
@@ -719,7 +729,6 @@ function findNotes(plan, options) {
     }
     const saved = notesOfHalfwayRun(changelog, target, locales, options);
     if (saved) {
-        console.log(`\nThe notes of ${target.version} are already written.`);
         return saved;
     }
     const wantsTitle = changelog.namesBuilds && !changelog.section;
@@ -865,9 +874,17 @@ function installPods() {
         return;
     }
     console.log('\n==> pod install');
-    if (!runShowing('pod', ['install'], ios)) {
-        throw new Stop('pod install failed.');
+    const log = join(mkdtempSync(join(tmpdir(), 'pre-release-')), 'pods.log');
+    const { status, stdout, stderr, error } = spawnSync('pod', ['install'], {
+        cwd: ios, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024
+    });
+    const output = `${stdout ?? ''}${stderr ?? ''}${error?.message ?? ''}`;
+    writeFileSync(log, output);
+    if (status !== 0) {
+        console.error(output.trimEnd().split('\n').slice(-20).join('\n'));
+        throw new Stop(`pod install failed. Full log: ${log}`);
     }
+    console.log(`    done, log: ${log}`);
 }
 
 function preflight(options) {
@@ -944,8 +961,11 @@ function showWhatIsLeft({ target }) {
         + 'images of the Play listing changed, and once this\n     version '
         + 'is out: they belong to no version)'
     ];
+    const apple = done.push === 'sent'
+        ? 'App Store Connect has its texts and notes.'
+        : 'NOTHING WAS SENT to App Store Connect.';
     console.log(`\n${target.version} (Android versionCode ${target.code}, `
-        + `iOS build ${target.build}) is ready. Left:\n`);
+        + `iOS build ${target.build}) is ready here. ${apple}\nLeft:\n`);
     steps.forEach((step, i) => console.log(`  ${i + 1}. ${step}`));
 }
 
@@ -1027,7 +1047,14 @@ function preRelease(options) {
     console.log(options.flags.has('--current')
         ? `Version ${name(target)}, kept`
         : `Version ${name(now)} to ${name(target)}`);
-    console.log(`\nWhat changed:\n\n${changelog.body}`);
+    const isAccepted = !options.notes && Boolean(
+        notesOfHalfwayRun(changelog, target, locales, options)
+    );
+    console.log(isAccepted
+        ? `\nIts notes are already written, in ${locales.apple.length} `
+            + `locales of the App Store and ${locales.play.length} of `
+            + 'Google Play.\nTo change them: --notes <file>'
+        : `\nWhat changed:\n\n${changelog.body}`);
     if (dirty) {
         console.log(`\nA real run would stop here. ${dirty}`);
     }
@@ -1040,7 +1067,9 @@ function preRelease(options) {
         showDry(plan, found, options);
         return;
     }
-    const notes = acceptNotes(found, locales, options);
+    const notes = isAccepted
+        ? trimmed(found, locales)
+        : acceptNotes(found, locales, options);
     writeVersion(plan, notes, options);
     installPods();
     preflight(options);
