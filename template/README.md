@@ -1122,7 +1122,7 @@ Four commands, from any folder of the project. Each one is a script of
 
 ```bash
 umpordez pre-release                # or patch, minor, major
-umpordez archive                    # --upload sends it too
+umpordez release-ios
 umpordez release-android
 umpordez store-listing --android
 ```
@@ -1136,8 +1136,10 @@ umpordez store-listing --android
    the testing track, with its notes. `--dry` only shows it. A version that was cut
    and never got to the App Store is taken up again; `patch`, `minor`
    or `major` asks for a new number.
-2. `archive` runs `pod install`, builds the archive and opens it in the
-   Organizer: Distribute App. In Xcode by hand, open the
+2. `release-ios` runs `pod install`, builds the archive and sends it to
+   App Store Connect, with no Xcode open. The account is the one of
+   Xcode → Settings → Accounts. `umpordez archive` stops before sending
+   and opens the Organizer. In Xcode by hand, open the
    `.xcworkspace`, never the `.xcodeproj` (that one fails with
    "Expo.modulemap not found").
 3. `release-android` builds the `.aab` and sends it to the internal

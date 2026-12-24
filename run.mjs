@@ -5,10 +5,11 @@ import { dim, green, red } from './colors.mjs';
 import { findProject } from './update.mjs';
 
 export const RELEASE_SCRIPTS = {
-    'pre-release': 'pre-release',
-    archive: 'archive-ios',
-    'release-android': 'release-android',
-    'store-listing': 'store-listing'
+    'pre-release': ['pre-release'],
+    archive: ['archive-ios'],
+    'release-ios': ['archive-ios', '--upload'],
+    'release-android': ['release-android'],
+    'store-listing': ['store-listing']
 };
 
 const RUNNERS = { '.sh': 'bash', '.mjs': 'node', '.js': 'node' };
@@ -70,7 +71,7 @@ export function runScript(name, args, from = '.', cwd = findProject(from)) {
 }
 
 export function runRelease(command, args, from = '.') {
-    const name = RELEASE_SCRIPTS[command];
+    const [name, ...always] = RELEASE_SCRIPTS[command];
     const projectDir = findProject(from);
     if (projectDir && !scriptsOf(projectDir).some(s => s.name === name)) {
         console.log(red(`This project has no scripts/${name} yet.`));
@@ -78,5 +79,5 @@ export function runRelease(command, args, from = '.') {
         console.log(dim('  Without it:         umpordez add store'));
         return 1;
     }
-    return runScript(name, args, from, from);
+    return runScript(name, [...always, ...args], from, from);
 }

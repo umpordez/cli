@@ -240,7 +240,7 @@ cat "$REPLIES/$n"`);
         assert.match(prompt, /Notes have colors/);
         assert.match(prompt, /pt-BR/);
         assert.doesNotMatch(prompt, /"title"/);
-        assert.match(out, /umpordez archive[^]*umpordez release-android/);
+        assert.match(out, /umpordez release-ios[^]*umpordez release-android/);
     });
 
     it('--dry shows the plan and touches nothing', () => {

@@ -226,6 +226,19 @@ describe('archive', () => {
         assert.match(stdout, /Uploaded\. Next/);
     });
 
+    it('release-ios uploads without being told to', () => {
+        const project = path.resolve(ios, '..', '..', '..');
+        const script = path.join(project, 'scripts', 'archive-ios.sh');
+        const real = fs.readFileSync(script);
+        fs.writeFileSync(script, 'echo "got $*"\n');
+        const { stdout } = spawnSync(
+            'node', [CLI, 'release-ios', '--no-pods'],
+            { cwd: project, encoding: 'utf8' }
+        );
+        fs.writeFileSync(script, real);
+        assert.equal(stdout, 'got --upload --no-pods\n');
+    });
+
     it('opens or uploads an archive that exists, with no build', () => {
         archiveAt(path.join(root, 'old one.xcarchive'), { build: '7' });
         fs.rmSync(ios, { recursive: true });

@@ -982,7 +982,7 @@ function showWhatIsLeft({ target }) {
             `node scripts/play-listing.mjs --start ${target.code}\n     `
             + '(a draft on Google Play, with its notes)'
         ]),
-        'umpordez archive\n     (the iOS build, to App Store Connect)',
+        'umpordez release-ios\n     (the iOS build, to App Store Connect)',
         'umpordez release-android\n     (the .aab and its notes, to the '
         + 'internal track of Play)',
         'App Store Connect: attach the build, send for review.\n     Play '

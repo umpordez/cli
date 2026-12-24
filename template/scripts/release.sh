@@ -80,9 +80,9 @@ cat <<EOF
 Next, for $VERSION (iOS build $IOS_BUILD, Android versionCode $CODE):
 
 iOS
-  1. umpordez archive
-     (pod install, the archive, the Organizer: Distribute App.
-     With --upload it goes to App Store Connect by itself)
+  1. umpordez release-ios
+     (pod install, the archive, the upload to App Store Connect.
+     umpordez archive opens it in the Organizer instead)
   2. umpordez store-listing --ios
      (texts and screenshots; the pre-release already sent them)
   3. App Store Connect: answer the age rating, attach the build,

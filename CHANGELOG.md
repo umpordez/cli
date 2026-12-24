@@ -17,9 +17,10 @@ What each version of `umpordez` brought. After installing one, run
 - **The Apple team and provider are chosen once.** `appleAccount` in the
   `package.json` of the app, with `teamId` and `providerId`: eas stops
   asking on each login.
-- **`umpordez archive`.** The iOS archive from the terminal, with the
-  version checked before and after, open in Xcode's Organizer.
-  `--upload` sends it to App Store Connect.
+- **`umpordez release-ios`.** The iOS archive from the terminal, with the
+  version checked before and after, sent to App Store Connect without
+  opening Xcode. `umpordez archive` stops before sending and opens it in
+  the Organizer.
 - **`umpordez store-listing`.** Texts and images of the store pages, to
   both stores or one (`--ios`, `--android`). It shows what goes and
   asks. `--check` prints what Google Play has now.

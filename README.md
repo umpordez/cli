@@ -294,7 +294,7 @@ a server with no clone of the project.
 
 ```bash
 umpordez pre-release minor            # version, changelog, notes in every language, App Store texts
-umpordez archive                      # iOS archive, open in Xcode's Organizer; --upload sends it
+umpordez release-ios                  # iOS archive → App Store Connect, no Xcode open
 umpordez release-android              # build → Play internal track → release notes
 umpordez store-listing                # store pages: texts and images; --ios, --android, --dry, --check
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
@@ -321,7 +321,8 @@ umpordez update <path> [--yes]    pull template changes into a project
 umpordez run [script] [flags]     a script of the project, from any folder in it
 umpordez run ios                  the app on your iPhone, in Release
 umpordez pre-release [bump]       a version ready for the stores, all but the binary
-umpordez archive [flags]          the iOS archive, for App Store Connect
+umpordez archive [flags]          the iOS archive, open in Xcode's Organizer
+umpordez release-ios              the iOS archive, sent to App Store Connect
 umpordez release-android          the Android build, to the internal track
 umpordez store-listing [flags]    the store pages: texts and images
 umpordez brand [path] [flags]     change the icon and logo; no flags: it asks

@@ -145,7 +145,11 @@ const COMMANDS = {
     },
     archive: {
         args: '[flags]',
-        about: 'Archive the iOS app for App Store Connect'
+        about: 'Archive the iOS app and open it in Xcode, to look first'
+    },
+    'release-ios': {
+        args: '[flags]',
+        about: 'Archive the iOS app, send it to App Store Connect'
     },
     'release-android': {
         args: '[flags]',
