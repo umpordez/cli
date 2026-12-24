@@ -46,7 +46,8 @@ What goes, from ${APP_PATH}/:
 
 --pull sends nothing: it writes the texts, the contact and the notes of
 the release in production as Play has them. Images are written only
-where there is none here; --images replaces the ones here.
+where there is none here; --images replaces the ones here. With
+--missing a text that is here stays too.
 
 --check sends nothing: it prints the texts, image counts, contact
 and the version codes on each track as Play has them, next to what
@@ -68,7 +69,9 @@ if (has('--help') || has('-h')) {
 }
 
 const VALUED = ['--start', '--notes', '--track'];
-const FLAGS = ['--dry', '--check', '--pull', '--images', ...VALUED];
+const FLAGS = [
+    '--dry', '--check', '--pull', '--images', '--missing', ...VALUED
+];
 const strange = args.find((arg, i) => !FLAGS.includes(arg)
     && !VALUED.includes(args[i - 1]));
 if (strange) {
@@ -389,6 +392,9 @@ async function check(locales) {
 }
 
 function writeText(file, text) {
+    if (has('--missing') && existsSync(file)) {
+        return;
+    }
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, `${text.trim()}\n`);
 }
@@ -464,7 +470,9 @@ async function pull() {
             : '  no release notes in production');
         return false;
     });
-    console.log(`${here(PLAY_LISTING)}/ is what Google Play has.`);
+    console.log(has('--missing')
+        ? `${here(PLAY_LISTING)}/ has what was missing, from Google Play.`
+        : `${here(PLAY_LISTING)}/ is what Google Play has.`);
 }
 
 const track = value('--track') ?? android.track ?? 'internal';

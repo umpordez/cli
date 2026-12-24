@@ -321,7 +321,8 @@ Google Play answers with the key in the app's folder. The App Store asks
 for your Apple login in the terminal, or takes an App Store Connect API
 key; with `--public` it reads the public page, which has all but the
 keywords and the promo text. Images you already have stay, unless you
-say `--images`.
+say `--images`. With `--missing` your texts stay too, and only what the
+files do not have is written.
 
 ### A project umpordez did not make
 

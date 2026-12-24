@@ -16,6 +16,8 @@ ${APP_PATH}/store.config.json. Sends nothing.
                                              can log in, else as --public
   node scripts/app-store-pull.mjs --public   from the public page
   node scripts/app-store-pull.mjs --images   also over the screenshots here
+  node scripts/app-store-pull.mjs --missing  only what the file does not
+                                             have: your texts stay
   node scripts/app-store-pull.mjs --locales pt-BR,en-US
                                              only these, for --public
 
@@ -67,7 +69,21 @@ const args = process.argv.slice(2);
 const has = flag => args.includes(flag);
 const { expo } = readJson(join(APP, 'app.json'));
 
-function saveConfig(config) {
+function keepMine(pulled, mine) {
+    const isObject = value => typeof value === 'object' && value !== null
+        && !Array.isArray(value);
+    if (!isObject(pulled) || !isObject(mine)) {
+        return mine ?? pulled;
+    }
+    const keys = new Set([...Object.keys(pulled), ...Object.keys(mine)]);
+    return Object.fromEntries([...keys]
+        .map(key => [key, keepMine(pulled[key], mine[key])]));
+}
+
+function saveConfig(config, before) {
+    if (has('--missing') && before) {
+        config.apple = keepMine(config.apple, before.apple);
+    }
     config.apple.version = expo.version;
     writeFileSync(STORE_CONFIG, `${JSON.stringify(config, null, 4)}\n`);
 }
@@ -99,7 +115,7 @@ function pullWithEas() {
             info.screenshots = mine;
         }
     }
-    saveConfig(config);
+    saveConfig(config, before);
 }
 
 async function get(url) {
@@ -255,9 +271,9 @@ async function pullFromPage() {
         throw new Error(`${expo.ios.bundleIdentifier} is not on the App `
             + 'Store.');
     }
-    const config = existsSync(STORE_CONFIG)
-        ? readJson(STORE_CONFIG)
-        : { configVersion: 0, apple: {} };
+    const file = existsSync(STORE_CONFIG) ? readJson(STORE_CONFIG) : null;
+    const config = structuredClone(file)
+        ?? { configVersion: 0, apple: {} };
     const before = config.apple.info ?? {};
     const pages = has('--locales')
         ? read.filter(Boolean)
@@ -280,7 +296,7 @@ async function pullFromPage() {
     if (categories.length && !config.apple.categories?.length) {
         config.apple.categories = categories;
     }
-    saveConfig(config);
+    saveConfig(config, file);
     if (!before['es-MX'] && config.apple.info['es-MX']
         && !has('--locales')) {
         console.log('  es-MX is a guess: the page does not say es-MX or '
@@ -301,7 +317,7 @@ async function main() {
         return;
     }
     const strange = args.find((arg, i) =>
-        !['--public', '--images', '--locales'].includes(arg)
+        !['--public', '--images', '--missing', '--locales'].includes(arg)
         && args[i - 1] !== '--locales');
     if (strange) {
         throw new Error(`Unknown argument: ${strange}. See --help.`);
@@ -311,8 +327,9 @@ async function main() {
     } else {
         await pullFromPage();
     }
-    console.log(`${relative(process.cwd(), STORE_CONFIG)} is what the App `
-        + 'Store has.');
+    console.log(`${relative(process.cwd(), STORE_CONFIG)} `
+        + (has('--missing') ? 'has what was missing, from the App Store.'
+            : 'is what the App Store has.'));
 }
 
 main().catch(err => {

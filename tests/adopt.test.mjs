@@ -198,6 +198,53 @@ describe('adopt', () => {
         assert.equal(fs.readFileSync(shot, 'utf8'), 'image');
     });
 
+    it('--missing fills in what is not here, and keeps your texts', () => {
+        const from = path.join(two, 'mobile/shop');
+        const file = path.join(from, 'store.config.json');
+        const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+        config.apple.info['pt-BR'].description = 'Minha';
+        delete config.apple.info['pt-BR'].subtitle;
+        fs.writeFileSync(file, JSON.stringify(config));
+        const play = path.join(from, 'fastlane/metadata/android/pt-BR');
+        fs.writeFileSync(path.join(play, 'full_description.txt'), 'Minha');
+        fs.rmSync(path.join(play, 'title.txt'));
+        const pulled = cli(from, 'store-listing', '--pull', '--missing');
+        assert.equal(pulled.status, 0, pulled.out);
+        const info = JSON.parse(fs.readFileSync(file, 'utf8'))
+            .apple.info['pt-BR'];
+        assert.equal(info.description, 'Minha');
+        assert.equal(info.subtitle, 'Sub & t');
+        assert.equal(read(play, 'full_description.txt'), 'Minha');
+        assert.equal(read(play, 'title.txt'), 'Loja\n');
+    });
+
+    it('takes the login of eas with --missing, and keeps your texts', () => {
+        const from = path.join(two, 'mobile/shop');
+        const file = path.join(from, 'store.config.json');
+        fs.writeFileSync(path.join(bin, 'eas'), `#!/bin/bash
+echo '{"configVersion":0,"apple":{"copyright":"x","review":{"notes":"r"},"info":{"pt-BR":{"description":"Da loja","keywords":["a"],"promoText":"p"}}}}' > store.config.json
+`, { mode: 0o755 });
+        const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+        delete config.apple.info['pt-BR'].keywords;
+        fs.writeFileSync(file, JSON.stringify(config));
+        const { status, stderr } = spawnSync(process.execPath, [
+            CLI, 'store-listing', '--pull', '--ios', '--missing'
+        ], {
+            cwd: from, encoding: 'utf8', input: '',
+            env: {
+                ...process.env, EXPO_ASC_API_KEY_PATH: 'k',
+                PATH: `${bin}:${process.env.PATH}`
+            }
+        });
+        assert.equal(status, 0, stderr);
+        const { apple } = JSON.parse(fs.readFileSync(file, 'utf8'));
+        assert.equal(apple.info['pt-BR'].description, 'Minha');
+        assert.deepEqual(apple.info['pt-BR'].keywords, ['a']);
+        assert.equal(apple.info['pt-BR'].promoText, 'p');
+        assert.equal(apple.review.notes, 'r');
+        assert.equal(apple.copyright, '2026 Eu');
+    });
+
     it('cuts each app from its own part of the changelog', () => {
         execFileSync('git', ['init', '-q'], { cwd: two });
         const dry = app => spawnSync(process.execPath, [

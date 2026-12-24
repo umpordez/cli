@@ -15,7 +15,8 @@ What each version of `umpordez` brought. After installing one, run
 - **`umpordez store-listing --pull`.** The other way: what the stores have
   now, written over the files here. Texts, images, contact and the notes
   of the version in production. The App Store part works without a login
-  from the public page, all but the keywords and the promo text.
+  from the public page, all but the keywords and the promo text. With
+  `--missing` it writes only what the files here do not have.
 - **The preflight skips a script the app does not have** (typecheck, lint
   or test) and says so. A language with no listing is a warning, no
   longer an error.

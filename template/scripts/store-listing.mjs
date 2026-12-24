@@ -24,7 +24,8 @@ Google Play: texts, screenshots, icon and contact, in every language.
                                              the stores have now over
                                              the files here
 
---pull takes --ios or --android too, and --images to replace the images
+With --missing the pull only fills in what the files here do not have:
+your texts stay. --pull takes --ios or --android too, and --images to replace the images
 that are here. For the App Store it runs \`eas metadata:pull\` in a
 terminal, where you can log in, or with an App Store Connect API key.
 With neither, or with --public, it reads the public page: everything but
@@ -53,8 +54,8 @@ has more than one. To choose once, in ${APP_PATH}/package.json:
 without writing over store.config.json.`;
 
 const FLAGS = [
-    '--ios', '--android', '--dry', '--check', '--pull', '--images',
-    '--public', '--yes', '--help', '-h'
+    '--ios', '--android', '--dry', '--check', '--pull', '--missing',
+    '--images', '--public', '--yes', '--help', '-h'
 ];
 const EAS_WITH_SCREENSHOTS = 28;
 
@@ -137,7 +138,7 @@ async function confirm(stores) {
 }
 
 function pull(stores) {
-    const images = has('--images') ? ['--images'] : [];
+    const images = ['--images', '--missing'].filter(has);
     const how = has('--public') ? ['--public'] : [];
     const done = [
         !stores.android || script('play-listing.mjs', '--pull', ...images),
