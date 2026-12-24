@@ -298,10 +298,10 @@ Submit, in the order of `README.md`. What is different the first time:
 - [ ] TestFlight on your own iPhone before sending for review. Release
   manually, so the date is yours.
 - [ ] Production on Play with a staged rollout (20%, then 100%):
-  `umpordez release --android --rollout 20`.
-- [ ] `umpordez release` ends by tagging the version and publishing it
+  `umpordez release mobile --android --rollout 20`.
+- [ ] `umpordez release mobile` ends by tagging the version and publishing it
   on GitHub. Push the commit first, and have `gh` logged in; if not,
-  `umpordez github-release` does it later.
+  `umpordez release github` does it later.
 
 After it is live:
 

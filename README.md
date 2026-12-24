@@ -257,6 +257,30 @@ git clone <app url> /apps/<slug>/app   # the server, once
 ./scripts/deploy.sh --build 12     # go back to build 12
 ```
 
+One piece can go alone. `umpordez release api` (or `site`, `admin`,
+`mcp`) builds only that piece into the builds repository, as
+`umpordez build` does, with its number, its tag and the push. It never
+connects to the server: it ends with what is left to run there.
+
+```bash
+umpordez release api               # your machine: build and push that piece
+cd /apps/<slug>/app && git pull && ./scripts/deploy.sh --only api   # the server
+```
+
+`umpordez release server` builds every piece and ends with the plain
+`./scripts/deploy.sh`. Both warn when the project has commits that are
+not pushed, since the server pulls the project too.
+`umpordez build --only <piece>` is the build alone.
+`umpordez push builds` is the push alone, for a build that did not
+reach the remote: no network, or no remote yet.
+
+On the server, `deploy.sh --only <piece>` pulls the builds, installs
+the dependencies of that piece when its lockfile changed, restarts
+only its units and fetches only its addresses. The migrations run only
+for `api`, whose units are the two APIs. `admin` has no unit: it is
+static files. `--only` does not go with `--build <n>`: a build is the
+whole repository, so going back takes every piece.
+
 | In the project | What it is |
 |---|---|
 | `misc/nginx-http.conf` | Port 80 only, for before the certificate exists |
@@ -294,11 +318,11 @@ a server with no clone of the project.
 
 ```bash
 umpordez pre-release minor            # version, changelog, notes in every language, both store pages
-umpordez push-ios                  # iOS archive → App Store Connect, no Xcode open
-umpordez push-android              # build → Play internal track → release notes
-umpordez push-stores               # iOS, then Android; stops if one fails
-umpordez release                   # checks both stores, sends for review, tags the version
-umpordez github-release            # the version on GitHub, from its section of the changelog
+umpordez push ios                  # iOS archive → App Store Connect, no Xcode open
+umpordez push android              # build → Play internal track → release notes
+umpordez push                      # iOS, then Android; stops if one fails
+umpordez release mobile            # checks both stores, sends for review, tags the version
+umpordez release github            # the version on GitHub, from its section of the changelog
 umpordez store-listing                # store pages: texts and images; --ios, --android, --dry, --check
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
 ```
@@ -307,7 +331,7 @@ After the first command only the binaries are missing: the texts and
 images of both stores went with it. It shows the notes and asks before
 it commits or sends.
 
-`release` is the only one that sends for review. It first checks that
+`release mobile` is the only one that sends for review. It first checks that
 everything is committed, that both stores have the version with its
 build, and that the notes there are the ones here; with one problem it
 sends nothing. `--dry` only checks, `--rollout 10` starts small on Google
@@ -319,7 +343,7 @@ It ends on GitHub: it pushes the tag and creates the release of the
 version, with its section of `CHANGELOG.md` as the description. That
 needs `gh` installed and logged in, and the commit already pushed. When
 it cannot, the plan says why before it asks, the stores go on, and
-`umpordez github-release` does it later. A failure there never fails
+`umpordez release github` does it later. A failure there never fails
 the release. `--no-github` keeps the tag on your machine.
 
 The listings are files of the app: `store.config.json` goes to the App
@@ -361,9 +385,9 @@ the app of the folder you are in. The text after the colon is the
 ## GitHub releases
 
 ```bash
-umpordez github-release            # the newest version of the changelog
-umpordez github-release 1.2.3      # that version
-umpordez github-release --all      # every version with no release yet, oldest first
+umpordez release github            # the newest version of the changelog
+umpordez release github 1.2.3      # that version
+umpordez release github --all      # every version with no release yet, oldest first
 ```
 
 It pushes the tag, creating it when there is none, and creates the
@@ -396,29 +420,56 @@ than one app. When there is none yet, it goes on the commit named
 ## Commands
 
 ```
-umpordez                          create a new project
-umpordez create [flags]           same; flags skip questions
-umpordez add <piece> [path]       grow a project
-umpordez set <key> <value> [path] change a detail
-umpordez update <path> [--yes]    pull template changes into a project
-umpordez adopt [path] [flags]     the release commands in a project of yours
-umpordez run [script] [flags]     a script of the project, from any folder in it
-umpordez run ios                  the app on your iPhone, in Release
-umpordez pre-release [bump]       a version ready for the stores, all but the binary
-umpordez archive [flags]          the iOS archive, open in Xcode's Organizer
-umpordez push-ios              the iOS archive, sent to App Store Connect
-umpordez push-android          the Android build, to the internal track
-umpordez push-stores           both stores: iOS first, then Android
-umpordez release [flags]          both stores: for review, the tag, GitHub
-umpordez github-release [version] a version on GitHub, from the changelog
-umpordez store-listing [flags]    the store pages: texts and images
-umpordez brand [path] [flags]     change the icon and logo; no flags: it asks
-umpordez icons --out <dir>        only the mobile icon set, outside a project
-umpordez builds [builds] [url]    start the builds repository
-umpordez build [app] [builds]     compile for production
-umpordez build-deps <builds>      install prod deps of a build
-umpordez <command> --help         more about one command
+Project
+  umpordez                           create a new project
+  umpordez create [flags]            same; flags skip questions
+  umpordez add <piece> [path]        grow a project
+  umpordez set <key> <value> [path]  change a detail
+  umpordez update <path> [--yes]     pull template changes into a project
+  umpordez adopt [path] [flags]      the release commands in a project of yours
+  umpordez run [script] [flags]      a script of the project, from any folder in it
+  umpordez run ios                   the app on your iPhone, in Release
+
+Release
+  umpordez release                   what this project can release
+  umpordez release mobile [flags]    the stores: for review, the tag, GitHub
+  umpordez release github [version]  a version on GitHub, from the changelog
+  umpordez release server            every piece that runs on the server
+  umpordez release api|site|admin|mcp   one piece of the server
+
+Mobile, before the release
+  umpordez pre-release [bump]        a version ready for the stores, all but the binary
+  umpordez archive [flags]           the iOS archive, open in Xcode's Organizer
+  umpordez push [ios|android]        the build to the stores; with no store: both, iOS first
+  umpordez store-listing [flags]     the store pages: texts and images
+
+Server
+  umpordez build [app] [builds] [--only <piece>]   compile for production
+  umpordez push builds [builds]      send the last build again, with no new one
+  umpordez builds [builds] [url]     start the builds repository
+  umpordez build-deps <builds>       install prod deps of a build
+
+Brand
+  umpordez brand [path] [flags]      change the icon and logo; no flags: it asks
+  umpordez icons --out <dir>         only the mobile icon set, outside a project
+
+umpordez <command> --help            more about one command
 ```
+
+`umpordez release` alone sends nothing. It lists what this project can
+release: `mobile` with a mobile app, `server` and its pieces with
+something to deploy, and `github` always. Outside a project it is
+`github` only.
+
+| Target | What it does |
+|---|---|
+| `release mobile` | Checks both stores, sends the version for review, tags it and publishes it on GitHub: [Mobile release](#mobile-release) |
+| `release github` | Pushes the tag of a version and creates its release from the changelog: [GitHub releases](#github-releases) |
+| `release server` | Builds every piece into the builds repository. On the server: `./scripts/deploy.sh` |
+| `release api`, `site`, `admin`, `mcp` | Builds that piece alone. On the server: `./scripts/deploy.sh --only <piece>` |
+
+The server targets never connect to the server: they print the lines
+to run there, as in [Build and deploy](#build-and-deploy).
 
 ## Stack
 
@@ -438,5 +489,5 @@ umpordez <command> --help         more about one command
 
 A release is one commit, `<version>: ...`, with the version in
 `package.json` and `package-lock.json` and a section in `CHANGELOG.md`.
-Once it is pushed, `node cli.mjs github-release` tags it and publishes
+Once it is pushed, `node cli.mjs release github` tags it and publishes
 that section on GitHub.

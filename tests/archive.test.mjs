@@ -250,20 +250,20 @@ console.log('notes ' + args);
         assert.match(stdout, /Uploaded\. Next/);
     });
 
-    it('push-ios uploads without being told to', () => {
+    it('push ios uploads without being told to', () => {
         const project = path.resolve(ios, '..', '..', '..');
         const script = path.join(project, 'scripts', 'archive-ios.sh');
         const real = fs.readFileSync(script);
         fs.writeFileSync(script, 'echo "got $*"\n');
         const { stdout } = spawnSync(
-            'node', [CLI, 'push-ios', '--no-pods'],
+            'node', [CLI, 'push', 'ios', '--no-pods'],
             { cwd: project, encoding: 'utf8' }
         );
         fs.writeFileSync(script, real);
         assert.equal(stdout, 'got --upload --no-pods\n');
     });
 
-    it('push-stores stops when iOS fails, and says what was sent', () => {
+    it('push stops when iOS fails, and says what was sent', () => {
         const project = path.resolve(ios, '..', '..', '..');
         const scripts = ['archive-ios.sh', 'release-android.sh']
             .map(name => path.join(project, 'scripts', name));
@@ -271,7 +271,7 @@ console.log('notes ' + args);
         fs.writeFileSync(scripts[0], 'echo "ios $*"\nexit 65\n');
         fs.writeFileSync(scripts[1], 'echo "android $*"\n');
         const push = flags => spawnSync(
-            'node', [CLI, 'push-stores', ...flags],
+            'node', [CLI, 'push', ...flags],
             { cwd: project, encoding: 'utf8' }
         );
         const { status, stdout } = push([]);
@@ -282,11 +282,11 @@ console.log('notes ' + args);
         assert.equal(status, 1);
         assert.match(stdout, /ios --upload\n/);
         assert.doesNotMatch(stdout, /android \n/);
-        assert.match(stdout, /push-ios: FAILED[^]*push-android: not started/);
-        assert.match(stdout, /umpordez push-ios && umpordez push-android/);
+        assert.match(stdout, /push ios: FAILED[^]*push android: not started/);
+        assert.match(stdout, /umpordez push ios && umpordez push android/);
         assert.equal(both.status, 0);
         assert.match(both.stdout, /ios --upload\n[^]*android \n/);
-        assert.match(both.stdout, /push-ios: sent\n.*push-android: sent/);
+        assert.match(both.stdout, /push ios: sent\n.*push android: sent/);
         assert.equal(refused.status, 1);
         assert.doesNotMatch(refused.stdout, /ios --upload|android \n/);
     });

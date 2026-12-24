@@ -11,20 +11,21 @@ import {
     playLocales, readJson
 } from './store/lib.mjs';
 
-const HELP = `release: sends the version of app.json for review, in both
-stores, and tags the repository. It comes after pre-release and
-push-stores, and builds nothing.
+const HELP = `release mobile: sends the version of app.json for review,
+in both stores, and tags the repository. It comes after pre-release and
+push, and builds nothing.
 
-  umpordez release                both stores, asks first
-  umpordez release --ios          only the App Store
-  umpordez release --android      only Google Play
-  umpordez release --dry          checks everything, changes nothing
-  umpordez release --rollout 10   on Google Play, for 10% of the people.
-                                  Later, --android --rollout 100
-  umpordez release --at <commit>  the commit the builds were made from,
-                                  when it is not the one of pre-release
-  umpordez release --no-github    no release on GitHub: the tag stays here
-  umpordez release --yes          does not ask
+  umpordez release mobile    both stores, asks first
+
+  --ios            only the App Store
+  --android        only Google Play
+  --dry            checks everything, changes nothing
+  --rollout 10     on Google Play, for 10% of the people. Later,
+                   --android --rollout 100
+  --at <commit>    the commit the builds were made from, when it is not
+                   the one of pre-release
+  --no-github      no release on GitHub: the tag stays here
+  --yes            does not ask
 
 It checks all of this first, and with one problem nothing is sent:
 
@@ -49,7 +50,7 @@ Then it puts right what differs and sends:
   of the version in CHANGELOG.md as its notes. It needs gh, logged in,
   and the commit of the tag already on the remote: no branch is pushed
   for you. Without one of them the plan says which, the stores go on
-  and umpordez github-release does it later. With --no-github nothing
+  and umpordez release github does it later. With --no-github nothing
   leaves this machine: git push origin <tag> is yours.
 
 A second run skips what was already sent, the release on GitHub too.
@@ -96,7 +97,7 @@ const CODE = String(expo.android?.versionCode ?? '');
 const APP_NAME = process.env.UMPORDEZ_APP_NAME;
 const TAG = `${APP_NAME ? `${APP_NAME}-` : ''}v${VERSION}`;
 const GITHUB = join(import.meta.dirname, 'github-release.mjs');
-const LATER = `umpordez github-release ${VERSION}${APP_NAME
+const LATER = `umpordez release github ${VERSION}${APP_NAME
     ? ` --app ${APP_NAME}` : ''}`;
 
 function checkArgs() {
@@ -104,7 +105,7 @@ function checkArgs() {
         !FLAGS.includes(arg) && !VALUED.includes(args[i - 1]));
     if (strange) {
         throw new Error(`Unknown argument: ${strange}\n`
-            + 'Try: umpordez release --help');
+            + 'Try: umpordez release mobile --help');
     }
     const rollout = Number(value('--rollout') ?? 100);
     if (!(rollout > 0 && rollout <= 100)) {
@@ -230,7 +231,7 @@ function checkGithub({ commit, isTagged }) {
     if (status !== 0) {
         return {
             why: firstProblem(error?.message ?? stderr ?? '')
-                || 'umpordez github-release --dry tells why'
+                || 'umpordez release github --dry tells why'
         };
     }
     const isThere = (stdout ?? '').split('\n')
@@ -322,7 +323,7 @@ async function findBuild(call, appId) {
 function buildProblem(build) {
     if (!build) {
         return `App Store Connect does not have build ${BUILD} of ${VERSION}. `
-            + 'Send it with umpordez push-ios. If you just did, it takes '
+            + 'Send it with umpordez push ios. If you just did, it takes '
             + 'some minutes to show there.';
     }
     const { processingState, expired, usesNonExemptEncryption } =

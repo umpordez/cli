@@ -11,10 +11,11 @@ usage() {
 
 deploy: puts a build of {{PROJECT_NAME}} in production.
 
-  ./scripts/deploy.sh              # the latest build
-  ./scripts/deploy.sh --build 12   # go back (or forward) to build 12
-  ./scripts/deploy.sh --local      # skip the checks through the
-                                   # public addresses
+  ./scripts/deploy.sh                 # the latest build
+  ./scripts/deploy.sh --build 12      # go back (or forward) to build 12
+  ./scripts/deploy.sh --only <piece>  # one piece, the others stay
+  ./scripts/deploy.sh --local         # skip the checks through the
+                                      # public addresses
 
 Run it ON THE SERVER, after `umpordez build` on your
 machine pushed a build. Nothing is compiled here: it pulls the
@@ -34,11 +35,32 @@ It runs no migration: an older build does not have the files of the
 newer ones.
 #: end
 
+--only <piece> is the server half of `umpordez release <piece>`:
+#: if server
+  api     the two APIs, with the database migrations
+#: end
+#: if site
+  site    the public site
+#: end
+#: if admin
+  admin   the admin webapp: files that nginx serves, so nothing
+          restarts
+#: end
+#: if mcpServer
+  mcp     the MCP server
+#: end
+Only that piece has its dependencies installed, its units restarted
+and its addresses fetched. The pull is the same one, so the files of
+the other pieces arrive too, and their processes keep running what
+they had loaded. It does not go with --build: a build is the whole
+repository, so going back takes every piece.
+
 HELP
 }
 
 PUBLIC=1
 BUILD=""
+ONLY=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --local) PUBLIC=0 ;;
@@ -50,13 +72,21 @@ while [ $# -gt 0 ]; do
             fi
             shift
             ;;
+        --only)
+            ONLY="${2:-}"
+            if [ -z "$ONLY" ]; then
+                echo "--only needs a piece" >&2
+                exit 1
+            fi
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
             ;;
         *)
             echo "Unknown flag: $1" >&2
-            echo "Usage: $0 [--build <n>] [--local]" >&2
+            echo "Usage: $0 [--build <n> | --only <piece>] [--local]" >&2
             exit 1
             ;;
     esac
@@ -79,7 +109,45 @@ fail() {
     exit 1
 }
 
-echo "=== {{PROJECT_NAME}}: deploy ==="
+wants() {
+    [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]
+}
+
+PIECES=""
+RESTART=""
+for unit in $UNITS; do
+    piece="${unit#{{PROJECT_SLUG}}-}"
+    if [ "$piece" = "site-api" ]; then
+        piece="api"
+    fi
+    case " $PIECES " in
+        *" $piece "*) ;;
+        *) PIECES="${PIECES:+$PIECES }$piece" ;;
+    esac
+    if wants "$piece"; then
+        RESTART="${RESTART:+$RESTART }$unit"
+    fi
+done
+#: if admin
+PIECES="${PIECES:+$PIECES }admin"
+#: end
+
+if [ -n "$ONLY" ]; then
+    case " $PIECES " in
+        *" $ONLY "*) ;;
+        *)
+            fail "$ONLY is not a piece of this project." \
+                "--only takes one of: $PIECES"
+            ;;
+    esac
+    if [ -n "$BUILD" ]; then
+        fail "--only does not go with --build: a build is the whole" \
+            "repository, so going back takes every piece." \
+            "$0 --build $BUILD"
+    fi
+fi
+
+echo "=== {{PROJECT_NAME}}: deploy${ONLY:+, only $ONLY} ==="
 
 if [ ! -d "$BUILDS_DIR/.git" ]; then
     fail "$BUILDS_DIR is not a git checkout." \
@@ -89,7 +157,7 @@ if [ ! -w "$BUILDS_DIR" ]; then
     fail "$BUILDS_DIR is not yours to write." \
         "Run this as the user the services run as (User= in the units)."
 fi
-for unit in $UNITS; do
+for unit in $RESTART; do
     if [ ! -f "/etc/systemd/system/$unit.service" ]; then
         fail "the unit $unit is not installed." \
             "Run scripts/setup.sh on this server first."
@@ -102,7 +170,7 @@ MCP_APP="apps/mcp/app.js"
 MCP_APP="dist/apps/mcp/app.js"
 #: end
 #: if mcpServer
-if ! grep -qF " $MCP_APP" \
+if wants mcp && ! grep -qF " $MCP_APP" \
         "/etc/systemd/system/{{PROJECT_SLUG}}-mcp.service"; then
     fail "the unit {{PROJECT_SLUG}}-mcp still runs the MCP server from" \
         "where it was: it is builds/server/$MCP_APP now." \
@@ -157,20 +225,23 @@ install_deps() {
 
 #: if server
 SERVER_DIR="$BUILDS_DIR/server"
-if [ ! -f "$SERVER_DIR/apps/api/app.js" ]; then
-    fail "$SERVER_DIR/apps/api/app.js is missing: no build of the" \
-        "server was pushed yet (umpordez build)."
+if wants api || wants mcp; then
+    if [ ! -f "$SERVER_DIR/apps/api/app.js" ]; then
+        fail "$SERVER_DIR/apps/api/app.js is missing: no build of the" \
+            "server was pushed yet (umpordez build)."
+    fi
+    if [ ! -f "$SERVER_DIR/.env" ]; then
+        fail "$SERVER_DIR/.env is missing." \
+            "scripts/setup.sh writes it; server/.env.sample lists every" \
+            "key and README.md (Production) the production values."
+    fi
+    install_deps "$SERVER_DIR"
 fi
-if [ ! -f "$SERVER_DIR/.env" ]; then
-    fail "$SERVER_DIR/.env is missing." \
-        "scripts/setup.sh writes it; server/.env.sample lists every" \
-        "key and README.md (Production) the production values."
-fi
-install_deps "$SERVER_DIR"
 
 #: end
 #: if mcpServer server
-if [ -z "$BUILD" ] && [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
+if wants mcp && [ -z "$BUILD" ] \
+        && [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
     fail "$SERVER_DIR/$MCP_APP is missing: no build with the" \
         "MCP server was pushed yet (umpordez build)."
 fi
@@ -178,28 +249,32 @@ fi
 #: end
 #: if site
 SITE_DIR="$BUILDS_DIR/ui/site"
-if [ ! -f "$SITE_DIR/app.js" ]; then
-    fail "$SITE_DIR/app.js is missing: no build of the site was" \
-        "pushed yet (umpordez build)."
+if wants site; then
+    if [ ! -f "$SITE_DIR/app.js" ]; then
+        fail "$SITE_DIR/app.js is missing: no build of the site was" \
+            "pushed yet (umpordez build)."
+    fi
+    install_deps "$SITE_DIR"
 fi
-install_deps "$SITE_DIR"
 
 #: end
 #: if mcpServer !server
 SERVER_DIR="$BUILDS_DIR/server"
-if [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
-    fail "$SERVER_DIR/$MCP_APP is missing: no build of the MCP" \
-        "server was pushed yet (umpordez build)."
+if wants mcp; then
+    if [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
+        fail "$SERVER_DIR/$MCP_APP is missing: no build of the MCP" \
+            "server was pushed yet (umpordez build)."
+    fi
+    if [ ! -f "$SERVER_DIR/.env" ]; then
+        fail "$SERVER_DIR/.env is missing." \
+            "scripts/setup.sh writes it, with the token of the MCP server."
+    fi
+    install_deps "$SERVER_DIR"
 fi
-if [ ! -f "$SERVER_DIR/.env" ]; then
-    fail "$SERVER_DIR/.env is missing." \
-        "scripts/setup.sh writes it, with the token of the MCP server."
-fi
-install_deps "$SERVER_DIR"
 
 #: end
 #: if admin
-if [ ! -f "$BUILDS_DIR/ui/admin/index.html" ]; then
+if wants admin && [ ! -f "$BUILDS_DIR/ui/admin/index.html" ]; then
     fail "$BUILDS_DIR/ui/admin/index.html is missing: no build of" \
         "the admin webapp was pushed yet (umpordez build)."
 fi
@@ -208,7 +283,7 @@ fi
 #: if server
 if [ -n "$BUILD" ]; then
     echo "==> Migrations: none run with --build"
-else
+elif wants api; then
     echo "==> Running the database migrations"
     (cd "$SERVER_DIR" && ./knex.sh migrate:latest) \
         || fail "a migration failed. Nothing was restarted: the" \
@@ -218,8 +293,12 @@ else
 fi
 
 #: end
-echo "==> Restarting: $UNITS"
-sudo systemctl restart $UNITS
+if [ -n "$RESTART" ]; then
+    echo "==> Restarting: $RESTART"
+    sudo systemctl restart $RESTART
+else
+    echo "==> Restarting: nothing, this is files that nginx serves"
+fi
 
 port_of() {
     sed -n "s|^Environment=$2=\([0-9][0-9]*\).*|\1|p" \
@@ -258,46 +337,50 @@ not_listening() {
 }
 
 #: if server
-API_PORT="$(port_of {{PROJECT_SLUG}}-api PORT)"
-API_PORT="${API_PORT:-{{PROD_API_PORT}}}"
-SITE_API_PORT="$(port_of {{PROJECT_SLUG}}-site-api SITE_API_PORT)"
-SITE_API_PORT="${SITE_API_PORT:-{{PROD_SITE_API_PORT}}}"
-API="http://127.0.0.1:$API_PORT"
-SITE_API="http://127.0.0.1:$SITE_API_PORT"
+if wants api; then
+    API_PORT="$(port_of {{PROJECT_SLUG}}-api PORT)"
+    API_PORT="${API_PORT:-{{PROD_API_PORT}}}"
+    SITE_API_PORT="$(port_of {{PROJECT_SLUG}}-site-api SITE_API_PORT)"
+    SITE_API_PORT="${SITE_API_PORT:-{{PROD_SITE_API_PORT}}}"
+    API="http://127.0.0.1:$API_PORT"
+    SITE_API="http://127.0.0.1:$SITE_API_PORT"
 
-echo "==> Checking the APIs (ports $API_PORT and $SITE_API_PORT)"
-wait_for "$API/api/status" \
-    || not_listening {{PROJECT_SLUG}}-api "$API_PORT" PORT api
-wait_for "$SITE_API/site/health" \
-    || not_listening {{PROJECT_SLUG}}-site-api "$SITE_API_PORT" \
-        SITE_API_PORT site-api
-check "$API/api/status"
-check "$SITE_API/site/health"
+    echo "==> Checking the APIs (ports $API_PORT and $SITE_API_PORT)"
+    wait_for "$API/api/status" \
+        || not_listening {{PROJECT_SLUG}}-api "$API_PORT" PORT api
+    wait_for "$SITE_API/site/health" \
+        || not_listening {{PROJECT_SLUG}}-site-api "$SITE_API_PORT" \
+            SITE_API_PORT site-api
+    check "$API/api/status"
+    check "$SITE_API/site/health"
+fi
 
 #: end
 #: if site
-SITE_PORT="$(port_of {{PROJECT_SLUG}}-site PORT)"
-SITE_PORT="${SITE_PORT:-{{PROD_SITE_PORT}}}"
-SITE="http://127.0.0.1:$SITE_PORT"
+if wants site; then
+    SITE_PORT="$(port_of {{PROJECT_SLUG}}-site PORT)"
+    SITE_PORT="${SITE_PORT:-{{PROD_SITE_PORT}}}"
+    SITE="http://127.0.0.1:$SITE_PORT"
 
-echo "==> Checking the site (port $SITE_PORT)"
-wait_for "$SITE/robots.txt" \
-    || not_listening {{PROJECT_SLUG}}-site "$SITE_PORT" PORT site
-for page in / /privacy /terms /robots.txt /sitemap.xml /css/output.css; do
-    check "$SITE$page"
-done
+    echo "==> Checking the site (port $SITE_PORT)"
+    wait_for "$SITE/robots.txt" \
+        || not_listening {{PROJECT_SLUG}}-site "$SITE_PORT" PORT site
+    for page in / /privacy /terms /robots.txt /sitemap.xml /css/output.css; do
+        check "$SITE$page"
+    done
 
-SITEMAP="$(curl -s "$SITE/sitemap.xml" || true)"
-if ! grep -q "<loc>https://$DOMAIN/" <<<"$SITEMAP"; then
-    echo "    sitemap.xml does not list https://$DOMAIN/" >&2
-    echo "    SITE_URL comes from the unit; a line in" >&2
-    echo "    $SITE_DIR/.env only counts when the unit has none." >&2
-    FAILED=1
+    SITEMAP="$(curl -s "$SITE/sitemap.xml" || true)"
+    if ! grep -q "<loc>https://$DOMAIN/" <<<"$SITEMAP"; then
+        echo "    sitemap.xml does not list https://$DOMAIN/" >&2
+        echo "    SITE_URL comes from the unit; a line in" >&2
+        echo "    $SITE_DIR/.env only counts when the unit has none." >&2
+        FAILED=1
+    fi
 fi
 
 #: end
 #: if mcpServer server
-if [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
+if wants mcp && [ ! -f "$SERVER_DIR/$MCP_APP" ]; then
     fail "build $BUILD_NUMBER is from before the MCP server was an app" \
         "of the server: {{PROJECT_SLUG}}-mcp cannot run with it." \
         "The other units were restarted with that build."
@@ -308,15 +391,17 @@ MCP_PORT_KEY="MCP_PORT"
 MCP_PORT_KEY="{{ENV_PREFIX}}_MCP_PORT"
 #: end
 #: if mcpServer
-MCP_PORT="$(port_of {{PROJECT_SLUG}}-mcp "$MCP_PORT_KEY")"
-MCP_PORT="${MCP_PORT:-{{PROD_MCP_PORT}}}"
-MCP="http://127.0.0.1:$MCP_PORT"
+if wants mcp; then
+    MCP_PORT="$(port_of {{PROJECT_SLUG}}-mcp "$MCP_PORT_KEY")"
+    MCP_PORT="${MCP_PORT:-{{PROD_MCP_PORT}}}"
+    MCP="http://127.0.0.1:$MCP_PORT"
 
-echo "==> Checking the MCP server (port $MCP_PORT)"
-wait_for "$MCP/health" \
-    || not_listening {{PROJECT_SLUG}}-mcp "$MCP_PORT" \
-        "$MCP_PORT_KEY" mcp
-check "$MCP/health"
+    echo "==> Checking the MCP server (port $MCP_PORT)"
+    wait_for "$MCP/health" \
+        || not_listening {{PROJECT_SLUG}}-mcp "$MCP_PORT" \
+            "$MCP_PORT_KEY" mcp
+    check "$MCP/health"
+fi
 
 #: end
 if [ "$FAILED" = "1" ]; then
@@ -332,19 +417,28 @@ fi
 if [ "$PUBLIC" = "1" ]; then
     echo "==> Checking the public addresses"
 #: if server
-    check "https://api.$DOMAIN/api/status"
-    check "https://api-site.$DOMAIN/site/health"
+    if wants api; then
+        check "https://api.$DOMAIN/api/status"
+        check "https://api-site.$DOMAIN/site/health"
+    fi
 #: end
 #: if admin
-    check "https://app.$DOMAIN/"
+    if wants admin; then
+        check "https://app.$DOMAIN/"
+    fi
 #: end
 #: if site
-    for page in / /privacy /robots.txt /sitemap.xml /css/output.css; do
-        check "https://$DOMAIN$page"
-    done
+    if wants site; then
+        for page in / /privacy /robots.txt /sitemap.xml \
+            /css/output.css; do
+            check "https://$DOMAIN$page"
+        done
+    fi
 #: end
 #: if mcpServer
-    check "https://mcp.$DOMAIN/health"
+    if wants mcp; then
+        check "https://mcp.$DOMAIN/health"
+    fi
 #: end
 
     if [ "$FAILED" = "1" ]; then
@@ -359,16 +453,30 @@ if [ "$PUBLIC" = "1" ]; then
 fi
 
 echo ""
-echo "=== Deploy complete (build #$BUILD_NUMBER) ==="
+if [ -n "$ONLY" ]; then
+    echo "=== Deploy complete: only $ONLY (build #$BUILD_NUMBER) ==="
+    echo "The other pieces have the files of this build and were"
+    echo "neither restarted nor checked."
+else
+    echo "=== Deploy complete (build #$BUILD_NUMBER) ==="
+fi
 #: if site
-echo "Site: https://$DOMAIN"
+if wants site; then
+    echo "Site: https://$DOMAIN"
+fi
 #: end
 #: if admin
-echo "App:  https://app.$DOMAIN"
+if wants admin; then
+    echo "App:  https://app.$DOMAIN"
+fi
 #: end
 #: if server
-echo "API:  https://api.$DOMAIN"
+if wants api; then
+    echo "API:  https://api.$DOMAIN"
+fi
 #: end
 #: if mcpServer
-echo "MCP:  https://mcp.$DOMAIN/mcp"
+if wants mcp; then
+    echo "MCP:  https://mcp.$DOMAIN/mcp"
+fi
 #: end

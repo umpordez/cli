@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 
 import { createProject } from './create.mjs';
 import {
-    buildDeps, buildProject, isGitUrl, savedBuilds, startBuilds
+    buildDeps, buildProject, isGitUrl, savedBuilds, sendBuilds, startBuilds
 } from './build.mjs';
 import {
     BRAND_GLYPHS, BRAND_STYLES, generateIcons, logoProblem, readLogo
@@ -15,12 +15,16 @@ import { findProject, readManifest, updateProject } from './update.mjs';
 import { ADOPTED, runAdopt } from './adopt.mjs';
 import { addToProject, PIECES } from './add.mjs';
 import {
-    GITHUB_RELEASE,
     pushStores,
     RELEASE_SCRIPTS,
+    releaseTargets,
     runGithubRelease,
     runRelease,
-    runScript
+    runScript,
+    SERVER,
+    SERVER_TARGETS,
+    showReleaseTargets,
+    STORES
 } from './run.mjs';
 import {
     changeBrand, redrawBrand, setInProject, SETTABLE
@@ -163,6 +167,37 @@ const COMMANDS = {
             '     your iPhone, in Release, and gives the terminal back'
         ]
     },
+    release: {
+        args: '',
+        about: 'What this project can release'
+    },
+    'release mobile': {
+        args: '[flags]',
+        about: 'Send the version for review in both stores, tag it, '
+            + 'publish it on GitHub'
+    },
+    'release github': {
+        args: '[version] [flags]',
+        about: 'Tag a version and publish its release on GitHub'
+    },
+    'release server': {
+        args: '',
+        about: 'Build every piece that runs on the server',
+        more: () => [
+            'Builds into the builds folder of the project, as umpordez',
+            'build does: a number, a commit, a tag and the push. Then it',
+            'says what is left, which runs on the server:',
+            '  cd /apps/<slug>/app && git pull && ./scripts/deploy.sh',
+            'With one piece (api, site, admin, mcp), only that one is',
+            'built, and the server restarts only that one:',
+            '  ./scripts/deploy.sh --only api',
+            'It takes no flag. `umpordez release` lists the pieces.'
+        ]
+    },
+    'release api|site|admin|mcp': {
+        args: '',
+        about: 'Build one piece of the server'
+    },
     'pre-release': {
         args: '[patch|minor|major]',
         about: 'Prepare a version for the stores: all but the binary'
@@ -171,35 +206,45 @@ const COMMANDS = {
         args: '[flags]',
         about: 'Archive the iOS app and open it in Xcode, to look first'
     },
-    'push-ios': {
-        args: '[flags]',
-        about: 'Archive the iOS app, send it to App Store Connect'
-    },
-    'push-android': {
-        args: '[flags]',
-        about: 'Build the Android app, send it to the internal track'
-    },
-    'push-stores': {
-        args: '',
-        about: 'Send the build to both stores: iOS first, then Android',
+    push: {
+        args: '[ios|android] [flags]',
+        about: 'Send the build to the stores: both, iOS first',
         more: () => [
-            'Runs push-ios and then push-android, with no flag. It',
-            'stops at the first that fails, and the end says which',
-            'one was sent, which failed and which did not start. For',
-            'one store, with its flags, use its own command.'
+            'umpordez push ios      archives the iOS app and sends it to',
+            '                       App Store Connect',
+            'umpordez push android  builds the Android app and sends it',
+            '                       to the internal track',
+            'Each takes the flags of its script: umpordez push ios --help.',
+            'With no store it runs the two, iOS first, with no flag. It',
+            'stops at the first that fails, and the end says which one',
+            'was sent, which failed and which did not start.'
         ]
     },
-    release: {
-        args: '[flags]',
-        about: 'Send the version for review in both stores, and tag it'
-    },
-    [GITHUB_RELEASE]: {
-        args: '[version] [flags]',
-        about: 'Tag a version and publish its release on GitHub'
+    'push builds': {
+        args: '[builds]',
+        about: 'Send the last build again, with no new one',
+        more: () => [
+            'umpordez build already pushes what it builds. This is the',
+            'push alone: for a build that did not reach the remote, with',
+            'no network or before the builds repository had one.',
+            'With no path: the builds folder of the project you are in.'
+        ]
     },
     'store-listing': {
         args: '[flags]',
         about: 'Send the store pages: texts, images, every language'
+    },
+    build: {
+        args: '[app] [builds] [--only <piece>]',
+        about: 'Build for production',
+        more: () => [
+            'Starts the builds repository when it is not one yet.',
+            'With no paths: the project you are in and its builds folder.',
+            '--only <piece>  api, site, admin or mcp: builds that one and',
+            '  leaves the others in the builds folder as they are',
+            'e.g. umpordez build',
+            '     umpordez build --only site'
+        ]
     },
     builds: {
         args: '[builds] [git url]',
@@ -211,15 +256,6 @@ const COMMANDS = {
             'Inside a project, the folder (../builds) and the url are',
             'saved in .umpordez/, so later neither is needed.',
             'e.g. umpordez builds git@github.com:me/app-builds.git'
-        ]
-    },
-    build: {
-        args: '[app] [builds]',
-        about: 'Build for production',
-        more: () => [
-            'Starts the builds repository when it is not one yet.',
-            'With no paths: the project you are in and its builds folder.',
-            'e.g. umpordez build'
         ]
     },
     'build-deps': {
@@ -261,8 +297,21 @@ const COMMANDS = {
     }
 };
 
+const SECTIONS = {
+    Project: ['create', 'add', 'set', 'update', 'adopt', 'run'],
+    Release: [
+        'release', 'release mobile', 'release github', 'release server',
+        'release api|site|admin|mcp'
+    ],
+    'Mobile, before the release': [
+        'pre-release', 'archive', 'push', 'store-listing'
+    ],
+    Server: ['build', 'push builds', 'builds', 'build-deps'],
+    Brand: ['brand', 'icons']
+};
+
 function row(command, args, about) {
-    const gap = ' '.repeat(Math.max(2, 36 - command.length - args.length));
+    const gap = ' '.repeat(Math.max(2, 38 - command.length - args.length));
     return `  umpordez ${command} ${dim(args)}${gap}${dim(about)}`;
 }
 
@@ -283,9 +332,12 @@ function showCommandHelp(name) {
 function showHelp() {
     showBanner();
 
-    console.log(green.bold('Usage:'));
-    for (const name of Object.keys(COMMANDS)) {
-        console.log(usage(name));
+    for (const [title, names] of Object.entries(SECTIONS)) {
+        console.log(green.bold(`${title}:`));
+        for (const name of names) {
+            console.log(usage(name));
+        }
+        console.log('');
     }
     console.log(row('<command>', '--help', 'More about one command'));
     console.log(row('--version', '', 'Show version'));
@@ -313,11 +365,22 @@ function showVersion() {
 }
 
 async function runBuild(args) {
-    const appDir = args[1] ?? findProject('.');
-    const buildDir = args[2] ?? savedBuilds(appDir).dir;
+    const { only, ...others } = parseFlags(args.slice(1));
+    const [unknown] = Object.keys(others);
+    if (unknown) {
+        fail(`Unknown flag: --${unknown}`);
+    }
+    if (only === true) {
+        fail('--only needs a piece: api, site, admin or mcp');
+    }
+    const paths = positional(args.slice(1));
+    const appDir = paths[0] ?? findProject('.');
+    const buildDir = paths[1] ?? savedBuilds(appDir).dir;
 
     if (!appDir || !buildDir) {
-        console.log(red('Usage: umpordez build [app-dir] [build-dir]'));
+        console.log(red(
+            'Usage: umpordez build [app-dir] [build-dir] [--only <piece>]'
+        ));
         console.log('');
         console.log(dim('  <app-dir>    Path to the project (source)'));
         console.log(dim('  <build-dir>  Path to the builds output'));
@@ -327,8 +390,109 @@ async function runBuild(args) {
         process.exit(1);
     }
 
-    await buildProject(appDir, buildDir);
+    await buildProject(appDir, buildDir, { only });
 }
+
+const GROWS_WITH = {
+    mobile: 'umpordez add mobile',
+    api: 'umpordez add server',
+    site: 'umpordez add site',
+    admin: 'umpordez add admin',
+    mcp: 'umpordez add mcp',
+    [SERVER]: 'umpordez add server (or site, admin, mcp)'
+};
+
+function refuseTarget(message) {
+    console.log(red(message));
+    console.log('');
+    showReleaseTargets();
+    return 1;
+}
+
+function refuseAbsent(projectDir, target) {
+    const { preset, details } = readManifest(projectDir);
+    console.log(red(target === SERVER
+        ? 'This project has nothing that runs on a server.'
+        : `This project has no ${target}.`));
+    if (preset !== ADOPTED && !details?.components?.localWeb) {
+        console.log(dim(`  To have it: ${GROWS_WITH[target]}`));
+    }
+    console.log(dim('  What it can release: umpordez release'));
+    return 1;
+}
+
+const isHelp = args => args.includes('--help') || args.includes('-h');
+
+function inThisProject(target, work) {
+    const projectDir = findProject('.');
+    if (!projectDir) {
+        console.log(red('Not inside an umpordez project.'));
+        return 1;
+    }
+    return releaseTargets().some(({ name }) => name === target)
+        ? work(projectDir)
+        : refuseAbsent(projectDir, target);
+}
+
+function releaseOnServer(target, args) {
+    if (isHelp(args)) {
+        showCommandHelp('release server');
+        return 0;
+    }
+    return inThisProject(target, async projectDir => {
+        if (args.length) {
+            fail(`release ${target} takes no argument: ${args.join(' ')}`);
+        }
+        await buildProject(projectDir, savedBuilds(projectDir).dir, {
+            only: target === SERVER ? undefined : target,
+            isRelease: true
+        });
+        return 0;
+    });
+}
+
+const RELEASES = {
+    github: runGithubRelease,
+    mobile: args => inThisProject(
+        'mobile', () => runRelease('release mobile', args)
+    ),
+    ...Object.fromEntries(SERVER_TARGETS.map(target => [
+        target, args => releaseOnServer(target, args)
+    ]))
+};
+
+function release([target, ...args]) {
+    if (target === undefined || isHelp([target])) {
+        showReleaseTargets();
+        return 0;
+    }
+    if (!Object.hasOwn(RELEASES, target)) {
+        return refuseTarget(target.startsWith('-')
+            ? `release needs a target before ${target}`
+            : `Unknown release target: ${target}`);
+    }
+    return RELEASES[target](args);
+}
+
+function pushBuilds(args) {
+    if (isHelp(args)) {
+        showCommandHelp('push builds');
+        return 0;
+    }
+    const [given, ...rest] = args;
+    const buildDir = given ?? savedBuilds(findProject('.')).dir;
+    if (rest.length || !buildDir) {
+        fail('Usage: umpordez push builds [build-dir]');
+    }
+    return sendBuilds(buildDir);
+}
+
+const PUSHES = {
+    ...Object.fromEntries(STORES.map(store => [
+        store, args => runRelease(`push ${store}`, args)
+    ])),
+    builds: pushBuilds
+};
 
 const SWITCHES = new Set(['yes', 'worker', 'mcp', 'all']);
 
@@ -500,7 +664,7 @@ const HANDLERS = {
         showBanner();
         await runCreate(args.slice(1));
     },
-    'push-stores': args => {
+    push: args => {
         process.exitCode = pushStores(args.slice(1));
     },
     run: () => {
@@ -545,8 +709,12 @@ async function main(args) {
         process.exitCode = runRelease(command, args.slice(1));
         return;
     }
-    if (command === GITHUB_RELEASE) {
-        process.exitCode = runGithubRelease(args.slice(1));
+    if (command === 'release') {
+        process.exitCode = await release(args.slice(1));
+        return;
+    }
+    if (command === 'push' && Object.hasOwn(PUSHES, args[1])) {
+        process.exitCode = await PUSHES[args[1]](args.slice(2));
         return;
     }
     if (args.includes('--help') || args.includes('-h')) {

@@ -10,13 +10,13 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 
-const HELP = `github-release: publishes a version as a release on GitHub.
+const HELP = `release github: publishes a version as a release on GitHub.
 The tag is pushed, and the description is the section of that version
 in CHANGELOG.md. It needs git and gh, the GitHub command.
 
-  umpordez github-release          the newest version of the changelog
-  umpordez github-release 1.2.3    that version
-  umpordez github-release --all    every version of the changelog with
+  umpordez release github          the newest version of the changelog
+  umpordez release github 1.2.3    that version
+  umpordez release github --all    every version of the changelog with
                                    no release yet, oldest first
 
   --dry               shows what it would do, changes nothing
@@ -190,14 +190,14 @@ function parseArgs(args) {
             i += 1;
             if (args[i] === undefined || args[i].startsWith('--')) {
                 throw new Error(`${arg} needs a value.\n`
-                    + 'Try: umpordez github-release --help');
+                    + 'Try: umpordez release github --help');
             }
             options[arg.slice(2)] = args[i];
         } else if (VERSION.test(arg) && !options.version) {
             options.version = arg.match(VERSION)[1];
         } else {
             throw new Error(`Unknown argument: ${arg}\n`
-                + 'Try: umpordez github-release --help');
+                + 'Try: umpordez release github --help');
         }
     }
     const has = flag => options.flags.has(flag);

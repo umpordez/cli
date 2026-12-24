@@ -70,9 +70,9 @@ takes the empty draft of --start away.
 --on-play sends nothing: it names the track that has that build and
 ends with 0, or ends with 3 when Google Play does not have it.
 
---ready and --production are what \`umpordez release\` calls. The first
-sends nothing: it ends with 0, or with 4 when production has that build
-already. The second puts the build on the production track with its
+--ready and --production are what \`umpordez release mobile\` calls. The
+first sends nothing: it ends with 0, or with 4 when production has that
+build already. The second puts the build on the production track with its
 notes, for everybody or for --rollout <percent>, and ends with 5 when
 Google saved it without sending it for review.
 
@@ -749,7 +749,7 @@ async function readyForProduction(call, versionCode) {
         || bundles.some(b => String(b.versionCode) === versionCode);
     if (!isThere) {
         throw new Error(`Google Play does not have versionCode `
-            + `${versionCode}: umpordez push-android`);
+            + `${versionCode}: umpordez push android`);
     }
     const releases = tracks
         .find(({ track: name }) => name === 'production')?.releases ?? [];

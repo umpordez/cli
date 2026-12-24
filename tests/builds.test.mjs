@@ -88,6 +88,49 @@ describe('builds', () => {
     });
 });
 
+describe('push builds', () => {
+    const push = (...args) => execFileSync(
+        'node', [CLI, 'push', 'builds', ...args],
+        { env: { ...process.env, ...IDENTITY }, stdio: 'pipe' }
+    ).toString();
+    const refused = (args, why) => assert.throws(
+        () => push(...args), err => why.test(String(err.stdout))
+    );
+
+    it('sends a build that did not reach the remote, and its tag', () => {
+        const { dir, remote } = scratch();
+        const out = path.join(dir, 'builds');
+        builds(out, remote);
+        fs.writeFileSync(path.join(out, 'build-number'), '3');
+        git(out, 'commit', '-qam', 'build: #3');
+        git(out, 'tag', '-a', '3', '-m', '#3');
+
+        assert.match(push(out), /Build #3 is on /);
+        assert.equal(
+            git(remote, 'rev-parse', 'main'), git(out, 'rev-parse', 'HEAD')
+        );
+        assert.equal(git(remote, 'tag'), '3');
+        assert.match(push(out), /Build #3 is on /);
+    });
+
+    it('says how to add a remote when there is none', () => {
+        const { dir } = scratch();
+        const out = path.join(dir, 'builds');
+        builds(out);
+        refused([out], /No remote yet/);
+    });
+
+    it('refuses a folder with no build, and a second path', () => {
+        const { dir } = scratch();
+        refused([path.join(dir, 'nothing')], /No build in /);
+        refused([dir, dir], /Usage: umpordez push builds/);
+    });
+
+    it('has a help of its own', () => {
+        assert.match(push('--help'), /with no new one/);
+    });
+});
+
 describe('build', () => {
     it('refuses a project with nothing to build, and spends no number', () => {
         const { dir, remote } = scratch();
@@ -230,6 +273,128 @@ describe('build', () => {
                 }));
             umpordez(['build']);
             assert.ok(fs.existsSync(path.join(dir, 'out/server/dist/a.js')));
+        });
+
+        function pieces() {
+            const made = project({
+                components: { server: true, site: true, adminUi: true }
+            });
+            const { dir, app } = made;
+            const out = path.join(dir, 'builds');
+            const write = (rel, text) => {
+                fs.mkdirSync(path.dirname(path.join(app, rel)), {
+                    recursive: true
+                });
+                fs.writeFileSync(path.join(app, rel), text);
+            };
+            write('server/package.json', JSON.stringify({
+                name: 'x', files: ['dist'], scripts: {
+                    build: 'mkdir -p dist && cp ../stamp dist/a.js'
+                }
+            }));
+            write('ui/site/package.json', JSON.stringify({
+                name: 'y', scripts: {
+                    build: 'mkdir -p build && cp ../../stamp build/a.js'
+                }
+            }));
+            write('scripts/deploy.sh', '');
+            write('.gitignore', 'dist\nbuild\n');
+            const stamp = text => write('stamp', text);
+            const built = rel => fs.readFileSync(path.join(out, rel), 'utf-8');
+            const number = () => built('build-number');
+            stamp('one');
+            made.umpordez(['builds', URL]);
+            return { ...made, out, stamp, built, number };
+        }
+
+        it('--only builds one piece, and the others stay', () => {
+            const { out, umpordez, stamp, built, number } = pieces();
+            umpordez(['build']);
+            stamp('two');
+            const said = umpordez(['build', '--only', 'api']);
+            assert.equal(built('server/dist/a.js'), 'two');
+            assert.equal(built('ui/site/a.js'), 'one');
+            assert.equal(number(), '2');
+            assert.equal(git(out, 'log', '-1', '--format=%s'), 'build: #2');
+            assert.equal(
+                git(out, 'show', '--format=', '--name-only', '2^{commit}'),
+                'build-number\nserver/dist/a.js'
+            );
+            assert.match(said, /Server:/);
+            assert.doesNotMatch(said, /Site UI/);
+            assert.match(said, /server: \.\/scripts\/deploy\.sh --only api/);
+
+            stamp('three');
+            umpordez(['build', '--only', 'site']);
+            assert.equal(built('server/dist/a.js'), 'two');
+            assert.equal(built('ui/site/a.js'), 'three');
+            assert.equal(number(), '3');
+            assert.match(umpordez(['build']),
+                /on the server: \.\/scripts\/deploy\.sh\n/);
+        });
+
+        it('--only refuses a piece the project does not have', () => {
+            const { umpordez, number } = pieces();
+            for (const piece of ['admin', 'mcp', 'mobile']) {
+                assert.throws(
+                    () => umpordez(['build', '--only', piece]),
+                    err => String(err.stdout)
+                        .includes('--only takes: api, site\n'),
+                    piece
+                );
+            }
+            assert.throws(() => umpordez(['build', '--only']),
+                err => /--only needs a piece/.test(String(err.stdout)));
+            assert.throws(() => umpordez(['build', '--all']),
+                err => /Unknown flag: --all/.test(String(err.stdout)));
+            assert.equal(number(), '0');
+        });
+
+        it('release builds a piece, and says what is left', () => {
+            const { app, umpordez, stamp, built, number } = pieces();
+            const one = umpordez(['release', 'server']);
+            assert.equal(number(), '1');
+            assert.equal(built('ui/site/a.js'), 'one');
+            assert.ok(one.includes('  On the server:\n    cd /apps/app/app '
+                + '&& git pull && ./scripts/deploy.sh\n'));
+
+            stamp('two');
+            const two = umpordez(['release', 'api'], URL,
+                path.join(app, 'server'));
+            assert.equal(number(), '2');
+            assert.equal(built('server/dist/a.js'), 'two');
+            assert.equal(built('ui/site/a.js'), 'one');
+            assert.ok(two.includes('  On the server:\n    cd /apps/app/app '
+                + '&& git pull && ./scripts/deploy.sh --only api\n'));
+            assert.doesNotMatch(two, /The project has/);
+
+            assert.throws(() => umpordez(['release', 'admin']),
+                err => /has no admin[^]*umpordez add admin/
+                    .test(String(err.stdout)));
+            assert.equal(number(), '2');
+        });
+
+        it('release says when the server would pull an older project', () => {
+            const { dir, app, umpordez } = pieces();
+            const warned = () => /The project has (.*): the server pulls it/
+                .exec(umpordez(['release', 'site']))?.[1];
+            git(app, 'init', '-q', '-b', 'main');
+            git(app, 'add', '.');
+            git(app, 'commit', '-qm', 'start');
+            assert.equal(warned(), 'a branch that is on no remote');
+
+            const origin = path.join(dir, 'project.git');
+            execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+            git(app, 'remote', 'add', 'origin', origin);
+            git(app, 'push', '-qu', 'origin', 'main');
+            assert.equal(warned(), undefined);
+
+            fs.writeFileSync(path.join(app, 'stamp'), 'two');
+            assert.equal(warned(), '1 uncommitted path(s)');
+            git(app, 'commit', '-qam', 'two');
+            fs.writeFileSync(path.join(app, 'notes'), '');
+            assert.equal(warned(),
+                '1 commit(s) not pushed and 1 uncommitted path(s)');
         });
 
         it('never saves an address with a token, nor replaces one', () => {

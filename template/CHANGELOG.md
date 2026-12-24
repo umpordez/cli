@@ -3,7 +3,7 @@
 What shipped in {{PROJECT_NAME}}, newest first. Every change a person
 would notice gets a line under `[Unreleased]`; a release moves them
 under `## [<version>] - <date>`.
-That section is also what `umpordez github-release` publishes as the
+That section is also what `umpordez release github` publishes as the
 release of the version on GitHub.
 Versions are the app's (`app.json`), moved only by <!-- if mobile -->
 `./scripts/bump-version.sh`. <!-- if mobile -->

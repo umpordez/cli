@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { cyan, dim, green, red } from './colors.mjs';
+import { ADOPTED } from './adopt.mjs';
 import { VALIDATORS } from './details.mjs';
+import { hasDeploy } from './layers.mjs';
 import { detailsFromManifest, readManifest, saveDetails } from './update.mjs';
 
 function run(cmd, cwd) {
@@ -36,6 +38,93 @@ function ignoreEnvFiles(buildDir) {
 function hasMcpPackage(appDir) {
     return isPackage(path.join(appDir, 'mcp'))
         && !fs.existsSync(path.join(appDir, 'server', 'apps', 'mcp'));
+}
+
+const has = (appDir, dir) => fs.existsSync(path.join(appDir, dir));
+
+function piecesOnDisk(appDir) {
+    const isMcpApp = has(appDir, 'server/apps/mcp');
+    return {
+        api: has(appDir, 'server')
+            && (!isMcpApp || has(appDir, 'server/apps/api')),
+        site: has(appDir, 'ui/site'),
+        admin: has(appDir, 'ui/admin'),
+        mcp: isMcpApp || hasMcpPackage(appDir)
+    };
+}
+
+function piecesOfManifest(appDir) {
+    const manifest = readManifest(appDir);
+    if (!manifest?.details) {
+        return { api: true, site: true, admin: true, mcp: true };
+    }
+    const details = detailsFromManifest(manifest);
+    if (manifest.preset === ADOPTED || !hasDeploy(details)) {
+        return {};
+    }
+    const { server, site, adminUi, mcp } = details.components;
+    return { api: server, site, admin: adminUi, mcp };
+}
+
+export function serverPieces(appDir) {
+    const built = piecesOnDisk(appDir);
+    const said = piecesOfManifest(appDir);
+    return Object.keys(built).filter(piece => built[piece] && said[piece]);
+}
+
+function folderOf(appDir, piece) {
+    const folders = { admin: 'ui/admin', site: 'ui/site', api: 'server' };
+    return folders[piece] ?? (hasMcpPackage(appDir) ? 'mcp' : 'server');
+}
+
+function refusePiece(appDir, only) {
+    const pieces = serverPieces(appDir);
+    if (pieces.includes(only)) {
+        return;
+    }
+    console.log(red(`No piece called ${only} to build in ${appDir}.`));
+    console.log(dim(pieces.length
+        ? `  --only takes: ${pieces.join(', ')}`
+        : '  It has no piece that runs on a server.'));
+    process.exit(1);
+}
+
+function unpushed(appDir) {
+    if (tryGit(['rev-parse', '--verify', 'HEAD'], appDir) === null) {
+        return '';
+    }
+    const dirty = tryGit(['status', '--porcelain'], appDir)
+        .split('\n').filter(Boolean).length;
+    const ahead = tryGit(['rev-list', '--count', '@{u}..HEAD'], appDir);
+    return [
+        ahead === null ? 'a branch that is on no remote' : '',
+        Number(ahead) ? `${ahead} commit(s) not pushed` : '',
+        dirty ? `${dirty} uncommitted path(s)` : ''
+    ].filter(Boolean).join(' and ');
+}
+
+function sayNext(appDir, { only, isRelease, depsChanged }) {
+    const deploy = './scripts/deploy.sh' + (only ? ` --only ${only}` : '');
+    const installs = depsChanged.length ? ' (it installs them)' : '';
+    if (!fs.existsSync(path.join(appDir, 'scripts', 'deploy.sh'))) {
+        console.log(dim(depsChanged.length
+            ? '  Run umpordez build-deps on the server BEFORE the\n'
+                + '  restart, or it starts with the old node_modules.'
+            : '  Next: run umpordez build-deps on the target machine'));
+        return;
+    }
+    if (!isRelease) {
+        console.log(dim(`  Next, on the server: ${deploy}${installs}`));
+        return;
+    }
+    const waiting = unpushed(appDir);
+    if (waiting) {
+        console.log(red(`  The project has ${waiting}: the server pulls it `
+            + 'for scripts/ and misc/.'));
+    }
+    const { slug } = readManifest(appDir).details;
+    console.log(`  ${chalk.bold('On the server:')}${dim(installs)}`);
+    console.log(`    cd /apps/${slug}/app && git pull && ${deploy}`);
 }
 
 function changedDeps(appDir, buildDir) {
@@ -134,10 +223,28 @@ function pushBuilds(buildDir) {
     ) || '').split(/\s/)[0];
     if (local !== remote) {
         console.log(red(`  ${branch} did not reach the remote.`));
-        console.log(dim(`  Fix the access and run: git push -u origin ${branch}`));
+        console.log(dim('  Fix the access and run: umpordez push builds'));
         return false;
     }
     return true;
+}
+
+export function sendBuilds(buildDir) {
+    buildDir = path.resolve(buildDir);
+    if (!isRepo(buildDir) || !hasCommits(buildDir)) {
+        console.log(red(`No build in ${buildDir} yet.`));
+        console.log(dim('  umpordez build makes one, and pushes it.'));
+        return 1;
+    }
+    const number = fs.readFileSync(
+        path.join(buildDir, 'build-number'), 'utf-8'
+    ).trim();
+    console.log(dim(`  Pushing build #${number} of ${buildDir}...`));
+    if (!pushBuilds(buildDir)) {
+        return 1;
+    }
+    console.log(green(`  Build #${number} is on ${originOf(buildDir)}.`));
+    return 0;
 }
 
 export async function initBuilds(buildDir, remote, { quiet = false } = {}) {
@@ -282,7 +389,9 @@ function buildPackage(sourceDir, outDir) {
     }
 }
 
-export async function buildProject(appDir, buildDir) {
+export async function buildProject(
+    appDir, buildDir, { only, isRelease = false } = {}
+) {
     appDir = path.resolve(appDir);
     buildDir = path.resolve(buildDir);
 
@@ -306,6 +415,12 @@ export async function buildProject(appDir, buildDir) {
             + 'The mobile app ships through the stores.'));
         process.exit(1);
     }
+    if (only !== undefined) {
+        refusePiece(appDir, only);
+    }
+    const built = PARTS.filter(([, dir]) =>
+        only === undefined || dir === folderOf(appDir, only));
+    const builds = dir => built.some(([, part]) => part === dir);
 
     console.log('');
     console.log(green.bold('=== umpordez build ==='));
@@ -317,7 +432,7 @@ export async function buildProject(appDir, buildDir) {
     await initBuilds(buildDir);
     pullBuilds(buildDir);
 
-    const depsChanged = changedDeps(appDir, buildDir);
+    const depsChanged = changedDeps(appDir, buildDir).filter(builds);
 
     const buildNumberFile = path.join(buildDir, 'build-number');
     let number = 0;
@@ -330,7 +445,7 @@ export async function buildProject(appDir, buildDir) {
     const nextNumber = number + 1;
 
     const adminDir = path.join(appDir, 'ui', 'admin');
-    if (fs.existsSync(adminDir)) {
+    if (builds('ui/admin')) {
         console.log(green('[1/3]') + ' Building Admin UI...');
 
         const distDir = path.join(adminDir, 'dist');
@@ -350,7 +465,7 @@ export async function buildProject(appDir, buildDir) {
     }
 
     const siteDir = path.join(appDir, 'ui', 'site');
-    if (fs.existsSync(siteDir)) {
+    if (builds('ui/site')) {
         console.log(green('[2/3]') + ' Building Site UI...');
 
         const siteBuildDir = path.join(siteDir, 'build');
@@ -416,10 +531,12 @@ export async function buildProject(appDir, buildDir) {
     }
 
     const serverDir = path.join(appDir, 'server');
-    if (isPackage(serverDir) && manifestOf(serverDir).files) {
+    const isServerPackage = isPackage(serverDir)
+        && !!manifestOf(serverDir).files;
+    if (builds('server') && isServerPackage) {
         console.log(green('[3/3]') + ' Building Server...');
         buildPackage(serverDir, path.join(buildDir, 'server'));
-    } else if (fs.existsSync(serverDir)) {
+    } else if (builds('server')) {
         console.log(green('[3/3]') + ' Building Server...');
 
         const serverBuildDir = path.join(serverDir, 'build');
@@ -503,7 +620,7 @@ export async function buildProject(appDir, buildDir) {
     }
 
     const mcpDir = path.join(appDir, 'mcp');
-    if (hasMcpPackage(appDir)) {
+    if (builds('mcp')) {
         console.log(green('[mcp]') + ' Building MCP server...');
         buildPackage(mcpDir, path.join(buildDir, 'mcp'));
     }
@@ -543,24 +660,15 @@ export async function buildProject(appDir, buildDir) {
     console.log('');
     console.log(green.bold(`=== Build #${nextNumber} complete ===`));
     console.log('');
-    for (const [name, dir] of PARTS) {
+    for (const [name, dir] of built) {
         console.log(`  ${chalk.bold(`${name}:`.padEnd(10))} `
             + cyan(path.join(buildDir, dir)));
     }
     console.log('');
-    const kit = fs.existsSync(path.join(appDir, 'scripts', 'deploy.sh'));
     if (depsChanged.length) {
         console.log(red(`  Dependencies changed in: ${depsChanged.join(', ')}`));
     }
-    if (kit) {
-        console.log(dim('  Next, on the server: ./scripts/deploy.sh'
-            + (depsChanged.length ? ' (it installs them)' : '')));
-    } else if (depsChanged.length) {
-        console.log(dim('  Run umpordez build-deps on the server BEFORE the'));
-        console.log(dim('  restart, or it starts with the old node_modules.'));
-    } else {
-        console.log(dim('  Next: run umpordez build-deps on the target machine'));
-    }
+    sayNext(appDir, { only, isRelease, depsChanged });
     console.log('');
 }
 

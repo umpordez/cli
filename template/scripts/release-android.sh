@@ -17,8 +17,8 @@ Usage:
                                             # submit an existing AAB
 
 The Play track is not a flag: it is eas.json's
-submit.production.android.track (internal). `umpordez release` takes
-it from there to production, with --rollout for a staged one.
+submit.production.android.track (internal). `umpordez release mobile`
+takes it from there to production, with --rollout for a staged one.
 
 After the upload it writes the release notes of this versionCode
 (fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt)

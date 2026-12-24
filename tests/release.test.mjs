@@ -174,7 +174,7 @@ function git(...args) {
 
 function release(...args) {
     const { status, stdout, stderr } = spawnSync(
-        process.execPath, [CLI, 'release', ...args], {
+        process.execPath, [CLI, 'release', 'mobile', ...args], {
             cwd: project,
             encoding: 'utf8',
             input: '',
@@ -360,7 +360,7 @@ describe('release', () => {
         const dry = release('--dry');
         assert.equal(dry.status, 0, dry.out);
         assert.match(dry.out, /GitHub: no release, gh is not logged in\n/);
-        assert.match(dry.out, /Later: umpordez github-release 0\.1\.0\n/);
+        assert.match(dry.out, /Later: umpordez release github 0\.1\.0\n/);
         const { status, out } = release('--yes');
         assert.equal(status, 0, out);
         assert.equal(state().versions[0].state, 'WAITING_FOR_REVIEW');
@@ -383,7 +383,7 @@ describe('release', () => {
         assert.equal(status, 0, out);
         assert.match(out, /gh said no/);
         assert.match(out, /GitHub: NOT published, the reason is above\. /);
-        assert.match(out, /Later: umpordez github-release 0\.1\.0\n/);
+        assert.match(out, /Later: umpordez release github 0\.1\.0\n/);
         assert.doesNotMatch(out, /Run it again/);
     });
 
@@ -445,12 +445,12 @@ describe('release', () => {
 
     it('sends to no store when one is not ready', () => {
         for (const [more, why] of [
-            [{ build: null }, /umpordez push-ios/],
+            [{ build: null }, /umpordez push ios/],
             [{ versions: [] }, /has no version 0\.1\.0/],
             [{ notes: {} }, /store-listing --ios/],
             [{ build: { version: '1', states: ['INVALID'] } }, /refused/],
             [{ build: { version: '1', states: ['VALID'] } }, /encryption/],
-            [{ bundles: [], tracks: {} }, /umpordez push-android/],
+            [{ bundles: [], tracks: {} }, /umpordez push android/],
             [{ tracks: { production: [{ versionCodes: ['9'] }] } },
                 /versionCode 9, newer/],
             [{

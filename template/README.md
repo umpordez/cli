@@ -872,8 +872,8 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `brand.sh` | Changes the icon, the splash and the logo: [Icon and logo](#icon-and-logo) |
 | `pre-release.mjs` | Prepares a version, all but the binary: number, changelog, release notes in every language, App Store texts <!-- if storeKit --> |
 | `archive-ios.sh` | The iOS archive, opened in Xcode's Organizer; `--upload` sends it to App Store Connect <!-- if storeKit --> |
-| `submit-review.mjs` | `umpordez release`: checks both stores, sends the version for review, tags it and publishes it on GitHub. `--dry`, `--ios`, `--android`, `--rollout <percent>`, `--no-github` <!-- if storeKit --> |
-| `github-release.mjs` | `umpordez github-release`: [Publish a version on GitHub](#publish-a-version-on-github) |
+| `submit-review.mjs` | `umpordez release mobile`: checks both stores, sends the version for review, tags it and publishes it on GitHub. `--dry`, `--ios`, `--android`, `--rollout <percent>`, `--no-github` <!-- if storeKit --> |
+| `github-release.mjs` | `umpordez release github`: [Publish a version on GitHub](#publish-a-version-on-github) |
 | `store-creatives.mjs` | The App Store header and search images: `--dry`, `--check`. `store-listing.mjs` and the pre-release call it <!-- if storeKit --> |
 | `store-listing.mjs` | Sends the store pages: `--ios`, `--android`, `--dry`, `--check`; `--pull` writes what they have now <!-- if storeKit --> |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
@@ -1069,6 +1069,34 @@ restarts the units and fetches every address, from the process and
 through nginx. When one is not a 200 it ends with an error that says
 where to look. `--local` skips the public half.
 
+**One piece can go alone.** `umpordez release <piece>` on your machine
+builds only that piece, as `umpordez build` does, and pushes the
+build. It never connects to the server: it ends with the line to run
+there, and warns when this repository has commits that are not pushed,
+since the server pulls it too.
+
+```bash
+umpordez release <piece>               # your machine
+cd /apps/{{PROJECT_SLUG}}/app && git pull && ./scripts/deploy.sh --only <piece>
+```
+
+| Piece | What `deploy.sh --only` does with it |
+|---|---|
+| `api` | Runs the migrations, restarts the units of the two APIs, fetches `api.` and `api-site.{{DOMAIN}}` <!-- if server --> |
+| `site` | Restarts the unit of the site, fetches `{{DOMAIN}}` <!-- if site --> |
+| `admin` | Static files, with no unit to restart: fetches `app.{{DOMAIN}}` <!-- if admin --> |
+| `mcp` | Restarts the unit of the MCP server, fetches `mcp.{{DOMAIN}}` <!-- if mcpServer --> |
+
+It pulls the builds and installs the dependencies of that piece when
+its lockfile changed. The pull is of the whole builds repository, so a
+build of another piece that was pushed arrives too: files that nginx
+serves from disk are live at once, and the other processes keep what
+they had loaded until their own deploy. `umpordez release server` builds every piece, for
+the plain `./scripts/deploy.sh`, and `umpordez build --only <piece>` is
+the build alone. `umpordez push builds` sends the last build again,
+when it did not reach the remote. `--only` does not go with `--build <n>`: a build is
+the whole repository, so going back takes every piece.
+
 <!-- end -->
 <!-- if deploy server -->
 
@@ -1121,14 +1149,14 @@ or one of another host does not run until the policy names it.
 <!-- if storeKit -->
 
 Five commands, from any folder of the project. Each one is a script of
-`scripts/` and has `--help`. Only `release` sends a version for review,
-and it asks first:
+`scripts/` and has `--help`. Only `release mobile` sends a version for
+review, and it asks first:
 
 ```bash
 umpordez pre-release                # or patch, minor, major
-umpordez push-ios
-umpordez push-android
-umpordez release                    # for review, in both stores
+umpordez push ios
+umpordez push android
+umpordez release mobile             # for review, in both stores
 umpordez store-listing              # only the pages, with no version
 ```
 
@@ -1142,18 +1170,18 @@ umpordez store-listing              # only the pages, with no version
    the page. `--dry` only shows it. A version that was cut
    and never got to the App Store is taken up again; `patch`, `minor`
    or `major` asks for a new number.
-2. `push-ios` runs `pod install`, builds the archive and sends it to
+2. `push ios` runs `pod install`, builds the archive and sends it to
    App Store Connect, with no Xcode open. The account is the one of
    Xcode → Settings → Accounts. `umpordez archive` stops before sending
    and opens the Organizer. In Xcode by hand, open the
    `.xcworkspace`, never the `.xcodeproj` (that one fails with
    "Expo.modulemap not found").
-3. `push-android` builds the `.aab` and sends it to the internal
+3. `push android` builds the `.aab` and sends it to the internal
    track with its notes. The first release of a new app is uploaded by
-   hand in the Play Console. `umpordez push-stores` runs the two in a
+   hand in the Play Console. `umpordez push` alone runs the two in a
    row, iOS first; it stops at the first that fails, and the end says
    what was sent and what was not.
-4. `release` checks that everything is committed, that both stores have
+4. `release mobile` checks that everything is committed, that both stores have
    this version with its build, and that the notes there are the ones
    here. With one problem it sends nothing. Then it updates the notes
    that differ, attaches the build, sends to review in the App Store,
@@ -1162,7 +1190,7 @@ umpordez store-listing              # only the pages, with no version
    pushes the tag and creates the release on GitHub, as in
    [Publish a version on GitHub](#publish-a-version-on-github). When it
    cannot, the plan says why before it asks, the stores go on and
-   `umpordez github-release` does it later. `--no-github` keeps the tag
+   `umpordez release github` does it later. `--no-github` keeps the tag
    on your machine. `--dry` only
    checks, and a second run skips what was sent. It enters the App
    Store with the Apple login of `eas`, so there is nothing to set up;
@@ -1197,9 +1225,9 @@ written. iOS: archive in Xcode from the `.xcworkspace`, or
 ## Publish a version on GitHub
 
 ```bash
-umpordez github-release             # the newest version of the changelog
-umpordez github-release 1.2.3       # that version
-umpordez github-release --all       # every version with no release yet
+umpordez release github             # the newest version of the changelog
+umpordez release github 1.2.3       # that version
+umpordez release github --all       # every version with no release yet
 ```
 
 It pushes the tag `v<version>`, creating it when there is none, and

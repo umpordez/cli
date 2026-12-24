@@ -5,7 +5,19 @@ What each version of `umpordez` brought. After installing one, run
 
 ## 1.30.0
 
-- **`umpordez github-release` publishes a version on GitHub.** It pushes
+- **`umpordez release` is one family: `mobile`, `github`, `server` and
+  each piece of the server.** Alone it sends nothing: it lists what this
+  project can release. `release mobile` is the stores, as `release` was.
+  `release github` publishes a version on GitHub. `release api` (or
+  `site`, `admin`, `mcp`) builds only that piece into the builds
+  repository, as `umpordez build` does, with its number, its tag and
+  the push, and `release server` builds every piece. The server targets
+  never connect to the server: they end with what is left to run there,
+  `cd /apps/<slug>/app && git pull && ./scripts/deploy.sh --only api`,
+  or the plain `./scripts/deploy.sh` after `release server`. They warn
+  when the project has commits that are not pushed, since the server
+  pulls the project too.
+- **`umpordez release github` publishes a version on GitHub.** It pushes
   the tag, creating it when there is none, and creates the release with
   `gh`. The description is the section of that version in
   `CHANGELOG.md`, with a link that compares it to the tag before. With
@@ -22,12 +34,38 @@ What each version of `umpordez` brought. After installing one, run
   version already pushed. It never pushes a branch. A new tag goes on
   the commit named `<version>: ...` or `release <version>`, or on
   `--at <commit>`.
-- **`umpordez release` ends on GitHub.** After the tag it pushes it and
-  creates the release, when `gh` is there and the commit is on the
-  remote. When it cannot, the plan says why before it asks, the stores
-  go on as before, and `umpordez github-release` does it later. A
-  failure on GitHub never fails the release. `--no-github` keeps the tag
-  on your machine, as it was.
+- **`umpordez release mobile` ends on GitHub.** After the tag it pushes
+  it and creates the release, when `gh` is there and the commit is on
+  the remote. When it cannot, the plan says why before it asks, the
+  stores go on as before, and `umpordez release github` does it later.
+  A failure on GitHub never fails the release. `--no-github` keeps the
+  tag on your machine, as it was.
+- **`umpordez push [ios|android]` takes the place of three commands.**
+  `push ios` sends the iOS archive, `push android` the Android build,
+  and `push` with no store sends both, iOS first.
+- **`umpordez push builds` sends the last build again.** `umpordez build`
+  already pushes what it builds. This is the push alone, with no new
+  build and no new number: for a build that did not reach the remote,
+  with no network or before the builds repository had one.
+- **One piece of the server can be deployed alone.**
+  `umpordez build --only <piece>` is the build of that piece and nothing
+  else. On the server, `./scripts/deploy.sh --only <piece>` pulls the
+  builds, installs the dependencies of that piece when its lockfile
+  changed, restarts only its units and fetches only its addresses. The
+  migrations run only for `api`, whose units are the two APIs. `admin`
+  has no unit: it is static files. `--only` does not go with
+  `--build <n>`: going back takes every piece. Without `--only` the
+  deploy is the full one, as before. `umpordez update` brings the new
+  `deploy.sh` to the projects you have.
+- **The help is in groups:** Project, Release, Mobile, Server and Brand.
+- **Renamed.** No old name is kept, so a script of yours that calls one
+  needs the new one. The files in `scripts/` keep their names, and
+  `umpordez run <script>` still runs any of them.
+  - `umpordez release` is `umpordez release mobile`
+  - `umpordez github-release` is `umpordez release github`
+  - `umpordez push-ios` is `umpordez push ios`
+  - `umpordez push-android` is `umpordez push android`
+  - `umpordez push-stores` is `umpordez push`
 - **`umpordez adopt` brings the script,** `scripts/github-release.mjs`,
   and every new project has it. `umpordez update` brings it to the ones
   you have.

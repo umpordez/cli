@@ -842,7 +842,7 @@ function server(p, name) {
 }
 
 function builds(dir, to, {
-    server: withServer = false, mcp = false, from = 1
+    server: withServer = false, mcp = false, admin = false, from = 1
 } = {}) {
     const git = (...args) => execFileSync('git', args, {
         cwd: dir, stdio: 'ignore'
@@ -874,6 +874,11 @@ function builds(dir, to, {
             const app = path.join(dir, 'server/apps/mcp');
             fs.mkdirSync(app, { recursive: true });
             fs.writeFileSync(path.join(app, 'app.js'), `// ${n}`);
+        }
+        if (admin) {
+            const app = path.join(dir, 'ui/admin');
+            fs.mkdirSync(app, { recursive: true });
+            fs.writeFileSync(path.join(app, 'index.html'), `<p>${n}</p>`);
         }
         git('add', '-A');
         git('commit', '-q', '-m', `build: #${n}`);
@@ -1687,6 +1692,213 @@ describe('deploy.sh, on a fake server', () => {
             assert.notEqual(noEnv.status, 0);
             assert.match(noEnv.stderr, /\.env is missing/);
         });
+});
+
+describe('deploy.sh --only, on a fake server', () => {
+    const EVERY = { server: true, mcp: true, admin: true };
+    const CHECKOUT = 'apps/meu-app/builds';
+    const LOCAL = {
+        api: ['http://127.0.0.1:4000', 'http://127.0.0.1:4001'],
+        site: ['http://127.0.0.1:3000'],
+        admin: [],
+        mcp: ['http://127.0.0.1:5860']
+    };
+    const PUBLIC = {
+        api: [`https://api.${DOMAIN}`, `https://api-site.${DOMAIN}`],
+        site: [`https://${DOMAIN}`],
+        admin: [`https://app.${DOMAIN}`],
+        mcp: [`https://mcp.${DOMAIN}`]
+    };
+    const PIECES = {
+        api: {
+            restarts: ['systemctl restart meu-app-api meu-app-site-api'],
+            installs: ['server'],
+            says: /^API: {2}https:\/\/api\./m
+        },
+        site: {
+            restarts: ['systemctl restart meu-app-site'],
+            installs: ['site'],
+            says: /^Site: https:\/\/meuapp\./m
+        },
+        admin: {
+            restarts: [],
+            installs: [],
+            says: /^App: {2}https:\/\/app\./m
+        },
+        mcp: {
+            restarts: ['systemctl restart meu-app-mcp'],
+            installs: ['server'],
+            says: /^MCP: {2}https:\/\/mcp\./m
+        }
+    };
+    const every = table => Object.values(table).flat().sort();
+    const started = (box, word) => box.calls()
+        .filter(call => call.startsWith(`${word} `));
+    const fetched = box => [...new Set(started(box, 'curl')
+        .map(call => new URL(call.slice(5)).origin))].sort();
+    const installed = box => started(box, 'npm')
+        .map(call => call.split(' in ')[1]);
+    const neverInstalled = box => {
+        for (const dir of ['server', 'ui/site']) {
+            fs.rmSync(box.at(`${CHECKOUT}/${dir}/.deployed-lock-sha`),
+                { force: true });
+        }
+        box.forget();
+    };
+    let p;
+    let box;
+    let origin;
+
+    before(async () => {
+        p = await scaffold('web', 'only-project', withMcp('web'));
+        origin = builds(path.join(root, 'only-origin'), 1, EVERY);
+        box = server(p, 'only');
+        const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(setup.status, 0, setup.stderr + setup.stdout);
+    });
+
+    for (const [piece, { restarts, installs, says }]
+        of Object.entries(PIECES)) {
+        it(`${piece}: its package, its units and its addresses, no other`,
+            () => {
+                neverInstalled(box);
+                const alone = box.run('deploy.sh', ['--only', piece]);
+                assert.equal(alone.status, 0, alone.stderr + alone.stdout);
+                assert.deepEqual(installed(box), installs);
+                assert.deepEqual(started(box, 'systemctl restart'), restarts);
+                assert.equal(started(box, 'knex').length,
+                    piece === 'api' ? 1 : 0);
+                assert.deepEqual(fetched(box),
+                    [...LOCAL[piece], ...PUBLIC[piece]].sort());
+                assert.ok(alone.stdout.includes(
+                    `=== Deploy complete: only ${piece} (build #1) ===`
+                ));
+                for (const [other, { says: line }]
+                    of Object.entries(PIECES)) {
+                    assert.equal(line.test(alone.stdout), other === piece,
+                        `${piece} names ${other}`);
+                }
+                assert.match(alone.stdout, says);
+                assert.match(alone.stdout,
+                    /neither restarted nor checked/);
+
+                neverInstalled(box);
+                const local = box.run('deploy.sh',
+                    ['--local', '--only', piece]);
+                assert.equal(local.status, 0, local.stderr);
+                assert.deepEqual(fetched(box), [...LOCAL[piece]].sort());
+                assert.deepEqual(started(box, 'systemctl restart'), restarts);
+                assert.ok(!box.calls().some(
+                    call => call.startsWith('openssl')
+                ));
+            });
+    }
+
+    it('admin: says that nothing restarts', () => {
+        const alone = box.run('deploy.sh', ['--only', 'admin']);
+        assert.match(alone.stdout, /Restarting: nothing/);
+    });
+
+    it('a piece that does not answer fails, another one does not see it',
+        () => {
+            const down = { DOWN: `mcp.${DOMAIN}/health` };
+            const sick = box.run('deploy.sh', ['--only', 'mcp'], down);
+            assert.notEqual(sick.status, 0);
+            assert.match(sick.stderr, /public addresses do not/);
+            assert.equal(
+                box.run('deploy.sh', ['--only', 'site'], down).status, 0
+            );
+        });
+
+    it('without --only: every package, unit and address, as before', () => {
+        neverInstalled(box);
+        const all = box.run('deploy.sh');
+        assert.equal(all.status, 0, all.stderr + all.stdout);
+        assert.deepEqual(installed(box), ['server', 'site']);
+        assert.deepEqual(started(box, 'systemctl restart'), [
+            'systemctl restart meu-app-api meu-app-site-api '
+            + 'meu-app-site meu-app-mcp'
+        ]);
+        assert.equal(started(box, 'knex').length, 1);
+        assert.deepEqual(fetched(box),
+            [...every(LOCAL), ...every(PUBLIC)].sort());
+        assert.match(all.stdout, /^=== Deploy complete \(build #1\) ===$/m);
+        assert.doesNotMatch(all.stdout, /only|neither restarted/);
+        for (const { says } of Object.values(PIECES)) {
+            assert.match(all.stdout, says);
+        }
+    });
+
+    it('refuses a piece it does not know, no piece and --build, before '
+        + 'anything runs', () => {
+        box.forget();
+        const refused = (args, says) => {
+            const result = box.run('deploy.sh', args);
+            assert.notEqual(result.status, 0, args.join(' '));
+            assert.match(result.stderr, says);
+            assert.equal(result.stdout, '');
+            assert.deepEqual(box.calls(), []);
+        };
+        refused(['--only', 'worker'], new RegExp(
+            'worker is not a piece of this project\\.\n'
+            + ' +--only takes one of: api site mcp admin\n'
+        ));
+        refused(['--only', 'meu-app-site'], /is not a piece/);
+        refused(['--only', '--local'], /--local is not a piece/);
+        refused(['--only'], /--only needs a piece/);
+        refused(['--only', 'api', '--build', '1'],
+            /--only does not go with --build/);
+        refused(['--build', '1', '--only', 'admin'],
+            /deploy\.sh --build 1\n/);
+        refused(['--sole', 'api'], new RegExp('Usage: .*deploy\\.sh '
+            + '\\[--build <n> \\| --only <piece>\\] \\[--local\\]'));
+    });
+
+    it('the pull brings every piece, and the others wait for their own '
+        + 'deploy', () => {
+        builds(origin, 2, { ...EVERY, from: 2 });
+        box.forget();
+        const alone = box.run('deploy.sh', ['--only', 'api']);
+        assert.equal(alone.status, 0, alone.stderr + alone.stdout);
+        assert.match(alone.stdout, /only api \(build #2\)/);
+        assert.equal(box.read(`${CHECKOUT}/ui/site/app.js`), '// 2');
+        assert.deepEqual(installed(box), []);
+        assert.deepEqual(started(box, 'systemctl restart'),
+            PIECES.api.restarts);
+
+        box.forget();
+        const site = box.run('deploy.sh', ['--only', 'site']);
+        assert.equal(site.status, 0, site.stderr + site.stdout);
+        assert.deepEqual(installed(box), ['site']);
+        assert.deepEqual(started(box, 'systemctl restart'),
+            PIECES.site.restarts);
+    });
+
+    it('a project names its own pieces: no api in a site, no site in an '
+        + 'MCP server', async () => {
+        for (const [name, make, piece, pieces] of [
+            ['only-site', () => scaffold('local', 'only-site-project',
+                withSite('local')), 'api', 'site'],
+            ['only-mcp', () => scaffold('mcp', 'only-mcp-project'),
+                'site', 'mcp'],
+            ['only-apis', () => scaffold('mobile-api',
+                'only-apis-project'), 'admin', 'api']
+        ]) {
+            const other = server(await make(), name);
+            const result = other.run('deploy.sh', ['--only', piece]);
+            assert.notEqual(result.status, 0, name);
+            assert.ok(result.stderr.includes(
+                `ERROR: ${piece} is not a piece of this project.\n`
+                + `       --only takes one of: ${pieces}\n`
+            ), result.stderr);
+            assert.equal(result.stdout, '');
+            assert.deepEqual(other.calls(), []);
+            const help = other.run('deploy.sh', ['--help']).stdout;
+            assert.match(help, new RegExp(`^ {2}${pieces} {2,}\\S`, 'm'));
+            assert.doesNotMatch(help,
+                new RegExp(`^ {2}${piece} {2,}\\S`, 'm'));
+        }
+    });
 });
 
 describe('the admin in production', () => {

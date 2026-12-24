@@ -2,17 +2,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ADOPTED } from './adopt.mjs';
+import { serverPieces } from './build.mjs';
 import { dim, green, red } from './colors.mjs';
 import { mobileApps } from './template-variables.mjs';
-import { findProject, readManifest } from './update.mjs';
+import {
+    detailsFromManifest, findProject, readManifest
+} from './update.mjs';
 
 export const RELEASE_SCRIPTS = {
     'pre-release': ['pre-release'],
     archive: ['archive-ios'],
-    'push-ios': ['archive-ios', '--upload'],
-    'push-android': ['release-android'],
+    'push ios': ['archive-ios', '--upload'],
+    'push android': ['release-android'],
     'store-listing': ['store-listing'],
-    release: ['submit-review']
+    'release mobile': ['submit-review']
 };
 
 export const GITHUB_RELEASE = 'github-release';
@@ -20,7 +24,81 @@ const BUNDLED_GITHUB_RELEASE = fileURLToPath(new URL(
     `./template/scripts/${GITHUB_RELEASE}.mjs`, import.meta.url
 ));
 
-const STORE_PUSHES = ['push-ios', 'push-android'];
+export const STORES = ['ios', 'android'];
+const STORE_PUSHES = STORES.map(store => `push ${store}`);
+
+export const SERVER = 'server';
+const PIECE_TARGETS = {
+    api: 'builds the API',
+    site: 'builds the public site',
+    admin: 'builds the admin webapp',
+    mcp: 'builds the MCP server'
+};
+export const SERVER_TARGETS = [SERVER, ...Object.keys(PIECE_TARGETS)];
+
+function appsToRelease(manifest) {
+    if (!manifest?.details) {
+        return [];
+    }
+    const hasApp = manifest.preset === ADOPTED
+        || detailsFromManifest(manifest).components.mobile;
+    return hasApp ? mobileApps(manifest.details) : [];
+}
+
+export function releaseTargets(from = '.') {
+    const projectDir = findProject(from);
+    const apps = appsToRelease(projectDir && readManifest(projectDir));
+    const pieces = projectDir ? serverPieces(projectDir) : [];
+    const which = apps.length > 1
+        ? `--app <${apps.map(({ name }) => name).join('|')}|all>`
+        : '';
+    return [
+        ...(apps.length ? [{
+            name: 'mobile',
+            args: '[flags]',
+            about: 'the stores: review, tag, GitHub',
+            more: which
+        }] : []),
+        {
+            name: 'github',
+            args: '[version] [flags]',
+            about: 'a version on GitHub',
+            more: which
+        },
+        ...(pieces.length ? [{
+            name: SERVER,
+            args: '',
+            about: `builds ${pieces.length > 1 ? 'every piece' : 'it'} `
+                + 'for the server'
+        }] : []),
+        ...pieces.map(name => ({
+            name, args: '', about: PIECE_TARGETS[name]
+        }))
+    ];
+}
+
+export function showReleaseTargets(from = '.') {
+    const projectDir = findProject(from);
+    const targets = releaseTargets(from);
+    const { name } = (projectDir && readManifest(projectDir).details) || {};
+    console.log(green.bold(projectDir
+        ? `${name ?? path.basename(projectDir)} can release:`
+        : 'Outside a project, a release is:'));
+    for (const { name: target, args, about, more } of targets) {
+        const gap = ' '.repeat(26 - target.length - args.length);
+        console.log(`  umpordez release ${target} ${dim(args)}${gap}`
+            + dim(about));
+        if (more) {
+            console.log(`      ${dim(more)}`);
+        }
+    }
+    console.log('');
+    if (targets.some(target => target.name === SERVER)) {
+        console.log(dim('  A piece of the server is built and pushed from '
+            + 'here, and the end\n  says what to run on the server.'));
+    }
+    console.log(dim('  umpordez release <target> --help  what one takes'));
+}
 
 const RUNNERS = { '.sh': 'bash', '.mjs': 'node', '.js': 'node' };
 
@@ -213,9 +291,10 @@ export function pushStores(args, from = '.') {
 
 function pushBoth(args, from, env) {
     if (args.length) {
-        console.log(red(`push-stores takes no flag: ${args.join(' ')}`));
+        console.log(red('push with no store takes no flag: '
+            + args.join(' ')));
         console.log(dim('  For one store, with its flags: umpordez '
-            + 'push-ios, umpordez push-android'));
+            + 'push ios, umpordez push android'));
         return 1;
     }
     const failed = STORE_PUSHES.findIndex(command => {

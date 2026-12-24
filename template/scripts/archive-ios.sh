@@ -9,7 +9,7 @@ archive-ios: what Product → Archive does in Xcode, from the terminal.
 It builds the App Store archive and opens it in the Organizer, where
 you click Distribute App. With --upload it also sends the build to
 App Store Connect. It never submits a version for review: that is
-`umpordez release`.
+`umpordez release mobile`.
 
 Usage (from anywhere):
   ./scripts/archive-ios.sh              # archive, open the Organizer
@@ -503,7 +503,7 @@ Uploaded. Next, in App Store Connect:
   1. wait for the e-mail that says the build was processed
   2. attach build $ARCHIVE_BUILD to version $ARCHIVE_VERSION
   3. send the version for review
-Or umpordez release: it does the three, and Google Play too.
+Or umpordez release mobile: it does the three, and Google Play too.
 NEXT
 else
     open "$ARCHIVE"

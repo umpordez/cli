@@ -99,7 +99,7 @@ turns that off.
 To publish a version on GitHub too, once its commit is pushed:
 
 ```bash
-umpordez github-release   # the newest version of CHANGELOG.md
+umpordez release github   # the newest version of CHANGELOG.md
 ```
 
 It pushes the tag `v<version>`, creating it when there is none, and

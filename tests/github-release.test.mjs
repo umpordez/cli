@@ -939,7 +939,7 @@ describe('github-release: arguments', () => {
             const { status, stderr } = box.run([...args, '--yes']);
             assert.equal(status, 1, args.join(' '));
             assert.match(stderr, /^Unknown argument: /);
-            assert.match(stderr, /umpordez github-release --help/);
+            assert.match(stderr, /umpordez release github --help/);
         }
         assert.deepEqual(box.calls(), []);
         assert.deepEqual(box.localTags(), []);
@@ -967,7 +967,7 @@ describe('github-release: arguments', () => {
         for (const flag of ['--help', '-h']) {
             const { status, stdout } = box.run([flag]);
             assert.equal(status, 0);
-            assert.match(stdout, /umpordez github-release 1\.2\.3/);
+            assert.match(stdout, /umpordez release github 1\.2\.3/);
             for (const name of [
                 '--all', '--dry', '--yes', '--draft', '--prerelease',
                 '--update', '--at <commit>', '--notes <file>',

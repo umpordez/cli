@@ -150,31 +150,33 @@ describe('run', () => {
             'node', [CLI, 'add', 'store', project, '--yes'],
             { stdio: 'pipe' }
         );
-        for (const [name, title] of [
-            ['pre-release', /pre-release/], ['archive', /archive-ios/],
-            ['push-ios', /archive-ios/],
-            ['push-android', /release-android: build/],
-            ['store-listing', /store-listing: sends/],
-            ['release', /release: sends the version/]
+        for (const [command, title] of [
+            [['pre-release'], /pre-release/], [['archive'], /archive-ios/],
+            [['push', 'ios'], /archive-ios/],
+            [['push', 'android'], /release-android: build/],
+            [['store-listing'], /store-listing: sends/],
+            [['release', 'mobile'], /^release mobile: sends the version/]
         ]) {
-            const help = run(['--help'], { command: [name] });
+            const name = command.join(' ');
+            const help = run(['--help'], { command });
             assert.equal(help.status, 0, name);
             assert.match(help.stdout, title);
-            const wrong = run(['--not-a-flag'], { command: [name] });
+            const wrong = run(['--not-a-flag'], { command });
             assert.equal(wrong.status, 1, name);
-            const outside = run([], { command: [name], cwd: root });
+            const outside = run([], { command, cwd: root });
             assert.equal(outside.status, 1, name);
             assert.match(outside.stdout, /Not inside/);
         }
     });
 
-    it('has github-release everywhere, with the copy of the CLI', () => {
+    it('release github works everywhere, with the copy of the CLI', () => {
+        const command = ['release', 'github'];
         const outside = fs.mkdtempSync(path.join(root, 'outside-'));
         for (const cwd of [outside, inside]) {
-            const help = run(['--help'], { command: ['github-release'], cwd });
+            const help = run(['--help'], { command, cwd });
             assert.equal(help.status, 0, help.stderr);
-            assert.match(help.stdout, /^github-release: publishes/);
-            const wrong = run(['--nope'], { command: ['github-release'], cwd });
+            assert.match(help.stdout, /^release github: publishes/);
+            const wrong = run(['--nope'], { command, cwd });
             assert.equal(wrong.status, 1);
             assert.match(wrong.stderr, /Unknown argument: --nope/);
         }
@@ -184,9 +186,7 @@ describe('run', () => {
             + 'args: process.argv.slice(2), cwd: process.cwd(), '
             + 'app: process.env.UMPORDEZ_APP_NAME ?? null }));\n'
             + 'process.exit(7);\n');
-        const mine = run(
-            ['1.2.3', '--draft'], { command: ['github-release'] }
-        );
+        const mine = run(['1.2.3', '--draft'], { command });
         fs.writeFileSync(own, real);
         assert.equal(mine.status, 7);
         assert.deepEqual(JSON.parse(mine.stdout), {
@@ -195,10 +195,204 @@ describe('run', () => {
             app: null
         });
         fs.rmSync(own);
-        const older = run(['--help'], { command: ['github-release'] });
+        const older = run(['--help'], { command });
         fs.writeFileSync(own, real);
         assert.equal(older.status, 0, older.stderr);
-        assert.match(older.stdout, /^github-release: publishes/);
+        assert.match(older.stdout, /^release github: publishes/);
+    });
+
+    it('release mobile is submit-review, with what it was given', () => {
+        const own = path.join(project, 'scripts', 'submit-review.mjs');
+        const real = fs.readFileSync(own, 'utf8');
+        fs.writeFileSync(own, 'console.log(JSON.stringify({ '
+            + 'args: process.argv.slice(2), cwd: process.cwd(), '
+            + 'app: process.env.UMPORDEZ_APP }));\nprocess.exit(3);\n');
+        const sent = run(['--dry', '--ios'], {
+            command: ['release', 'mobile']
+        });
+        fs.writeFileSync(own, real);
+        assert.equal(sent.status, 3);
+        assert.deepEqual(JSON.parse(sent.stdout), {
+            args: ['--dry', '--ios'],
+            cwd: fs.realpathSync(inside),
+            app: 'mobile/runner'
+        });
+    });
+
+    it('push is one store, or the two with iOS first', () => {
+        const files = ['archive-ios.sh', 'release-android.sh']
+            .map(name => path.join(project, 'scripts', name));
+        const real = files.map(file => fs.readFileSync(file));
+        fs.writeFileSync(files[0], 'echo "ios $* in $UMPORDEZ_APP"\n');
+        fs.writeFileSync(files[1], 'echo "android $*"\nexit "${FAILS:-0}"\n');
+        const push = (...args) => run(args, { command: ['push'] });
+        const ios = push('ios', '--no-pods');
+        const android = push('android', '--aab');
+        const both = push();
+        const flagged = push('--no-pods');
+        const strange = push('windows');
+        fs.writeFileSync(files[1], 'echo "android $*"\nexit 4\n');
+        const half = push();
+        files.forEach((file, i) => fs.writeFileSync(file, real[i]));
+
+        assert.equal(ios.stdout, 'ios --upload --no-pods in mobile/runner\n');
+        assert.equal(android.stdout, 'android --aab\n');
+        assert.equal(both.status, 0);
+        assert.match(both.stdout, /ios --upload in[^]*android \n/);
+        assert.match(both.stdout, /push ios: sent\n.*push android: sent/);
+        for (const refused of [flagged, strange]) {
+            assert.equal(refused.status, 1);
+            assert.doesNotMatch(refused.stdout, /ios --upload|android \n/);
+            assert.match(refused.stdout, /umpordez push ios, umpordez push/);
+        }
+        assert.equal(half.status, 1);
+        assert.match(half.stdout, /push ios: sent\n.*push android: FAILED/);
+        assert.match(half.stdout, /fixed: umpordez push android\n/);
+    });
+
+    it('release alone lists what this project can release', () => {
+        const local = run([], { command: ['release'] });
+        assert.equal(local.status, 0);
+        assert.equal(local.stdout, [
+            'Runner can release:',
+            '  umpordez release mobile [flags]             '
+                + 'the stores: review, tag, GitHub',
+            '  umpordez release github [version] [flags]   '
+                + 'a version on GitHub',
+            '',
+            '  umpordez release <target> --help  what one takes',
+            ''
+        ].join('\n'));
+        assert.equal(
+            run(['--help'], { command: ['release'] }).stdout, local.stdout
+        );
+
+        const outside = run([], { command: ['release'], cwd: root });
+        assert.equal(outside.status, 0);
+        assert.equal(outside.stdout, [
+            'Outside a project, a release is:',
+            '  umpordez release github [version] [flags]   '
+                + 'a version on GitHub',
+            '',
+            '  umpordez release <target> --help  what one takes',
+            ''
+        ].join('\n'));
+    });
+
+    it('lists the pieces of the server a project has', () => {
+        const targets = preset => {
+            const dir = path.join(root, preset);
+            execFileSync('node', [
+                CLI, 'create', '--preset', preset, '--name', 'Shop',
+                '--out', dir, '--yes'
+            ], { stdio: 'pipe' });
+            const { status, stdout } = run(
+                [], { command: ['release'], cwd: path.join(dir, 'server') }
+            );
+            assert.equal(status, 0);
+            assert.match(stdout, /^Shop can release:\n/);
+            assert.match(stdout, /what to run on the server/);
+            return [...stdout.matchAll(
+                /^ {2}umpordez release (\w+) .* {2}(.+)$/gm
+            )]
+                .map(([, name, about]) => [name, about]);
+        };
+        assert.deepEqual(targets('saas'), [
+            ['mobile', 'the stores: review, tag, GitHub'],
+            ['github', 'a version on GitHub'],
+            ['server', 'builds every piece for the server'],
+            ['api', 'builds the API'],
+            ['site', 'builds the public site'],
+            ['admin', 'builds the admin webapp']
+        ]);
+        assert.deepEqual(targets('web').map(([name]) => name), [
+            'github', 'server', 'api', 'site', 'admin'
+        ]);
+        assert.deepEqual(targets('mcp'), [
+            ['github', 'a version on GitHub'],
+            ['server', 'builds it for the server'],
+            ['mcp', 'builds the MCP server']
+        ]);
+    });
+
+    it('refuses a target that is not one, or that is not here', () => {
+        for (const target of ['stores', '--dry']) {
+            const unknown = run([target], { command: ['release'] });
+            assert.equal(unknown.status, 1, target);
+            assert.match(unknown.stdout, /Runner can release:/);
+            assert.match(unknown.stdout, /umpordez release github/);
+        }
+        for (const [target, grows] of [
+            ['api', 'umpordez add server'], ['site', 'umpordez add site'],
+            ['admin', 'umpordez add admin'], ['mcp', 'umpordez add mcp'],
+            ['server', 'umpordez add server (or site, admin, mcp)']
+        ]) {
+            const absent = run([target], { command: ['release'] });
+            assert.equal(absent.status, 1, target);
+            assert.ok(absent.stdout.includes(`To have it: ${grows}\n`));
+            assert.doesNotMatch(absent.stdout, /umpordez build/);
+        }
+        const web = path.join(root, 'web');
+        const mobile = run(['mobile', '--dry'], {
+            command: ['release'], cwd: web
+        });
+        assert.equal(mobile.status, 1);
+        assert.match(mobile.stdout, /no mobile[^]*umpordez add mobile/);
+        const flagged = run(['api', '--dry'], {
+            command: ['release'], cwd: web
+        });
+        assert.equal(flagged.status, 1);
+        assert.match(flagged.stdout, /release api takes no argument: --dry/);
+        const help = run(['site', '--help'], {
+            command: ['release'], cwd: root
+        });
+        assert.equal(help.status, 0);
+        assert.match(help.stdout, /deploy\.sh --only api/);
+        const away = run(['api'], { command: ['release'], cwd: root });
+        assert.equal(away.status, 1);
+        assert.match(away.stdout, /Not inside/);
+    });
+
+    it('no longer has the commands that became targets', () => {
+        for (const gone of [
+            'github-release', 'push-ios', 'push-android', 'push-stores'
+        ]) {
+            const { status, stdout } = run([], { command: [gone] });
+            assert.equal(status, 1, gone);
+            assert.match(stdout, new RegExp(`Unknown command: ${gone}`));
+        }
+    });
+
+    it('the help has every command once, under its heading', () => {
+        const { status, stdout } = run([], { command: ['--help'] });
+        assert.equal(status, 0);
+        const usage = stdout.slice(0, stdout.indexOf('Create flags:'));
+        const headings = usage.split('\n').filter(l => /^\w.*:$/.test(l));
+        assert.deepEqual(headings, [
+            'Project:', 'Release:', 'Mobile, before the release:',
+            'Server:', 'Brand:'
+        ]);
+        const commands = usage.split('\n')
+            .filter(l => l.startsWith('  umpordez '))
+            .map(l => l.slice('  umpordez '.length).split(/ {2,}/)[0]
+                .replace(/ [[<-].*$/, ''));
+        assert.deepEqual(commands, [
+            'create', 'add', 'set', 'update', 'adopt', 'run',
+            'release', 'release mobile', 'release github',
+            'release server', 'release api|site|admin|mcp',
+            'pre-release', 'archive', 'push', 'store-listing',
+            'build', 'push builds', 'builds', 'build-deps', 'brand',
+            'icons',
+            '<command>', '--version'
+        ]);
+        for (const command of commands.slice(0, 6)) {
+            const help = run(['--help'], { command: [command] });
+            assert.match(help.stdout, /^Usage:\n/, command);
+        }
+        for (const command of ['push', 'build', 'builds', 'build-deps']) {
+            const help = run(['--help'], { command: [command] });
+            assert.match(help.stdout, /^Usage:\n/, command);
+        }
     });
 
     it('sends nothing to Play on a flag it does not know', () => {

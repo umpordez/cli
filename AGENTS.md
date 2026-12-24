@@ -37,7 +37,7 @@ adopt.mjs                umpordez adopt: the release scripts alone, in a
                          project that did not come from here
 run.mjs                  umpordez run: a script of the project, by name;
                          the release commands are some of them
-build.mjs                production build
+build.mjs                production build, whole or one piece
 brand.mjs, brand/        icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
@@ -185,7 +185,11 @@ the same blocks as the docs, written `#: if site !server` and
 `#: end`. Hosts
 and units come from one list each (`hostsFor()`, `unitsFor()` in
 `template-variables.mjs`): nginx, certbot and the checks of
-`deploy.sh` must name the same ones. Three rules hold, and
+`deploy.sh` must name the same ones. `deploy.sh --only <piece>` is
+the deploy of one piece (`api`, `site`, `admin`, `mcp`), the half on
+the server of `umpordez release <piece>`: a piece is its units and its
+hosts, and the migrations run only for `api`; it refuses `--build`.
+Three rules hold, and
 `tests/deploy.test.mjs` keeps them: `misc/nginx.conf` never goes in
 before its certificate, and `nginx.sh` leaves `nginx -t` passing
 whatever fails; a unit has no placeholder (user and node are the
@@ -223,8 +227,8 @@ and a folder in its `fastlane/metadata/android/`.
 `store-kit` layer keeps only the project's languages. The scripts that
 read and send them are `template/scripts/check-store.mjs`,
 `store-screenshots.mjs`, `store-creatives.mjs` (the App Store header and
-search images, by the App Asset Library), `submit-review.mjs` (`umpordez release`, the
-only one that sends for review; the App Store Connect API is in
+search images, by the App Asset Library), `submit-review.mjs`
+(`umpordez release mobile`, the only one that sends for review; the App Store Connect API is in
 `scripts/store/apple.mjs`, with a key of the project or, without one,
 the session of eas, taken from inside `eas-cli`), `play-listing.mjs` (paths and locale matching
 in `scripts/store/lib.mjs`), `store-listing.mjs`, `pre-release.mjs`,
@@ -242,7 +246,7 @@ about. What a release taught goes in `template/STORE.md` and in
 "Release the app" of `template/README.md`.
 
 **Change the GitHub release.** `template/scripts/github-release.mjs`
-is `umpordez github-release`: it pushes the tag of a version and
+is `umpordez release github`: it pushes the tag of a version and
 creates its release with `gh`, from that version's section of
 `CHANGELOG.md`. `submit-review.mjs` ends with it. It is in
 `RELEASE_KIT`, so `adopt` writes it, and it ships in every project: the
@@ -348,5 +352,5 @@ was wrong or wanted, what changed, what was left out. The story goes
 in the body, never in a longer first line. A release is `<version>:`
 and what it brings: the version in `package.json` and
 `package-lock.json`, and a section in `CHANGELOG.md`. Once it is
-pushed, `node cli.mjs github-release` tags it `v<version>` and
+pushed, `node cli.mjs release github` tags it `v<version>` and
 publishes that section as its release on GitHub.

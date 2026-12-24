@@ -146,9 +146,30 @@ describe('adopt', () => {
         assert.equal(again.status, 0, again.out);
         assert.doesNotMatch(again.out, /[+↑] scripts/);
         assert.equal(cli(one, 'add', 'site', '--yes').status, 1);
-        const help = cli(one, 'github-release', '--help');
+        const help = cli(one, 'release', 'github', '--help');
         assert.equal(help.status, 0, help.out);
-        assert.match(help.out, /^github-release: publishes/);
+        assert.match(help.out, /^release github: publishes/);
+    });
+
+    it('releases the app and on GitHub, and nothing on a server', () => {
+        const names = out => [...out.matchAll(/umpordez release (\w+) /g)]
+            .map(([, name]) => name);
+        const listed = cli(one, 'release');
+        assert.equal(listed.status, 0, listed.out);
+        assert.deepEqual(names(listed.out), ['mobile', 'github']);
+        assert.doesNotMatch(listed.out, /--app/);
+        const absent = cli(one, 'release', 'api');
+        assert.equal(absent.status, 1);
+        assert.match(absent.out, /This project has no api\./);
+        assert.doesNotMatch(absent.out, /umpordez add/);
+        const mobile = cli(one, 'release', 'mobile', '--help');
+        assert.equal(mobile.status, 0, mobile.out);
+        assert.match(mobile.out, /^release mobile: sends/);
+        const push = cli(one, 'push', '--no-pods');
+        assert.equal(push.status, 1);
+        assert.match(push.out, /umpordez push ios, umpordez push android/);
+        assert.equal(cli(one, 'push', 'android', '--help').status, 0);
+        assert.equal(cli(one, 'archive', '--help').status, 0);
     });
 
     it('knows a starter text from the word TODO in capitals', () => {
@@ -164,6 +185,10 @@ describe('adopt', () => {
         const adopted = cli(two, 'adopt', '--app', 'free=mobile/shop:Shop',
             '--app', 'pro=mobile/shop-pro:Shop Pro');
         assert.equal(adopted.status, 0, adopted.out);
+        const listed = cli(two, 'release');
+        assert.equal(listed.status, 0, listed.out);
+        assert.match(listed.out, /mobile .*\n {6}--app <free\|pro\|all>\n/);
+        assert.doesNotMatch(listed.out, /release (server|api)/);
         const byHand = spawnSync(
             'bash', [path.join(two, 'scripts/release-android.sh')],
             { encoding: 'utf8' }
@@ -179,7 +204,7 @@ describe('adopt', () => {
         const unknown = cli(two, 'pre-release', '--dry');
         assert.equal(unknown.status, 1);
         assert.match(unknown.out, /--app pro/);
-        assert.equal(cli(two, 'push-ios', '--app', 'x').status, 1);
+        assert.equal(cli(two, 'push', 'ios', '--app', 'x').status, 1);
         const bumped = cli(
             two, 'run', 'bump-version', '1.0.1', '8', '--app', 'pro'
         );

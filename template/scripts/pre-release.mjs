@@ -60,8 +60,8 @@ In order, and it stops at the first step that fails:
      approves it, even before the build. With Managed publishing on in
      the Play Console it waits there until you publish
 
-What is left is the binary of each store (umpordez push-stores) and
-sending for review (umpordez release).`;
+What is left is the binary of each store (umpordez push) and
+sending for review (umpordez release mobile).`;
 
 const LIMITS = { apple: 4000, play: 500 };
 const TITLE_LIMIT = 80;
@@ -1058,11 +1058,11 @@ function showWhatIsLeft({ target }) {
             `node scripts/play-listing.mjs --start ${target.code}\n     `
             + '(a draft on Google Play, with its notes)'
         ]),
-        'umpordez push-ios\n     (the iOS build, to App Store Connect)',
-        'umpordez push-android\n     (the .aab and its notes, to the '
+        'umpordez push ios\n     (the iOS build, to App Store Connect)',
+        'umpordez push android\n     (the .aab and its notes, to the '
         + 'internal track of Play)',
-        'umpordez release\n     (checks both stores, sends for review and '
-        + 'tags the version)',
+        'umpordez release mobile\n     (checks both stores, sends for review '
+        + 'and tags the version)',
         ...(done.playPage ? [] : [
             'umpordez store-listing --android\n     (the texts and images '
             + 'of the Play page)'

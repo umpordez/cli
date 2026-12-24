@@ -20,7 +20,7 @@ Usage (from anywhere):
 
 A failed preflight stops everything. Never done from here: the iOS
 archive (archive-ios.sh), and sending for review or to production,
-which is `umpordez release` (submit-review.mjs).
+which is `umpordez release mobile` (submit-review.mjs).
 HELP
 }
 
@@ -80,7 +80,7 @@ cat <<EOF
 Next, for $VERSION (iOS build $IOS_BUILD, Android versionCode $CODE):
 
 iOS
-  1. umpordez push-ios
+  1. umpordez push ios
      (pod install, the archive, the upload to App Store Connect.
      umpordez archive opens it in the Organizer instead)
   2. umpordez store-listing --ios
@@ -88,7 +88,7 @@ iOS
   3. App Store Connect: answer the age rating, the first time.
 
 Android
-  1. umpordez push-android
+  1. umpordez push android
      The first release of a new app goes by hand: build it with
      ./scripts/build-android.sh and upload the .aab in Play Console →
      Testing → Internal testing.
@@ -96,7 +96,7 @@ Android
      (once it is in production: the page of a published app changes
      for everybody. --check says what Play has now)
 
-Then, for both: umpordez release
+Then, for both: umpordez release mobile
   (checks the builds and the notes there, sends for review, tags)
 
 Every step, with what only the consoles can do: $checklist
