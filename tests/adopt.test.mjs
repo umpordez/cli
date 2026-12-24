@@ -145,7 +145,7 @@ describe('adopt', () => {
         for (const text of ['TODO: a line', 'TODO_ID', 'TODO']) {
             assert.ok(isStarter(text), text);
         }
-        for (const text of ['PARA USAR TODO DIA', 'O DIA TODO']) {
+        for (const text of ['PARA USAR TODO DIA', 'O DIA TODO', 'TODOS OS DIAS']) {
             assert.ok(!isStarter(text), text);
         }
     });

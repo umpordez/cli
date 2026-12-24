@@ -29,7 +29,7 @@ export function easEnv() {
 }
 
 export function isStarter(text) {
-    return /(?<!\p{Lu} )TODO(?! \p{Lu})/u.test(text);
+    return /(?<!\p{Lu} )TODO(?! ?\p{Lu})/u.test(text);
 }
 
 export function count(text) {
