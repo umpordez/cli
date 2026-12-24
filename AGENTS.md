@@ -222,7 +222,8 @@ and a folder in its `fastlane/metadata/android/`.
 (`store.config.json`, `fastlane/metadata/android/<locale>/`); the
 `store-kit` layer keeps only the project's languages. The scripts that
 read and send them are `template/scripts/check-store.mjs`,
-`store-screenshots.mjs`, `submit-review.mjs` (`umpordez release`, the
+`store-screenshots.mjs`, `store-creatives.mjs` (the App Store header and
+search images, by the App Asset Library), `submit-review.mjs` (`umpordez release`, the
 only one that sends for review; the App Store Connect API is in
 `scripts/store/apple.mjs`, with a key of the project or, without one,
 the session of eas, taken from inside `eas-cli`), `play-listing.mjs` (paths and locale matching

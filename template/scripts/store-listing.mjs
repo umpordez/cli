@@ -33,7 +33,8 @@ the keywords and the promo text, which stay as they are here.
 
 The files are in ${APP_PATH}/: store.config.json (App Store, sent with
 \`eas metadata:push\`) and fastlane/metadata/android/<locale>/ (Google
-Play, sent with play-listing.mjs). Images are made by
+Play, sent with play-listing.mjs). The header and the search image of
+the App Store go with store-creatives.mjs. Images are made by
 ./scripts/shots.sh. The limits are checked first (check-store.mjs), and
 a text that still says TODO stops everything.
 
@@ -212,6 +213,12 @@ async function main() {
                 + (stores.android ? ' Google Play got nothing.' : ''));
             process.exitCode = 1;
             return;
+        }
+        console.log('\n==> App Store, header and search images');
+        if (!script('store-creatives.mjs', '--yes')) {
+            console.error('The header and search images did not go: the '
+                + 'reason is above. The rest of the page did.');
+            process.exitCode = 1;
         }
     }
     if (stores.android) {

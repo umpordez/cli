@@ -23,6 +23,7 @@ export const RELEASE_KIT = [
     'release-preflight.sh',
     'release.sh',
     'shots/lib.mjs',
+    'store-creatives.mjs',
     'store-listing.mjs',
     'store-screenshots.mjs',
     'store/apple.mjs',

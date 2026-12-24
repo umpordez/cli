@@ -193,6 +193,8 @@ models: `SHOTS_IPHONE`, `SHOTS_IPAD`, `SHOTS_AVD`, `SHOTS_AVD_TABLET`;
 | `ipad` | 2048×2732 | App Store, iPad 13" (when `supportsTablet`) |
 | `android` | 1080×1920 | Play, phone (first 8) |
 | `androidtablet` | 1440×2560 | Play, 7" and 10" tablet slots (first 8) |
+| `header` | 3840×1646, PNG with no alpha | App Store, optional: the top of the product page (`<locale>.png`). What matters inside 1646×661 at x 1097, y 493 |
+| `search` | 3840×2560, PNG with no alpha | App Store, optional: in the search results, in place of the screenshots (`<locale>.png`). What matters inside 2168×1030 at x 836, y 765 |
 | `feature-graphic` | 1024×500 | Play, required (`<locale>.png` per listing) |
 
 The last step checks every file against the stores: Apple's exact

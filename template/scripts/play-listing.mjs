@@ -22,6 +22,7 @@ service account key signs its own token.
 
   node scripts/play-listing.mjs             send the listing
   node scripts/play-listing.mjs --dry       say what would be sent
+  node scripts/play-listing.mjs --graphic   only the feature graphic
   node scripts/play-listing.mjs --check     print what Play has now
   node scripts/play-listing.mjs --pull      write what Play has now
                                             over the files here
@@ -93,7 +94,8 @@ const VALUED = [
     '--rollout'
 ];
 const FLAGS = [
-    '--dry', '--check', '--pull', '--images', '--missing', ...VALUED
+    '--dry', '--check', '--pull', '--images', '--missing', '--graphic',
+    ...VALUED
 ];
 const strange = args.find((arg, i) => !FLAGS.includes(arg)
     && !VALUED.includes(args[i - 1]));
@@ -482,6 +484,31 @@ async function send(locales) {
         + 'node scripts/play-listing.mjs --check');
 }
 
+async function sendGraphics(locales) {
+    const missing = locales.filter(locale => !graphic(locale).length);
+    if (missing.length) {
+        throw new Error(`No feature graphic here for ${missing.join(', ')}.`);
+    }
+    await withEdit(async (call, upload) => {
+        for (const locale of locales) {
+            const [file] = graphic(locale);
+            await sendImages({
+                call,
+                upload,
+                path: `/listings/${locale}/featureGraphic`,
+                name: `${locale} ${KINDS.featureGraphic}`,
+                files: [{
+                    bytes: readFileSync(file),
+                    type: /\.jpe?g$/i.test(file) ? 'image/jpeg' : 'image/png'
+                }]
+            });
+        }
+        return true;
+    });
+    console.log(`Feature graphics of ${packageName} sent: `
+        + locales.join(', '));
+}
+
 async function check(locales) {
     await withEdit(async call => {
         const info = await call('GET', '/details');
@@ -813,6 +840,8 @@ async function main() {
         await check(locales);
     } else if (has('--on-play')) {
         await onPlay(value('--on-play'));
+    } else if (has('--graphic')) {
+        await sendGraphics(locales);
     } else if (has('--ready')) {
         await ready(value('--ready'));
     } else if (has('--production')) {

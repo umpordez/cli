@@ -3,6 +3,18 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.29.2
+
+- **The App Store header and search images go too.** Since iOS 27 a
+  product page has an image on top, and another one for the search
+  results. With `header/<locale>.png` and `search/<locale>.png` in
+  `screenshots/store/`, `store-listing` and `pre-release` send them, and
+  skip what is there already. `node scripts/store-creatives.mjs --check`
+  says what the open version has. Drawing them is yours: `STORE.md` has
+  the sizes and the safe areas.
+- **`node scripts/play-listing.mjs --graphic`** sends only the feature
+  graphic to Google Play, and leaves texts and screenshots alone.
+
 ## 1.29.1
 
 - **`umpordez release` has nothing to set up for the App Store.** 1.29.0

@@ -51,7 +51,8 @@ In order, and it stops at the first step that fails:
      git push
   7. \`eas metadata:push\`: creates the version in App Store Connect, or
      updates the one that is open there, with the whole
-     store.config.json
+     store.config.json. Then store-creatives.mjs: the header and
+     search images, when there are any
   8. play-listing.mjs --start: opens the version on the testing track of
      Google Play as a draft, with its notes. Only you see it
   9. store-listing.mjs --android: the texts and images of the Play page.
@@ -999,6 +1000,12 @@ function pushToApple({ target }, options) {
         throw new Stop('eas metadata:push failed.');
     }
     done.push = 'sent';
+    if (!runShowing(process.execPath, [
+        join(SCRIPTS, 'store-creatives.mjs'), '--yes'
+    ])) {
+        console.error('\nThe header and search images did not go. Once it '
+            + 'is fixed:\n  node scripts/store-creatives.mjs');
+    }
 }
 
 function startOnPlay({ target }, options) {

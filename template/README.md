@@ -873,6 +873,7 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `pre-release.mjs` | Prepares a version, all but the binary: number, changelog, release notes in every language, App Store texts <!-- if storeKit --> |
 | `archive-ios.sh` | The iOS archive, opened in Xcode's Organizer; `--upload` sends it to App Store Connect <!-- if storeKit --> |
 | `submit-review.mjs` | `umpordez release`: checks both stores, sends the version for review and tags it. `--dry`, `--ios`, `--android`, `--rollout <percent>` <!-- if storeKit --> |
+| `store-creatives.mjs` | The App Store header and search images: `--dry`, `--check`. `store-listing.mjs` and the pre-release call it <!-- if storeKit --> |
 | `store-listing.mjs` | Sends the store pages: `--ios`, `--android`, `--dry`, `--check`; `--pull` writes what they have now <!-- if storeKit --> |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
 | `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones <!-- if storeKit --> |

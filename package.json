@@ -1,7 +1,7 @@
 {
     "name": "umpordez",
     "type": "module",
-    "version": "1.29.1",
+    "version": "1.29.2",
     "description": "Project generator: mobile apps, SaaS (server, admin, site) and local tools, with docs, tests and store kit",
     "main": "cli.mjs",
     "scripts": {

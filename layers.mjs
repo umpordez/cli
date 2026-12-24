@@ -363,6 +363,7 @@ export const LAYERS = [
             'scripts/shots',
             'scripts/shots.sh',
             'scripts/store',
+            'scripts/store-creatives.mjs',
             'scripts/store-listing.mjs',
             'scripts/store-screenshots.mjs',
             'scripts/submit-review.mjs'
