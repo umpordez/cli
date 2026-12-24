@@ -58,6 +58,13 @@ globalThis.fetch = async (url, { method = 'GET' } = {}) => {
         primaryGenreId: 6011, genreIds: ['6017', '6011'],
         screenshotUrls: [], ipadScreenshotUrls: []
     }] });
+    if (url.includes('apps.apple.com/it/')) {
+        return new Response('', { status: 404 });
+    }
+    if (url.includes('apps.apple.com/br/') && !globalThis.isAskedTwice) {
+        globalThis.isAskedTwice = true;
+        return new Response('', { status: 429 });
+    }
     if (url.startsWith('https://apps.apple.com')) return new Response(page);
     if (url.startsWith('https://img/')) return image();
     throw new Error('unexpected ' + url);

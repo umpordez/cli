@@ -5,23 +5,22 @@ const path = require('path');
 
 const APP_PATH = process.env.UMPORDEZ_APP || '{{MOBILE_DIR}}';
 const REPO_ROOT = path.resolve(__dirname, '..');
-const ENV_PATH = path.join(REPO_ROOT, 'server', '.env');
 const OUT_PATH = path.join(REPO_ROOT, APP_PATH, 'google-play-key.json');
 const KEY_NAME = 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON';
+const KEY_LINE = new RegExp(`^${KEY_NAME}=(.*)$`, 'm');
+const ENV_FILES = ['server/.env', '.env'];
 
 function fail(msg) {
     console.error(`[extract-play-key] ${msg}`);
     process.exit(1);
 }
 
-if (!fs.existsSync(ENV_PATH)) {
-    fail(`${ENV_PATH} not found`);
-}
-
-const env = fs.readFileSync(ENV_PATH, 'utf8');
-const match = env.match(new RegExp(`^${KEY_NAME}=(.*)$`, 'm'));
+const match = ENV_FILES.map(file => path.join(REPO_ROOT, file))
+    .filter(file => fs.existsSync(file))
+    .map(file => fs.readFileSync(file, 'utf8').match(KEY_LINE))
+    .find(Boolean);
 if (!match) {
-    fail(`${KEY_NAME} not in ${ENV_PATH}`);
+    fail(`${KEY_NAME} not in ${ENV_FILES.join(' nor in ')}`);
 }
 
 let value = match[1].trim();

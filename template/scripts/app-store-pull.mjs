@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
     APP, APP_PATH, SHOTS, STORE_CONFIG, easEnv, images, language, readJson,
     saveImages
@@ -66,6 +67,7 @@ const CATEGORIES = {
     6021: 'MAGAZINES_AND_NEWSPAPERS', 6023: 'FOOD_AND_DRINK',
     6024: 'SHOPPING', 6026: 'DEVELOPER_TOOLS', 6027: 'GRAPHICS_AND_DESIGN'
 };
+const RETRY_WAITS = [2000, 5000, 10000];
 const NOT_PUBLIC = ['keywords', 'promoText'];
 
 const args = process.argv.slice(2);
@@ -121,11 +123,16 @@ function pullWithEas() {
     saveConfig(config, before);
 }
 
-async function get(url) {
+async function get(url, waits = RETRY_WAITS) {
     const response = await fetch(url, {
         headers: { 'User-Agent': BROWSER },
         signal: AbortSignal.timeout(30000)
     });
+    const isBusy = response.status === 429 || response.status >= 500;
+    if (isBusy && waits.length) {
+        await sleep(waits[0]);
+        return get(url, waits.slice(1));
+    }
     if (!response.ok) {
         throw new Error(`${response.status} on ${url}`);
     }
@@ -272,7 +279,19 @@ function wantedLocales() {
 }
 
 async function pullFromPage() {
-    const read = await Promise.all(wantedLocales().map(readPage));
+    const locales = wantedLocales();
+    const answers = await Promise.allSettled(locales.map(readPage));
+    const failed = answers.filter(({ reason }) => reason);
+    if (failed.length === locales.length) {
+        throw failed[0].reason;
+    }
+    answers.forEach(({ reason }, i) => {
+        if (reason) {
+            console.log(`  ${locales[i]}: not looked at, ${reason.message}. `
+                + 'If the app has it, pull again later.');
+        }
+    });
+    const read = answers.map(({ value }) => value);
     if (!read.some(Boolean)) {
         throw new Error(`${expo.ios.bundleIdentifier} is not on the App `
             + 'Store.');

@@ -3,6 +3,14 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.27.1
+
+- **The App Store pull waits when Apple says it is too much**, and tries
+  again. A country that still does not answer is named and skipped: it
+  threw away what the others had brought.
+- **The Google Play key can be in the `.env` of the root**, for a project
+  with no `server/`.
+
 ## 1.27.0
 
 - **`umpordez adopt`.** The release commands in a project that did not

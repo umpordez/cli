@@ -36,13 +36,13 @@ Pre-requisites:
     service account (Google Play Developer API enabled, and the
     account invited to the app in the Play Console). It is
     git-ignored. With GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in
-    server/.env the file is written from there on every run.
+    server/.env or .env the file is written from there on every run.
 HELP
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../${UMPORDEZ_APP:-{{MOBILE_DIR}}}" && pwd)"
-SERVER_ENV="$SCRIPT_DIR/../server/.env"
+ENV_FILES=("$SCRIPT_DIR/../server/.env" "$SCRIPT_DIR/../.env")
 
 AAB_PATH=""
 
@@ -80,9 +80,8 @@ fi
 
 cd "$APP_DIR"
 
-if [[ -f "$SERVER_ENV" ]] \
-    && grep -q '^GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=' "$SERVER_ENV"; then
-    echo "==> Extracting Play service account key from server/.env..."
+if grep -qs '^GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=' "${ENV_FILES[@]}"; then
+    echo "==> Extracting Play service account key from .env..."
     node "$SCRIPT_DIR/extract-play-key.js"
 fi
 
@@ -90,7 +89,7 @@ if [[ ! -f google-play-key.json ]]; then
     echo "ERROR: google-play-key.json not found at" >&2
     echo "       $APP_DIR/google-play-key.json" >&2
     echo "       Drop the Play service account JSON there, or set" >&2
-    echo "       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in server/.env so" >&2
+    echo "       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in server/.env or .env so" >&2
     echo "       this script writes it on each run." >&2
     exit 1
 fi
