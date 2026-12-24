@@ -3,7 +3,18 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
-## 1.28.8
+## 1.29.1
+
+- **`umpordez release` has nothing to set up for the App Store.** 1.29.0
+  asked for an App Store Connect API key. Now it uses the Apple login of
+  `eas`, the one that already sends the store page. The key is optional,
+  for a CI or to never log in, and belongs to the project: in `eas.json`,
+  or in a `.env`. `eas metadata:push` takes the same key.
+- **The mobile app has a `.env.sample`** with what the release commands
+  read. The `.env` of the app comes before the ones of `server/` and of
+  the root, also for the Google Play key.
+
+## 1.29.0
 
 - **`umpordez release` sends the version for review, in both stores.** It
   comes after `pre-release` and `push-stores`. It first checks that
@@ -15,14 +26,8 @@ What each version of `umpordez` brought. After installing one, run
   with 10% of the people, and a second run skips what was sent.
 - **It tags the release.** `v1.2.3`, or `<app>-v1.2.3` with more than one
   app, on the commit the builds came from. The push is yours.
-- **Nothing to set up for the App Store.** It uses the Apple login of
-  `eas`, the one that already sends the store page. An App Store Connect
-  API key is optional, for a CI or to never log in, and belongs to the
-  project: in `eas.json`, or in a `.env`. `eas metadata:push` takes the
-  same key.
-- **The mobile app has a `.env.sample`** with what the release commands
-  read. The `.env` of the app comes before the ones of `server/` and of
-  the root, also for the Google Play key.
+- The App Store part needs an App Store Connect API key, which no other
+  command needed. Without one it says how to make it.
 
 ## 1.28.7
 
