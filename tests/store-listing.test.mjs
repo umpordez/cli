@@ -55,7 +55,7 @@ describe('store-listing', () => {
 case "$1" in
     --version) echo "eas-cli/28.5.0 test" ;;
     whoami) exit "\${WHOAMI_EXIT:-0}" ;;
-    *) echo "apple $*" >> "$SENT"; exit "$PUSH_EXIT" ;;
+    *) echo "apple $*$EXPO_APPLE_TEAM_ID$EXPO_APPLE_PROVIDER_ID" >> "$SENT"; exit "$PUSH_EXIT" ;;
 esac
 `, { mode: 0o755 });
         execFileSync('node', [
@@ -116,6 +116,19 @@ if (arg === 'send') {
         assert.equal(run([]).status, 1);
         assert.equal(run(['--yes'], { WHOAMI_EXIT: '1' }).status, 1);
         assert.equal(sent(), '');
+    });
+
+    it('logs in with the team and provider of the project', () => {
+        const file = path.join(app, 'package.json');
+        const before = fs.readFileSync(file, 'utf8');
+        fs.writeFileSync(file, JSON.stringify({
+            ...JSON.parse(before),
+            appleAccount: { teamId: ' TEAM', providerId: 42 }
+        }));
+        const { status } = run(['--ios', '--yes']);
+        fs.writeFileSync(file, before);
+        assert.equal(status, 0);
+        assert.equal(sent(), 'apple metadata:push TEAM42\n');
     });
 
     it('says which store got it when one fails', () => {

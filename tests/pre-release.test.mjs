@@ -451,7 +451,7 @@ cat "$REPLIES/$n"`);
         );
         assert.equal(status, 0, out);
         assert.doesNotMatch(calls(), /eas/);
-        assert.match(out, /1\. cd mobile\/cutter && eas metadata:push/);
+        assert.match(out, /1\. umpordez store-listing --ios/);
         assert.equal(git('log', '-1', '--format=%s'), 'release 0.1.1\n');
     });
 
@@ -465,6 +465,24 @@ cat "$REPLIES/$n"`);
         assert.doesNotMatch(calls(), /metadata:push/);
         assert.match(out, /1\. Commit the files of the release/);
         assert.match(out, /NOTHING WAS SENT/);
+    });
+
+    it('starts the version on Google Play, and says when it did not', () => {
+        write('scripts/play-listing.mjs', `import fs from 'node:fs';
+fs.appendFileSync(process.env.LOG, 'play ' + process.argv.slice(2).join(' '));
+process.exit(Number(process.env.PLAY_EXIT ?? 0));
+`);
+        write('.gitignore', `${read('.gitignore')}\n*play-key.json\n`);
+        write(`${APP}/google-play-key.json`, '{}');
+        commit(UNRELEASED + DATED);
+        const args = ['--yes', '--quick', '--notes', notesFile(goodNotes())];
+        const failed = cut(args, { extra: { PLAY_EXIT: '1' } });
+        assert.equal(failed.status, 0, failed.out);
+        assert.match(failed.out, /NOTHING WAS SENT to Google Play/);
+        const again = cut(['--current', '--yes', '--quick']);
+        assert.match(calls(), /play --start 2/);
+        assert.match(again.out, /Google Play has it as a draft/);
+        fs.rmSync(at(`${APP}/google-play-key.json`));
     });
 
     it('a stray Enter is not an answer', () => {
@@ -486,7 +504,7 @@ cat "$REPLIES/$n"`);
         assert.equal(status, 1);
         assert.match(out, /The release is committed/);
         assert.match(out, /may have part of it/);
-        assert.match(out, /cd mobile\/cutter && eas metadata:push/);
+        assert.match(out, /umpordez store-listing --ios/);
     });
 
     it('follows a changelog that names the builds', () => {

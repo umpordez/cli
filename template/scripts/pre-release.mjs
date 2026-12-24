@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { isatty } from 'node:tty';
 import {
-    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, count, playLocales,
-    readJson
+    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, count, easEnv,
+    playLocales, readJson
 } from './store/lib.mjs';
 
 const HELP = `pre-release: cuts a version and leaves it ready for its binaries.
@@ -29,9 +29,9 @@ const HELP = `pre-release: cuts a version and leaves it ready for its binaries.
                     "play": { "<locale>": "..." } }
   --dry           show the version, the notes and the steps: changes no
                   file of the project, sends nothing to a store
-  --no-push       everything here, nothing sent to Apple
+  --no-push       everything here, nothing sent to the stores
   --quick         the preflight without typecheck, lint and tests
-  --yes           no questions: also commits and sends to Apple
+  --yes           no questions: also commits and sends to the stores
   --help
 
 In order, and it stops at the first step that fails:
@@ -51,6 +51,8 @@ In order, and it stops at the first step that fails:
   7. \`eas metadata:push\`: creates the version in App Store Connect, or
      updates the one that is open there, with the whole
      store.config.json
+  8. play-listing.mjs --start: opens the version on the testing track of
+     Google Play as a draft, with its notes. Only you see it
 
 What is left is the binary of each store and sending for review. The
 texts and images of the Play listing belong to no version: they are
@@ -67,7 +69,7 @@ const CHANGELOG = join(REPO, 'CHANGELOG.md');
 const SCRIPTS = join(REPO, 'scripts');
 const CONFIG_PATH = `${APP_PATH}/store.config.json`;
 const PLAY_PATH = `${APP_PATH}/fastlane/metadata/android`;
-const PUSH_COMMAND = `cd ${APP_PATH} && eas metadata:push`;
+const PUSH_COMMAND = 'umpordez store-listing --ios';
 const BUILDS_HEADING = /\(Android versionCode \d+, iOS build \d+\)\s*$/;
 const DATED_HEADING = /\] - \d{4}-\d{2}-\d{2}/;
 const EMOJI = new RegExp('(?![\\u00a9\\u00ae\\u2122])'
@@ -76,7 +78,9 @@ const LONG_DASH = /[\u2013\u2014]/;
 const SPACED_HYPHEN = /\S +- +\S/;
 const CONTROL = /(?!\n)\p{Cc}/u;
 
-const done = { wrote: false, committed: false, push: 'not sent' };
+const done = {
+    wrote: false, committed: false, push: 'not sent', play: false
+};
 
 class Stop extends Error {
     constructor(message, next = null) {
@@ -122,11 +126,11 @@ function isInstalled(command) {
     });
 }
 
-function runShowing(command, args, cwd = REPO) {
+function runShowing(command, args, cwd = REPO, env = process.env) {
     const waitForChild = () => {};
     process.on('SIGINT', waitForChild);
     const { status, error } = spawnSync(command, args, {
-        cwd, stdio: 'inherit'
+        cwd, env, stdio: 'inherit'
     });
     process.off('SIGINT', waitForChild);
     if (error) {
@@ -939,10 +943,32 @@ function pushToApple({ target }, options) {
     }
     done.push = 'failed';
     const flags = isatty(0) ? [] : ['--non-interactive'];
-    if (!runShowing('eas', ['metadata:push', ...flags], APP)) {
+    if (!runShowing('eas', ['metadata:push', ...flags], APP, easEnv())) {
         throw new Stop('eas metadata:push failed.');
     }
     done.push = 'sent';
+}
+
+function startOnPlay({ target }, options) {
+    if (options.flags.has('--no-push')) {
+        return;
+    }
+    const { serviceAccountKeyPath = './google-play-key.json' } =
+        readJson(join(APP, 'eas.json')).submit?.production?.android ?? {};
+    console.log('\n==> Google Play');
+    if (!existsSync(resolve(APP, serviceAccountKeyPath))) {
+        console.log(`No key at ${APP_PATH}/${serviceAccountKeyPath}: the `
+            + 'version starts there with the build.');
+        return;
+    }
+    console.log(`This opens ${target.version} as a draft on the testing `
+        + 'track, with its notes. Nobody\nsees it until the build is there. '
+        + 'The store page does not change.');
+    if (confirm('Start it on Google Play?', options)) {
+        done.play = runShowing(process.execPath, [
+            join(SCRIPTS, 'play-listing.mjs'), '--start', `${target.code}`
+        ]);
+    }
 }
 
 function showWhatIsLeft({ target }) {
@@ -951,6 +977,10 @@ function showWhatIsLeft({ target }) {
         ...(done.push === 'sent' ? [] : [
             `${PUSH_COMMAND}\n     (creates ${target.version} in App Store `
             + 'Connect, with its notes)'
+        ]),
+        ...(done.play ? [] : [
+            `node scripts/play-listing.mjs --start ${target.code}\n     `
+            + '(a draft on Google Play, with its notes)'
         ]),
         'umpordez archive\n     (the iOS build, to App Store Connect)',
         'umpordez release-android\n     (the .aab and its notes, to the '
@@ -964,8 +994,11 @@ function showWhatIsLeft({ target }) {
     const apple = done.push === 'sent'
         ? 'App Store Connect has its texts and notes.'
         : 'NOTHING WAS SENT to App Store Connect.';
+    const play = done.play
+        ? 'Google Play has it as a draft, with its notes.'
+        : 'NOTHING WAS SENT to Google Play.';
     console.log(`\n${target.version} (Android versionCode ${target.code}, `
-        + `iOS build ${target.build}) is ready here. ${apple}\nLeft:\n`);
+        + `iOS build ${target.build}) is ready here.\n${apple}\n${play}\nLeft:\n`);
     steps.forEach((step, i) => console.log(`  ${i + 1}. ${step}`));
 }
 
@@ -984,7 +1017,10 @@ function showDry({ target, changelog }, notes, options) {
         `release-preflight.sh${options.flags.has('--quick')
             ? ' --quick' : ''}`,
         `commit "release ${target.version}"`,
-        ...(options.flags.has('--no-push') ? [] : ['eas metadata:push'])
+        ...(options.flags.has('--no-push') ? [] : [
+            'eas metadata:push',
+            `play-listing.mjs --start ${target.code}`
+        ])
     ];
     console.log(`\nA real run would do:\n${list(steps)}\n`
         + '\nNothing was written in the project and nothing was sent.');
@@ -1075,6 +1111,7 @@ function preRelease(options) {
     preflight(options);
     commit(plan, options);
     pushToApple(plan, options);
+    startOnPlay(plan, options);
     showWhatIsLeft(plan);
 }
 

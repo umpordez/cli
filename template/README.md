@@ -876,7 +876,7 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
 | `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones <!-- if storeKit --> |
 | `check-store.mjs` | Limits, keywords, languages and files of the listings <!-- if storeKit --> |
-| `play-listing.mjs` | The Play listing through its API: `--dry`, `--check`, `--notes <versionCode>` <!-- if storeKit --> |
+| `play-listing.mjs` | The Play listing through its API: `--dry`, `--check`, `--start` and `--notes <versionCode>` <!-- if storeKit --> |
 | `build-android.sh`, `release-android.sh` | The `.aab` (or `--apk --install`); build, submit to the internal track, release notes <!-- if storeKit --> |
 | `shots.sh` and `shots/` | Store screenshots in every language: [STORE.md](./STORE.md#screenshots) <!-- if storeKit --> |
 | `setup.sh`, `deploy.sh` | The production server: [Production](#production) <!-- if deploy --> |
@@ -1132,7 +1132,8 @@ umpordez store-listing --android
    it, writes the release notes of both stores in every language (with
    the `claude` command when you have it, or from `--notes <file>`),
    shows them to you, runs the preflight, commits, and sends the texts
-   to the App Store. `--dry` only shows it. A version that was cut
+   to the App Store. On Google Play it opens the version as a draft on
+   the testing track, with its notes. `--dry` only shows it. A version that was cut
    and never got to the App Store is taken up again; `patch`, `minor`
    or `major` asks for a new number.
 2. `archive` runs `pod install`, builds the archive and opens it in the

@@ -5,7 +5,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
-    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, playLocales, readJson
+    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, easEnv, playLocales,
+    readJson
 } from './store/lib.mjs';
 
 const HELP = `store-listing: sends the store pages to the App Store and to
@@ -33,6 +34,11 @@ new goes to Play when that version is out:
 
   App Store     with the pre-release
   Google Play   --android, after the build is in production
+
+eas asks for the Apple team and provider on each login when your account
+has more than one. To choose once, in ${APP_PATH}/package.json:
+
+  "appleAccount": { "teamId": "ABCDE12345", "providerId": 123456789 }
 
 --check reads only Google Play: eas has no way to read the App Store
 without writing over store.config.json.`;
@@ -171,7 +177,8 @@ async function main() {
     if (stores.ios) {
         console.log('\n==> App Store (eas metadata:push)');
         const { status } = spawnSync(
-            'eas', ['metadata:push'], { cwd: APP, stdio: 'inherit' }
+            'eas', ['metadata:push'],
+            { cwd: APP, env: easEnv(), stdio: 'inherit' }
         );
         if (status !== 0) {
             console.error('The App Store push failed: look at App Store '

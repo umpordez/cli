@@ -11,7 +11,12 @@ What each version of `umpordez` brought. After installing one, run
   texts. The notes come from `[Unreleased]`, written by the `claude`
   command when you have it, and you read them before anything goes. A
   version that was cut and never got to the App Store is taken up, not
-  skipped, and one that is open in App Store Connect is updated.
+  skipped, and one that is open in App Store Connect is updated. On
+  Google Play the version starts as a draft on the testing track, with
+  its notes, before there is a build.
+- **The Apple team and provider are chosen once.** `appleAccount` in the
+  `package.json` of the app, with `teamId` and `providerId`: eas stops
+  asking on each login.
 - **`umpordez archive`.** The iOS archive from the terminal, with the
   version checked before and after, open in Xcode's Organizer.
   `--upload` sends it to App Store Connect.

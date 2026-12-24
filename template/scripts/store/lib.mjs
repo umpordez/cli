@@ -13,6 +13,17 @@ export function readJson(file) {
     return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+export function easEnv() {
+    const { teamId, providerId } =
+        readJson(join(APP, 'package.json')).appleAccount ?? {};
+    return {
+        ...(teamId ? { EXPO_APPLE_TEAM_ID: String(teamId) } : {}),
+        ...(providerId
+            ? { EXPO_APPLE_PROVIDER_ID: String(providerId) } : {}),
+        ...process.env
+    };
+}
+
 export function count(text) {
     return [...text].length;
 }

@@ -19,6 +19,9 @@ service account key signs its own token.
   node scripts/play-listing.mjs             send the listing
   node scripts/play-listing.mjs --dry       say what would be sent
   node scripts/play-listing.mjs --check     print what Play has now
+  node scripts/play-listing.mjs --start 12  a draft release with the
+                                            notes of versionCode 12,
+                                            before its build is there
   node scripts/play-listing.mjs --notes 12  release notes of the
                                             build with versionCode 12
 
@@ -37,9 +40,12 @@ What goes, from mobile/{{PROJECT_SLUG}}/:
 
 --check sends nothing: it prints the texts, image counts, contact
 and the version codes on each track as Play has them, next to what
-is here. --notes writes changelogs/<versionCode>.txt of every locale
+is here. --start opens this version on the track as a draft that
+nobody but you sees, and a second run only updates its notes.
+--notes writes changelogs/<versionCode>.txt of every locale
 on the release that carries that build (release-android.sh calls it
-after the upload; --track picks another track than eas.json's).
+after the upload; --track picks another track than eas.json's) and
+takes the empty draft of --start away.
 
 The key is the file eas.json names in
 submit.production.android.serviceAccountKeyPath. Only the console
@@ -51,9 +57,10 @@ if (has('--help') || has('-h')) {
     process.exit(0);
 }
 
-const FLAGS = ['--dry', '--check', '--notes', '--track'];
+const VALUED = ['--start', '--notes', '--track'];
+const FLAGS = ['--dry', '--check', ...VALUED];
 const strange = args.find((arg, i) => !FLAGS.includes(arg)
-    && !['--notes', '--track'].includes(args[i - 1]));
+    && !VALUED.includes(args[i - 1]));
 if (strange) {
     console.error(`Unknown argument: ${strange}. Nothing was sent.\n`
         + 'Try: node scripts/play-listing.mjs --help');
@@ -367,8 +374,16 @@ async function check(locales) {
     });
 }
 
-async function notes(locales, versionCode) {
-    const track = value('--track') ?? android.track ?? 'internal';
+const track = value('--track') ?? android.track ?? 'internal';
+const versionName = readJson(join(APP, 'app.json')).expo.version;
+
+const isEmptyDraft = release => release.status === 'draft'
+    && !release.versionCodes?.length && release.name === versionName;
+
+const hasBuild = versionCode => release =>
+    (release.versionCodes ?? []).includes(versionCode);
+
+function notesOf(locales, versionCode, flag) {
     const releaseNotes = locales
         .map(locale => [locale, join(
             PLAY_LISTING, locale, 'changelogs', `${versionCode}.txt`
@@ -380,18 +395,43 @@ async function notes(locales, versionCode) {
     if (!/^\d+$/.test(versionCode ?? '') || !releaseNotes.length) {
         throw new Error(`No changelogs/${versionCode}.txt in `
             + `${APP_PATH}/fastlane/metadata/android/<locale>/. `
-            + 'Usage: play-listing.mjs --notes <versionCode>');
+            + `Usage: play-listing.mjs ${flag} <versionCode>`);
     }
+    return releaseNotes;
+}
+
+async function start(locales, versionCode) {
+    const releaseNotes = notesOf(locales, versionCode, '--start');
+    await withEdit(async call => {
+        const { releases = [] } = await call('GET', `/tracks/${track}`);
+        const sent = releases.find(hasBuild(versionCode));
+        const draft = { name: versionName, status: 'draft', releaseNotes };
+        await call('PUT', `/tracks/${track}`, JSON.stringify({
+            track,
+            releases: sent
+                ? releases.map(release => release === sent
+                    ? { ...sent, releaseNotes } : release)
+                : [draft, ...releases.filter(r => !isEmptyDraft(r))]
+        }), JSON_BODY);
+        return true;
+    });
+    console.log(`${versionName} is on the ${track} track of Google Play, `
+        + `with notes in ${releaseNotes.map(n => n.language).join(', ')}.`);
+}
+
+async function notes(locales, versionCode) {
+    const releaseNotes = notesOf(locales, versionCode, '--notes');
     await withEdit(async call => {
         const current = await call('GET', `/tracks/${track}`);
         const release = (current.releases ?? []).find(
-            r => (r.versionCodes ?? []).includes(versionCode)
+            hasBuild(versionCode)
         );
         if (!release) {
             throw new Error(`No release with versionCode ${versionCode} `
                 + `on the ${track} track: upload the build first.`);
         }
         release.releaseNotes = releaseNotes;
+        current.releases = current.releases.filter(r => !isEmptyDraft(r));
         await call(
             'PUT', `/tracks/${track}`, JSON.stringify(current), JSON_BODY
         );
@@ -421,6 +461,8 @@ async function main() {
     }
     if (has('--check')) {
         await check(locales);
+    } else if (has('--start')) {
+        await start(locales, value('--start'));
     } else if (has('--notes')) {
         await notes(locales, value('--notes'));
     } else {
