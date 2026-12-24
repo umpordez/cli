@@ -33,14 +33,14 @@ build you already sent:
 
 Pre-requisites:
   - macOS with Xcode, and CocoaPods
-  - ios/ in mobile/{{PROJECT_SLUG}}/ (./scripts/prebuild.sh)
+  - ios/ in {{MOBILE_DIR}}/ (./scripts/prebuild.sh)
   - your Apple account in Xcode → Settings → Accounts, and the team
     chosen in Signing & Capabilities, with automatic signing
 HELP
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/../${UMPORDEZ_APP:-{{MOBILE_DIR}}}" && pwd)"
 IOS_DIR="$APP_DIR/ios"
 
 UPLOAD=0
@@ -193,7 +193,8 @@ check_versions() {
         echo "ERROR: app.json is $VERSION (build $BUILD), ios/ is not:" >&2
         sed 's/^/       /' <<<"$differences" >&2
         echo "       Put them in step:" >&2
-        echo "       ./scripts/bump-version.sh $VERSION $BUILD" >&2
+        echo "       ./scripts/bump-version.sh $VERSION" \
+            "$(app_field android?.versionCode) $BUILD" >&2
         exit 1
     fi
 }

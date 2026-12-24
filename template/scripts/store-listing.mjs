@@ -20,6 +20,15 @@ Google Play: texts, screenshots, icon and contact, in every language.
   node scripts/store-listing.mjs --check     what Google Play has now,
                                              next to the files here
   node scripts/store-listing.mjs --yes       does not ask
+  node scripts/store-listing.mjs --pull      the other way: writes what
+                                             the stores have now over
+                                             the files here
+
+--pull takes --ios or --android too, and --images to replace the images
+that are here. For the App Store it runs \`eas metadata:pull\` in a
+terminal, where you can log in, or with an App Store Connect API key.
+With neither, or with --public, it reads the public page: everything but
+the keywords and the promo text, which stay as they are here.
 
 The files are in ${APP_PATH}/: store.config.json (App Store, sent with
 \`eas metadata:push\`) and fastlane/metadata/android/<locale>/ (Google
@@ -44,7 +53,8 @@ has more than one. To choose once, in ${APP_PATH}/package.json:
 without writing over store.config.json.`;
 
 const FLAGS = [
-    '--ios', '--android', '--dry', '--check', '--yes', '--help', '-h'
+    '--ios', '--android', '--dry', '--check', '--pull', '--images',
+    '--public', '--yes', '--help', '-h'
 ];
 const EAS_WITH_SCREENSHOTS = 28;
 
@@ -126,6 +136,16 @@ async function confirm(stores) {
     return /^[ys]/i.test(answer.trim());
 }
 
+function pull(stores) {
+    const images = has('--images') ? ['--images'] : [];
+    const how = has('--public') ? ['--public'] : [];
+    const done = [
+        !stores.android || script('play-listing.mjs', '--pull', ...images),
+        !stores.ios || script('app-store-pull.mjs', ...how, ...images)
+    ];
+    process.exitCode = done.every(Boolean) ? 0 : 1;
+}
+
 async function main() {
     const strange = args.find(arg => !FLAGS.includes(arg));
     if (strange) {
@@ -144,6 +164,10 @@ async function main() {
     const stores = {
         ios: isBoth || has('--ios'), android: isBoth || has('--android')
     };
+    if (has('--pull')) {
+        pull(stores);
+        return;
+    }
     if (!script('check-store.mjs')) {
         stop('Fix the listings above.');
     }

@@ -221,7 +221,7 @@ export function findProject(from) {
     return dir;
 }
 
-async function writeManifest(projectDir, manifest) {
+export async function writeManifest(projectDir, manifest) {
     manifest = {
         ...manifest,
         details: withoutSecrets(manifest.details)
@@ -609,6 +609,8 @@ export async function updateProject(projectDirArg, opts = {}) {
     console.log('');
     return { kept, removed, dropped, brand };
 }
+
+export const kitVersion = () => getCurrentTemplateVersion();
 
 function getCurrentTemplateVersion() {
     const pkgPath = path.join(__dirname, 'package.json');

@@ -21,7 +21,7 @@ HELP
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/../${UMPORDEZ_APP:-{{MOBILE_DIR}}}" && pwd)"
 
 CLEAN=0
 FORCE_SIM=0

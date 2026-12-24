@@ -311,6 +311,35 @@ to Google Play with `scripts/play-listing.mjs` (the Play Developer
 API, no fastlane). The project's `README.md` has the order of a release and `STORE.md` walks
 the first one.
 
+A new listing starts from what is published:
+
+```bash
+umpordez store-listing --pull      # texts, images, notes and contact, from both stores
+```
+
+Google Play answers with the key in the app's folder. The App Store asks
+for your Apple login in the terminal, or takes an App Store Connect API
+key; with `--public` it reads the public page, which has all but the
+keywords and the promo text. Images you already have stay, unless you
+say `--images`.
+
+### A project umpordez did not make
+
+```bash
+umpordez adopt                     # only the release scripts and the manifest
+umpordez adopt --app free=mobile/shop --app "pro=mobile/shop-pro:Shop Pro"
+```
+
+It works with the app in `mobile/` or in `mobile/<name>/`, and in a
+project of an old version that you do not want to update whole. Scripts
+of yours with the same name stay until you say `--replace`. Run it again
+to update them.
+
+With two apps, each release command takes `--app pro` or `--app all`, or
+the app of the folder you are in. The text after the colon is the
+`# Heading` of that app's part of `CHANGELOG.md`, with its own
+`[Unreleased]`.
+
 ## Commands
 
 ```
@@ -319,6 +348,7 @@ umpordez create [flags]           same; flags skip questions
 umpordez add <piece> [path]       grow a project
 umpordez set <key> <value> [path] change a detail
 umpordez update <path> [--yes]    pull template changes into a project
+umpordez adopt [path] [flags]     the release commands in a project of yours
 umpordez run [script] [flags]     a script of the project, from any folder in it
 umpordez run ios                  the app on your iPhone, in Release
 umpordez pre-release [bump]       a version ready for the stores, all but the binary

@@ -872,7 +872,7 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `brand.sh` | Changes the icon, the splash and the logo: [Icon and logo](#icon-and-logo) |
 | `pre-release.mjs` | Prepares a version, all but the binary: number, changelog, release notes in every language, App Store texts <!-- if storeKit --> |
 | `archive-ios.sh` | The iOS archive, opened in Xcode's Organizer; `--upload` sends it to App Store Connect <!-- if storeKit --> |
-| `store-listing.mjs` | Sends the store pages: `--ios`, `--android`, `--dry`, `--check` <!-- if storeKit --> |
+| `store-listing.mjs` | Sends the store pages: `--ios`, `--android`, `--dry`, `--check`; `--pull` writes what they have now <!-- if storeKit --> |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
 | `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones <!-- if storeKit --> |
 | `check-store.mjs` | Limits, keywords, languages and files of the listings <!-- if storeKit --> |

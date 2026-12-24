@@ -367,9 +367,9 @@ cat "$REPLIES/$n"`);
 
     it('a failed preflight sends nothing, --current goes on', () => {
         claudeAnswers(goodNotes());
-        const title = `${PLAY}/en-US/title.txt`;
-        const good = read(title);
-        write(title, 'z'.repeat(31));
+        const eas = `${APP}/eas.json`;
+        const good = read(eas);
+        write(eas, good.replace('{', '{ "note": "TODO",'));
         commit(UNRELEASED + DATED);
         const failed = cut(['--yes', '--quick']);
         assert.equal(failed.status, 1);
@@ -382,10 +382,10 @@ cat "$REPLIES/$n"`);
         assert.doesNotMatch(calls(), /metadata:push/);
         assert.equal(cut(['--yes', '--quick']).status, 1);
 
-        write(title, good);
+        write(eas, good);
         const blocked = cut(['--current', '--yes', '--quick']);
-        assert.match(blocked.out, /not clean:\n.*en-US\/title\.txt\nCommit/);
-        git('commit', '-q', '-m', 'the title fits', '--', title);
+        assert.match(blocked.out, /not clean:\n.*eas\.json\nCommit/);
+        git('commit', '-q', '-m', 'no placeholder', '--', eas);
         const resumed = cut(['--current', '--yes', '--quick']);
         assert.equal(resumed.status, 0, resumed.out);
         assert.match(resumed.out, /are already written/);
@@ -396,6 +396,18 @@ cat "$REPLIES/$n"`);
         assert.equal(
             read('CHANGELOG.md').match(/^## \[0\.1\.1\]/gm).length, 1
         );
+        assert.equal(git('status', '--porcelain'), '');
+    });
+
+    it('a listing that fails stops it before anything is written', () => {
+        const title = `${PLAY}/en-US/title.txt`;
+        write(title, 'z'.repeat(31));
+        commit(UNRELEASED + DATED);
+        const { status, out } = cut(['--yes', '--quick']);
+        assert.equal(status, 1);
+        assert.match(out, /31 chars, limit 2-30/);
+        assert.match(out, /Nothing was written in the project/);
+        assert.equal(app().version, '0.1.0');
         assert.equal(git('status', '--porcelain'), '');
     });
 

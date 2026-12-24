@@ -1,0 +1,177 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { writeProjectFile } from './render.mjs';
+import { mobileApps } from './template-variables.mjs';
+import { kitVersion, readManifest, writeManifest } from './update.mjs';
+import { cyan, dim, green, red, yellow } from './colors.mjs';
+
+const SCRIPTS = fileURLToPath(new URL('./template/scripts/', import.meta.url));
+export const ADOPTED = 'adopted';
+export const RELEASE_KIT = [
+    'app-store-pull.mjs',
+    'archive-ios.sh',
+    'build-android.sh',
+    'bump-version.sh',
+    'check-store.mjs',
+    'clean-appledouble.sh',
+    'extract-play-key.js',
+    'play-listing.mjs',
+    'pre-release.mjs',
+    'release-android.sh',
+    'release-preflight.sh',
+    'release.sh',
+    'shots/lib.mjs',
+    'store-listing.mjs',
+    'store-screenshots.mjs',
+    'store/lib.mjs'
+];
+
+const sha256 = text => crypto.createHash('sha256').update(text).digest('hex');
+
+function readExpo(projectDir, dir) {
+    const file = path.join(projectDir, dir, 'app.json');
+    return fs.existsSync(file)
+        ? JSON.parse(fs.readFileSync(file, 'utf8')).expo ?? null
+        : null;
+}
+
+function findApps(projectDir) {
+    const mobile = path.join(projectDir, 'mobile');
+    const inside = fs.existsSync(mobile)
+        ? fs.readdirSync(mobile).sort().map(name => `mobile/${name}`)
+        : [];
+    return ['mobile', ...inside]
+        .filter(dir => readExpo(projectDir, dir))
+        .map(dir => ({ name: readExpo(projectDir, dir).slug, dir }));
+}
+
+function parseApp(text) {
+    const [, name, dir, changelog] =
+        /^([\w-]+)=([^:]+?)\/?(?::(.+))?$/.exec(text) ?? [];
+    if (!name || name === 'all') {
+        throw new Error(`--app ${text}: write it as name=folder, or `
+            + 'name=folder:Changelog heading');
+    }
+    return { name, dir, ...(changelog ? { changelog } : {}) };
+}
+
+function appsOf(projectDir, manifest, given) {
+    if (given.length) {
+        return given.map(parseApp);
+    }
+    if (manifest?.details?.mobileApps) {
+        return manifest.details.mobileApps;
+    }
+    const found = findApps(projectDir);
+    const own = manifest?.details?.slug
+        ? found.find(({ dir }) => dir === `mobile/${manifest.details.slug}`)
+        : null;
+    return own ? [own, ...found.filter(app => app !== own)] : found;
+}
+
+function checkApps(projectDir, apps) {
+    if (!apps.length) {
+        throw new Error('No Expo app in mobile/ or mobile/<name>/: say '
+            + 'where it is with --app name=folder');
+    }
+    const wrong = apps.find(({ dir }) => !readExpo(projectDir, dir));
+    if (wrong) {
+        throw new Error(`${wrong.dir}/app.json has no Expo app.`);
+    }
+    if (new Set(apps.map(({ name }) => name)).size !== apps.length) {
+        throw new Error('Two apps have the same name.');
+    }
+}
+
+function detailsOf(projectDir, manifest, apps) {
+    const { name, slug } = readExpo(projectDir, apps[0].dir);
+    return { name, slug, ...manifest?.details, mobileApps: apps };
+}
+
+function renderKit(details) {
+    return RELEASE_KIT.map(name => [
+        `scripts/${name}`,
+        fs.readFileSync(path.join(SCRIPTS, name), 'utf8')
+            .replaceAll('{{MOBILE_DIR}}', () => mobileApps(details)[0].dir)
+    ]);
+}
+
+async function writeKit(projectDir, details, recorded, replace) {
+    const hashes = {};
+    const kept = [];
+    for (const [rel, text] of renderKit(details)) {
+        const abs = path.join(projectDir, rel);
+        const mine = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
+        const isYours = mine !== null && mine !== text
+            && sha256(mine) !== recorded[rel];
+        hashes[rel] = sha256(text);
+        if (isYours && !replace) {
+            kept.push(rel);
+        } else if (mine !== text) {
+            await writeProjectFile(projectDir, rel, text);
+            console.log(`${green(mine === null ? '  +' : '  ↑')} ${rel}`);
+        }
+    }
+    return { hashes, kept };
+}
+
+export async function adoptProject(from, { apps = [], replace = false } = {}) {
+    const projectDir = path.resolve(from);
+    const manifest = readManifest(projectDir);
+    const found = appsOf(projectDir, manifest, apps);
+    checkApps(projectDir, found);
+    const details = detailsOf(projectDir, manifest, found);
+    const { hashes, kept } = await writeKit(
+        projectDir, details, manifest?.files ?? {}, replace
+    );
+    await writeManifest(projectDir, {
+        generatedAt: new Date().toISOString(),
+        preset: ADOPTED,
+        templateVersion: kitVersion(),
+        ...manifest,
+        ...(manifest && manifest.preset !== ADOPTED
+            ? {} : { templateVersion: kitVersion() }),
+        details,
+        files: { ...manifest?.files, ...hashes }
+    });
+    console.log(`\n${green('Release commands of')} ${cyan(details.name)}`);
+    for (const { name, dir } of found) {
+        console.log(`  ${name} ${dim(dir)}`);
+    }
+    if (kept.length) {
+        console.log(yellow('\n  These were here and stayed as they were. '
+            + 'The commands expect the\n  versions of umpordez: --replace '
+            + 'takes them.'));
+        for (const rel of kept) {
+            console.log(`    ${rel}`);
+        }
+    }
+    console.log(dim('\n  Next: umpordez store-listing --pull'));
+}
+
+export async function runAdopt(args) {
+    const apps = [];
+    const rest = [];
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === '--app') {
+            apps.push(args[++i] ?? '');
+        } else {
+            rest.push(args[i]);
+        }
+    }
+    const strange = rest.find(arg =>
+        arg.startsWith('--') && arg !== '--replace');
+    try {
+        if (strange) {
+            throw new Error(`Unknown flag: ${strange}`);
+        }
+        await adoptProject(rest.find(arg => !arg.startsWith('--')) ?? '.', {
+            apps, replace: rest.includes('--replace')
+        });
+    } catch (err) {
+        console.log(red(err.message));
+        process.exitCode = 1;
+    }
+}

@@ -11,7 +11,8 @@ import {
 import {
     BRAND_GLYPHS, BRAND_STYLES, generateIcons, logoProblem, readLogo
 } from './brand.mjs';
-import { findProject, updateProject } from './update.mjs';
+import { findProject, readManifest, updateProject } from './update.mjs';
+import { ADOPTED, runAdopt } from './adopt.mjs';
 import { addToProject, PIECES } from './add.mjs';
 import {
     pushStores,
@@ -132,6 +133,22 @@ const COMMANDS = {
         more: () => [
             'Untouched files are updated, edited ones are asked about.',
             '--yes takes the template version of every edited file.'
+        ]
+    },
+    adopt: {
+        args: '[path] [--app name=folder] [--replace]',
+        about: 'The release commands in a project umpordez did not make',
+        more: () => [
+            'Writes the release scripts in scripts/ and the manifest, and',
+            'nothing else. For a project of an old version too, without',
+            'the rest of the update. Safe to repeat: it updates them.',
+            'It finds the Expo apps in mobile/ and mobile/<name>/. To name',
+            'them, --app once for each; with a changelog of its own under',
+            'a "# Heading" of CHANGELOG.md, add it:',
+            '  --app free=mobile/shop --app "pro=mobile/shop-pro:Shop Pro"',
+            '--replace  also over scripts of yours with the same name',
+            'With more than one app, the release commands and run take',
+            '--app <name> or --app all, or the app of the folder you are in.'
         ]
     },
     run: {
@@ -371,6 +388,7 @@ async function runBrand(args) {
         fail(`Unknown flag: --${unknown}`);
     }
     const [dir = '.'] = positional(args.slice(1));
+    refuseAdopted(dir);
     const asks = !Object.keys(flags).length
         && process.stdin.isTTY && process.stdout.isTTY;
     if (asks) {
@@ -434,13 +452,22 @@ function withoutFlags(args) {
     return args.filter(a => !a.startsWith('--'));
 }
 
+function refuseAdopted(dir) {
+    const projectDir = findProject(dir);
+    if (projectDir && readManifest(projectDir).preset === ADOPTED) {
+        fail('An adopted project has the release commands only.');
+    }
+}
+
 async function runAdd(args) {
     const [piece, dir] = withoutFlags(args.slice(1));
+    refuseAdopted(dir ?? '.');
     await addToProject(piece, dir ?? '.', { yes: args.includes('--yes') });
 }
 
 async function runSet(args) {
     const [key, value, dir] = withoutFlags(args.slice(1));
+    refuseAdopted(dir ?? '.');
     await setInProject(key, value, dir ?? '.', {
         yes: args.includes('--yes')
     });
@@ -451,6 +478,10 @@ async function runUpdate(args) {
     const projectPath = args[1] && !args[1].startsWith('--')
         ? args[1]
         : '.';
+    if (readManifest(path.resolve(projectPath))?.preset === ADOPTED) {
+        await runAdopt([projectPath]);
+        return;
+    }
     await updateProject(projectPath, { yes: !!flags.yes });
 }
 
@@ -466,6 +497,7 @@ const HANDLERS = {
         process.exitCode = runScript();
     },
     add: runAdd,
+    adopt: args => runAdopt(args.slice(1)),
     set: runSet,
     update: runUpdate,
     build: runBuild,

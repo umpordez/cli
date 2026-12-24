@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 
 import { createSign } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
 import {
-    APP, APP_PATH, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG, appLocales,
-    count, images, language, matchLocale, playLocales, readJson
+    existsSync, mkdirSync, readFileSync, writeFileSync
+} from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import {
+    APP, APP_PATH, PLAY_DETAILS, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG,
+    appLocales, count, images, language, matchLocale, playLocales, readJson,
+    saveImages
 } from './store/lib.mjs';
 
 const args = process.argv.slice(2);
@@ -19,13 +22,15 @@ service account key signs its own token.
   node scripts/play-listing.mjs             send the listing
   node scripts/play-listing.mjs --dry       say what would be sent
   node scripts/play-listing.mjs --check     print what Play has now
+  node scripts/play-listing.mjs --pull      write what Play has now
+                                            over the files here
   node scripts/play-listing.mjs --start 12  a draft release with the
                                             notes of versionCode 12,
                                             before its build is there
   node scripts/play-listing.mjs --notes 12  release notes of the
                                             build with versionCode 12
 
-What goes, from mobile/{{PROJECT_SLUG}}/:
+What goes, from ${APP_PATH}/:
 
 - texts: fastlane/metadata/android/<locale>/title.txt,
   short_description.txt and full_description.txt;
@@ -37,6 +42,11 @@ What goes, from mobile/{{PROJECT_SLUG}}/:
   the same set;
 - contact e-mail and website: what store.config.json gives Apple
   (apple.review.email, marketingUrl); default language: the app's.
+  fastlane/metadata/android/details.json, which --pull writes, wins.
+
+--pull sends nothing: it writes the texts, the contact and the notes of
+the release in production as Play has them. Images are written only
+where there is none here; --images replaces the ones here.
 
 --check sends nothing: it prints the texts, image counts, contact
 and the version codes on each track as Play has them, next to what
@@ -58,7 +68,7 @@ if (has('--help') || has('-h')) {
 }
 
 const VALUED = ['--start', '--notes', '--track'];
-const FLAGS = ['--dry', '--check', ...VALUED];
+const FLAGS = ['--dry', '--check', '--pull', '--images', ...VALUED];
 const strange = args.find((arg, i) => !FLAGS.includes(arg)
     && !VALUED.includes(args[i - 1]));
 if (strange) {
@@ -97,7 +107,8 @@ const here = file => relative(REPO, file);
 function graphic(locale) {
     const dir = join(SHOTS, 'feature-graphic');
     return [locale, language(locale), 'feature-graphic']
-        .map(name => join(dir, `${name}.png`))
+        .flatMap(name => ['png', 'jpg', 'jpeg']
+            .map(type => join(dir, `${name}.${type}`)))
         .filter(existsSync)
         .slice(0, 1);
 }
@@ -121,6 +132,9 @@ function listing(locale) {
 }
 
 function details(locales) {
+    if (existsSync(PLAY_DETAILS)) {
+        return readJson(PLAY_DETAILS);
+    }
     const { apple = {} } = existsSync(STORE_CONFIG)
         ? readJson(STORE_CONFIG)
         : {};
@@ -374,6 +388,85 @@ async function check(locales) {
     });
 }
 
+function writeText(file, text) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${text.trim()}\n`);
+}
+
+async function pullImages(call, locale) {
+    const targets = {
+        phoneScreenshots: ['android', images('android', locale)],
+        tenInchScreenshots: [
+            'androidtablet', images('androidtablet', locale)
+        ],
+        featureGraphic: ['feature-graphic', graphic(locale)]
+    };
+    const report = [];
+    for (const [kind, [folder, mine]] of Object.entries(targets)) {
+        const { images: remote = [] } = await call(
+            'GET', `/listings/${locale}/${kind}`
+        );
+        if (mine.length && !has('--images')) {
+            report.push(`${KINDS[kind]} ${mine.length} here kept, `
+                + `${remote.length} on Play`);
+            continue;
+        }
+        const isGraphic = kind === 'featureGraphic';
+        const saved = await saveImages(
+            remote.map(({ url }) => `${url}=s0`),
+            isGraphic
+                ? join(SHOTS, folder)
+                : mine.length ? dirname(mine[0]) : join(SHOTS, folder, locale),
+            isGraphic ? locale : null
+        );
+        report.push(`${KINDS[kind]} ${saved.length}`);
+    }
+    return report.join(', ');
+}
+
+async function pull() {
+    await withEdit(async call => {
+        const { listings = [] } = await call('GET', '/listings');
+        if (!listings.length) {
+            throw new Error(`${packageName} has no listing on Play yet.`);
+        }
+        const { defaultLanguage, contactEmail, contactWebsite } =
+            await call('GET', '/details');
+        for (const remote of listings) {
+            const dir = join(PLAY_LISTING, remote.language);
+            for (const [field, [name]] of Object.entries(TEXTS)) {
+                writeText(join(dir, `${name}.txt`), remote[field] ?? '');
+            }
+            console.log(`  ${remote.language}: "${remote.title}"\n    `
+                + await pullImages(call, remote.language));
+        }
+        writeText(PLAY_DETAILS, JSON.stringify(
+            { defaultLanguage, contactEmail, contactWebsite }, null, 4
+        ));
+
+        const { releases = [] } = await call('GET', '/tracks/production');
+        const live = releases.find(r => r.releaseNotes?.length);
+        const code = Math.max(...(live?.versionCodes ?? []).map(Number));
+        const known = listings.map(l => l.language);
+        const notes = live?.releaseNotes ?? [];
+        const texts = known.flatMap(locale => {
+            const from = matchLocale(notes.map(n => n.language), locale);
+            const note = notes.find(n => n.language === from);
+            return note ? [{ ...note, language: locale }] : [];
+        });
+        for (const { language: locale, text } of texts) {
+            writeText(join(
+                PLAY_LISTING, locale, 'changelogs', `${code}.txt`
+            ), text);
+        }
+        console.log(texts.length
+            ? `  notes of ${code}: ${texts.map(n => n.language).join(', ')}`
+            : '  no release notes in production');
+        return false;
+    });
+    console.log(`${here(PLAY_LISTING)}/ is what Google Play has.`);
+}
+
 const track = value('--track') ?? android.track ?? 'internal';
 const versionName = readJson(join(APP, 'app.json')).expo.version;
 
@@ -443,7 +536,7 @@ async function notes(locales, versionCode) {
 
 async function main() {
     const locales = playLocales();
-    if (!locales.length) {
+    if (!locales.length && !has('--pull')) {
         throw new Error(`No locale in ${here(PLAY_LISTING)}/`);
     }
     if (has('--dry')) {
@@ -459,7 +552,9 @@ async function main() {
             + 'account in Play Console → Users and permissions.'
         );
     }
-    if (has('--check')) {
+    if (has('--pull')) {
+        await pull();
+    } else if (has('--check')) {
         await check(locales);
     } else if (has('--start')) {
         await start(locales, value('--start'));

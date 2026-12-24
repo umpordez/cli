@@ -25,7 +25,7 @@ HELP
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP="mobile/{{PROJECT_SLUG}}"
+APP="${UMPORDEZ_APP:-{{MOBILE_DIR}}}"
 M="$(cd "$SCRIPT_DIR/.." && pwd)/$APP"
 PREFLIGHT=()
 LISTING=0

@@ -35,7 +35,7 @@ HELP
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP="mobile/{{PROJECT_SLUG}}"
+APP="${UMPORDEZ_APP:-{{MOBILE_DIR}}}"
 M="$ROOT/$APP"
 QUICK=0
 
@@ -117,9 +117,18 @@ elif [ ! -d "$M/node_modules" ]; then
     record "typecheck, lint, tests" FAIL \
         "(no node_modules: run npm install in $APP)"
 else
-    run "typecheck" typecheck.log npm run --silent typecheck
-    run "lint" lint.log npm run --silent lint
-    run "tests" test.log npm test --silent
+    for script in typecheck lint; do
+        if [ -n "$(json "$M/package.json" "scripts.$script")" ]; then
+            run "$script" "$script.log" npm run --silent "$script"
+        else
+            record "$script" SKIP "(package.json has no $script script)"
+        fi
+    done
+    if [ -n "$(json "$M/package.json" scripts.test)" ]; then
+        run "tests" test.log npm test --silent
+    else
+        record "tests" SKIP "(package.json has no test script)"
+    fi
 fi
 
 step "2. Native packages match the Expo SDK"
@@ -231,6 +240,13 @@ fi
 
 step "4. Changelog"
 log="$ROOT/CHANGELOG.md"
+if [ -n "${UMPORDEZ_CHANGELOG:-}" ] && [ -f "$log" ]; then
+    awk -v heading="# $UMPORDEZ_CHANGELOG" '
+        /^# / { inside = ($0 == heading) }
+        inside { print }
+    ' "$log" >"$TMP/changelog.md"
+    log="$TMP/changelog.md"
+fi
 version="${app_v:-$pkg_v}"
 if [ -z "$version" ]; then
     record "CHANGELOG.md has the version" FAIL "(no version to look for)"

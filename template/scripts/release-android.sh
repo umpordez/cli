@@ -32,7 +32,7 @@ Two things Play never takes:
 
 Pre-requisites:
   - eas-cli installed and logged in (`npx eas login`)
-  - google-play-key.json in mobile/{{PROJECT_SLUG}}/: the Play
+  - google-play-key.json in {{MOBILE_DIR}}/: the Play
     service account (Google Play Developer API enabled, and the
     account invited to the app in the Play Console). It is
     git-ignored. With GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in
@@ -41,7 +41,7 @@ HELP
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/../${UMPORDEZ_APP:-{{MOBILE_DIR}}}" && pwd)"
 SERVER_ENV="$SCRIPT_DIR/../server/.env"
 
 AAB_PATH=""

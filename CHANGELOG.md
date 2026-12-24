@@ -3,6 +3,32 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## Unreleased
+
+- **`umpordez adopt`.** The release commands in a project that did not
+  come from here, or that came long ago: it writes the scripts and the
+  manifest, and nothing else. The app can be in `mobile/` or in
+  `mobile/<name>/`.
+- **More than one app in a project.** The release commands and `run` take
+  `--app <name>` or `--app all`, or the app of the folder you are in. Each
+  app can have its own part of `CHANGELOG.md`, under a `# Heading`.
+- **`umpordez store-listing --pull`.** The other way: what the stores have
+  now, written over the files here. Texts, images, contact and the notes
+  of the version in production. The App Store part works without a login
+  from the public page, all but the keywords and the promo text.
+- **The preflight skips a script the app does not have** (typecheck, lint
+  or test) and says so. A language with no listing is a warning, no
+  longer an error.
+- **`bump-version.sh` fixes a build number with dots**, as `2.0.65`, in
+  the Xcode project. It left the end of it there. The version of
+  `package-lock.json` moves too.
+- **`pre-release` checks the listings and the Expo versions first**,
+  before it writes anything. `--dry` says what would stop it.
+- **`bump-version.sh` takes an iOS build of its own**, third: `1.0.6 7 6`.
+- **`check-store.mjs` asks for `apple.copyright`**: a push without it
+  erases the one in App Store Connect. Keywords and review details that
+  are not in the file are a warning: a push leaves those alone.
+
 ## 1.26.1
 
 - **`umpordez push-stores`** sends the build to both stores in one

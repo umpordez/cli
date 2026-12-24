@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { dim, green, red } from './colors.mjs';
-import { findProject } from './update.mjs';
+import { mobileApps } from './template-variables.mjs';
+import { findProject, readManifest } from './update.mjs';
 
 export const RELEASE_SCRIPTS = {
     'pre-release': ['pre-release'],
@@ -44,7 +45,91 @@ function showScripts(projectDir, scripts) {
     console.log(dim('  umpordez run <script> --help  what one takes'));
 }
 
+function takeApp(args) {
+    const at = args.indexOf('--app');
+    return at === -1
+        ? { wanted: null, rest: args }
+        : { wanted: args[at + 1] ?? '', rest: args.toSpliced(at, 2) };
+}
+
+function chooseApps(projectDir, wanted, from) {
+    const apps = mobileApps(readManifest(projectDir).details ?? {});
+    if (wanted === 'all') {
+        return apps;
+    }
+    if (wanted !== null) {
+        return apps.filter(({ name }) => name === wanted);
+    }
+    const here = path.relative(projectDir, path.resolve(from))
+        .split(path.sep).join('/');
+    const inside = apps.filter(({ dir }) => `${here}/`.startsWith(`${dir}/`));
+    return inside.length ? inside : apps.length === 1 ? apps : [];
+}
+
+function appEnv({ dir, changelog }) {
+    return {
+        ...process.env,
+        UMPORDEZ_APP: dir,
+        ...(changelog ? { UMPORDEZ_CHANGELOG: changelog } : {})
+    };
+}
+
+function eachApp(args, from, work) {
+    const projectDir = findProject(from);
+    if (!projectDir) {
+        console.log(red('Not inside an umpordez project.'));
+        return 1;
+    }
+    const { wanted, rest } = takeApp(args);
+    const isHelp = rest.includes('--help') || rest.includes('-h');
+    const all = mobileApps(readManifest(projectDir).details ?? {});
+    const apps = isHelp ? all.slice(0, 1)
+        : chooseApps(projectDir, wanted, from);
+    if (!apps.length) {
+        console.log(red(wanted === null
+            ? 'This project has more than one app. Which one?'
+            : `No app called ${wanted || '(nothing)'} here.`));
+        for (const { name, dir } of all) {
+            console.log(`  --app ${name}  ${dim(dir)}`);
+        }
+        console.log(`  --app all`);
+        return 1;
+    }
+    if (apps.length === 1 && all.length === 1) {
+        return work(rest, appEnv(apps[0]));
+    }
+    const failed = apps.filter(app => {
+        if (!isHelp) {
+            console.log(green.bold(`\n=== ${app.name}`) + dim(` ${app.dir}`));
+        }
+        return work(rest, appEnv(app)) !== 0;
+    });
+    if (apps.length > 1) {
+        console.log('');
+        for (const app of apps) {
+            console.log(failed.includes(app)
+                ? red(`  ${app.name}: failed`)
+                : green(`  ${app.name}: done`));
+        }
+    }
+    return failed.length ? 1 : 0;
+}
+
 export function runScript(name, args, from = '.', cwd = findProject(from)) {
+    if (!name) {
+        return startScript(name, args, from, cwd, process.env);
+    }
+    const { wanted } = takeApp(args);
+    const projectDir = findProject(from);
+    const isOfNoApp = projectDir && wanted === null
+        && !chooseApps(projectDir, null, from).length;
+    return isOfNoApp
+        ? startScript(name, args, from, cwd, process.env)
+        : eachApp(args, from, (rest, env) =>
+            startScript(name, rest, from, cwd, env));
+}
+
+function startScript(name, args, from, cwd, env) {
     const projectDir = findProject(from);
     if (!projectDir) {
         console.log(red('Not inside an umpordez project.'));
@@ -64,7 +149,7 @@ export function runScript(name, args, from = '.', cwd = findProject(from)) {
     }
     const { status, error } = spawnSync(
         script.runner, [script.file, ...args],
-        { cwd, stdio: 'inherit' }
+        { cwd, env, stdio: 'inherit' }
     );
     if (error) {
         console.log(red(`Could not start ${name}: ${error.message}`));
@@ -73,31 +158,37 @@ export function runScript(name, args, from = '.', cwd = findProject(from)) {
 }
 
 export function runRelease(command, args, from = '.') {
+    return eachApp(args, from, (rest, env) =>
+        startRelease(command, rest, from, env));
+}
+
+function startRelease(command, args, from, env) {
     const [name, ...always] = RELEASE_SCRIPTS[command];
     const projectDir = findProject(from);
     if (projectDir && !scriptsOf(projectDir).some(s => s.name === name)) {
         console.log(red(`This project has no scripts/${name} yet.`));
         console.log(dim('  With the store kit: umpordez update'));
         console.log(dim('  Without it:         umpordez add store'));
+        console.log(dim('  Not made by umpordez, or long ago: umpordez adopt'));
         return 1;
     }
-    return runScript(name, [...always, ...args], from, from);
+    return startScript(name, [...always, ...args], from, from, env);
 }
 
 export function pushStores(args, from = '.') {
+    return eachApp(args, from, (rest, env) => pushBoth(rest, from, env));
+}
+
+function pushBoth(args, from, env) {
     if (args.length) {
         console.log(red(`push-stores takes no flag: ${args.join(' ')}`));
         console.log(dim('  For one store, with its flags: umpordez '
             + 'push-ios, umpordez push-android'));
         return 1;
     }
-    if (!findProject(from)) {
-        console.log(red('Not inside an umpordez project.'));
-        return 1;
-    }
     const failed = STORE_PUSHES.filter(command => {
         console.log(green.bold(`\n==> umpordez ${command}`));
-        return runRelease(command, [], from) !== 0;
+        return startRelease(command, [], from, env) !== 0;
     });
     console.log('');
     for (const command of STORE_PUSHES) {

@@ -33,6 +33,8 @@ details.mjs              presets, defaults and validation of the answers
 layers.mjs               variations of the template, flags for the docs
 languages.mjs            languages that ship, i18n/locales/index.ts
 template-variables.mjs   {{PLACEHOLDERS}}, theme colors, hosts and units
+adopt.mjs                umpordez adopt: the release scripts alone, in a
+                         project that did not come from here
 run.mjs                  umpordez run: a script of the project, by name;
                          the release commands are some of them
 build.mjs                production build
@@ -224,7 +226,11 @@ read and send them are `template/scripts/check-store.mjs`,
 in `scripts/store/lib.mjs`), `store-listing.mjs`, `pre-release.mjs`,
 `archive-ios.sh`, `bump-version.sh`, `release-preflight.sh` and
 `release.sh`. The ones that are commands are `RELEASE_SCRIPTS` in
-`run.mjs`. A script that can send refuses an argument it does not know. They find languages and images when they run, so a
+`run.mjs`, and `RELEASE_KIT` in `adopt.mjs` is what a project that did
+not come from here gets: a new release script goes there too, and in the
+`no-store-kit` layer. The folder of the app is `UMPORDEZ_APP`, which the
+CLI sets for a project with several (`details.mobileApps`), or
+`{{MOBILE_DIR}}`: never `mobile/{{PROJECT_SLUG}}` in one of them. A script that can send refuses an argument it does not know. They find languages and images when they run, so a
 project that adds a store locale by hand needs no new render. A test
 runs them on a generated project, with a fake `ios/`: a starter text
 is a `TODO`, which the preflight refuses and `check-store` only warns

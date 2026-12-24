@@ -26,6 +26,7 @@ node scripts/check-store.mjs           # limits, keywords, languages, files
 umpordez store-listing --dry           # what would go to the stores
 umpordez store-listing                 # both, asks first; --ios, --android
 umpordez store-listing --check         # what Play has now
+umpordez store-listing --pull          # write what both have over the files
 ```
 
 Every starter text says `TODO`, and `./scripts/release-preflight.sh`

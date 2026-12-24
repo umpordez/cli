@@ -3,12 +3,10 @@
 const fs   = require('fs');
 const path = require('path');
 
-const SLUG = '{{PROJECT_SLUG}}';
+const APP_PATH = process.env.UMPORDEZ_APP || '{{MOBILE_DIR}}';
 const REPO_ROOT = path.resolve(__dirname, '..');
 const ENV_PATH = path.join(REPO_ROOT, 'server', '.env');
-const OUT_PATH = path.join(
-    REPO_ROOT, 'mobile', SLUG, 'google-play-key.json'
-);
+const OUT_PATH = path.join(REPO_ROOT, APP_PATH, 'google-play-key.json');
 const KEY_NAME = 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON';
 
 function fail(msg) {
@@ -49,6 +47,8 @@ fs.writeFileSync(
     JSON.stringify(parsed, null, 2) + '\n',
     { mode: 0o600 }
 );
+
+fs.chmodSync(OUT_PATH, 0o600);
 
 const masked = (parsed.client_email || '').replace(/.(?=.{8})/g, '*');
 console.log(`[extract-play-key] wrote ${OUT_PATH}`);

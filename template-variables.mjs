@@ -317,6 +317,10 @@ export function unitsFor(details) {
     ].map(name => `${details.slug}-${name}`);
 }
 
+export function mobileApps({ mobileApps: apps, slug }) {
+    return apps?.length ? apps : [{ name: slug, dir: `mobile/${slug}` }];
+}
+
 export function buildReplacements(details) {
     const hosts = hostsFor(details);
     const theme = generateThemeFromColor(details.primaryColor);
@@ -327,6 +331,7 @@ export function buildReplacements(details) {
         '{{PROJECT_NAME_UPPER}}': details.name.toUpperCase(),
         '{{PROJECT_NAME_INITIAL}}': details.name.charAt(0).toUpperCase(),
         '{{PROJECT_SLUG}}': details.slug,
+        '{{MOBILE_DIR}}': mobileApps(details)[0].dir,
         '{{PROJECT_SLUG_UPPER}}': details.slug
             .toUpperCase()
             .replace(/-/g, '_'),

@@ -32,7 +32,7 @@ else
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}"
+cd "$SCRIPT_DIR/../${UMPORDEZ_APP:-{{MOBILE_DIR}}}"
 
 "$SCRIPT_DIR/clean-appledouble.sh" "$PWD"
 

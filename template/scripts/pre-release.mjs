@@ -37,7 +37,8 @@ const HELP = `pre-release: cuts a version and leaves it ready for its binaries.
 In order, and it stops at the first step that fails:
 
   1. checks: [Unreleased] has content, the git tree is clean, the store
-     files are there, eas is installed and logged in
+     listings pass, the native packages match the Expo SDK, eas is
+     installed and logged in
   2. release notes in every locale of store.config.json and of
      fastlane/metadata/android/, written by the \`claude\` command from
      CHANGELOG.md. You accept, edit or stop. Without claude it leaves a
@@ -66,11 +67,13 @@ const SWITCHES = ['--current', '--dry', '--no-push', '--quick', '--yes'];
 const EAS_MAJOR = 28;
 const CLAUDE_TIMEOUT = 5 * 60 * 1000;
 const CHANGELOG = join(REPO, 'CHANGELOG.md');
+const CHANGELOG_PART = process.env.UMPORDEZ_CHANGELOG;
 const SCRIPTS = join(REPO, 'scripts');
 const CONFIG_PATH = `${APP_PATH}/store.config.json`;
 const PLAY_PATH = `${APP_PATH}/fastlane/metadata/android`;
 const PUSH_COMMAND = 'umpordez store-listing --ios';
 const BUILDS_HEADING = /\(Android versionCode \d+, iOS build \d+\)\s*$/;
+const DATED_BUILDS_HEADING = /\] - \d{4}-\d{2}-\d{2} \(/;
 const DATED_HEADING = /\] - \d{4}-\d{2}-\d{2}/;
 const EMOJI = new RegExp('(?![\\u00a9\\u00ae\\u2122])'
     + '\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\u20e3', 'u');
@@ -166,8 +169,9 @@ function isReleaseFile(file) {
         return false;
     }
     const inApp = file.slice(APP_PATH.length + 1);
-    return ['package.json', 'app.json', 'store.config.json',
-        'android/app/build.gradle', 'ios/Podfile.lock'].includes(inApp)
+    return ['package.json', 'package-lock.json', 'app.json',
+        'store.config.json', 'android/app/build.gradle',
+        'ios/Podfile.lock'].includes(inApp)
         || /^ios\/.*(Info\.plist|project\.pbxproj)$/.test(inApp)
         || /^ios\/[^/]+\.xcworkspace\//.test(inApp)
         || /^fastlane\/metadata\/android\/[^/]+\/changelogs\/\d+\.txt$/
@@ -219,13 +223,28 @@ function confirm(question, options) {
     }
 }
 
+function partOf(lines) {
+    if (!CHANGELOG_PART) {
+        return [0, lines.length];
+    }
+    const start = lines.indexOf(`# ${CHANGELOG_PART}`);
+    if (start === -1) {
+        throw new Stop(`CHANGELOG.md has no "# ${CHANGELOG_PART}".`);
+    }
+    const length = lines.slice(start + 1)
+        .findIndex(line => line.startsWith('# '));
+    return [start, length === -1 ? lines.length : start + 1 + length];
+}
+
 function findSection(lines, pattern) {
-    const start = lines.findIndex(line => pattern.test(line));
+    const [from, to] = partOf(lines);
+    const start = lines.findIndex((line, at) =>
+        at >= from && at < to && pattern.test(line));
     if (start === -1) {
         return null;
     }
     const length = lines.slice(start + 1)
-        .findIndex(line => /^## |^\[[^\]]+\]: /.test(line));
+        .findIndex(line => /^##? |^\[[^\]]+\]: /.test(line));
     const end = length === -1 ? lines.length : start + 1 + length;
     return {
         start, end, body: lines.slice(start + 1, end).join('\n').trim()
@@ -279,20 +298,26 @@ function readChangelog(version) {
     }
     const escaped = version.replaceAll('.', '\\.');
     const section = findSection(lines, new RegExp(`^## \\[${escaped}\\]`));
-    const lastKnown = lines.find(line => /^## \[\d/.test(line)
+    const lastKnown = lines.slice(...partOf(lines))
+        .find(line => /^## \[\d/.test(line)
         && (BUILDS_HEADING.test(line) || DATED_HEADING.test(line)));
     return {
         lines,
         unreleased,
         section,
         namesBuilds: BUILDS_HEADING.test(lastKnown ?? ''),
+        hasDateAndBuilds: DATED_BUILDS_HEADING.test(lastKnown ?? ''),
         body: mergeBodies(section?.body ?? '', unreleased.body)
     };
 }
 
 function sectionHeading(changelog, target, title) {
+    const today = new Date().toLocaleDateString('sv-SE');
+    if (changelog.hasDateAndBuilds) {
+        return `## [${target.version}] - ${today} (Android versionCode `
+            + `${target.code}, iOS build ${target.build})`;
+    }
     if (!changelog.namesBuilds) {
-        const today = new Date().toLocaleDateString('sv-SE');
         return `## [${target.version}] - ${today}`;
     }
     return `## [${target.version}] ${title ? `${title} ` : ''}`
@@ -735,7 +760,8 @@ function findNotes(plan, options) {
     if (saved) {
         return saved;
     }
-    const wantsTitle = changelog.namesBuilds && !changelog.section;
+    const wantsTitle = changelog.namesBuilds
+        && !changelog.hasDateAndBuilds && !changelog.section;
     if (isInstalled('claude')) {
         return writeWithClaude({
             body: changelog.body,
@@ -899,6 +925,28 @@ function preflight(options) {
     if (!isReady) {
         throw new Stop('The preflight failed.');
     }
+}
+
+function checkEarly(options) {
+    const checks = [['store listings', process.execPath,
+        [join(SCRIPTS, 'check-store.mjs')]]];
+    const expoBin = join(APP, 'node_modules', '.bin', 'expo');
+    if (!options.flags.has('--quick') && existsSync(expoBin)) {
+        checks.push(['expo install --check', expoBin,
+            ['install', '--check']]);
+    }
+    const failed = checks.flatMap(([name, command, args]) => {
+        const { status, stdout, stderr } = spawnSync(command, args, {
+            cwd: APP, encoding: 'utf8', input: '',
+            env: { ...process.env, CI: '1' }
+        });
+        const lines = `${name === 'store listings' ? '' : stdout}${stderr}`
+            .trim().split('\n').slice(-15);
+        return status === 0 ? [] : [`${name}:\n${list(lines)}`];
+    });
+    return failed.length
+        ? `Not ready for a release:\n${failed.join('\n')}`
+        : null;
 }
 
 function commit({ target }, options) {
@@ -1072,6 +1120,10 @@ function preRelease(options) {
     if (dirty && !isDry) {
         throw new Stop(dirty);
     }
+    const notReady = checkEarly(options);
+    if (notReady && !isDry) {
+        throw new Stop(notReady);
+    }
     const eas = isDry || options.flags.has('--no-push')
         ? null
         : easProblem();
@@ -1093,6 +1145,9 @@ function preRelease(options) {
         : `\nWhat changed:\n\n${changelog.body}`);
     if (dirty) {
         console.log(`\nA real run would stop here. ${dirty}`);
+    }
+    if (notReady) {
+        console.log(`\nA real run would stop here. ${notReady}`);
     }
 
     const found = findNotes(plan, options);

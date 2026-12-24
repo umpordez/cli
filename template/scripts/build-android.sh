@@ -24,14 +24,14 @@ Pre-requisites:
     on EAS, not in the repo
   - a JDK and the Android SDK (ANDROID_HOME) for the local Gradle run
 
-The artifact is left in mobile/{{PROJECT_SLUG}}/ as
+The artifact is left in {{MOBILE_DIR}}/ as
 build-<timestamp>.aab|apk. If ARTIFACT_OUT is set, its file name is
 written there (that is how release-android.sh picks it up).
 HELP
 }
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="$(cd "$SCRIPT_DIR/../mobile/{{PROJECT_SLUG}}" && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/../${UMPORDEZ_APP:-{{MOBILE_DIR}}}" && pwd)"
 
 PROFILE="production"
 INSTALL=0

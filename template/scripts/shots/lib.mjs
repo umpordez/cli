@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const APP = join(REPO, 'mobile', '{{PROJECT_SLUG}}');
+export const APP_PATH = process.env.UMPORDEZ_APP || '{{MOBILE_DIR}}';
+export const APP = join(REPO, APP_PATH);
 export const SHOTS = join(APP, 'screenshots');
 
 const require = createRequire(join(APP, 'package.json'));
@@ -15,7 +16,7 @@ function loadResvg() {
         return require('@resvg/resvg-js').Resvg;
     } catch (err) {
         console.error('[shots] @resvg/resvg-js is missing:', err.message);
-        console.error('  cd mobile/{{PROJECT_SLUG}} && npm i');
+        console.error(`  cd ${APP_PATH} && npm i -D @resvg/resvg-js`);
         process.exit(1);
     }
 }

@@ -344,6 +344,7 @@ export const LAYERS = [
             `${MOBILE}/eas.json`,
             `${MOBILE}/fastlane`,
             `${MOBILE}/store.config.json`,
+            'scripts/app-store-pull.mjs',
             'scripts/appstore-resize.sh',
             'scripts/archive-ios.sh',
             'scripts/build-android.sh',

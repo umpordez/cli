@@ -9,24 +9,28 @@ import {
 
 const HELP = `check-store: checks the store listings before they go out.
 
-Reads {{PROJECT_SLUG}}'s store.config.json (App Store, sent by
+Reads the app's store.config.json (App Store, sent by
 \`eas metadata:push\`) and fastlane/metadata/android/<locale>/
 (Google Play, sent by play-listing.mjs), both in
-mobile/{{PROJECT_SLUG}}/, and checks:
+${APP_PATH}/, and checks:
 
 - every field against the store's length limit;
 - App Store keywords: 100 characters and 100 bytes, no space next
   to a comma, none twice, none already in the name or subtitle
   (Apple indexes those anyway);
 - URLs are https;
-- every language of the app has a listing in both stores;
+- every language of the app has a listing in both stores (a warning:
+  the store shows its default language to the others);
 - \`apple.version\` is the app's version: without it the push sends
   an empty version and Apple refuses it;
 - every screenshot the config lists is on disk (eas skips a missing
   one with a warning, and the set goes out short);
-- Play title and short description carry no ranking, price or
-  promo word ("best", "#1", "free"…), which Google's metadata
-  policy rejects, and the title no emoji.
+- \`apple.copyright\` is there: without it the push erases the one in
+  App Store Connect. Keywords, promo text and review details that are
+  not in the file stay there as they are: a warning;
+- Play title carries no emoji and no ranking, price or promo word
+  ("best", "#1", "free"…), which Google's metadata policy rejects.
+  In the short description it is a warning: "durma melhor" is fine.
 
 Usage: node scripts/check-store.mjs     exits 1 on any error
        node scripts/check-store.mjs --help
@@ -49,6 +53,7 @@ const APPLE = {
     supportUrl: [0, 255],
     privacyPolicyUrl: [0, 255]
 };
+const APPLE_OPTIONAL = ['subtitle', 'promoText', 'marketingUrl'];
 const APPLE_KEYWORDS = 100;
 const APPLE_SHOTS = 10;
 const REVIEW_NOTES = 4000;
@@ -88,14 +93,23 @@ function words(s) {
 function checkLanguages(store, locales) {
     for (const code of appLocales()) {
         if (!locales.some(l => language(l) === language(code))) {
-            errors.push(`${store}: no listing in ${code}, a language of `
+            warnings.push(`${store}: no listing in ${code}, a language of `
                 + 'the app');
         }
     }
 }
 
+function warnNotHere(field) {
+    warnings.push(`apple ${field}: not in the file, so App Store Connect `
+        + 'keeps what it has');
+}
+
 function checkKeywords(locale, l) {
-    const kw = l.keywords ?? [];
+    if (l.keywords === undefined) {
+        warnNotHere(`${locale}.keywords`);
+        return;
+    }
+    const kw = l.keywords;
     const joined = kw.join(',');
     check(`apple ${locale}.keywords`, joined, [1, APPLE_KEYWORDS]);
     const bytes = Buffer.byteLength(joined, 'utf8');
@@ -164,7 +178,11 @@ function checkApple() {
     for (const [locale, l] of Object.entries(info)) {
         for (const [field, limits] of Object.entries(APPLE)) {
             if (typeof l[field] !== 'string') {
-                errors.push(`apple ${locale}.${field}: missing`);
+                if (APPLE_OPTIONAL.includes(field)) {
+                    warnNotHere(`${locale}.${field}`);
+                } else {
+                    errors.push(`apple ${locale}.${field}: missing`);
+                }
                 continue;
             }
             check(`apple ${locale}.${field}`, l[field], limits);
@@ -178,8 +196,22 @@ function checkApple() {
         checkKeywords(locale, l);
         checkScreenshots(locale, l);
     }
-    check('apple review.notes', apple.review?.notes ?? '',
-        [2, REVIEW_NOTES]);
+    if (apple.review) {
+        for (const field of ['firstName', 'lastName', 'email', 'phone']) {
+            if (!apple.review[field]) {
+                errors.push(`apple review.${field}: missing, eas refuses `
+                    + 'the review details without it');
+            }
+        }
+        check('apple review.notes', apple.review.notes ?? '',
+            [2, REVIEW_NOTES]);
+    } else {
+        warnNotHere('review');
+    }
+    if (!apple.copyright) {
+        errors.push('apple.copyright: missing, and the push would erase '
+            + 'the one in App Store Connect');
+    }
     const categories = apple.categories ?? [];
     if (!categories.length || categories.length > 2) {
         errors.push('apple categories: one primary and at most one more');
@@ -215,8 +247,10 @@ function checkPlay() {
                     ? raw.includes(term)
                     : text.includes(` ${words(term).join(' ')} `);
                 if (hit) {
-                    errors.push(`play ${locale}/${name}: "${term}" is a `
-                        + 'promo or ranking word, not allowed here');
+                    (name === 'title.txt' ? errors : warnings).push(
+                        `play ${locale}/${name}: "${term}" is a promo or `
+                        + 'ranking word, not allowed as one'
+                    );
                 }
             }
         }
