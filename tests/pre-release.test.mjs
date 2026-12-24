@@ -501,6 +501,31 @@ process.exit(Number(process.env.PLAY_EXIT ?? 0));
         fs.rmSync(at(`${APP}/google-play-key.json`));
     });
 
+    it('keeps what another app wrote in the changelog meanwhile', () => {
+        commit(`# Changelog\n\n# One\n\n## [Unreleased]\n\n- First.\n\n`
+            + '# Two\n\n## [Unreleased]\n\n- Second.\n');
+        const bump = read('scripts/bump-version.sh');
+        write('scripts/bump-version.sh', `${bump}
+node -e '
+const fs = require("fs");
+const text = fs.readFileSync("${at('CHANGELOG.md')}", "utf8");
+fs.writeFileSync("${at('CHANGELOG.md')}", text.replace(
+    "- First.", "## [9.9.9] - 2026-01-01\\n\\n- First."));
+'
+`);
+        git('commit', '-qam', 'the other app');
+        const { status, out } = cut(
+            ['--yes', '--quick', '--no-push', '--notes',
+                notesFile(goodNotes())],
+            { extra: { UMPORDEZ_CHANGELOG: 'Two' } }
+        );
+        assert.equal(status, 0, out);
+        assert.match(
+            read('CHANGELOG.md'),
+            /# One[^]*\[9\.9\.9\][^]*- First[^]*# Two[^]*\[0\.1\.1\][^]*Second/
+        );
+    });
+
     it('a stray Enter is not an answer', () => {
         const { status, out } = cut(
             ['--quick', '--notes', notesFile(goodNotes())],

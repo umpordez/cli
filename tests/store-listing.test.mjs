@@ -146,7 +146,12 @@ if (arg === 'send') {
         const real = path.join(project, 'scripts', 'real-play.mjs');
         fs.copyFileSync(path.join(project, 'real-play-listing.mjs'), real);
         const shots = path.join(app, 'screenshots', 'store', 'android');
-        fs.rmSync(path.join(app, 'assets', 'icon.png'), { force: true });
+        fs.rmSync(path.join(project, 'scripts', 'shots', 'texts.json'));
+        const resvg = path.join(app, 'node_modules', '@resvg', 'resvg-js');
+        fs.mkdirSync(resvg, { recursive: true });
+        fs.writeFileSync(path.join(resvg, 'index.js'), `exports.Resvg =
+    class { render() { return { pixels: [0, 0, 0, 0], width: 1, height: 1 }; } };
+`);
         const locales = fs.readdirSync(
             path.join(app, 'fastlane', 'metadata', 'android')
         ).filter(name => !name.endsWith('.json'));
@@ -203,6 +208,7 @@ globalThis.fetch = async (url, { method = 'GET' } = {}) => {
 
         assert.deepEqual(send(hashes), []);
         assert.match(sent(), /:commit/);
+        assert.match(sent(), /POST .*\/icon/);
         const [first] = locales;
         const swapped = {
             ...hashes, [first]: hashes[first].toReversed()

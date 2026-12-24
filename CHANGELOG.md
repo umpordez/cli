@@ -3,6 +3,15 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.28.1
+
+- **The Google Play page goes in a project that came with `adopt`.** The
+  icon asked for `scripts/shots/texts.json`, which only a project made
+  here has, and nothing was sent.
+- **Two apps of one project can be cut at the same time.** The second
+  `pre-release` wrote `CHANGELOG.md` as it was when it started, and the
+  section of the first one was lost.
+
 ## 1.28.0
 
 - **`pre-release` sends the page of both stores.** It sent the App Store

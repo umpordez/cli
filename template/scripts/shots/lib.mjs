@@ -64,9 +64,11 @@ export const PRESETS = {
 
 export const FEATURE = { w: 1024, h: 500 };
 
-export const TEXTS = JSON.parse(
-    readFileSync(join(REPO, 'scripts', 'shots', 'texts.json'), 'utf8')
-);
+const TEXTS_FILE = join(REPO, 'scripts', 'shots', 'texts.json');
+
+export const TEXTS = existsSync(TEXTS_FILE)
+    ? JSON.parse(readFileSync(TEXTS_FILE, 'utf8'))
+    : { captions: {}, mockups: {} };
 
 export function appLocales() {
     const dir = join(APP, 'src', 'i18n', 'locales');

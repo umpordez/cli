@@ -876,7 +876,7 @@ function writeNotes(notes, code) {
     }
 }
 
-function writeVersion({ target, changelog }, notes, options) {
+function writeVersion({ target }, notes, options) {
     done.wrote = true;
     if (!options.flags.has('--current')) {
         console.log(`\n==> Version ${target.version}`);
@@ -889,7 +889,7 @@ function writeVersion({ target, changelog }, notes, options) {
                 + 'this again.');
         }
     }
-    writeChangelog(changelog, target, notes.title);
+    writeChangelog(readChangelog(target.version), target, notes.title);
     writeNotes(notes, target.code);
     console.log(`\nCHANGELOG.md and the notes of ${target.version} are `
         + 'written.');
