@@ -23,6 +23,7 @@ push-stores, and builds nothing.
                                   Later, --android --rollout 100
   umpordez release --at <commit>  the commit the builds were made from,
                                   when it is not the one of pre-release
+  umpordez release --no-github    no release on GitHub: the tag stays here
   umpordez release --yes          does not ask
 
 It checks all of this first, and with one problem nothing is sent:
@@ -43,9 +44,15 @@ Then it puts right what differs and sends:
   that are here, sent for review. Once approved it goes live, unless
   Managed publishing is on in the Play Console;
 - git: the tag v<version>, or <app>-v<version> in a project with more
-  than one app. It is not pushed: git push is yours.
+  than one app;
+- GitHub: the tag is pushed and the release created, with the section
+  of the version in CHANGELOG.md as its notes. It needs gh, logged in,
+  and the commit of the tag already on the remote: no branch is pushed
+  for you. Without one of them the plan says which, the stores go on
+  and umpordez github-release does it later. With --no-github nothing
+  leaves this machine: git push origin <tag> is yours.
 
-A second run skips what was already sent.
+A second run skips what was already sent, the release on GitHub too.
 
 It talks to the App Store with the Apple login of eas, the same one of
 \`eas metadata:push\`: nothing to set up. With an App Store Connect API
@@ -61,7 +68,9 @@ these that has one is used:
 Google Play uses the key of the other commands, google-play-key.json.`;
 
 const VALUED = ['--rollout', '--at'];
-const FLAGS = ['--ios', '--android', '--dry', '--yes', ...VALUED];
+const FLAGS = [
+    '--ios', '--android', '--dry', '--yes', '--no-github', ...VALUED
+];
 const PLAY = { ready: 0, inProduction: 4, notForReview: 5 };
 const OPEN_STATES = [
     'PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED',
@@ -84,8 +93,11 @@ const { expo } = readJson(join(APP, 'app.json'));
 const VERSION = expo.version;
 const BUILD = String(expo.ios?.buildNumber ?? '');
 const CODE = String(expo.android?.versionCode ?? '');
-const TAG = `${process.env.UMPORDEZ_APP_NAME
-    ? `${process.env.UMPORDEZ_APP_NAME}-` : ''}v${VERSION}`;
+const APP_NAME = process.env.UMPORDEZ_APP_NAME;
+const TAG = `${APP_NAME ? `${APP_NAME}-` : ''}v${VERSION}`;
+const GITHUB = join(import.meta.dirname, 'github-release.mjs');
+const LATER = `umpordez github-release ${VERSION}${APP_NAME
+    ? ` --app ${APP_NAME}` : ''}`;
 
 function checkArgs() {
     const strange = args.find((arg, i) =>
@@ -188,6 +200,68 @@ function checkRepository() {
             + 'With all of them: --at HEAD');
     }
     return { problems, commit, isTagged: Boolean(tagged) };
+}
+
+function githubRelease(stdio, ...rest) {
+    return spawnSync(process.execPath, [GITHUB, VERSION, ...rest], {
+        cwd: REPO, encoding: 'utf8', stdio
+    });
+}
+
+function firstProblem(text) {
+    const [first = ''] = text.trim().split(/\n{2,}/)
+        .filter(part => part.trim() !== 'Not ready:');
+    return first.split('\n')[0].replace(/\.$/, '');
+}
+
+function checkGithub({ commit, isTagged }) {
+    if (has('--no-github')) {
+        return { isOff: true };
+    }
+    if (!existsSync(GITHUB)) {
+        return {
+            why: 'scripts/github-release.mjs is not here: umpordez update '
+                + 'brings it, or umpordez adopt'
+        };
+    }
+    const { status, stdout, stderr, error } = githubRelease(
+        'pipe', ...(isTagged ? [] : ['--at', commit]), '--dry'
+    );
+    if (status !== 0) {
+        return {
+            why: firstProblem(error?.message ?? stderr ?? '')
+                || 'umpordez github-release --dry tells why'
+        };
+    }
+    const isThere = (stdout ?? '').split('\n')
+        .includes(`${TAG}: already there`);
+    return isThere ? { isThere } : { isReady: true };
+}
+
+function githubPlan({ isOff, isThere, isReady, why }) {
+    if (isOff) {
+        return 'nothing, --no-github. The tag stays here';
+    }
+    if (isThere) {
+        return `the release ${TAG} is there`;
+    }
+    return isReady
+        ? `the tag is pushed and the release ${TAG} created, with the `
+            + 'notes of the changelog'
+        : `no release, ${why}\n    Later: ${LATER}`;
+}
+
+function publishOnGithub({ isThere, isReady, why }) {
+    if (isThere) {
+        return `the release ${TAG} was already there`;
+    }
+    if (!isReady) {
+        return `no release, ${why}\n  Later: ${LATER}`;
+    }
+    console.log('\n==> GitHub');
+    return githubRelease('inherit', '--yes').status === 0
+        ? `the release ${TAG} is published`
+        : `NOT published, the reason is above. Later: ${LATER}`;
 }
 
 function clean(text) {
@@ -430,7 +504,7 @@ function showApple(apple) {
         .map(line => `    ${line}`).join('\n')}`);
 }
 
-function showPlan({ apple, play, repository }) {
+function showPlan({ apple, play, repository, github }) {
     console.log(`\n${nameOf(VERSION, CODE, BUILD)}`);
     if (apple) {
         showApple(apple);
@@ -443,6 +517,7 @@ function showPlan({ apple, play, repository }) {
     }
     console.log(`  git: the tag ${TAG} ${repository.isTagged
         ? 'is there' : `on ${repository.commit.slice(0, 9)}`}`);
+    console.log(`  GitHub: ${githubPlan(github)}`);
 }
 
 async function confirm() {
@@ -543,11 +618,11 @@ function tagRelease({ commit, isTagged }) {
     if (!isOk) {
         throw new Error(why);
     }
-    return `${TAG} on ${commit.slice(0, 9)}. To push it: `
-        + `git push origin ${TAG}`;
+    return `${TAG} on ${commit.slice(0, 9)}${has('--no-github')
+        ? `. To push it: git push origin ${TAG}` : ''}`;
 }
 
-async function sendAll({ apple, play, repository }) {
+async function sendAll({ apple, play, repository, github }) {
     const steps = [
         ...(apple ? [['App Store', apple.isSent
             ? () => 'already there' : () => sendToApple(apple)]] : []),
@@ -577,6 +652,10 @@ async function sendAll({ apple, play, repository }) {
             failed += 1;
             report.push(`git: no tag, ${err.message}`);
         }
+    }
+    if (!github.isOff) {
+        report.push(`GitHub: ${failed && github.isReady
+            ? 'not started' : publishOnGithub(github)}`);
     }
     console.log(`\n${VERSION}\n${indented(report.join('\n'))}`);
     if (failed) {
@@ -613,12 +692,13 @@ async function main() {
         throw new Error(`\nNot ready:\n\n${problems.join('\n\n')}\n\n`
             + 'Nothing was sent.');
     }
+    plan.github = checkGithub(plan.repository);
     showPlan(plan);
     if (has('--dry')) {
         console.log('\nNothing was sent.');
         return;
     }
-    const isDone = plan.repository.isTagged
+    const isDone = plan.repository.isTagged && !plan.github.isReady
         && [plan.apple, plan.play].every(part => !part || part.isSent);
     if (isDone) {
         console.log('\nNothing left to do.');

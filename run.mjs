@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { dim, green, red } from './colors.mjs';
 import { mobileApps } from './template-variables.mjs';
 import { findProject, readManifest } from './update.mjs';
@@ -13,6 +14,11 @@ export const RELEASE_SCRIPTS = {
     'store-listing': ['store-listing'],
     release: ['submit-review']
 };
+
+export const GITHUB_RELEASE = 'github-release';
+const BUNDLED_GITHUB_RELEASE = fileURLToPath(new URL(
+    `./template/scripts/${GITHUB_RELEASE}.mjs`, import.meta.url
+));
 
 const STORE_PUSHES = ['push-ios', 'push-android'];
 
@@ -175,6 +181,30 @@ function startRelease(command, args, from, env) {
         return 1;
     }
     return startScript(name, [...always, ...args], from, from, env);
+}
+
+export function runGithubRelease(args, from = '.') {
+    const projectDir = findProject(from);
+    const own = path.join(
+        projectDir ?? '', 'scripts', `${GITHUB_RELEASE}.mjs`
+    );
+    const file = projectDir && fs.existsSync(own)
+        ? own : BUNDLED_GITHUB_RELEASE;
+    const start = (rest, env) => {
+        const { status, error } = spawnSync(
+            process.execPath, [file, ...rest],
+            { cwd: projectDir ?? path.resolve(from), env, stdio: 'inherit' }
+        );
+        if (error) {
+            console.log(red(
+                `Could not start ${GITHUB_RELEASE}: ${error.message}`
+            ));
+        }
+        return status ?? 1;
+    };
+    return projectDir
+        ? eachApp(args, from, start)
+        : start(args, process.env);
 }
 
 export function pushStores(args, from = '.') {

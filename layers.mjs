@@ -76,9 +76,12 @@ const SITE_UNITS = [`${UNITS}-site.service`];
 const MCP_UNITS = [`${UNITS}-mcp.service`];
 const BRAND_SCRIPT = 'brand.sh';
 const hasBrand = c => !!(c.mobile || c.site || c.adminUi);
+const GITHUB_RELEASE_SCRIPT = 'github-release.mjs';
 const MOBILE_SCRIPTS = fs
     .readdirSync(new URL('./template/scripts', import.meta.url))
-    .filter(name => !DEPLOY_SCRIPTS.includes(name) && name !== BRAND_SCRIPT)
+    .filter(name => ![
+        ...DEPLOY_SCRIPTS, BRAND_SCRIPT, GITHUB_RELEASE_SCRIPT
+    ].includes(name))
     .map(name => `scripts/${name}`);
 
 const MCP_RUNTIME_DIR = 'server/apps/mcp/runtime';
@@ -161,6 +164,10 @@ export const LAYERS = [
         name: 'local-web',
         when: isLocalWeb,
         reuse: [{
+            from: 'scripts',
+            to: 'scripts',
+            paths: [GITHUB_RELEASE_SCRIPT]
+        }, {
             from: 'server',
             to: 'server',
             paths: SHARED_CORE

@@ -241,6 +241,18 @@ is a `TODO`, which the preflight refuses and `check-store` only warns
 about. What a release taught goes in `template/STORE.md` and in
 "Release the app" of `template/README.md`.
 
+**Change the GitHub release.** `template/scripts/github-release.mjs`
+is `umpordez github-release`: it pushes the tag of a version and
+creates its release with `gh`, from that version's section of
+`CHANGELOG.md`. `submit-review.mjs` ends with it. It is in
+`RELEASE_KIT`, so `adopt` writes it, and it ships in every project: the
+`no-store-kit` layer does not exclude it. Outside a project that has
+it, the CLI runs its own copy, as it is in `template/scripts/`. So it
+stays whole in one file: only `node:` imports and no placeholder. Its
+flags are in "GitHub releases" of `README.md`, and
+"Publish a version on GitHub" of `template/README.md` is what a project
+reads.
+
 **Add a question to create.** Default and validator in `details.mjs`,
 the question in a group of `GROUPS` (`create.mjs`), the flag in
 `FLAGS` (`details.mjs`), which also makes it a key of `umpordez set`.
@@ -335,4 +347,6 @@ blank line, and a body in plain sentences that tells it well: what
 was wrong or wanted, what changed, what was left out. The story goes
 in the body, never in a longer first line. A release is `<version>:`
 and what it brings: the version in `package.json` and
-`package-lock.json`, and a section in `CHANGELOG.md`.
+`package-lock.json`, and a section in `CHANGELOG.md`. Once it is
+pushed, `node cli.mjs github-release` tags it `v<version>` and
+publishes that section as its release on GitHub.

@@ -122,4 +122,5 @@ on update. Names already saved are not touched.
 ```
 
 Every change a person would notice is a line under `[Unreleased]` in
-`CHANGELOG.md`.
+`CHANGELOG.md`. The section of a version is also what
+`umpordez github-release` publishes as its release on GitHub.

@@ -3,6 +3,37 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.30.0
+
+- **`umpordez github-release` publishes a version on GitHub.** It pushes
+  the tag, creating it when there is none, and creates the release with
+  `gh`. The description is the section of that version in
+  `CHANGELOG.md`, with a link that compares it to the tag before. With
+  no argument it takes the newest version, with `1.2.3` that one, and
+  `--all` goes through every version that has no release yet, oldest
+  first. A release that is already there is skipped. `--dry` only shows
+  what it would do, `--draft` and `--prerelease` mark it, `--update`
+  rewrites one that exists, and `--notes <file>` and `--title <text>`
+  take the place of the changelog and of the tag.
+- **It works in any git repository with a `CHANGELOG.md`,** made here or
+  not. It reads both heading forms, `## 1.2.3` and
+  `## [1.2.3] - 2026-01-31`. What it needs is yours: `gh` installed and
+  logged in (`gh auth login`), `origin` on GitHub, and the commit of the
+  version already pushed. It never pushes a branch. A new tag goes on
+  the commit named `<version>: ...` or `release <version>`, or on
+  `--at <commit>`.
+- **`umpordez release` ends on GitHub.** After the tag it pushes it and
+  creates the release, when `gh` is there and the commit is on the
+  remote. When it cannot, the plan says why before it asks, the stores
+  go on as before, and `umpordez github-release` does it later. A
+  failure on GitHub never fails the release. `--no-github` keeps the tag
+  on your machine, as it was.
+- **`umpordez adopt` brings the script,** `scripts/github-release.mjs`,
+  and every new project has it. `umpordez update` brings it to the ones
+  you have.
+- **The versions of `umpordez` have tags and releases on GitHub,** each
+  with its section of this file.
+
 ## 1.29.2
 
 - **The App Store header and search images go too.** Since iOS 27 a

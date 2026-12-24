@@ -15,8 +15,10 @@ import { findProject, readManifest, updateProject } from './update.mjs';
 import { ADOPTED, runAdopt } from './adopt.mjs';
 import { addToProject, PIECES } from './add.mjs';
 import {
+    GITHUB_RELEASE,
     pushStores,
     RELEASE_SCRIPTS,
+    runGithubRelease,
     runRelease,
     runScript
 } from './run.mjs';
@@ -190,6 +192,10 @@ const COMMANDS = {
     release: {
         args: '[flags]',
         about: 'Send the version for review in both stores, and tag it'
+    },
+    [GITHUB_RELEASE]: {
+        args: '[version] [flags]',
+        about: 'Tag a version and publish its release on GitHub'
     },
     'store-listing': {
         args: '[flags]',
@@ -537,6 +543,10 @@ async function main(args) {
     }
     if (Object.hasOwn(RELEASE_SCRIPTS, command)) {
         process.exitCode = runRelease(command, args.slice(1));
+        return;
+    }
+    if (command === GITHUB_RELEASE) {
+        process.exitCode = runGithubRelease(args.slice(1));
         return;
     }
     if (args.includes('--help') || args.includes('-h')) {

@@ -146,6 +146,9 @@ describe('adopt', () => {
         assert.equal(again.status, 0, again.out);
         assert.doesNotMatch(again.out, /[+↑] scripts/);
         assert.equal(cli(one, 'add', 'site', '--yes').status, 1);
+        const help = cli(one, 'github-release', '--help');
+        assert.equal(help.status, 0, help.out);
+        assert.match(help.out, /^github-release: publishes/);
     });
 
     it('knows a starter text from the word TODO in capitals', () => {

@@ -16,6 +16,9 @@ const project = path.join(root, 'project');
 const stores = path.join(root, 'stores.json');
 const log = path.join(root, 'calls.log');
 const fakeFile = path.join(root, 'stores.mjs');
+const github = path.join(root, 'github.json');
+const githubLog = path.join(root, 'github.log');
+const bin = path.join(root, 'bin');
 const at = rel => path.join(project, rel);
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const writeJson = (file, data) =>
@@ -24,8 +27,11 @@ const writeJson = (file, data) =>
 const env = {
     ...process.env,
     HOME: root,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
     STORES: stores,
     LOG: log,
+    GITHUB: github,
+    GITHUB_LOG: githubLog,
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_AUTHOR_NAME: 'Test',
@@ -132,6 +138,34 @@ globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
 };
 `;
 
+const GITHUB_RELEASE = `import fs from 'node:fs';
+const { GITHUB, GITHUB_LOG, UMPORDEZ_APP_NAME: app = '' } = process.env;
+const args = process.argv.slice(2);
+const s = JSON.parse(fs.readFileSync(GITHUB, 'utf8'));
+const tag = (app ? app + '-' : '') + 'v' + args[0];
+fs.appendFileSync(GITHUB_LOG, JSON.stringify({
+    args, app, cwd: fs.realpathSync(process.cwd())
+}) + '\\n');
+if (args.includes('--dry') && s.problem) {
+    console.error('\\nNot ready:\\n\\n' + s.problem
+        + '\\n\\nNothing was sent.');
+    process.exit(1);
+}
+if (args.includes('--dry')) {
+    console.log(s.released.includes(tag)
+        ? '\\n' + tag + ': already there'
+        : '\\n' + tag + '\\n  release  to create');
+    process.exit(0);
+}
+if (s.fail) {
+    console.error('\\n' + tag + ': gh said no');
+    process.exit(1);
+}
+s.released.push(tag);
+fs.writeFileSync(GITHUB, JSON.stringify(s));
+console.log(tag + ': https://github.com/me/sender/releases/tag/' + tag);
+`;
+
 function git(...args) {
     return execFileSync(
         'git', args, { cwd: project, encoding: 'utf8', env, stdio: 'pipe' }
@@ -152,6 +186,11 @@ function release(...args) {
     );
     return { status, out: stdout + stderr };
 }
+
+const githubCalls = () => fs.existsSync(githubLog)
+    ? fs.readFileSync(githubLog, 'utf8').trim().split('\n').map(JSON.parse)
+    : [];
+const onGithub = more => writeJson(github, { released: [], ...more });
 
 const state = () => readJson(stores);
 const change = more => writeJson(stores, { ...state(), ...more });
@@ -181,6 +220,13 @@ describe('release', () => {
             { stdio: 'pipe' }
         );
         fs.writeFileSync(fakeFile, FAKE);
+        fs.writeFileSync(at('scripts/github-release.mjs'), GITHUB_RELEASE);
+        fs.mkdirSync(bin);
+        fs.writeFileSync(
+            path.join(bin, 'gh'),
+            '#!/usr/bin/env bash\necho "gh $*" >> "$GITHUB_LOG.gh"\nexit 1\n',
+            { mode: 0o755 }
+        );
         const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' });
         fs.writeFileSync(env.EXPO_ASC_API_KEY_PATH,
             ec.privateKey.export({ type: 'pkcs8', format: 'pem' }));
@@ -225,6 +271,8 @@ describe('release', () => {
             }
         }
         fs.rmSync(log, { force: true });
+        fs.rmSync(githubLog, { force: true });
+        onGithub();
         writeJson(stores, {
             versions: [
                 {
@@ -248,7 +296,11 @@ describe('release', () => {
         });
     });
 
-    after(() => fs.rmSync(root, { recursive: true, force: true }));
+    after(() => {
+        const isGhCalled = fs.existsSync(`${githubLog}.gh`);
+        fs.rmSync(root, { recursive: true, force: true });
+        assert.ok(!isGhCalled, 'a test reached gh');
+    });
 
     it('puts right what differs, sends both and tags', () => {
         const [locale] = Object.keys(appleNotes);
@@ -270,19 +322,87 @@ describe('release', () => {
         );
         assert.equal(git('rev-parse', 'v0.1.0^{commit}'),
             git('rev-parse', 'start'));
-        assert.match(out, /git push origin v0\.1\.0/);
+        assert.doesNotMatch(out, /git push/);
+        assert.match(out, /GitHub: the tag is pushed and the release v0\.1/);
+        assert.match(out, /releases\/tag\/v0\.1\.0/);
+        assert.match(out, /GitHub: the release v0\.1\.0 is published/);
+        const start = git('rev-parse', 'start');
+        assert.deepEqual(githubCalls(), [
+            { args: ['0.1.0', '--at', start, '--dry'] },
+            { args: ['0.1.0', '--yes'] }
+        ].map(call => ({
+            ...call, app: '', cwd: fs.realpathSync(project)
+        })));
 
         fs.rmSync(log);
         const again = release('--yes');
         assert.equal(again.status, 0, again.out);
+        assert.match(again.out, /GitHub: the release v0\.1\.0 is there/);
         assert.match(again.out, /Nothing left to do/);
         assert.deepEqual(writes(), []);
+        assert.deepEqual(githubCalls().at(-1).args, ['0.1.0', '--dry']);
+    });
+
+    it('keeps it here with --no-github', () => {
+        const { status, out } = release('--yes', '--no-github');
+        assert.equal(status, 0, out);
+        assert.match(out, /GitHub: nothing, --no-github/);
+        assert.match(out, /git push origin v0\.1\.0/);
+        assert.equal(git('tag', '--list', 'v*'), 'v0.1.0');
+        assert.deepEqual(githubCalls(), []);
+        assert.match(release('--no-github').out, /Nothing left to do/);
+    });
+
+    it('releases to the stores when GitHub cannot be reached', () => {
+        onGithub({
+            problem: 'gh is not logged in.\nRun: gh auth login'
+        });
+        const dry = release('--dry');
+        assert.equal(dry.status, 0, dry.out);
+        assert.match(dry.out, /GitHub: no release, gh is not logged in\n/);
+        assert.match(dry.out, /Later: umpordez github-release 0\.1\.0\n/);
+        const { status, out } = release('--yes');
+        assert.equal(status, 0, out);
+        assert.equal(state().versions[0].state, 'WAITING_FOR_REVIEW');
+        assert.match(out, /GitHub: no release, gh is not logged in\n/);
+        assert.ok(githubCalls().every(({ args }) => args.includes('--dry')));
+        assert.match(release('--yes').out, /Nothing left to do/);
+
+        onGithub();
+        const later = release('--yes');
+        assert.equal(later.status, 0, later.out);
+        assert.match(later.out, /App Store: already there/);
+        assert.match(later.out, /git: v0\.1\.0 was already there/);
+        assert.match(later.out, /GitHub: the release v0\.1\.0 is published/);
+        assert.deepEqual(githubCalls().at(-1).args, ['0.1.0', '--yes']);
+    });
+
+    it('does not fail when GitHub refuses the release', () => {
+        onGithub({ fail: true });
+        const { status, out } = release('--yes');
+        assert.equal(status, 0, out);
+        assert.match(out, /gh said no/);
+        assert.match(out, /GitHub: NOT published, the reason is above\. /);
+        assert.match(out, /Later: umpordez github-release 0\.1\.0\n/);
+        assert.doesNotMatch(out, /Run it again/);
+    });
+
+    it('says how to get the script when the kit is an older one', () => {
+        fs.rmSync(at('scripts/github-release.mjs'));
+        git('commit', '-qam', 'an older kit');
+        const { status, out } = release('--yes');
+        assert.equal(status, 0, out);
+        assert.match(out, /GitHub: no release, scripts\/github-release\.mjs /);
+        assert.match(out, /umpordez update brings it, or umpordez adopt/);
+        assert.deepEqual(githubCalls(), []);
     });
 
     it('--dry and no terminal change nothing', () => {
         const dry = release('--dry');
         assert.equal(dry.status, 0, dry.out);
         assert.match(dry.out, /to be attached/);
+        assert.equal(githubCalls().length, 1);
+        assert.ok(githubCalls()[0].args.includes('--dry'));
         assertNothingSent(release(), /No terminal/);
     });
 
@@ -511,5 +631,7 @@ exports.getRequestClient = () => ({ request: async options => {
         const { status, out } = release('--app', 'free', '--yes');
         assert.equal(status, 0, out);
         assert.equal(git('tag', '--list', 'free-*'), 'free-v0.1.0');
+        assert.match(out, /GitHub: the release free-v0\.1\.0 is published/);
+        assert.deepEqual(githubCalls().map(call => call.app), ['free', 'free']);
     });
 });

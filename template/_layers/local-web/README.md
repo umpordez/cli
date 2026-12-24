@@ -96,6 +96,18 @@ Once it comes from npm, it asks there once a day if there is a newer
 version, and says so when it opens. `{{ENV_PREFIX}}_NO_UPDATE_CHECK=1`
 turns that off.
 
+To publish a version on GitHub too, once its commit is pushed:
+
+```bash
+umpordez github-release   # the newest version of CHANGELOG.md
+```
+
+It pushes the tag `v<version>`, creating it when there is none, and
+creates the release with the section of that version in
+[CHANGELOG.md](./CHANGELOG.md) as the description. It needs `gh`
+installed and logged in (`gh auth login`). `--dry` only shows what it
+would do, and `scripts/github-release.mjs --help` has the rest.
+
 <!-- if worker -->
 ## The worker
 

@@ -872,7 +872,8 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `brand.sh` | Changes the icon, the splash and the logo: [Icon and logo](#icon-and-logo) |
 | `pre-release.mjs` | Prepares a version, all but the binary: number, changelog, release notes in every language, App Store texts <!-- if storeKit --> |
 | `archive-ios.sh` | The iOS archive, opened in Xcode's Organizer; `--upload` sends it to App Store Connect <!-- if storeKit --> |
-| `submit-review.mjs` | `umpordez release`: checks both stores, sends the version for review and tags it. `--dry`, `--ios`, `--android`, `--rollout <percent>` <!-- if storeKit --> |
+| `submit-review.mjs` | `umpordez release`: checks both stores, sends the version for review, tags it and publishes it on GitHub. `--dry`, `--ios`, `--android`, `--rollout <percent>`, `--no-github` <!-- if storeKit --> |
+| `github-release.mjs` | `umpordez github-release`: [Publish a version on GitHub](#publish-a-version-on-github) |
 | `store-creatives.mjs` | The App Store header and search images: `--dry`, `--check`. `store-listing.mjs` and the pre-release call it <!-- if storeKit --> |
 | `store-listing.mjs` | Sends the store pages: `--ios`, `--android`, `--dry`, `--check`; `--pull` writes what they have now <!-- if storeKit --> |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
@@ -1157,7 +1158,12 @@ umpordez store-listing              # only the pages, with no version
    here. With one problem it sends nothing. Then it updates the notes
    that differ, attaches the build, sends to review in the App Store,
    puts the versionCode in production on Google Play (`--rollout 20` for
-   20% of the people) and tags the commit of the release. `--dry` only
+   20% of the people) and tags the commit of the release. Then it
+   pushes the tag and creates the release on GitHub, as in
+   [Publish a version on GitHub](#publish-a-version-on-github). When it
+   cannot, the plan says why before it asks, the stores go on and
+   `umpordez github-release` does it later. `--no-github` keeps the tag
+   on your machine. `--dry` only
    checks, and a second run skips what was sent. It enters the App
    Store with the Apple login of `eas`, so there is nothing to set up;
    an App Store Connect API key, in `eas.json` or in the `.env` of the
@@ -1187,6 +1193,26 @@ written. iOS: archive in Xcode from the `.xcworkspace`, or
 `eas build --platform ios`. Android: `eas build --platform android`.
 
 <!-- end -->
+
+## Publish a version on GitHub
+
+```bash
+umpordez github-release             # the newest version of the changelog
+umpordez github-release 1.2.3       # that version
+umpordez github-release --all       # every version with no release yet
+```
+
+It pushes the tag `v<version>`, creating it when there is none, and
+creates the release on GitHub. The description is the section of that
+version in [CHANGELOG.md](./CHANGELOG.md), with a link that compares it
+to the tag before. A release that is already there is skipped, and
+`--dry` only shows what it would do.
+
+It needs `gh` installed and logged in (`gh auth login`), `origin` on
+GitHub and the commit of the version already pushed: it never pushes a
+branch. A new tag goes on the commit named `<version>: ...` or
+`release <version>`, or on `--at <commit>`. The script is
+`scripts/github-release.mjs`, and `--help` has the other flags.
 
 <!-- if brand -->
 

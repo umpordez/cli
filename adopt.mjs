@@ -17,6 +17,7 @@ export const RELEASE_KIT = [
     'check-store.mjs',
     'clean-appledouble.sh',
     'extract-play-key.js',
+    'github-release.mjs',
     'play-listing.mjs',
     'pre-release.mjs',
     'release-android.sh',

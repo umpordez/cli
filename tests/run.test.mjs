@@ -168,6 +168,39 @@ describe('run', () => {
         }
     });
 
+    it('has github-release everywhere, with the copy of the CLI', () => {
+        const outside = fs.mkdtempSync(path.join(root, 'outside-'));
+        for (const cwd of [outside, inside]) {
+            const help = run(['--help'], { command: ['github-release'], cwd });
+            assert.equal(help.status, 0, help.stderr);
+            assert.match(help.stdout, /^github-release: publishes/);
+            const wrong = run(['--nope'], { command: ['github-release'], cwd });
+            assert.equal(wrong.status, 1);
+            assert.match(wrong.stderr, /Unknown argument: --nope/);
+        }
+        const own = path.join(project, 'scripts', 'github-release.mjs');
+        const real = fs.readFileSync(own, 'utf8');
+        fs.writeFileSync(own, 'console.log(JSON.stringify({ '
+            + 'args: process.argv.slice(2), cwd: process.cwd(), '
+            + 'app: process.env.UMPORDEZ_APP_NAME ?? null }));\n'
+            + 'process.exit(7);\n');
+        const mine = run(
+            ['1.2.3', '--draft'], { command: ['github-release'] }
+        );
+        fs.writeFileSync(own, real);
+        assert.equal(mine.status, 7);
+        assert.deepEqual(JSON.parse(mine.stdout), {
+            args: ['1.2.3', '--draft'],
+            cwd: fs.realpathSync(project),
+            app: null
+        });
+        fs.rmSync(own);
+        const older = run(['--help'], { command: ['github-release'] });
+        fs.writeFileSync(own, real);
+        assert.equal(older.status, 0, older.stderr);
+        assert.match(older.stdout, /^github-release: publishes/);
+    });
+
     it('sends nothing to Play on a flag it does not know', () => {
         const { status, stderr } = run(['play-listing', '--chek']);
         assert.equal(status, 1);

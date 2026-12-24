@@ -364,4 +364,5 @@ for a new one cancels the old. Codes already sent keep their day.
 ```
 
 Every change a person would notice is a line under `[Unreleased]` in
-`CHANGELOG.md`.
+`CHANGELOG.md`. The section of a version is also what
+`umpordez github-release` publishes as its release on GitHub.

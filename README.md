@@ -298,6 +298,7 @@ umpordez push-ios                  # iOS archive → App Store Connect, no Xcode
 umpordez push-android              # build → Play internal track → release notes
 umpordez push-stores               # iOS, then Android; stops if one fails
 umpordez release                   # checks both stores, sends for review, tags the version
+umpordez github-release            # the version on GitHub, from its section of the changelog
 umpordez store-listing                # store pages: texts and images; --ios, --android, --dry, --check
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
 ```
@@ -313,6 +314,13 @@ sends nothing. `--dry` only checks, `--rollout 10` starts small on Google
 Play. It enters the App Store with the Apple login of `eas`, or with an
 App Store Connect API key of the project: in `eas.json`, or in the `.env`
 of the app, which has a `.env.sample`.
+
+It ends on GitHub: it pushes the tag and creates the release of the
+version, with its section of `CHANGELOG.md` as the description. That
+needs `gh` installed and logged in, and the commit already pushed. When
+it cannot, the plan says why before it asks, the stores go on, and
+`umpordez github-release` does it later. A failure there never fails
+the release. `--no-github` keeps the tag on your machine.
 
 The listings are files of the app: `store.config.json` goes to the App
 Store with `eas metadata:push`, `fastlane/metadata/android/<locale>/`
@@ -350,6 +358,41 @@ the app of the folder you are in. The text after the colon is the
 `# Heading` of that app's part of `CHANGELOG.md`, with its own
 `[Unreleased]`.
 
+## GitHub releases
+
+```bash
+umpordez github-release            # the newest version of the changelog
+umpordez github-release 1.2.3      # that version
+umpordez github-release --all      # every version with no release yet, oldest first
+```
+
+It pushes the tag, creating it when there is none, and creates the
+release with `gh`. The description is the section of that version in
+`CHANGELOG.md`, with a link that compares it to the tag before. A
+release that is already there is skipped.
+
+It works in any git repository with a `CHANGELOG.md`, made here or not,
+and reads both heading forms: `## 1.2.3` and `## [1.2.3] - 2026-01-31`.
+It needs `gh` installed and logged in (`gh auth login`), `origin` on
+GitHub and the commit of the tag already pushed: it never pushes a
+branch.
+
+The tag is `v<version>`, or `<app>-v<version>` in a project with more
+than one app. When there is none yet, it goes on the commit named
+`<version>: ...` or `release <version>`, or on `--at <commit>`.
+
+| Flag | What it does |
+|---|---|
+| `--dry` | Shows what it would do, changes nothing |
+| `--yes` | Does not ask |
+| `--draft` | A draft |
+| `--prerelease` | Marked as a pre-release |
+| `--update` | Rewrites the title and the notes of a release already there |
+| `--at <commit>` | Where the tag goes when there is none yet |
+| `--notes <file>` | The description, in place of the changelog section |
+| `--title <text>` | The title, in place of the tag |
+| `--changelog <file>` | Another file, in place of `CHANGELOG.md` |
+
 ## Commands
 
 ```
@@ -366,7 +409,8 @@ umpordez archive [flags]          the iOS archive, open in Xcode's Organizer
 umpordez push-ios              the iOS archive, sent to App Store Connect
 umpordez push-android          the Android build, to the internal track
 umpordez push-stores           both stores: iOS first, then Android
-umpordez release [flags]          both stores: for review, and the git tag
+umpordez release [flags]          both stores: for review, the tag, GitHub
+umpordez github-release [version] a version on GitHub, from the changelog
 umpordez store-listing [flags]    the store pages: texts and images
 umpordez brand [path] [flags]     change the icon and logo; no flags: it asks
 umpordez icons --out <dir>        only the mobile icon set, outside a project
@@ -391,3 +435,8 @@ umpordez <command> --help         more about one command
 [AGENTS.md](./AGENTS.md) says how the generator works, with recipes.
 `npm test` before sending a change. What each version brought is in
 [CHANGELOG.md](./CHANGELOG.md).
+
+A release is one commit, `<version>: ...`, with the version in
+`package.json` and `package-lock.json` and a section in `CHANGELOG.md`.
+Once it is pushed, `node cli.mjs github-release` tags it and publishes
+that section on GitHub.
