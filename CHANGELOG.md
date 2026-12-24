@@ -3,7 +3,7 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
-## Unreleased
+## 1.27.0
 
 - **`umpordez adopt`.** The release commands in a project that did not
   come from here, or that came long ago: it writes the scripts and the

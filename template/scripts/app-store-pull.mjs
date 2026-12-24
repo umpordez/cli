@@ -108,7 +108,7 @@ function pullWithEas() {
     if (error || status !== 0) {
         throw new Error('eas metadata:pull failed'
             + `${error ? `: ${error.message}` : ''}. Without a login: `
-            + 'umpordez store-listing --pull --ios --public');
+            + 'umpordez store-listing --pull --ios --missing --public');
     }
     const config = readJson(STORE_CONFIG);
     config.apple.review ??= before?.apple?.review;
@@ -313,7 +313,7 @@ async function pullFromPage() {
         console.log(`  not on the public page: ${missing.join(', ')}\n  `
             + 'A push leaves them as the App Store has them. In a '
             + 'terminal, with your Apple login, they come too:\n  '
-            + 'umpordez store-listing --pull --ios');
+            + 'umpordez store-listing --pull --ios --missing');
     }
 }
 
