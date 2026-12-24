@@ -3,6 +3,14 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.28.6
+
+- **Android builds of several apps in a row no longer run out of memory.**
+  Gradle keeps its process alive, and the next app got one with the memory
+  of the last still in it: "Gradle build failed with unknown error". The
+  build now has twice the metaspace, and the process leaves after a minute
+  with nothing to do.
+
 ## 1.28.5
 
 - **`check-store` stops on "beta" inside a word.** eas refuses an App

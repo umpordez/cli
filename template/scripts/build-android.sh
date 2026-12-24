@@ -24,6 +24,11 @@ Pre-requisites:
     on EAS, not in the repo
   - a JDK and the Android SDK (ANDROID_HOME) for the local Gradle run
 
+Gradle gets 1 GB of metaspace instead of the 512 MB of the React Native
+template, and its daemon leaves after a minute with nothing to do: the
+build of the next app would inherit a full one and fail with "unknown
+error". Your own org.gradle.jvmargs in GRADLE_OPTS wins.
+
 The artifact is left in {{MOBILE_DIR}}/ as
 build-<timestamp>.aab|apk. If ARTIFACT_OUT is set, its file name is
 written there (that is how release-android.sh picks it up).
@@ -106,6 +111,15 @@ before=()
 for f in build-*.aab build-*.apk; do
     before+=("$f")
 done
+
+GRADLE_MEMORY='-Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=1g"'
+if [[ "${GRADLE_OPTS:-}" != *org.gradle.jvmargs* ]]; then
+    GRADLE_OPTS="${GRADLE_OPTS:-} $GRADLE_MEMORY"
+fi
+if [[ "$GRADLE_OPTS" != *org.gradle.daemon.idletimeout* ]]; then
+    GRADLE_OPTS="$GRADLE_OPTS -Dorg.gradle.daemon.idletimeout=60000"
+fi
+export GRADLE_OPTS
 
 echo "==> Building Android '$PROFILE' locally..."
 eas build --platform android --profile "$PROFILE" --local \

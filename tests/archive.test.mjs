@@ -177,7 +177,8 @@ describe('archive', () => {
         fake('open', '');
         fake('pod', 'echo "pod ran in $PWD"\nexit "${POD_EXIT:-0}"');
         fake('xcrun', 'exit 1');
-        fake('eas', 'if [ "$1" = build ]; then echo > build-9.aab; fi\n'
+        fake('eas', 'if [ "$1" = build ]; then echo > build-9.aab; '
+            + 'echo "gradle $GRADLE_OPTS" >> "$CALLS"; fi\n'
             + 'if [ "$1" = submit ]; then exit "${EAS_SUBMIT_EXIT:-0}"; fi\n'
             + 'exit "${EAS_EXIT:-0}"');
     });
@@ -434,6 +435,18 @@ console.log('notes ' + args);
         assert.match(log, /^eas submit .*--path build-9\.aab/m);
         assert.match(stdout, /notes --notes,1/);
         assert.ok(!fs.existsSync(path.join(app, 'build-9.aab')));
+    });
+
+    it('gives Gradle room, unless told how much', () => {
+        const built = GRADLE_OPTS => {
+            const { log } = script('build-android', [], { GRADLE_OPTS });
+            fs.rmSync(path.join(app, 'build-9.aab'));
+            return log.match(/^gradle (.*)$/m)[1];
+        };
+        assert.match(built(''), /MaxMetaspaceSize=1g.*idletimeout=60000/);
+        const mine = built('-Dorg.gradle.jvmargs=-Xmx6g');
+        assert.match(mine, /jvmargs=-Xmx6g/);
+        assert.doesNotMatch(mine, /MaxMetaspaceSize/);
     });
 
     it('builds nothing when Google Play has the build already', () => {
