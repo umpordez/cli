@@ -25,7 +25,9 @@ export const RELEASE_KIT = [
     'shots/lib.mjs',
     'store-listing.mjs',
     'store-screenshots.mjs',
-    'store/lib.mjs'
+    'store/apple.mjs',
+    'store/lib.mjs',
+    'submit-review.mjs'
 ];
 
 const KEEPS_DEFAULT = ['shots/lib.mjs'];

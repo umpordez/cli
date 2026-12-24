@@ -10,7 +10,8 @@ export const RELEASE_SCRIPTS = {
     archive: ['archive-ios'],
     'push-ios': ['archive-ios', '--upload'],
     'push-android': ['release-android'],
-    'store-listing': ['store-listing']
+    'store-listing': ['store-listing'],
+    release: ['submit-review']
 };
 
 const STORE_PUSHES = ['push-ios', 'push-android'];
@@ -66,10 +67,11 @@ function chooseApps(projectDir, wanted, from) {
     return inside.length ? inside : apps.length === 1 ? apps : [];
 }
 
-function appEnv({ dir, changelog }) {
+function appEnv({ name, dir, changelog }, isOneOfMany) {
     return {
         ...process.env,
         UMPORDEZ_APP: dir,
+        ...(isOneOfMany ? { UMPORDEZ_APP_NAME: name } : {}),
         ...(changelog ? { UMPORDEZ_CHANGELOG: changelog } : {})
     };
 }
@@ -96,13 +98,13 @@ function eachApp(args, from, work) {
         return 1;
     }
     if (apps.length === 1 && all.length === 1) {
-        return work(rest, appEnv(apps[0]));
+        return work(rest, appEnv(apps[0], false));
     }
     const failed = apps.filter(app => {
         if (!isHelp) {
             console.log(green.bold(`\n=== ${app.name}`) + dim(` ${app.dir}`));
         }
-        return work(rest, appEnv(app)) !== 0;
+        return work(rest, appEnv(app, all.length > 1)) !== 0;
     });
     if (apps.length > 1) {
         console.log('');

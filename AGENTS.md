@@ -222,7 +222,9 @@ and a folder in its `fastlane/metadata/android/`.
 (`store.config.json`, `fastlane/metadata/android/<locale>/`); the
 `store-kit` layer keeps only the project's languages. The scripts that
 read and send them are `template/scripts/check-store.mjs`,
-`store-screenshots.mjs`, `play-listing.mjs` (paths and locale matching
+`store-screenshots.mjs`, `submit-review.mjs` (`umpordez release`, the
+only one that sends for review; the App Store Connect API is in
+`scripts/store/apple.mjs`), `play-listing.mjs` (paths and locale matching
 in `scripts/store/lib.mjs`), `store-listing.mjs`, `pre-release.mjs`,
 `archive-ios.sh`, `bump-version.sh`, `release-preflight.sh` and
 `release.sh`. The ones that are commands are `RELEASE_SCRIPTS` in

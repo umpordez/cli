@@ -872,6 +872,7 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 | `brand.sh` | Changes the icon, the splash and the logo: [Icon and logo](#icon-and-logo) |
 | `pre-release.mjs` | Prepares a version, all but the binary: number, changelog, release notes in every language, App Store texts <!-- if storeKit --> |
 | `archive-ios.sh` | The iOS archive, opened in Xcode's Organizer; `--upload` sends it to App Store Connect <!-- if storeKit --> |
+| `submit-review.mjs` | `umpordez release`: checks both stores, sends the version for review and tags it. `--dry`, `--ios`, `--android`, `--rollout <percent>` <!-- if storeKit --> |
 | `store-listing.mjs` | Sends the store pages: `--ios`, `--android`, `--dry`, `--check`; `--pull` writes what they have now <!-- if storeKit --> |
 | `release.sh` | The preflight, then the next step for each store. `--listing` sends texts and images, `--android` builds and submits <!-- if storeKit --> |
 | `release-preflight.sh` | Read-only checks before a store build; `--quick` skips the slow ones <!-- if storeKit --> |
@@ -1117,13 +1118,15 @@ or one of another host does not run until the policy names it.
 <!-- end -->
 <!-- if storeKit -->
 
-Four commands, from any folder of the project. Each one is a script of
-`scripts/`, has `--help`, and none sends a version for review:
+Five commands, from any folder of the project. Each one is a script of
+`scripts/` and has `--help`. Only `release` sends a version for review,
+and it asks first:
 
 ```bash
 umpordez pre-release                # or patch, minor, major
 umpordez push-ios
 umpordez push-android
+umpordez release                    # for review, in both stores
 umpordez store-listing              # only the pages, with no version
 ```
 
@@ -1148,8 +1151,15 @@ umpordez store-listing              # only the pages, with no version
    hand in the Play Console. `umpordez push-stores` runs the two in a
    row, iOS first; it stops at the first that fails, and the end says
    what was sent and what was not.
-4. App Store Connect: answer the age rating, attach the build, send for
-   review. Play Console: promote the internal release to production.
+4. `release` checks that everything is committed, that both stores have
+   this version with its build, and that the notes there are the ones
+   here. With one problem it sends nothing. Then it updates the notes
+   that differ, attaches the build, sends to review in the App Store,
+   puts the versionCode in production on Google Play (`--rollout 20` for
+   20% of the people) and tags the commit of the release. `--dry` only
+   checks, and a second run skips what was sent. The App Store part
+   needs an App Store Connect API key: without one it says how to make
+   it. The age rating is answered in App Store Connect.
    The App Store keeps the page with the version. Google Play does not:
    its page goes public when Google approves it. With Managed publishing
    on (Play Console → Publishing overview) it waits for your click, with

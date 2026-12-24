@@ -187,6 +187,10 @@ const COMMANDS = {
             'one store, with its flags, use its own command.'
         ]
     },
+    release: {
+        args: '[flags]',
+        about: 'Send the version for review in both stores, and tag it'
+    },
     'store-listing': {
         args: '[flags]',
         about: 'Send the store pages: texts, images, every language'

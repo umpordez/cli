@@ -291,7 +291,8 @@ Submit, in the order of `README.md`. What is different the first time:
   second one on.
 - [ ] TestFlight on your own iPhone before sending for review. Release
   manually, so the date is yours.
-- [ ] Production on Play with a staged rollout (20%, then 100%).
+- [ ] Production on Play with a staged rollout (20%, then 100%):
+  `umpordez release --android --rollout 20`.
 
 After it is live:
 

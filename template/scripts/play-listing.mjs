@@ -32,6 +32,10 @@ service account key signs its own token.
                                             build with versionCode 12
   node scripts/play-listing.mjs --on-play 12
                                             is versionCode 12 there?
+  node scripts/play-listing.mjs --ready 12  can versionCode 12 go to
+                                            production?
+  node scripts/play-listing.mjs --production 12
+                                            puts it there, for review
 
 What goes, from ${APP_PATH}/:
 
@@ -65,6 +69,12 @@ takes the empty draft of --start away.
 --on-play sends nothing: it names the track that has that build and
 ends with 0, or ends with 3 when Google Play does not have it.
 
+--ready and --production are what \`umpordez release\` calls. The first
+sends nothing: it ends with 0, or with 4 when production has that build
+already. The second puts the build on the production track with its
+notes, for everybody or for --rollout <percent>, and ends with 5 when
+Google saved it without sending it for review.
+
 The key is the file eas.json names in
 submit.production.android.serviceAccountKeyPath. Only the console
 can do the rest: category, privacy policy URL, content rating, data
@@ -76,7 +86,12 @@ if (has('--help') || has('-h')) {
 }
 
 const NOT_ON_PLAY = 3;
-const VALUED = ['--start', '--notes', '--on-play', '--track'];
+const IN_PRODUCTION = 4;
+const NOT_FOR_REVIEW = 5;
+const VALUED = [
+    '--start', '--notes', '--on-play', '--track', '--ready', '--production',
+    '--rollout'
+];
 const FLAGS = [
     '--dry', '--check', '--pull', '--images', '--missing', ...VALUED
 ];
@@ -305,8 +320,7 @@ async function withEdit(work) {
     });
     try {
         if (await work(call, upload)) {
-            await commit(api, edit);
-            return;
+            return await commit(api, edit);
         }
     } catch (err) {
         if (!(err instanceof LostCommit)) {
@@ -316,6 +330,7 @@ async function withEdit(work) {
         throw err;
     }
     await drop();
+    return false;
 }
 
 async function sendCommit(api, url) {
@@ -339,6 +354,7 @@ async function commit(api, edit) {
         + 'a minute');
     try {
         await sendCommit(api, `${edit}:commit`);
+        return true;
     } catch (err) {
         if (err instanceof LostCommit
             || !/changesNotSentForReview/.test(err.message)) {
@@ -347,6 +363,7 @@ async function commit(api, edit) {
         await sendCommit(api, `${edit}:commit?changesNotSentForReview=true`);
         console.log('Saved, not sent for review: Play Console → '
             + 'Publishing overview → send the changes.');
+        return false;
     }
 }
 
@@ -697,6 +714,81 @@ async function onPlay(versionCode) {
     });
 }
 
+async function readyForProduction(call, versionCode) {
+    const { tracks = [] } = await call('GET', '/tracks');
+    const { bundles = [] } = await call('GET', '/bundles');
+    const isThere = tracks.some(({ releases = [] }) =>
+        releases.some(hasBuild(versionCode)))
+        || bundles.some(b => String(b.versionCode) === versionCode);
+    if (!isThere) {
+        throw new Error(`Google Play does not have versionCode `
+            + `${versionCode}: umpordez push-android`);
+    }
+    const releases = tracks
+        .find(({ track: name }) => name === 'production')?.releases ?? [];
+    const newest = Math.max(0, ...releases
+        .flatMap(release => release.versionCodes ?? []).map(Number));
+    if (newest > Number(versionCode)) {
+        throw new Error(`Production already has versionCode ${newest}, newer `
+            + `than ${versionCode}.`);
+    }
+    const mine = releases.find(hasBuild(versionCode));
+    if (mine?.status === 'halted' && !has('--rollout')) {
+        throw new Error(`The rollout of ${versionCode} was halted. To go on `
+            + 'with it, say for how many: --rollout <percent>');
+    }
+    const isOut = mine?.status === 'completed'
+        || (mine?.status === 'inProgress' && (!has('--rollout')
+            || mine.userFraction === Number(value('--rollout')) / 100));
+    return { releases, isOut };
+}
+
+async function ready(versionCode) {
+    await withEdit(async call => {
+        const { isOut } = await readyForProduction(call, versionCode);
+        console.log(isOut
+            ? `Production has versionCode ${versionCode}`
+            : `versionCode ${versionCode} can go to production`);
+        if (isOut) {
+            process.exitCode = IN_PRODUCTION;
+        }
+        return false;
+    });
+}
+
+async function toProduction(locales, versionCode) {
+    const releaseNotes = notesOf(locales, versionCode, '--production');
+    const percent = Number(value('--rollout') ?? 100);
+    if (!(percent > 0 && percent <= 100)) {
+        throw new Error('--rollout takes a number from 1 to 100.');
+    }
+    const isPartial = percent < 100;
+    const isForReview = await withEdit(async call => {
+        const { releases } = await readyForProduction(call, versionCode);
+        const release = {
+            name: versionName,
+            versionCodes: [versionCode],
+            releaseNotes,
+            ...(isPartial
+                ? { status: 'inProgress', userFraction: percent / 100 }
+                : { status: 'completed' })
+        };
+        const others = isPartial
+            ? releases.filter(r => r.status === 'completed'
+                && !hasBuild(versionCode)(r))
+            : [];
+        console.log(`  production: ${versionCode} for ${percent}%, with notes `
+            + `in ${releaseNotes.length} languages`);
+        await call('PUT', '/tracks/production', JSON.stringify({
+            track: 'production', releases: [release, ...others]
+        }), JSON_BODY);
+        return true;
+    });
+    if (!isForReview) {
+        process.exitCode = NOT_FOR_REVIEW;
+    }
+}
+
 async function main() {
     const locales = playLocales();
     if (!locales.length && !has('--pull')) {
@@ -721,6 +813,10 @@ async function main() {
         await check(locales);
     } else if (has('--on-play')) {
         await onPlay(value('--on-play'));
+    } else if (has('--ready')) {
+        await ready(value('--ready'));
+    } else if (has('--production')) {
+        await toProduction(locales, value('--production'));
     } else if (has('--start')) {
         await start(locales, value('--start'));
     } else if (has('--notes')) {

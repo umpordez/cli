@@ -363,7 +363,8 @@ export const LAYERS = [
             'scripts/shots.sh',
             'scripts/store',
             'scripts/store-listing.mjs',
-            'scripts/store-screenshots.mjs'
+            'scripts/store-screenshots.mjs',
+            'scripts/submit-review.mjs'
         ],
         patch: {
             [`${MOBILE}/package.json`]: json => {

@@ -3,6 +3,21 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.29.0
+
+- **`umpordez release` sends the version for review, in both stores.** It
+  comes after `pre-release` and `push-stores`. It first checks that
+  everything is committed, that each store has this version with its
+  build, and that the release notes there are the ones here. With one
+  problem nothing is sent. Then it updates the notes that differ, attaches
+  the build, sends to review on the App Store and puts the versionCode in
+  production on Google Play. `--dry` only checks, `--rollout 10` starts
+  with 10% of the people, and a second run skips what was sent.
+- **It tags the release.** `v1.2.3`, or `<app>-v1.2.3` with more than one
+  app, on the commit the builds came from. The push is yours.
+- The App Store part needs an App Store Connect API key, which no other
+  command needed. Without one it says how to make it.
+
 ## 1.28.7
 
 - **An app that iOS 27 would close is not sent.** Built with Xcode 27 and

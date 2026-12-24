@@ -59,7 +59,8 @@ In order, and it stops at the first step that fails:
      approves it, even before the build. With Managed publishing on in
      the Play Console it waits there until you publish
 
-What is left is the binary of each store and sending for review.`;
+What is left is the binary of each store (umpordez push-stores) and
+sending for review (umpordez release).`;
 
 const LIMITS = { apple: 4000, play: 500 };
 const TITLE_LIMIT = 80;
@@ -1053,8 +1054,8 @@ function showWhatIsLeft({ target }) {
         'umpordez push-ios\n     (the iOS build, to App Store Connect)',
         'umpordez push-android\n     (the .aab and its notes, to the '
         + 'internal track of Play)',
-        'App Store Connect: attach the build, send for review.\n     Play '
-        + 'Console: promote the internal release, send for review.',
+        'umpordez release\n     (checks both stores, sends for review and '
+        + 'tags the version)',
         ...(done.playPage ? [] : [
             'umpordez store-listing --android\n     (the texts and images '
             + 'of the Play page)'

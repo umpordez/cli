@@ -297,14 +297,20 @@ umpordez pre-release minor            # version, changelog, notes in every langu
 umpordez push-ios                  # iOS archive → App Store Connect, no Xcode open
 umpordez push-android              # build → Play internal track → release notes
 umpordez push-stores               # iOS, then Android; stops if one fails
+umpordez release                   # checks both stores, sends for review, tags the version
 umpordez store-listing                # store pages: texts and images; --ios, --android, --dry, --check
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
 ```
 
 After the first command only the binaries are missing: the texts and
 images of both stores went with it. It shows the notes and asks before
-it commits or sends. Nothing here sends a version
-for review: that click is yours.
+it commits or sends.
+
+`release` is the only one that sends for review. It first checks that
+everything is committed, that both stores have the version with its
+build, and that the notes there are the ones here; with one problem it
+sends nothing. `--dry` only checks, `--rollout 10` starts small on Google
+Play. The App Store part needs an App Store Connect API key.
 
 The listings are files of the app: `store.config.json` goes to the App
 Store with `eas metadata:push`, `fastlane/metadata/android/<locale>/`
@@ -358,6 +364,7 @@ umpordez archive [flags]          the iOS archive, open in Xcode's Organizer
 umpordez push-ios              the iOS archive, sent to App Store Connect
 umpordez push-android          the Android build, to the internal track
 umpordez push-stores           both stores: iOS first, then Android
+umpordez release [flags]          both stores: for review, and the git tag
 umpordez store-listing [flags]    the store pages: texts and images
 umpordez brand [path] [flags]     change the icon and logo; no flags: it asks
 umpordez icons --out <dir>        only the mobile icon set, outside a project

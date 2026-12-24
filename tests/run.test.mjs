@@ -154,7 +154,8 @@ describe('run', () => {
             ['pre-release', /pre-release/], ['archive', /archive-ios/],
             ['push-ios', /archive-ios/],
             ['push-android', /release-android: build/],
-            ['store-listing', /store-listing: sends/]
+            ['store-listing', /store-listing: sends/],
+            ['release', /release: sends the version/]
         ]) {
             const help = run(['--help'], { command: [name] });
             assert.equal(help.status, 0, name);

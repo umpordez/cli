@@ -19,8 +19,8 @@ Usage (from anywhere):
                                    # (release-android.sh)
 
 A failed preflight stops everything. Never done from here: the iOS
-archive (archive-ios.sh), sending a version for review, and promoting
-a Play release to production. The last two are yours.
+archive (archive-ios.sh), and sending for review or to production,
+which is `umpordez release` (submit-review.mjs).
 HELP
 }
 
@@ -85,18 +85,19 @@ iOS
      umpordez archive opens it in the Organizer instead)
   2. umpordez store-listing --ios
      (texts and screenshots; the pre-release already sent them)
-  3. App Store Connect: answer the age rating, attach the build,
-     send the version for review.
+  3. App Store Connect: answer the age rating, the first time.
 
 Android
   1. umpordez push-android
      The first release of a new app goes by hand: build it with
      ./scripts/build-android.sh and upload the .aab in Play Console →
      Testing → Internal testing.
-  2. Play Console: promote the internal release to production.
-  3. umpordez store-listing --android
+  2. umpordez store-listing --android
      (once it is in production: the page of a published app changes
      for everybody. --check says what Play has now)
+
+Then, for both: umpordez release
+  (checks the builds and the notes there, sends for review, tags)
 
 Every step, with what only the consoles can do: $checklist
 EOF
