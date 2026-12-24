@@ -1124,7 +1124,7 @@ Four commands, from any folder of the project. Each one is a script of
 umpordez pre-release                # or patch, minor, major
 umpordez push-ios
 umpordez push-android
-umpordez store-listing --android
+umpordez store-listing              # only the pages, with no version
 ```
 
 1. `pre-release` prepares everything but the binaries. It bumps the
@@ -1133,7 +1133,8 @@ umpordez store-listing --android
    the `claude` command when you have it, or from `--notes <file>`),
    shows them to you, runs the preflight, commits, and sends the texts
    to the App Store. On Google Play it opens the version as a draft on
-   the testing track, with its notes. `--dry` only shows it. A version that was cut
+   the testing track, with its notes, and sends the texts and images of
+   the page. `--dry` only shows it. A version that was cut
    and never got to the App Store is taken up again; `patch`, `minor`
    or `major` asks for a new number.
 2. `push-ios` runs `pod install`, builds the archive and sends it to
@@ -1149,9 +1150,11 @@ umpordez store-listing --android
    says which one was sent.
 4. App Store Connect: answer the age rating, attach the build, send for
    review. Play Console: promote the internal release to production.
-5. `store-listing --android`, once that version is in production. The
-   App Store keeps the texts with the version; the Play page changes
-   for everybody, whatever version they have.
+   The App Store keeps the page with the version. Google Play does not:
+   its page goes public when Google approves it. With Managed publishing
+   on (Play Console → Publishing overview) it waits for your click, with
+   the build.
+5. `store-listing` is only for a page that changes with no new version.
 
 To replace a build that was uploaded, bump only the build with
 `./scripts/bump-version.sh <version> <build>`: a number a store has

@@ -54,10 +54,12 @@ In order, and it stops at the first step that fails:
      store.config.json
   8. play-listing.mjs --start: opens the version on the testing track of
      Google Play as a draft, with its notes. Only you see it
+  9. store-listing.mjs --android: the texts and images of the Play page.
+     Play keeps no page per version: this one goes public when Google
+     approves it, even before the build. With Managed publishing on in
+     the Play Console it waits there until you publish
 
-What is left is the binary of each store and sending for review. The
-texts and images of the Play listing belong to no version: they are
-never sent from here (umpordez store-listing --android does it).`;
+What is left is the binary of each store and sending for review.`;
 
 const LIMITS = { apple: 4000, play: 500 };
 const TITLE_LIMIT = 80;
@@ -1016,6 +1018,23 @@ function startOnPlay({ target }, options) {
         done.play = runShowing(process.execPath, [
             join(SCRIPTS, 'play-listing.mjs'), '--start', `${target.code}`
         ]);
+        if (done.play) {
+            sendPlayPage(options);
+        }
+    }
+}
+
+function sendPlayPage(options) {
+    console.log('\n==> The page on Google Play\nTexts and images, in every '
+        + 'language. An image that did not change stays as it is.\nPlay '
+        + 'keeps no page per version: this one goes public when Google '
+        + 'approves it,\neven before the build. To have it wait for you, '
+        + 'turn on Play Console →\nPublishing overview → Managed '
+        + 'publishing first.');
+    if (confirm('Send the page to Google Play?', options)) {
+        done.playPage = runShowing(process.execPath, [
+            join(SCRIPTS, 'store-listing.mjs'), '--android', '--yes'
+        ]);
     }
 }
 
@@ -1035,15 +1054,17 @@ function showWhatIsLeft({ target }) {
         + 'internal track of Play)',
         'App Store Connect: attach the build, send for review.\n     Play '
         + 'Console: promote the internal release, send for review.',
-        'umpordez store-listing --android\n     (only if the texts or '
-        + 'images of the Play listing changed, and once this\n     version '
-        + 'is out: they belong to no version)'
+        ...(done.playPage ? [] : [
+            'umpordez store-listing --android\n     (the texts and images '
+            + 'of the Play page)'
+        ])
     ];
     const apple = done.push === 'sent'
         ? 'App Store Connect has its texts and notes.'
         : 'NOTHING WAS SENT to App Store Connect.';
     const play = done.play
-        ? 'Google Play has it as a draft, with its notes.'
+        ? `Google Play has it as a draft, with its notes${done.playPage
+            ? ', and the page was sent.' : '. The page was not sent.'}`
         : 'NOTHING WAS SENT to Google Play.';
     console.log(`\n${target.version} (Android versionCode ${target.code}, `
         + `iOS build ${target.build}) is ready here.\n${apple}\n${play}\nLeft:\n`);
@@ -1067,7 +1088,8 @@ function showDry({ target, changelog }, notes, options) {
         `commit "release ${target.version}"`,
         ...(options.flags.has('--no-push') ? [] : [
             'eas metadata:push',
-            `play-listing.mjs --start ${target.code}`
+            `play-listing.mjs --start ${target.code}`,
+            'store-listing.mjs --android'
         ])
     ];
     console.log(`\nA real run would do:\n${list(steps)}\n`

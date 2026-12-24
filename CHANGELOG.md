@@ -3,6 +3,16 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.28.0
+
+- **`pre-release` sends the page of both stores.** It sent the App Store
+  one and left the Google Play one for later. It asks first: Play keeps
+  no page per version, so it goes public when Google approves it, or
+  when you publish it, with Managed publishing on in the Play Console.
+- **An image that is already on Google Play is not sent again.** Every
+  image was deleted and uploaded each time. Now only a set that changed
+  is replaced, and the end says which.
+
 ## 1.27.1
 
 - **The App Store pull waits when Apple says it is too much**, and tries

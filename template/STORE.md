@@ -61,7 +61,12 @@ title, short and full description, the 512 px icon, phone and tablet
 screenshots, the feature graphic, the contact e-mail and website. It
 needs the service account key that `eas.json` names
 (`google-play-key.json`, git-ignored) and no other tool. A kind of
-image with no file here is left as Play has it.
+image with no file here is left as Play has it, and so are images that
+are already the same there.
+
+Play keeps no page per version: what is sent goes public when Google
+approves it. With **Managed publishing** on (Play Console → Publishing
+overview), it waits there until you publish it, with the build.
 
 | Google says | What it means |
 |---|---|

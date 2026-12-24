@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -139,5 +140,78 @@ if (arg === 'send') {
         const play = run(['--yes'], { PLAY_EXIT: '1' });
         assert.equal(play.status, 1);
         assert.match(play.out, /The App Store listing was sent/);
+    });
+
+    it('replaces on Play only the images that changed', () => {
+        const real = path.join(project, 'scripts', 'real-play.mjs');
+        fs.copyFileSync(path.join(project, 'real-play-listing.mjs'), real);
+        const shots = path.join(app, 'screenshots', 'store', 'android');
+        fs.rmSync(path.join(app, 'assets', 'icon.png'), { force: true });
+        const locales = fs.readdirSync(
+            path.join(app, 'fastlane', 'metadata', 'android')
+        ).filter(name => !name.endsWith('.json'));
+        const hashes = {};
+        for (const locale of locales) {
+            fs.mkdirSync(path.join(shots, locale), { recursive: true });
+            hashes[locale] = ['1', '2'].map(name => {
+                const bytes = `${locale} ${name}`;
+                fs.writeFileSync(
+                    path.join(shots, locale, `${name}.png`), bytes
+                );
+                return createHash('sha256').update(bytes).digest('hex');
+            });
+        }
+        const { privateKey } = generateKeyPairSync('rsa', {
+            modulusLength: 2048,
+            privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+            publicKeyEncoding: { type: 'spki', format: 'pem' }
+        });
+        const key = path.join(app, 'google-play-key.json');
+        fs.writeFileSync(key, JSON.stringify({
+            client_email: 'a@b.c', private_key: privateKey,
+            token_uri: 'https://token.test'
+        }));
+        const google = path.join(root, 'google.mjs');
+        fs.writeFileSync(google, `import fs from 'node:fs';
+const hashes = JSON.parse(process.env.HASHES);
+globalThis.fetch = async (url, { method = 'GET' } = {}) => {
+    const { pathname } = new URL(url);
+    fs.appendFileSync(process.env.SENT, method + ' ' + pathname + '\\n');
+    const [, locale] = /listings\\/([^/]+)\\/phone/.exec(pathname) ?? [];
+    return new Response(JSON.stringify({
+        id: 'e1', access_token: 't',
+        images: (hashes[locale] ?? []).map(sha256 => ({ sha256 }))
+    }));
+};
+`);
+        const send = remote => {
+            fs.rmSync(log, { force: true });
+            const { status, stdout, stderr } = spawnSync(
+                'node', ['--import', google, real], {
+                    encoding: 'utf8',
+                    env: {
+                        ...process.env, SENT: log,
+                        HASHES: JSON.stringify(remote)
+                    }
+                }
+            );
+            assert.equal(status, 0, stdout + stderr);
+            return sent().split('\n')
+                .filter(line => /phoneScreenshots/.test(line)
+                    && !line.startsWith('GET'));
+        };
+
+        assert.deepEqual(send(hashes), []);
+        assert.match(sent(), /:commit/);
+        const [first] = locales;
+        const swapped = {
+            ...hashes, [first]: hashes[first].toReversed()
+        };
+        const writes = send(swapped);
+        assert.equal(writes.length, 3, writes.join('\n'));
+        assert.match(writes[0], /^DELETE /);
+        assert.ok(writes.every(line => line.includes(`/${first}/`)));
+        fs.rmSync(key);
+        fs.rmSync(real);
     });
 });

@@ -293,7 +293,7 @@ a server with no clone of the project.
 ## Mobile release
 
 ```bash
-umpordez pre-release minor            # version, changelog, notes in every language, App Store texts
+umpordez pre-release minor            # version, changelog, notes in every language, both store pages
 umpordez push-ios                  # iOS archive → App Store Connect, no Xcode open
 umpordez push-android              # build → Play internal track → release notes
 umpordez push-stores               # both: iOS first, then Android
@@ -301,8 +301,9 @@ umpordez store-listing                # store pages: texts and images; --ios, --
 ./scripts/build-android.sh --apk --install   # try the release build on a phone
 ```
 
-After the first command only the binaries are missing. It shows the
-notes and asks before it commits or sends. Nothing here sends a version
+After the first command only the binaries are missing: the texts and
+images of both stores went with it. It shows the notes and asks before
+it commits or sends. Nothing here sends a version
 for review: that click is yours.
 
 The listings are files of the app: `store.config.json` goes to the App

@@ -37,13 +37,12 @@ Play, sent with play-listing.mjs). Images are made by
 ./scripts/shots.sh. The limits are checked first (check-store.mjs), and
 a text that still says TODO stops everything.
 
-The App Store keeps the texts in the version store.config.json names.
-Google Play has no such thing: its page changes for everybody once
-Google reviews it, whatever version is out. So a text about something
-new goes to Play when that version is out:
-
-  App Store     with the pre-release
-  Google Play   --android, after the build is in production
+The pre-release sends both. This is for a page that changes with no new
+version. The App Store keeps the texts in the version store.config.json
+names. Google Play has no such thing: its page changes for everybody
+once Google approves it, whatever version is out. To choose the day,
+turn on Managed publishing in the Play Console (Publishing overview):
+what is approved waits there until you publish it, with the build.
 
 eas asks for the Apple team and provider on each login when your account
 has more than one. To choose once, in ${APP_PATH}/package.json:

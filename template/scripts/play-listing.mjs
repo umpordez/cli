@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { createSign } from 'node:crypto';
+import { createHash, createSign } from 'node:crypto';
 import {
     existsSync, mkdirSync, readFileSync, writeFileSync
 } from 'node:fs';
@@ -38,8 +38,9 @@ What goes, from ${APP_PATH}/:
   androidtablet/<language>/ (7" and 10" tablet) and
   feature-graphic/<language>.png, all made by ./scripts/shots.sh,
   and assets/icon.png at 512 px. A kind with no file here is left
-  as Play has it; one with files is replaced, so a second run sends
-  the same set. Play takes 8 of each kind: the first 8 go;
+  as Play has it, and so is one whose images are already the same
+  there, in the same order. One that differs is replaced whole.
+  Play takes 8 of each kind: the first 8 go;
 - contact e-mail and website: what store.config.json gives Apple
   (apple.review.email, marketingUrl); default language: the app's.
   fastlane/metadata/android/details.json, which --pull writes, wins.
@@ -304,6 +305,25 @@ async function commit(api, edit) {
     }
 }
 
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+async function sendImages({ call, upload, path, files }) {
+    const { images: remote = [] } = await call('GET', path);
+    const isSame = remote.length === files.length && files.every(
+        ({ bytes }, i) => sha256(bytes) === remote[i].sha256
+    );
+    if (isSame) {
+        return `${files.length} (the same)`;
+    }
+    await call('DELETE', path);
+    for (const { bytes, type } of files) {
+        await upload(path, bytes, type);
+    }
+    return remote.length
+        ? `${files.length} (in place of ${remote.length})`
+        : files.length;
+}
+
 async function send(locales) {
     const icon = existsSync(ICON) ? await storeIcon() : null;
     await withEdit(async (call, upload) => {
@@ -318,18 +338,18 @@ async function send(locales) {
 
             const sent = {};
             for (const [kind, list] of Object.entries(files)) {
-                sent[kind] = list.length || 'kept';
-                if (!list.length) {
-                    continue;
-                }
-                await call('DELETE', `/listings/${locale}/${kind}`);
-                for (const file of list) {
-                    await upload(
-                        `/listings/${locale}/${kind}`,
-                        file === ICON ? icon : readFileSync(file),
-                        /\.jpe?g$/i.test(file) ? 'image/jpeg' : 'image/png'
-                    );
-                }
+                sent[kind] = list.length
+                    ? await sendImages({
+                        call,
+                        upload,
+                        path: `/listings/${locale}/${kind}`,
+                        files: list.map(file => ({
+                            bytes: file === ICON ? icon : readFileSync(file),
+                            type: /\.jpe?g$/i.test(file)
+                                ? 'image/jpeg' : 'image/png'
+                        }))
+                    })
+                    : 'kept';
             }
             console.log(`  ${locale}: texts, ${counts(sent)}`);
         }

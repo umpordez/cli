@@ -481,7 +481,8 @@ cat "$REPLIES/$n"`);
 
     it('starts the version on Google Play, and says when it did not', () => {
         write('scripts/play-listing.mjs', `import fs from 'node:fs';
-fs.appendFileSync(process.env.LOG, 'play ' + process.argv.slice(2).join(' '));
+const line = ['play', ...process.argv.slice(2)].join(' ');
+fs.appendFileSync(process.env.LOG, line + '\\n');
 process.exit(Number(process.env.PLAY_EXIT ?? 0));
 `);
         write('.gitignore', `${read('.gitignore')}\n*play-key.json\n`);
@@ -491,9 +492,12 @@ process.exit(Number(process.env.PLAY_EXIT ?? 0));
         const failed = cut(args, { extra: { PLAY_EXIT: '1' } });
         assert.equal(failed.status, 0, failed.out);
         assert.match(failed.out, /NOTHING WAS SENT to Google Play/);
+        assert.doesNotMatch(calls(), /^play$/m);
+        assert.match(failed.out, /umpordez store-listing --android/);
         const again = cut(['--current', '--yes', '--quick']);
-        assert.match(calls(), /play --start 2/);
-        assert.match(again.out, /Google Play has it as a draft/);
+        assert.match(calls(), /play --start 2\nplay --dry\nplay\n/);
+        assert.match(again.out, /as a draft, with its notes, and the page/);
+        assert.doesNotMatch(again.out, /umpordez store-listing/);
         fs.rmSync(at(`${APP}/google-play-key.json`));
     });
 
