@@ -77,6 +77,9 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     const token = given.{{ENV_PREFIX}}_MCP_TOKEN;
     const issuer = given.{{ENV_PREFIX}}_MCP_OAUTH_ISSUER;
     const audience = given.{{ENV_PREFIX}}_MCP_OAUTH_AUDIENCE;
+    const oauth = issuer && audience
+        ? oauthAuth({ issuer, audience })
+        : undefined;
     return {
         host: given.{{ENV_PREFIX}}_MCP_HOST,
         port: given.{{ENV_PREFIX}}_MCP_PORT,
@@ -85,11 +88,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
             hosts: [...LOOPBACK, ...given.{{ENV_PREFIX}}_MCP_ALLOWED_HOSTS],
             origins: given.{{ENV_PREFIX}}_MCP_ALLOWED_ORIGINS,
             maxBodyBytes: given.{{ENV_PREFIX}}_MCP_MAX_BODY_KB * 1024,
-            auth: token
-                ? tokenAuth(token)
-                : issuer && audience
-                    ? oauthAuth({ issuer, audience })
-                    : undefined
+            auth: token ? tokenAuth(token) : oauth
         },
         notesDir: path.resolve(
             dirname, given.{{ENV_PREFIX}}_MCP_NOTES_DIR ?? 'notes'

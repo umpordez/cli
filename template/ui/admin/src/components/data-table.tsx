@@ -81,15 +81,17 @@ export function DataTable<T extends { id: string }>({
                         {(failed || data?.rows.length === 0) && (
                             <tr>
                                 <td colSpan={columns.length}>
-                                    {failed ? (
+                                    {failed && (
                                         <ErrorState bare error={error} onRetry={onRetry} />
-                                    ) : filters.search ? (
+                                    )}
+                                    {!failed && filters.search && (
                                         <EmptyState
                                             bare
                                             icon={SearchX}
                                             title={t('common.noResults')}
                                         />
-                                    ) : (
+                                    )}
+                                    {!failed && !filters.search && (
                                         <EmptyState bare title={empty} />
                                     )}
                                 </td>

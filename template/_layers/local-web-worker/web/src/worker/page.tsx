@@ -49,6 +49,7 @@ function Numbers({ state }: { state: WorkerState }) {
     const { t } = useTranslation();
     const now = useNow();
     const { up, problem, running, next, run } = state;
+    const idle = up ? 'worker.up' : 'worker.off';
 
     return (
         <div className="grid gap-6 sm:grid-cols-3">
@@ -56,7 +57,7 @@ function Numbers({ state }: { state: WorkerState }) {
                 label={t('worker.state')}
                 value={(
                     <Tag tone={up ? 'good' : 'quiet'}>
-                        {t(running ? 'worker.running' : up ? 'worker.up' : 'worker.off')}
+                        {t(running ? 'worker.running' : idle)}
                     </Tag>
                 )}
                 note={up

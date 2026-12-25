@@ -198,7 +198,7 @@ function DialogView({
         });
     }, [anim, warn]);
 
-    const close = (value: string | null) => {
+    function close(value: string | null) {
         if (closing.current) {
             return;
         }
@@ -209,7 +209,7 @@ function DialogView({
             easing: Easing.in(Easing.cubic),
             useNativeDriver: true
         }).start(() => onSettle(value));
-    };
+    }
 
     const tone = options.tone ?? 'default';
     const toneColor = {

@@ -25,6 +25,13 @@ function clientError(err: Error): AppError | null {
     return null;
 }
 
+function statusOf(err: Error): number {
+    if (err instanceof ZodError) {
+        return 400;
+    }
+    return err instanceof AppError ? err.statusCode : 500;
+}
+
 export default function errorHandler(
     thrown: Error,
     req: Request,
@@ -37,9 +44,7 @@ export default function errorHandler(
         t(`errors.${key as ErrorKey}`, fallback);
 
     const isZod = err instanceof ZodError;
-    const status = isZod
-        ? 400
-        : err instanceof AppError ? err.statusCode : 500;
+    const status = statusOf(err);
     const details = {
         status: String(status),
         path: redactUrl(req.originalUrl),

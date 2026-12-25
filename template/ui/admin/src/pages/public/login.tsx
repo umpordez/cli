@@ -21,9 +21,8 @@ export default function LoginPage() {
         onSuccess: ({ user }) => {
             localStorage.setItem('user', JSON.stringify(user));
             const last = localStorage.getItem('lastAccountId');
-            const home = user.role === 'admin'
-                ? '/admin/dashboard'
-                : last ? `/account/${last}` : '/user/select-account';
+            const account = last ? `/account/${last}` : '/user/select-account';
+            const home = user.role === 'admin' ? '/admin/dashboard' : account;
             void navigate(returnTo() ?? home, { replace: true });
         }
     });

@@ -140,11 +140,14 @@ function configCheck(
     try {
         const saved = readConfig().db;
         const url = given || saved;
+        const place = saved
+            ? `from ${fileFor('config.json')}`
+            : 'the usual place';
         return {
             name, state: 'ok', url,
             text: `${whereIs(url)}, ${given
                 ? 'from --db or the environment'
-                : saved ? `from ${fileFor('config.json')}` : 'the usual place'}`
+                : place}`
         };
     } catch (err) {
         return { name, state: 'fail', text: (err as Error).message };

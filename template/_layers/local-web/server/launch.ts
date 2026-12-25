@@ -26,10 +26,10 @@ export async function launch(
             windowsHide: true,
             env: { ...process.env, ...env }
         });
-        const end = (code: number) => {
+        function end(code: number) {
             running.delete(child);
             resolve(code);
-        };
+        }
         running.add(child);
         child.once('exit', code => end(code ?? 1));
         child.once('error', err => {
@@ -38,7 +38,7 @@ export async function launch(
         });
     });
 
-    const keepUp = async ({ name, args, blocked }: App) => {
+    async function keepUp({ name, args, blocked }: App) {
         let said = '';
         while (!signal.aborted) {
             const why = await blocked().catch((err: Error) => err.message);
@@ -63,14 +63,14 @@ export async function launch(
                 }
             });
         }
-    };
+    }
 
-    const stop = () => {
+    function stop() {
         over.abort();
         for (const child of running) {
             child.kill('SIGTERM');
         }
-    };
+    }
     process.on('SIGTERM', stop);
     process.on('SIGHUP', stop);
     process.on('SIGINT', () => {

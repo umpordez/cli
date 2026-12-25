@@ -73,7 +73,7 @@ export function keepSsh(args: string[], hear?: (text: string) => void): void {
     let child: ChildProcess | undefined;
     let wait = FIRST_WAIT;
 
-    const start = () => {
+    function start() {
         const since = Date.now();
         let heard = '';
         child = spawn('ssh', args, {
@@ -92,7 +92,7 @@ export function keepSsh(args: string[], hear?: (text: string) => void): void {
                 + `${wait / 1000} seconds`);
             setTimeout(start, wait);
         });
-    };
+    }
 
     process.on('exit', () => child?.kill());
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {

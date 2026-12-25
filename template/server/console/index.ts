@@ -13,7 +13,7 @@ const tasks: ConsoleTask[] = [
     //: if mcpServer server
     mcpTokenTask,
     //: end
-    seedAdminTask,
+    seedAdminTask
 ];
 
 const args = parseArgs(process.argv);

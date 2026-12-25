@@ -247,7 +247,7 @@ async function overAddress(
     );
     saveWay(folder, { openai: readWay(folder).openai, ...way });
 
-    const show = async (address: string): Promise<void> => {
+    async function show(address: string): Promise<void> {
         console.log(['', ...factLines(app, {
             Address: `${address}/mcp`, Code: code, ...facts
         }), '', '  In ChatGPT, https://chatgpt.com/plugins: +, Add custom '
@@ -262,7 +262,7 @@ async function overAddress(
             ? `  ${mark('ok')} It answers from outside.`
             : `  ${mark('warn')} ${address} does not get here: ${problem}. `
                 + `See if it goes to 127.0.0.1:${port}.`);
-    };
+    }
 
     const relay = way.via ? RELAYS[way.via] : undefined;
     if (relay) {
@@ -304,7 +304,8 @@ export async function runTunnel(
     const saved = readWay(app.folder);
     const isNew = asked.via !== undefined || asked.url !== undefined;
     const isKept = saved.via !== undefined || saved.url !== undefined;
-    const way = wayFrom(isNew ? asked : isKept ? saved : await askForWay(app));
+    const known = isNew ? asked : isKept && saved;
+    const way = wayFrom(known || await askForWay(app));
     const canWrite = !asked.readOnly
         && serves.parts.tools.some(({ changes }) => changes);
     await (way.via === 'openai'

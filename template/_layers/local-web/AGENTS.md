@@ -32,7 +32,9 @@ rules, as these are.
 
 | Before you | Read |
 |---|---|
-| Write a function, a component, a file, or refactor | [simple-code](./.agents/skills/simple-code/SKILL.md) |
+| Write or change any code | [code-style](./.agents/skills/code-style/SKILL.md) |
+| Write a new function or component, simplify or refactor | [simple-code](./.agents/skills/simple-code/SKILL.md) |
+| Create or move a file, or meet an import that lint refuses | [project-structure](./.agents/skills/project-structure/SKILL.md) |
 | Change the server, the database, a page or the command | [local-web-feature](./.agents/skills/local-web-feature/SKILL.md) |
 | Change `server/apps/mcp/` | [mcp-tool](./.agents/skills/mcp-tool/SKILL.md) <!-- if mcp --> |
 | Change `server/apps/worker/` | [worker-task](./.agents/skills/worker-task/SKILL.md) <!-- if worker --> |
@@ -51,48 +53,14 @@ npm run typecheck && npm run lint && npm test
 `npm publish` runs only `typecheck` and `lint` (`prepublishOnly`) and
 the build (`prepare`, which `npm install` runs too).
 
-## Style
+## Code
 
-- 4 spaces, semicolons, LF, single quotes, no trailing commas.
-- 80 columns (100 in `web/`). Break a long condition before the
-  operator.
-- Always braces on `if`, `else`, `for` and `while`.
-- Less code. Reuse what exists before writing a helper; add an
-  abstraction when there is a second use, not before.
-- Strict TypeScript. No `any`: use `unknown` and narrow it. `interface`
-  for objects, explicit return types on exported functions.
-- Data from outside goes through zod before use.
-- Never ignore an error: log it with
-  `logger.error('[area] what failed', err)` (`#core/logger.js`) or do not catch it.
-- Files are kebab-case, variables camelCase, database columns
-  snake_case, migrations number first (`0002-companies.sql`).
-
-## Structure
-
-1. One folder per feature. A resource has the same name in
-   `shared/`, `server/core/models/`, `server/apps/api/routes/`,
-   `web/src/hooks/` and `web/src/pages/`; a piece with more than that
-   is an app, `server/apps/<piece>/`, and `web/src/<piece>/` (its page, its hook, its texts).
-2. Imports have borders, and lint keeps them: the
-   `no-restricted-imports` entries of `eslint.config.js`.
-3. The code says what it does. A name, a smaller function or a
-   type, never a comment.
-4. `server/` (with `cli.ts`) and `web/` never import each other, not
-   even a type. What both need lives in `shared/`, which imports
-   neither, so it holds only types and constants.
-5. A file's name carries its constraints.
-
-| Name or folder | What it tells |
-|---|---|
-| `*.test.ts` | runs in `node:test`, never ships |
-| `migrations/` | ran somewhere already: never edited, only added |
-| `server/` | imports with `#core/`, `#shared/` (`server/apps/shared/`), `#api/`, `#root/` (`server/`) and `#contract/` (`shared/`), ending in `.js`, never `../../` |
-| `server/core/` | never imports `server/apps/` |
-| `server/apps/<name>/` | never imports another app: what two need lives in `server/apps/shared/` or in `server/core/` |
-| `server/core/models/` | the only place with queries |
-| `web/` | imports with `@/` (`web/src/`) and `@shared/`, never `../../` |
-| `extras.ts` | written by `umpordez add`: left as it is, with the `...extras()` that ends each language file |
-| `web/src/components/ui/` | shadcn/ui as it came: not restyled, not linted for format |
+- Lint holds the format: `npm run lint -- --fix`. The rest is the
+  `code-style` skill: early returns, flat functions, clear names.
+- Reuse before writing, and no more than was asked. What the files next
+  to yours do is the pattern.
+- Never ignore an error: log it or do not catch it.
+  Log with `logger.error('[area] what failed', err)`, of `#core/logger.js`.
 
 ## Commits and releases
 

@@ -35,9 +35,9 @@ async function serve(app: http.RequestListener): Promise<number> {
     return listen(server, 0);
 }
 
-const unexpected = (err: Error): never => {
+function unexpected(err: Error): never {
     throw err;
-};
+}
 
 test('one worker per database, until it leaves', async () => {
     const first = await takePlace(DATABASE, unexpected);

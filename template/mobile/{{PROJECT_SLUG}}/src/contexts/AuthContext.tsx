@@ -365,22 +365,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return authenticate(api.googleExchange(code, verifier));
     }
 
+    async function backupBeforeLogout(): Promise<void> {
+        if (!user?.is_premium || token?.startsWith('mock_')) {
+            return;
+        }
+        try {
+            const fresh = await ensureFreshToken();
+            if (fresh) {
+                await backupToCloud(fresh);
+            }
+        } catch (err) {
+            console.warn(
+                '[auth] backup on logout failed:', (err as Error).message
+            );
+        }
+    }
+
     async function signOut(): Promise<void> {
         try {
             if (token) {
-                if (user?.is_premium && !token.startsWith('mock_')) {
-                    try {
-                        const fresh = await ensureFreshToken();
-                        if (fresh) {
-                            await backupToCloud(fresh);
-                        }
-                    } catch (err) {
-                        console.warn(
-                            '[auth] backup on logout failed:',
-                            (err as Error).message
-                        );
-                    }
-                }
+                await backupBeforeLogout();
                 const refresh = await SecureStore.getItemAsync(SECRETS.refresh);
                 api.logout(token, refresh).catch(err => {
                     console.warn('[auth] logout request failed:', err);

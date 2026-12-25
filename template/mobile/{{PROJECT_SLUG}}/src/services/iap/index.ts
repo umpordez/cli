@@ -157,11 +157,11 @@ export async function purchaseSubscription(
 
     return new Promise<NativePurchase>((resolve, reject) => {
         let settled = false;
-        const cleanup = () => {
+        function cleanup() {
             updateSub.remove();
             errorSub.remove();
             clearTimeout(timer);
-        };
+        }
 
         const timer = setTimeout(() => {
             if (settled) {

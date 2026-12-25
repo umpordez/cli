@@ -280,9 +280,9 @@ test('errors: a file over the limit is a 413', async () => {
 
 test('logs: tokens in the URL never reach them', async t => {
     const lines: string[] = [];
-    const capture = (...args: unknown[]) => {
+    function capture(...args: unknown[]) {
         lines.push(args.join(' '));
-    };
+    }
     for (const level of ['log', 'warn', 'error', 'debug'] as const) {
         t.mock.method(console, level, capture);
     }

@@ -44,6 +44,7 @@ create, edit, remove and roles, and
 
 - No fixed text in JSX, placeholders and `title` included: `t()`, in
   every language.
+- An icon is one of `lucide-react`, never an emoji.
 - A button with only an icon has an `aria-label`. Help for a field goes
   in `hint`.
 - Send people to `loginUrl()`, not to `'/login'`.

@@ -71,7 +71,7 @@ test('tunnel: an app gets in with the code, and changes only if allowed',
                 .digest('base64url'),
             code_challenge_method: 'S256', resource: `${ADDRESS}/mcp`
         })}`;
-        const toolsWith = async (more: Record<string, string>) => {
+        async function toolsWith(more: Record<string, string>) {
             const back = await fetch(question, {
                 method: 'POST', redirect: 'manual',
                 headers: { Origin: ADDRESS },
@@ -98,7 +98,7 @@ test('tunnel: an app gets in with the code, and changes only if allowed',
             const { tools } = await app.listTools();
             await app.close();
             return tools.map(({ name }) => name);
-        };
+        }
         const all = makeTools(db);
         assert.deepEqual(
             await toolsWith({}),

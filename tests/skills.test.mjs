@@ -13,8 +13,8 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-skills-'));
 after(() => fs.rmSync(root, { recursive: true }));
 
 const EVERY_PROJECT = [
-    'finish-change', 'fix-bug', 'keep-a-lesson', 'release-version',
-    'simple-code'
+    'code-style', 'finish-change', 'fix-bug', 'keep-a-lesson',
+    'project-structure', 'release-version', 'simple-code'
 ];
 const withMcp = preset => ({
     components: { ...PRESETS[preset].details.components, mcp: true }
@@ -42,7 +42,7 @@ const KINDS = {
     mcp: ['mcp', {}, ['mcp-tool', 'production']]
 };
 
-const LISTING_BUDGET = 4000;
+const LISTING_BUDGET = 4500;
 const NOT_A_FILE_HERE = /[<>*…$ ]|^\.\.?\/|^~|^\/|^content\/|\/\/|^log\//;
 
 function parseSkill(text) {
@@ -119,7 +119,7 @@ describe('skills', () => {
             const all = [...files.keys()];
             const code = all.filter(rel => /\.(ts|tsx|ejs|mjs)$/.test(rel))
                 .map(rel => files.get(rel).toString()).join('\n');
-            const bases = ['', 'ui/admin/', 'ui/site/', 'mobile/meu-app/'];
+            const bases = ['', 'server/', 'ui/admin/', 'ui/site/', 'mobile/meu-app/'];
             const exists = named => bases.some(base => all.some(rel =>
                 rel === base + named
                 || named.endsWith('/') && rel.startsWith(base + named)));
@@ -142,6 +142,42 @@ describe('skills', () => {
         const body = 'Copy `server/core/gone.ts`, then `goneToo()`.\n';
         assert.deepEqual(pathsNamedIn(body), ['server/core/gone.ts']);
         assert.deepEqual(callsNamedIn(body), ['goneToo']);
+    });
+});
+
+describe('skills of the cli', () => {
+    const cli = path.join(import.meta.dirname, '..');
+    const read = rel => fs.readFileSync(path.join(cli, rel), 'utf8');
+
+    it('each has its header, its row in AGENTS.md and its link', () => {
+        const names = fs.readdirSync(path.join(cli, SKILLS_DIR)).sort();
+        const listed = [...read('AGENTS.md')
+            .matchAll(/\]\(\.\/\.agents\/skills\/([\w-]+)\/SKILL\.md\)/g)
+        ].map(([, skill]) => skill).sort();
+        assert.deepEqual(listed, names);
+        for (const name of names) {
+            const { fields } = parseSkill(read(`${SKILLS_DIR}/${name}/SKILL.md`));
+            assert.deepEqual(Object.keys(fields), ['name', 'description']);
+            assert.equal(fields.name, name);
+            assert.match(fields.description, /\. Use (when|before) /);
+            assert.equal(
+                fs.readlinkSync(path.join(cli, SKILL_LINKS_DIR, name)),
+                `../../${SKILLS_DIR}/${name}`
+            );
+        }
+    });
+
+    it('every link opens', () => {
+        const skills = fs.readdirSync(path.join(cli, SKILLS_DIR))
+            .map(name => `${SKILLS_DIR}/${name}/SKILL.md`);
+        for (const rel of ['AGENTS.md', ...skills]) {
+            const prose = read(rel).replace(/```[^]*?```/g, '');
+            for (const [, to] of prose.matchAll(/\]\((\.[^)#]+)/g)) {
+                assert.ok(fs.existsSync(
+                    path.join(cli, path.dirname(rel), to)
+                ), `${rel}: ${to}`);
+            }
+        }
     });
 });
 

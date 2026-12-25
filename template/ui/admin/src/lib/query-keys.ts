@@ -30,7 +30,7 @@ export const queryKeys = {
     members: {
         all: ['members'] as const,
         list: (accountId: string, filters?: PaginationFilters) =>
-            [...queryKeys.members.all, accountId, filters] as const,
+            [...queryKeys.members.all, accountId, filters] as const
     },
 
     //: if mcpServer server

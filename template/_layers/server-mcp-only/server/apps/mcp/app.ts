@@ -133,10 +133,14 @@ async function main(args: string[]): Promise<void> {
     });
 }
 
+function reasonOf(err: unknown): string {
+    if (err instanceof ZodError) {
+        return `The configuration is wrong:\n${prettifyError(err)}`;
+    }
+    return err instanceof Error ? err.message : String(err);
+}
+
 main(process.argv.slice(2)).catch((err: unknown) => {
-    const reason = err instanceof ZodError
-        ? `The configuration is wrong:\n${prettifyError(err)}`
-        : err instanceof Error ? err.message : String(err);
-    process.stderr.write(`${COMMAND}: ${reason}\n`);
+    process.stderr.write(`${COMMAND}: ${reasonOf(err)}\n`);
     process.exitCode = 1;
 });

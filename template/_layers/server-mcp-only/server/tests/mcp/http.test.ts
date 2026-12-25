@@ -235,14 +235,14 @@ async function logging(t: TestContext) {
                 res.resume().on('end', done);
             }).on('error', fail);
         });
-    const until = async (count: number) => {
+    async function until(count: number) {
         const limit = Date.now() + 5000;
         while (lines.length < count && Date.now() < limit) {
             await sleep(5);
         }
         assert.equal(lines.length, count, lines.join('\n'));
         return lines;
-    };
+    }
     return { port, server, get, until };
 }
 

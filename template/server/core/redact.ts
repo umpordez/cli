@@ -5,13 +5,12 @@ const SENSITIVE_KEY = new RegExp('pass|token|secret|signature'
 
 const SENSITIVE_PARAM = /^code$|pass|token|secret|signature/i;
 
-const TOKEN_IN_PATH = /(\/(?:reset-password|recover)\/)[^/?#]+/g;
-
 const MAX_DEPTH = 6;
 
 export function redactUrl(url: string): string {
     const [path = '', query] = url.split('?', 2);
-    const safePath = path.replace(TOKEN_IN_PATH, `$1${REDACTED}`);
+    const tokenInPath = /(\/(?:reset-password|recover)\/)[^/?#]+/g;
+    const safePath = path.replace(tokenInPath, `$1${REDACTED}`);
 
     if (query === undefined) {
         return safePath;

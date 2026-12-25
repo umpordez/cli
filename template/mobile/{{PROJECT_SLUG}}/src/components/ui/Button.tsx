@@ -10,13 +10,21 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/contexts/ThemeContext';
+import type { ThemePalette } from '@/theme/colors';
 import T from './Text';
+
+type Variant = 'primary' | 'gradient' | 'secondary' | 'ghost' | 'danger'
+    | 'light';
+
+interface Look {
+    fg: string;
+    bg?: string;
+}
 
 interface Props {
     title: string;
     onPress: () => void;
-    variant?: 'primary' | 'gradient' | 'secondary' | 'ghost' | 'danger'
-        | 'light';
+    variant?: Variant;
     size?: 'sm' | 'md' | 'lg';
     icon?: ReactNode;
     loading?: boolean;
@@ -33,6 +41,18 @@ export const FONT = { sm: 14, md: 16, lg: 17 };
 export const ROW_FONT = { sm: 14, md: 15, lg: 16 };
 const PAD_Y = { sm: 6, md: 8, lg: 10 };
 
+function lookOf(variant: Variant, colors: ThemePalette): Look {
+    const looks: Record<Variant, Look> = {
+        primary: { fg: colors.onPrimary, bg: colors.primary },
+        gradient: { fg: colors.onHero },
+        danger: { fg: colors.onPrimary, bg: colors.danger },
+        secondary: { fg: colors.primary, bg: colors.primaryLight },
+        light: { fg: colors.gradient[0], bg: colors.onHero },
+        ghost: { fg: colors.text, bg: 'transparent' }
+    };
+    return looks[variant];
+}
+
 export default function Button({
     title,
     onPress,
@@ -47,17 +67,7 @@ export default function Button({
     oneLine
 }: Props) {
     const { colors } = useTheme();
-    const solid = variant === 'primary' || variant === 'gradient'
-        || variant === 'danger';
-    const fg = variant === 'gradient' ? colors.onHero
-        : variant === 'light' ? colors.gradient[0]
-            : solid ? colors.onPrimary
-                : variant === 'secondary' ? colors.primary : colors.text;
-    const bg = variant === 'primary' ? colors.primary
-        : variant === 'danger' ? colors.danger
-            : variant === 'secondary' ? colors.primaryLight
-                : variant === 'light' ? colors.onHero
-                    : 'transparent';
+    const { fg, bg } = lookOf(variant, colors);
 
     const inner = (
         <View
@@ -103,8 +113,8 @@ export default function Button({
                 {
                     borderRadius: 14,
                     overflow: 'hidden',
-                    backgroundColor: variant === 'gradient' ? undefined : bg,
-                    opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+                    backgroundColor: bg,
+                    opacity: (disabled && 0.45) || (pressed ? 0.85 : 1),
                     transform: [{ scale: pressed ? 0.98 : 1 }],
                     alignSelf: full ? 'stretch' : 'auto',
                     maxWidth: '100%',

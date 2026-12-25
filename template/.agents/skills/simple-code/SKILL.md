@@ -15,7 +15,10 @@ here. New code comes last.
 2. Search by what the thing does, not by the name you would give it.
    The table below says where.
 3. Read one neighbor that does the same kind of thing, whole, and copy
-   its shape. Two ways of doing one thing cost more than either.
+   its shape and its names. Two ways of doing one thing cost more than
+   either.
+4. Touch the fewest lines. A condition that works is not rewritten
+   because yours is nicer.
 
 ## What already exists
 
@@ -66,7 +69,8 @@ function full of `if`s is worse than two short ones.
 
 | Sign | Do |
 |---|---|
-| A function that only calls another, with one caller | Inline it |
+| A function or a constant of the module used once, that says no more than its body | Inline it |
+| A delay, a retry or an extra argument "to be safe" | Delete it, unless you saw it fail without it |
 | A boolean parameter that picks between two bodies | Two functions |
 | Optional fields that only make sense together | A union with a `kind` |
 | State that could be computed from other state | Compute it |

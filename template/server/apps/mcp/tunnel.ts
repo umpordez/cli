@@ -49,10 +49,10 @@ async function main(): Promise<void> {
             + 'npm run mcp:tunnel -- --email=ana@example.com');
     }
     const user = await new Context().user.findByEmail(email);
-    const who = async () => {
+    async function who() {
         const context = new Context();
         return { context, user: await context.user.findById(user.id) };
-    };
+    }
     const app = appFor(user.id, user.email);
     if (flags.forget) {
         forgetTunnel(app);

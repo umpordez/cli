@@ -239,11 +239,11 @@ test('the tools of items: add, find, change', async t => {
     t.after(() => db.destroy());
     await db('items').delete();
     const tools = makeTools(db);
-    const run = (name: string, input: object) => {
+    function run(name: string, input: object) {
         const tool = tools.find(one => one.name === name);
         assert.ok(tool, name);
         return tool.run(input, new AbortController().signal);
-    };
+    }
 
     const added = await run('add_item', { name: ' Call Sam ' }) as {
         id: string; name: string; status: string;

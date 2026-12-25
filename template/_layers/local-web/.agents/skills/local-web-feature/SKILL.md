@@ -21,6 +21,8 @@ A resource has the same name in each place, in this order: migration,
   and do not enable CORS.
 - A route parses with zod, calls the model and answers with `ok`. The
   queries live in `server/core/models/`, with values as parameters.
+- The condition goes in the `UPDATE` or the `DELETE` itself, never in a
+  `SELECT` before it.
 - An error is `new HttpError('notFound', 404)`. The code is in
   `shared/errors.ts` and its text under `errors` in every language.
 - Every table has `id` (UUID), `utc_created_on` and `utc_updated_on`. A
@@ -34,6 +36,7 @@ A resource has the same name in each place, in this order: migration,
 - Reuse `web/src/components/` (`DataTable`, `Field`, `PageHeader`)
   before writing a component. `web/src/components/ui/` is shadcn/ui as
   it came.
+- An icon is one of `lucide-react`, never an emoji.
 - Everything a person reads goes through `t()`, in every language. The
   terminal speaks English.
 

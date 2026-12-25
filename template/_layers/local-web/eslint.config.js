@@ -109,6 +109,26 @@ const local = {
     }
 };
 
+const syntax = (selector, message) => ({ selector, message });
+const SHAPES = [
+    syntax(
+        'ForStatement[test=null]',
+        'No endless loop: give it a condition, or a function that calls '
+            + 'itself and returns early.'
+    ),
+    syntax(
+        'VariableDeclarator[id.typeAnnotation=undefined]'
+            + ' > ArrowFunctionExpression[body.type="BlockStatement"]',
+        'A function with a body is a declaration: function name() {}.'
+    ),
+    syntax(
+        ':matches(Program, ExportNamedDeclaration) > VariableDeclaration'
+            + ' > VariableDeclarator > Literal[regex.flags=/[gy]/]',
+        'A regex with g remembers where it stopped: keep it inside the '
+            + 'function that uses it.'
+    )
+];
+
 export default [
     { ignores: ['dist'] },
     ...tseslint.configs.recommended,
@@ -118,6 +138,17 @@ export default [
             '@typescript-eslint/consistent-type-imports': 'error',
             '@typescript-eslint/no-non-null-assertion': 'error',
             'eqeqeq': ['error', 'always'],
+            'no-else-return': ['error', { allowElseIf: false }],
+            'no-lonely-if': 'error',
+            'no-nested-ternary': 'error',
+            'no-unneeded-ternary': 'error',
+            'no-useless-return': 'error',
+            'max-depth': ['error', 3],
+            'no-constant-condition': ['error', { checkLoops: 'all' }],
+            'no-restricted-syntax': ['error', ...SHAPES],
+            '@typescript-eslint/naming-convention': ['error', {
+                selector: 'typeLike', format: ['PascalCase']
+            }],
             'no-empty': 'error'
         }
     },
@@ -158,6 +189,12 @@ export default [
         rules: {
             '@stylistic/indent': ['error', 4],
             '@stylistic/semi': ['error', 'always'],
+            '@stylistic/quotes': ['error', 'single', { avoidEscape: true }],
+            '@stylistic/comma-dangle': ['error', 'never'],
+            '@stylistic/comma-spacing': 'error',
+            '@stylistic/no-mixed-operators': ['error', {
+                groups: [['&&', '||']]
+            }],
             '@stylistic/max-len': ['error', {
                 code: 80, ignoreStrings: true, ignoreTemplateLiterals: true
             }],
@@ -222,7 +259,10 @@ export default [
         files: ['web/src/components/ui/**/*.{ts,tsx}'],
         rules: {
             '@stylistic/indent': 'off',
-            '@stylistic/max-len': 'off'
+            '@stylistic/max-len': 'off',
+            '@stylistic/quotes': 'off',
+            '@stylistic/comma-dangle': 'off',
+            'no-restricted-syntax': 'off'
         }
     }
 ];

@@ -16,6 +16,7 @@ Paths below are inside `mobile/{{PROJECT_SLUG}}/`.
 - Every text goes through `t()`, every color comes from `useTheme()`.
   No color literal in `src/pages/` or `src/components/`: a one-off alpha
   is `tint(colors.primary, 0.4)`.
+- An icon is one of `lucide-react-native`, never an emoji.
 - A confirmation is `useDialog()`, never `Alert.alert`, and its buttons
   are verbs. What can be undone is not asked: do it, then `showUndo()`.
 - A new feature is a screen in the stack, opened from an existing tab.

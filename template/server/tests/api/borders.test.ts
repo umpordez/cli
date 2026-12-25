@@ -77,11 +77,11 @@ test('fields: a name or a password has a maximum', async () => {
 });
 
 test('origin: a write from another site is refused', async () => {
-    const write = (origin?: string) => {
+    function write(origin?: string) {
         const req = request(app).post('/api/login')
             .send({ email: 'nobody@test.local', password: 'wrong-password' });
         return origin ? req.set('Origin', origin) : req;
-    };
+    }
 
     const foreign = await write('https://evil.example');
     assert.equal(foreign.status, 403);

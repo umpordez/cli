@@ -44,6 +44,15 @@ function output(command: string, args: string[]): Promise<string | null> {
     });
 }
 
+function dockerState(
+    docker: string | null, containers: string | null
+): Found['docker'] {
+    if (docker === null) {
+        return 'missing';
+    }
+    return containers === null ? 'stopped' : 'running';
+}
+
 async function look(): Promise<Found> {
     const { platform } = process;
     const linux = platform === 'linux';
@@ -65,9 +74,7 @@ async function look(): Promise<Found> {
             .sort().pop() ?? '',
         apt: apt !== null,
         server: !!server,
-        docker: docker === null
-            ? 'missing'
-            : containers === null ? 'stopped' : 'running',
+        docker: dockerState(docker, containers),
         container: !!containers?.split('\n').includes(CONTAINER)
     };
 }
@@ -222,94 +229,112 @@ async function waitFor(url: string | undefined): Promise<unknown> {
     return last;
 }
 
+async function runFix({ commands, env, optional }: Fix): Promise<void> {
+    for (const [at, command] of commands.entries()) {
+        console.log(dim(`$ ${command.join(' ')}`));
+        try {
+            await run(command, env);
+        } catch (err) {
+            if (at !== optional) {
+                throw err;
+            }
+        }
+    }
+}
+
+type Tried = { failed: string } | { err: unknown; url: string | undefined };
+
+async function tryFix({ starts, act }: {
+    starts: boolean;
+    act: () => Promise<string | undefined>;
+}): Promise<Tried> {
+    try {
+        const url = await act();
+        const waiting = spin('Waiting for it to answer');
+        try {
+            const err = await (starts ? waitFor(url) : problem(url));
+            return { err, url };
+        } finally {
+            waiting.stop();
+        }
+    } catch (err) {
+        return { failed: (err as Error).message };
+    }
+}
+
 export async function setUpDatabase(
     first: unknown, saved?: string
 ): Promise<string | undefined> {
     console.log('');
     console.log(`${bold('{{PROJECT_SLUG}}')} keeps its data in PostgreSQL,`
         + ' a database on this computer.');
-    let err = first;
-    let url = saved;
+    return fixDatabase(first, saved, saved);
+}
 
-    for (;;) {
-        const refused = isRefused(err);
-        console.log(`${mark('warn')} ${refused
-            ? `It is running, but did not let you in: ${(err as Error).message}`
-            : 'It is not answering.'}`);
+async function fixDatabase(
+    err: unknown, url: string | undefined, saved: string | undefined
+): Promise<string | undefined> {
+    const refused = isRefused(err);
+    console.log(`${mark('warn')} ${refused
+        ? `It is running, but did not let you in: ${(err as Error).message}`
+        : 'It is not answering.'}`);
 
-        const found = await look();
-        const fixes = fixesFor(
-            found, refused, crypto.randomBytes(18).toString('hex')
-        );
-        if (!fixes.length) {
-            console.log(byHand(found));
+    const found = await look();
+    const fixes = fixesFor(
+        found, refused, crypto.randomBytes(18).toString('hex')
+    );
+    if (!fixes.length) {
+        console.log(byHand(found));
+    }
+    const picked = await choose('What should I do?', [
+        ...fixes.map(fix => ({
+            label: fix.label,
+            hint: fix.commands.map(one => one.join(' ')).join(' && '),
+            starts: true,
+            act: async () => {
+                await runFix(fix);
+                return fix.db ?? url;
+            }
+        })),
+        {
+            label: 'Use another one: type its address',
+            hint: 'postgres://user:password@localhost/{{DB_NAME}}',
+            starts: false,
+            act: async () => await ask('Address: ') || url
+        },
+        {
+            label: 'Try again', hint: '', starts: false,
+            act: async () => url
+        },
+        {
+            label: 'Leave', hint: '', starts: false,
+            act: async () => process.exit(1)
         }
-        const picked = await choose('What should I do?', [
-            ...fixes.map(fix => ({
-                label: fix.label,
-                hint: fix.commands.map(one => one.join(' ')).join(' && '),
-                starts: true,
-                act: async () => {
-                    for (const [at, command] of fix.commands.entries()) {
-                        console.log(dim(`$ ${command.join(' ')}`));
-                        try {
-                            await run(command, fix.env);
-                        } catch (error) {
-                            if (at !== fix.optional) {
-                                throw error;
-                            }
-                        }
-                    }
-                    return fix.db ?? url;
-                }
-            })),
-            {
-                label: 'Use another one: type its address',
-                hint: 'postgres://user:password@localhost/{{DB_NAME}}',
-                starts: false,
-                act: async () => await ask('Address: ') || url
-            },
-            {
-                label: 'Try again', hint: '', starts: false,
-                act: async () => url
-            },
-            {
-                label: 'Leave', hint: '', starts: false,
-                act: async () => process.exit(1)
-            }
-        ]);
+    ]);
 
-        if (picked.starts) {
-            console.log('');
-            console.log('This runs on your computer:');
-            for (const line of picked.hint.split(' && ')) {
-                console.log(`  ${paint('cyan', `$ ${line}`)}`);
-            }
-            if (!await confirm('Go ahead?')) {
-                continue;
-            }
+    if (picked.starts) {
+        console.log('');
+        console.log('This runs on your computer:');
+        for (const line of picked.hint.split(' && ')) {
+            console.log(`  ${paint('cyan', `$ ${line}`)}`);
         }
-
-        try {
-            const next = await picked.act();
-            const waiting = spin('Waiting for it to answer');
-            try {
-                err = await (picked.starts ? waitFor(next) : problem(next));
-            } finally {
-                waiting.stop();
-            }
-            url = next;
-        } catch (error) {
-            console.log(paint('red', (error as Error).message));
-            continue;
-        }
-        if (!err) {
-            if (url !== saved) {
-                const file = saveConfig({ db: url });
-                console.log(dim(`Address saved in ${file}`));
-            }
-            console.log(`${mark('ok')} PostgreSQL is answering.`);
-            return url;
+        if (!await confirm('Go ahead?')) {
+            return fixDatabase(err, url, saved);
         }
     }
+
+    const tried = await tryFix(picked);
+    if ('failed' in tried) {
+        console.log(paint('red', tried.failed));
+        return fixDatabase(err, url, saved);
+    }
+    if (tried.err) {
+        return fixDatabase(tried.err, tried.url, saved);
+    }
+    if (tried.url !== saved) {
+        const file = saveConfig({ db: tried.url });
+        console.log(dim(`Address saved in ${file}`));
+    }
+    console.log(`${mark('ok')} PostgreSQL is answering.`);
+    return tried.url;
 }

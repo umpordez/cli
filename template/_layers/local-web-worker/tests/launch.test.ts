@@ -52,13 +52,13 @@ test('one command starts both apps, shows both and stops both', async t => {
             shown += String(data);
         });
     }
-    const until = async (text: string) => {
+    async function until(text: string) {
         const limit = Date.now() + 30_000;
         while (!shown.includes(text) && Date.now() < limit) {
             await sleep(50);
         }
         assert.ok(shown.includes(text), `${text} in:\n${shown}`);
-    };
+    }
 
     await until(`worker on port ${worker}`);
     await until(`http://localhost:${site}`);

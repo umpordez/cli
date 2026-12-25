@@ -158,10 +158,10 @@ export async function openTunnel(
         'X-Tunnel-MCP-Server-Info':
             '{"version":1,"channels":[{"name":"main"}]}'
     };
-    const ask = async (
+    async function ask(
         path: string, signal: AbortSignal, more: RequestInit = {},
         headers: Record<string, string> = {}
-    ) => {
+    ) {
         const response = await fetch(`${base}/v1/tunnels/${tunnel}${path}`, {
             ...more, redirect: 'error', signal,
             headers: { ...common, ...headers }
@@ -173,35 +173,33 @@ export async function openTunnel(
                     + 'in the organization of the tunnel');
         }
         return response;
-    };
+    }
 
     async function deliver(
-        { request_id, channel, shard_token }: Command, given: Answer,
-        signal: AbortSignal
+        command: Command, given: Answer,
+        signal: AbortSignal, tries = 0
     ): Promise<void> {
+        const { request_id, channel, shard_token } = command;
         const body = JSON.stringify({
             request_id, ...channel ? { channel } : {}, ...given
         });
-        for (let tries = 0; ; tries++) {
-            const response = await ask('/response', signal, {
-                method: 'POST', body
-            }, {
-                'Content-Type': 'application/json', [HINT]: shard_token
-            }).catch(err => {
-                signal.throwIfAborted();
-                logger.error('[tunnel] the answer did not go: '
-                    + errorText(err));
-                return undefined;
-            });
-            await response?.body?.cancel();
-            if (response && !TRY_AGAIN.includes(response.status)) {
-                if (!response.ok) {
-                    logger.error('[tunnel] OpenAI refused an answer: '
-                        + `${response.status}`);
-                }
-                return;
-            }
+        const response = await ask('/response', signal, {
+            method: 'POST', body
+        }, {
+            'Content-Type': 'application/json', [HINT]: shard_token
+        }).catch(err => {
+            signal.throwIfAborted();
+            logger.error(`[tunnel] the answer did not go: ${errorText(err)}`);
+            return undefined;
+        });
+        await response?.body?.cancel();
+        if (!response || TRY_AGAIN.includes(response.status)) {
             await sleep(waitFor(tries, response), undefined, { signal });
+            return deliver(command, given, signal, tries + 1);
+        }
+        if (!response.ok) {
+            logger.error('[tunnel] OpenAI refused an answer: '
+                + `${response.status}`);
         }
     }
 

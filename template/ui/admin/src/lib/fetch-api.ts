@@ -86,6 +86,7 @@ async function send(
 ): Promise<{ response: Response; data: Answer }> {
     const isForm = body instanceof FormData;
     const hasBody = method !== 'GET' && !!body;
+    const content = isForm ? body : JSON.stringify(body);
     const query = method === 'GET' && body ? toQueryString(body) : '';
 
     let response: Response;
@@ -99,7 +100,7 @@ async function send(
                 ...(hasBody && !isForm
                     && { 'Content-Type': 'application/json' })
             },
-            body: !hasBody ? null : isForm ? body : JSON.stringify(body)
+            body: hasBody ? content : null
         });
     } catch (err) {
         console.error(err);

@@ -38,7 +38,7 @@ export default function IconButton({
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: background ?? colors.cardAlt,
-                opacity: disabled ? 0.4 : pressed ? 0.7 : 1
+                opacity: (disabled && 0.4) || (pressed ? 0.7 : 1)
             })}
         >
             {icon}

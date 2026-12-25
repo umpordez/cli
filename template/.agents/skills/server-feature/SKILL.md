@@ -55,6 +55,11 @@ then call the model from a test, then the route.
 
 - SQL lives only in `server/core/models/`. Values are parameters, never
   glued into the text.
+- The condition goes in the `UPDATE` or the `DELETE` itself, never in a
+  `SELECT` before it: two requests may arrive together.
+- A method of a model does one job, with plain arguments. It returns
+  what someone reads, and does not query again what the caller has.
+- `JOIN … ON`, with the condition next to the table it joins.
 - A migration is raw SQL and is never edited after it ran somewhere
   else: write another.
 - Every table has `id` (UUID), `utc_created_on` and `utc_updated_on`.

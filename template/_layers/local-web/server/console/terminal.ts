@@ -79,7 +79,7 @@ export function ago(date: string | Date, now = Date.now()): string {
 export function closest(typed: string, known: string[]): string | undefined {
     const cell = (cells: number[], at: number): number =>
         cells[at] ?? Infinity;
-    const distance = (a: string, b: string): number => {
+    function distance(a: string, b: string): number {
         let row = [...Array(b.length + 1).keys()];
         for (let i = 1; i <= a.length; i++) {
             const next = [i];
@@ -92,7 +92,7 @@ export function closest(typed: string, known: string[]): string | undefined {
             row = next;
         }
         return cell(row, b.length);
-    };
+    }
     const [best] = known
         .map(name => ({ name, far: distance(typed.toLowerCase(), name) }))
         .filter(({ name, far }) => far <= Math.max(1, name.length / 3))
@@ -152,6 +152,15 @@ export interface Option {
     hint?: string;
 }
 
+async function pickByNumber<T extends Option>(options: T[]): Promise<T> {
+    const picked = options[Number(await ask('> [1] ') || 1) - 1];
+    if (picked) {
+        return picked;
+    }
+    console.log(`Type a number from 1 to ${options.length}.`);
+    return pickByNumber(options);
+}
+
 async function chooseByNumber<T extends Option>(options: T[]): Promise<T> {
     options.forEach(({ label, hint }, at) => {
         console.log(`  ${at + 1}) ${label}`);
@@ -162,13 +171,7 @@ async function chooseByNumber<T extends Option>(options: T[]): Promise<T> {
     if (!process.stdin.isTTY) {
         throw new Error('This needs an answer: run it in a terminal.');
     }
-    for (;;) {
-        const picked = options[Number(await ask('> [1] ') || 1) - 1];
-        if (picked) {
-            return picked;
-        }
-        console.log(`Type a number from 1 to ${options.length}.`);
-    }
+    return pickByNumber(options);
 }
 
 export async function choose<T extends Option>(
@@ -183,21 +186,21 @@ export async function choose<T extends Option>(
     const { stdin, stdout } = process;
     let at = 0;
     const lines = (): string[] => [
-        ...options.flatMap(({ label, hint }, index) => [
-            index === at
+        ...options.flatMap(({ label, hint }, idx) => [
+            idx === at
                 ? paint('cyan', fit(`${POINTER} ${label}`, 2))
                 : fit(`  ${label}`, 2),
             ...hint ? [dim(fit(`    ${hint}`, 2))] : []
         ]),
         dim(fit('Up and down or a number, then Enter', 2))
     ];
-    const draw = (isFirst = false): void => {
+    function draw(isFirst = false): void {
         const all = lines();
         if (!isFirst) {
             readline.moveCursor(stdout, 0, -all.length);
         }
         stdout.write(all.map(line => `\x1b[2K  ${line}\n`).join(''));
-    };
+    }
 
     readline.emitKeypressEvents(stdin);
     stdin.setRawMode(true);
@@ -205,7 +208,7 @@ export async function choose<T extends Option>(
     draw(true);
     try {
         await new Promise<void>(resolve => {
-            const onKey = (typed: string | undefined, key: readline.Key) => {
+            function onKey(typed: string | undefined, key: readline.Key) {
                 const number = Number(typed);
                 if (key.ctrl && key.name === 'c') {
                     stdin.setRawMode(false);
@@ -223,7 +226,7 @@ export async function choose<T extends Option>(
                     at = number - 1;
                 }
                 draw();
-            };
+            }
             stdin.on('keypress', onKey);
         });
     } finally {
@@ -253,13 +256,13 @@ export function spin(text = ''): Spinner {
     let frame = 0;
     let now = text;
     const clear = (): boolean => process.stdout.write('\r\x1b[2K');
-    const draw = (): void => {
+    function draw(): void {
         frame = (frame + 1) % FRAMES.length;
         clear();
         process.stdout.write(
             `  ${paint('cyan', FRAMES.charAt(frame))} ${fit(now, 4)}`
         );
-    };
+    }
     const timer = setInterval(draw, 80);
     draw();
     return {

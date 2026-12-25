@@ -6,7 +6,9 @@ description: Finds the cause of a bug before changing code. Use when something i
 # Fix a bug
 
 A line that "might help" is a guess, not a fix. Every line that ships
-answers to something you saw happen.
+answers to something you saw happen. When the question is only why,
+answer why: commands and queries that look, and no edit until the owner
+asks for one.
 
 1. **Reproduce it.** The failing test, the request, the tap. Write down
    what came out and what should have. When it cannot be reproduced,
@@ -14,8 +16,13 @@ answers to something you saw happen.
 2. **Find the cause.** Read the whole error and the log line. Cut the
    path in half: is the data already wrong here? Repeat until one place
    is left. `git log -S '<code>'` says when it came and why.
+   Read the code that runs, that of `node_modules` included, and say
+   whose fault it is: ours, the package's, the configuration's or the
+   data's. A wrong configuration fails with a clear error where it is
+   needed; it is not hidden from the lists.
 3. **Ask who else has it.** Search for the same pattern. A fix in the
-   shared function beats one in each caller.
+   shared function beats one in each caller, once you know what each
+   caller needs from it.
 4. **Write the test that fails**, and see it fail for that reason.
 5. **Fix it where the wrong value is born,** not where it hurts. A `??`,
    a retry, a delay or a `catch` that quiets the symptom is not a fix.

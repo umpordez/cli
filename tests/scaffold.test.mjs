@@ -562,7 +562,8 @@ describe('zero comments, six docs', () => {
         const texts = execFileSync('git', ['ls-files'], {
             cwd: cli, encoding: 'utf8'
         }).split('\n').filter(rel =>
-            rel && isText(rel) && !GLYPH_TABLES.test(rel));
+            rel && isText(rel) && !GLYPH_TABLES.test(rel)
+            && !rel.startsWith('.claude/skills/'));
         assert.ok(texts.length > 400, `${texts.length} files`);
         for (const rel of texts) {
             const lines = fs.readFileSync(path.join(cli, rel), 'utf8')
@@ -1779,7 +1780,9 @@ describe('strictness', () => {
         '@typescript-eslint/consistent-type-imports',
         '@typescript-eslint/no-non-null-assertion',
         '@typescript-eslint/switch-exhaustiveness-check',
-        'eqeqeq', 'no-empty'];
+        'eqeqeq', 'no-empty', 'no-else-return', 'no-nested-ternary',
+        'max-depth', 'no-restricted-syntax', '@stylistic/semi',
+        '@stylistic/quotes', '@stylistic/comma-dangle', 'curly'];
 
     for (const [preset, options] of [
         ['saas', {}], ['local', {}], ['mcp', {}],
@@ -1807,7 +1810,7 @@ describe('strictness', () => {
                     for (const rule of RULES) {
                         assert.match(
                             p.read(rel),
-                            new RegExp(`["']${rule}["']: \\[?["']error`),
+                            new RegExp(`["']?${rule}["']?: \\[?["']error`),
                             `${rel} ${rule}`
                         );
                     }

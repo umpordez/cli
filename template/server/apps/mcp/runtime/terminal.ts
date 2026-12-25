@@ -52,6 +52,15 @@ export async function confirm(text: string): Promise<boolean> {
     return !/^n/i.test(await ask(`${text} ${dim('[Y/n]')} `));
 }
 
+async function pickByNumber<T>(options: T[]): Promise<T> {
+    const picked = options[Number(await ask('> [1] ') || 1) - 1];
+    if (picked) {
+        return picked;
+    }
+    console.log(`Type a number from 1 to ${options.length}.`);
+    return pickByNumber(options);
+}
+
 export async function choose<T extends { label: string; hint?: string }>(
     title: string, options: T[]
 ): Promise<T> {
@@ -62,11 +71,5 @@ export async function choose<T extends { label: string; hint?: string }>(
             console.log(dim(`     ${hint}`));
         }
     });
-    for (;;) {
-        const picked = options[Number(await ask('> [1] ') || 1) - 1];
-        if (picked) {
-            return picked;
-        }
-        console.log(`Type a number from 1 to ${options.length}.`);
-    }
+    return pickByNumber(options);
 }

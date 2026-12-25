@@ -43,16 +43,16 @@ export default function Card({
             </LinearGradient>
         );
     } else {
-        const look: ViewStyle = variant === 'soft'
-            ? { backgroundColor: colors.cardAlt }
-            : variant === 'outline'
-                ? { borderWidth: 1.5, borderColor: colors.border }
-                : {
-                    backgroundColor: colors.card,
-                    borderWidth: 1,
-                    borderColor: colors.border
-                };
-        body = <View style={[base, look, style]}>{children}</View>;
+        const looks: Record<typeof variant, ViewStyle> = {
+            soft: { backgroundColor: colors.cardAlt },
+            outline: { borderWidth: 1.5, borderColor: colors.border },
+            default: {
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border
+            }
+        };
+        body = <View style={[base, looks[variant], style]}>{children}</View>;
     }
 
     if (!onPress) {

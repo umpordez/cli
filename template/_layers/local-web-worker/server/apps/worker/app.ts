@@ -59,7 +59,7 @@ export async function startWorker({ db, url, port }: {
 
     const runner = new Runner(db);
     let isLeaving = false;
-    const leave = async (): Promise<void> => {
+    async function leave(): Promise<void> {
         if (isLeaving) {
             process.exit(1);
         }
@@ -67,7 +67,7 @@ export async function startWorker({ db, url, port }: {
         server.close();
         await runner.close();
         process.exit(0);
-    };
+    }
     process.on('SIGINT', () => void leave());
     process.on('SIGTERM', () => void leave());
 

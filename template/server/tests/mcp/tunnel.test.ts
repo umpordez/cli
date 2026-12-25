@@ -104,12 +104,12 @@ async function shared(t: TestContext, canWrite = true) {
         method: 'POST',
         body: new URLSearchParams({ client_id: client, ...body })
     });
-    const approve = async (write = false) => {
+    async function approve(write = false) {
         const back = new URL(
             (await answer(code, write)).headers.get('Location') ?? ''
         );
         return back.searchParams;
-    };
+    }
     const exchange = (given: string, changes: Record<string, string> = {}) =>
         token({
             grant_type: 'authorization_code', code: given,
@@ -135,7 +135,7 @@ async function shared(t: TestContext, canWrite = true) {
             }
         })
     });
-    const names = async (bearer: string) => {
+    async function names(bearer: string) {
         const app = new Client(
             { name: 'test', version: '1' },
             { versionNegotiation: { mode: 'auto' } }
@@ -149,7 +149,7 @@ async function shared(t: TestContext, canWrite = true) {
         const { tools } = await app.listTools();
         await app.close();
         return tools.map(({ name }) => name);
-    };
+    }
     return {
         url, folder, file, register, question, answer, approve, exchange,
         connect, renew, call, names, disconnectAll, lines, code: () => code
@@ -432,9 +432,9 @@ async function openAi(t: TestContext, commands: object[], status = 200) {
     const hints: unknown[] = [];
     let isTold = false;
     let failures = 1;
-    const reply = async (
+    async function reply(
         req: http.IncomingMessage, res: http.ServerResponse
-    ) => {
+    ) {
         const body = await textOf(req);
         if (req.headers.authorization !== 'Bearer sk-test') {
             res.writeHead(401).end();
@@ -460,7 +460,7 @@ async function openAi(t: TestContext, commands: object[], status = 200) {
         } else {
             res.writeHead(status).end('{"name":"mine"}');
         }
-    };
+    }
     const server = http.createServer((req, res) => void reply(req, res));
     const base = `http://127.0.0.1:${await listen(server, '127.0.0.1', 0)}`;
     const stop = new AbortController();
@@ -515,12 +515,12 @@ test('tunnel --via openai: answers each call where it came from',
         stop.abort();
         await ended;
 
-        const of = (id: string) => {
+        function of(id: string) {
             const found = given.find(({ body }) => body.request_id === id);
             assert.ok(found, id);
             assert.equal(found.shard, `shard-${id}`);
             return found.body;
-        };
+        }
         assert.equal(given.length, 6);
         const list = of('list');
         assert.equal(list.resp_type, 'jsonrpc_response');

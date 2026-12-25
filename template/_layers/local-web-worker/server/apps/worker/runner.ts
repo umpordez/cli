@@ -53,19 +53,21 @@ export class Runner {
     }
 
     watch(): void {
-        const turn = async (): Promise<void> => {
-            this.nextAt = null;
-            try {
-                await this.run();
-            } catch (err) {
-                logger.error('[worker] the run was not saved', err);
-            }
-            if (!this.isClosed) {
-                this.nextAt = Date.now() + EVERY;
-                this.timer = setTimeout(() => void turn(), EVERY);
-            }
-        };
-        void turn();
+        void this.runAndSchedule();
+    }
+
+    private async runAndSchedule(): Promise<void> {
+        this.nextAt = null;
+        try {
+            await this.run();
+        } catch (err) {
+            logger.error('[worker] the run was not saved', err);
+        }
+        if (this.isClosed) {
+            return;
+        }
+        this.nextAt = Date.now() + EVERY;
+        this.timer = setTimeout(() => void this.runAndSchedule(), EVERY);
     }
 
     async close(): Promise<void> {

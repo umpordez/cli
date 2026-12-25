@@ -6,19 +6,29 @@ What each version of `umpordez` brought. After installing one, run
 ## 1.31.0
 
 - **Every project has skills for coding agents, in `.agents/skills/`.**
-  Five are for any project: `simple-code` (what already exists, where
-  new code goes, what to undo), `fix-bug`, `finish-change`,
+  Seven are for any project: `code-style` (early returns, flat
+  functions, names, conditions, async), `simple-code` (what already
+  exists, where new code goes, what to undo), `project-structure`
+  (where a file lives and what it may import), `fix-bug`, `finish-change`,
   `release-version` and `keep-a-lesson`, which also says how to write
   one. The others come with their piece: `server-feature`,
   `admin-page`, `site-page`, `mobile-screen`, `mcp-tool`, `production`
   and, in `local-web`, `local-web-feature` and `worker-task`.
 - **`AGENTS.md` is shorter.** An agent loads it in every task, and it
-  carried the rules of every piece. Those are in the skill of the piece
-  now, opened only when the task needs it, and `AGENTS.md` has a table
+  carried the rules of every piece, the style and the structure. Those
+  are skills now, opened only when the task needs it, and `AGENTS.md` has a table
   that says which one to read before what.
 - **Claude Code finds them too.** It reads only `.claude/skills/`, so
   `create` and `update` put a link there for each skill, the ones you
   write included. A folder or a link of yours with the same name stays.
+- **Lint keeps more of the code style,** in every package: no `else`
+  after a `return`, no ternary inside another, no fourth level of
+  nesting, no endless loop, no regex with `g` kept by the module, a
+  function with a body is a declaration, `&&` inside `||` in
+  parentheses, single quotes, no trailing commas and types in
+  PascalCase. The template follows all of it. After an `update`, your
+  own code may fail these: `npm run lint -- --fix` corrects the format,
+  and the rest is by hand, or a line turned off in your `eslint.config`.
 - `umpordez update` brings the skills to an existing project. An
   `AGENTS.md` you edited is asked about, as always: if you keep yours,
   add the table of skills to it by hand.

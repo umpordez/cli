@@ -48,6 +48,15 @@ function toHttpError(err: unknown): HttpError {
         : new HttpError('internal', 500);
 }
 
+function reasonOf(err: unknown): string {
+    if (err instanceof ZodError) {
+        return prettifyError(err);
+    }
+    return err instanceof SyntaxError
+        ? 'the body is not JSON'
+        : (err as Error).message;
+}
+
 export function handleError(app: string): ErrorRequestHandler {
     return (err, req, res, _next) => {
         const { code, status, detail } = toHttpError(err);
@@ -56,12 +65,7 @@ export function handleError(app: string): ErrorRequestHandler {
         if (status === 500) {
             logger.error(route, err);
         } else {
-            const reason = err instanceof ZodError
-                ? prettifyError(err)
-                : err instanceof SyntaxError
-                    ? 'the body is not JSON'
-                    : (err as Error).message;
-            logger.warn(`${route}: ${reason}`);
+            logger.warn(`${route}: ${reasonOf(err)}`);
         }
         res.status(status).json({
             ok: false, code, detail: detail || undefined

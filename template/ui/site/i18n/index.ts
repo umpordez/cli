@@ -120,10 +120,10 @@ export function localeMiddleware(
 
     const urlForLocale = (l: Locale): string =>
         siteUrl() + localePath(path, l);
-    const hrefFor = (target: string): string => {
+    function hrefFor(target: string): string {
         const [page = '', hash] = target.split('#');
         return localePath(page, locale) + (hash ? `#${hash}` : '');
-    };
+    }
 
     Object.assign(res.locals, {
         locale,

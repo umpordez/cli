@@ -19,6 +19,7 @@ and the steps to add a page. Open only that section, and copy
 - Every color has its `dark:` pair. Text in the primary color is
   `text-primary-deep dark:text-primary-bright`, and `text-on-primary`
   goes over `bg-primary`.
+- An icon is an SVG, never an emoji.
 - Animations go behind `motion-safe:`.
 - It works with JavaScript off. A script only improves what is there.
 - Do not invent a number, a customer or a promise about the product: a

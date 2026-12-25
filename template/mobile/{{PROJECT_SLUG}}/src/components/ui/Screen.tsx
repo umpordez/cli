@@ -132,6 +132,26 @@ export default function Screen({
         paddingBottom: footer ? 20 : 32 + bottomInset
     };
 
+    const content = scroll ? (
+        <ScrollView
+            contentContainerStyle={[
+                inColumn,
+                pad,
+                { gap: 14 },
+                contentStyle
+            ]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+        >
+            {children}
+        </ScrollView>
+    ) : (
+        <View style={[inColumn, { flex: 1 }, pad, contentStyle]}>
+            {children}
+        </View>
+    );
+
     return (
         <SafeAreaView
             style={{ flex: 1, backgroundColor: colors.bg }}
@@ -153,25 +173,7 @@ export default function Screen({
                     >
                         <ActivityIndicator color={colors.primary} />
                     </View>
-                ) : scroll ? (
-                    <ScrollView
-                        contentContainerStyle={[
-                            inColumn,
-                            pad,
-                            { gap: 14 },
-                            contentStyle
-                        ]}
-                        keyboardShouldPersistTaps="handled"
-                        keyboardDismissMode="interactive"
-                        showsVerticalScrollIndicator={false}
-                    >
-                        {children}
-                    </ScrollView>
-                ) : (
-                    <View style={[inColumn, { flex: 1 }, pad, contentStyle]}>
-                        {children}
-                    </View>
-                )}
+                ) : content}
                 {footer && !loading && (
                     <View
                         style={{
