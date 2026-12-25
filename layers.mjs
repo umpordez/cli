@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { LANGUAGES } from './languages.mjs';
+import { SKILLS_DIR } from './skills.mjs';
 import { STORE_DOC } from './template-variables.mjs';
 
 const MOBILE = 'mobile/{{PROJECT_SLUG}}';
@@ -145,7 +146,26 @@ function withMcpScripts(scripts) {
     ]);
 }
 
+const PIECE_SKILLS = {
+    'server-feature': 'server',
+    'mcp-tool': 'mcpServer',
+    'admin-page': 'admin',
+    'site-page': 'site',
+    'mobile-screen': 'mobile',
+    production: 'deploy'
+};
+
 export const LAYERS = [
+    {
+        name: 'skills',
+        when: () => true,
+        exclude: details => {
+            const flags = docFlags(details);
+            return Object.entries(PIECE_SKILLS)
+                .filter(([, flag]) => !flags[flag])
+                .map(([name]) => `${SKILLS_DIR}/${name}`);
+        }
+    },
     {
         name: 'deploy-kit',
         when: () => true,

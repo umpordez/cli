@@ -18,8 +18,8 @@ Three rules come first, here and in every project the template makes:
   (`local/no-dashes`), and `npm test` reads every tracked file here
   but the glyph tables in `brand/fonts/`.
 - **Markdown is `README.md`, `CHANGELOG.md`, `AGENTS.md` and
-  `CLAUDE.md`** (a project also has `ROADMAP.md`, and `STORE.md` with
-  the store kit). Never create another, and never write documentation
+  `CLAUDE.md`** (a project also has `ROADMAP.md`, `STORE.md` with
+  the store kit, and the `SKILL.md` of each skill). Never create another, and never write documentation
   unless the owner asks: say it in the reply or the commit.
 
 ```
@@ -38,6 +38,7 @@ adopt.mjs                umpordez adopt: the release scripts alone, in a
 run.mjs                  umpordez run: a script of the project, by name;
                          the release commands are some of them
 build.mjs                production build, whole or one piece
+skills.mjs               links .claude/skills to .agents/skills
 brand.mjs, brand/        icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
@@ -102,7 +103,8 @@ take a value (`values`). The three lists and `.env.sample` of a project with
 both are in `local-web-worker-mcp`, and a test keeps them the sum of
 the two: a third piece needs a better way than one layer per pair.
 
-**Change a doc.** A project has six markdown files, all at the root of
+**Change a doc.** A project has six markdown files besides its skills,
+all at the root of
 `template/` (`PROJECT_DOCS` and `STORE_DOC` in
 `template-variables.mjs`; local-web has its own `README.md` and
 `AGENTS.md` in `_layers/local-web/`). One file serves every
@@ -132,6 +134,21 @@ under it, steps that skip a number and a sentence cut in the middle.
 Another test checks that links and anchors resolve, that no absent
 piece is mentioned and that no other markdown file exists.
 
+**Change a skill.** They are `template/.agents/skills/<name>/SKILL.md`,
+or in the layer of a piece of local-web, with the same conditions as the
+docs. `AGENTS.md` is loaded in every task and a skill only when its
+description fits, so a rule that one kind of task needs goes in the
+skill, once: `AGENTS.md` keeps the row that points to it, and the steps
+and tables stay in `README.md`, linked by section. How to write one is
+the `keep-a-lesson` skill. A skill of one piece is an entry in
+`PIECE_SKILLS` (`layers.mjs`). `tests/skills.test.mjs` checks the
+header, the size, that each has its row, and that every file and
+function named is in the project. Claude Code reads only
+`.claude/skills/`, so `linkSkills()` (`skills.mjs`) puts there one link
+per skill, at create and at update, the project's own included. npm
+packages carry no links and the manifest hashes files, so the links are
+made outside `renderTemplate()` and are not in the manifest.
+
 **Change the MCP server.** It is always an app of the server,
 `template/server/apps/mcp/`, over `core/`: what another app would need
 too goes in `core/`, once. What differs is what is around it
@@ -156,7 +173,8 @@ the code; `mcpOnly` when the project is nothing else):
   `tsx` and `tsc` (`paths`) and `dist/core/` once built (`imports`).
 
 Its documentation is the `MCP server` section of the template's
-`README.md` and `AGENTS.md`: neither form has a markdown of its own.
+`README.md`, and its rules are the `mcp-tool` skill: one of each, for
+the two forms.
 The protocol is the official SDK, used as little as possible;
 `apps/mcp/runtime/` (`MCP_RUNTIME` in `layers.mjs`) is what puts it to
 use. It exists once: the two forms ship it, and `local-web-mcp` reuses

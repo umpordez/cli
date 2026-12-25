@@ -205,7 +205,7 @@ describe('mcp kind', () => {
             assert.match(readme, /"command": "meu-app-mcp"/);
             assert.match(readme, /"url": "http:\/\/127\.0\.0\.1:7007\/mcp"/);
             assert.doesNotMatch(readme, /Languages:/);
-            assert.match(p.read('AGENTS.md'), /## MCP server/);
+            assert.match(p.read('AGENTS.md'), /skills\/mcp-tool\/SKILL\.md/);
             assert.doesNotMatch(p.read('AGENTS.md'), /## Languages/);
             assert.match(p.read('dev.sh'), /cd server && npm run dev:mcp/);
             assert.match(p.read('install.sh'), /cp server\/\.env\.sample/);

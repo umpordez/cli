@@ -47,11 +47,20 @@ umpordez create --help             # every flag
 ├── README.md        How to run, change and release the project
 ├── CHANGELOG.md, ROADMAP.md
 ├── STORE.md         The store listings and the first release
-└── AGENTS.md, CLAUDE.md   Rules for coding agents and people
+├── AGENTS.md, CLAUDE.md   Rules for coding agents and people
+└── .agents/skills/  The rules of each kind of task, opened when needed
 ```
 
 Only the pieces you picked are there, and the docs only talk about
 them.
+
+The skills are for coding agents: one for each piece (`server-feature`,
+`admin-page`, `site-page`, `mobile-screen`, `mcp-tool`, `production`)
+and five for any project (`simple-code`, `fix-bug`, `finish-change`,
+`release-version`, `keep-a-lesson`). An agent loads one only when the
+task needs it. Codex reads `.agents/skills/`, and Claude Code reads the
+links in `.claude/skills/`, which `create` and `update` make for your
+own skills too.
 
 ```bash
 cd my-project

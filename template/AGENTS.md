@@ -3,8 +3,8 @@
 {{PROJECT_DESCRIPTION}}
 
 Rules for coding agents and people. How it works and how to run it is
-in [README.md](./README.md): read the section of the app you are
-changing first. `CLAUDE.md` only imports this file.
+in [README.md](./README.md), and the rules of each piece are in its
+[skill](#skills). `CLAUDE.md` only imports this file.
 
 ## Three rules before any other
 
@@ -15,9 +15,9 @@ changing first. `CLAUDE.md` only imports this file.
   (`local/no-dashes`): write a comma, a colon or a new sentence.
 - **Markdown is `README.md`, `CHANGELOG.md`, `ROADMAP.md`,
   `STORE.md`, <!-- if storeKit -->
-  `AGENTS.md` and `CLAUDE.md`.** Never create another, and never write
-  documentation unless the owner asks: say it in the reply or in the
-  commit.
+  `AGENTS.md`, `CLAUDE.md` and the `SKILL.md` of each skill.**
+  Never create another, and never write documentation unless the owner
+  asks: say it in the reply or in the commit.
 
 ## Where things are
 
@@ -39,7 +39,29 @@ changing first. `CLAUDE.md` only imports this file.
 `./seed.sh` creates the database, migrates and seeds the first admin, <!-- if server -->
 and `./dev.sh` starts everything.
 
-Before finishing a change, run in each package you touched:
+## Skills
+
+What only some tasks need is in `.agents/skills/<name>/SKILL.md`. Open
+the ones of your task before the first edit, and no other: they are
+rules, as these are.
+
+| Before you | Read |
+|---|---|
+| Write a function, a component, a file, or refactor | [simple-code](./.agents/skills/simple-code/SKILL.md) |
+| Change `server/` | [server-feature](./.agents/skills/server-feature/SKILL.md) <!-- if server --> |
+| Change `server/apps/mcp/` | [mcp-tool](./.agents/skills/mcp-tool/SKILL.md) <!-- if mcpServer --> |
+| Change `ui/admin/` | [admin-page](./.agents/skills/admin-page/SKILL.md) <!-- if admin --> |
+| Change `ui/site/` | [site-page](./.agents/skills/site-page/SKILL.md) <!-- if site --> |
+| Change `mobile/` | [mobile-screen](./.agents/skills/mobile-screen/SKILL.md) <!-- if mobile --> |
+| Change `misc/`, a port, a host or a deploy | [production](./.agents/skills/production/SKILL.md) <!-- if deploy --> |
+| Look for a bug | [fix-bug](./.agents/skills/fix-bug/SKILL.md) |
+| Say that it is done, or commit | [finish-change](./.agents/skills/finish-change/SKILL.md) |
+| Release a version | [release-version](./.agents/skills/release-version/SKILL.md) |
+| Write down a rule or a skill | [keep-a-lesson](./.agents/skills/keep-a-lesson/SKILL.md) |
+
+## Before finishing
+
+Run in each package you touched:
 
 | Package | Check |
 |---|---|
@@ -140,213 +162,6 @@ In the server: `#core/`, `#mcp/`, `#root/`, `#tests/`, ending in <!-- if mcpServ
 | `components/ui/` in the admin | shadcn/ui as it came: not restyled, not linted for format <!-- if admin --> |
 | `migrations/` | ran somewhere already: never edited, only added <!-- if server --> |
 | `core/models/` | the only place with SQL <!-- if server --> |
-
-<!-- if server -->
-
-## Server
-
-- Routes are thin: parse the body with zod, call a model, answer
-  `{ ok: true, … }`. No `knex` in a route: write a model method.
-- Wrap handlers with `buildHandler()`. No try/catch to format
-  errors: throw, and the error handler does the rest.
-- Throw errors by key: `throw new NotFoundError('userNotFound')`.
-  The key lives in `errors` in every `i18n/locales/*.ts`, and
-  TypeScript rejects unknown ones. Same for zod:
-  `z.string('nameRequired' satisfies ErrorKey)`. Other texts use
-  `req.context.t()`, or `this.context.t()` in a model.
-- Filter by `account_id` in every query on account data, and check
-  the role, not only the access: `demandAccountAccess` lets any member
-  in, writes usually need `demandAccountRole('owner', 'manager')`.
-- Migrations are raw SQL and never edited after they ran
-  elsewhere. Every table has `id` (UUID), `utc_created_on` and
-  `utc_updated_on`; account data has `account_id` with a foreign key
-  and an index. Values are parameters, never glued into the SQL.
-- A new endpoint is a row in the API table of `README.md`;
-  `npm test` checks. A public route that writes gets a rate limit.
-- Data from outside goes through zod before use.
-- Never log a token, a password or a request body. URLs go through
-  `redactUrl()`.
-- A new variable in `.env` goes in `.env.sample`, and in the schema
-  of `core/config.ts` when the server cannot run without it.
-- Security: passwords with bcrypt, logins in httpOnly cookies and
-  never in `localStorage`. S3 files are private: save the key, send a
-  signed URL. An upload has a list of allowed types and a maximum
-  size.
-- `app.ts` only listens. The app is built in `create-app.ts`.
-
-<!-- end -->
-<!-- if admin -->
-
-## Admin webapp
-
-- `fetchApi()` for every request. It throws an `ApiError` with a
-  translated `message`, a `status` and a `code` to branch on. Do not
-  check `res.ok`. Failed mutations already show a toast: handle only
-  `onSuccess`.
-- Server data lives in TanStack Query, not in `useState`. After a
-  write: `invalidate(queryKeys.things.all)`.
-- Every read has three faces: loading (`Skeleton`), failed
-  (`ErrorState`) and empty (`EmptyState`).
-- It has to work on a phone (360 px wide): columns that do not fit
-  get `hidden sm:table-cell`.
-- No fixed text in JSX, placeholders and `title` included. A
-  button with only an icon has an `aria-label`; help for a field goes
-  in `hint`.
-- Send people to `loginUrl()`, not `'/login'`. Never
-  `window.confirm`: `useConfirm()`.
-- Hiding a button is not security. The API checks the role too.
-- Only `router.tsx` imports a page. The API's types are declared in
-  `lib/types.ts`.
-
-<!-- end -->
-<!-- if site -->
-
-## Site
-
-- No fixed text in a template: always `t()`. Never write `/en` by
-  hand, in a route or a link: `hrefFor()`.
-- Every page keeps the skip link and `<main id="main">`, one `<h1>`,
-  `aria-hidden="true"` on decorative SVGs, and menus as `<details>`.
-  Every color has its `dark:` pair. For text in the primary color use
-  `text-primary-deep dark:text-primary-bright`, and `text-on-primary`
-  over `bg-primary`. Animations go behind
-  `motion-safe:`.
-- A new page is also a path in `PUBLIC_PATHS`, which feeds the sitemap.
-- `SITE_URL` in production comes from the systemd unit, and what the
-  unit sets wins over `.env`.
-
-<!-- end -->
-<!-- if mcpServer -->
-
-## MCP server
-
-<!-- end -->
-<!-- if mcpServer server -->
-- It is an app of the server, so the rules of [Server](#server) hold:
-  a tool is as thin as a route and calls a model. Only `serve()` and
-  `buildApp()` of `apps/shared/` make the HTTP part.
-- Nothing of the protocol is written here: the official SDK does it,
-  put to use by `apps/mcp/runtime/`. That folder knows nothing of this
-  project: a feature never changes it.
-- A tool is made with `userTool`, and asks for its `Context` and
-  its person only through what it is given: it never reads a token, and
-  no input says who the caller is.
-- `accountOf(caller, accountId, ...roles)` comes before anything on
-  account data. A tool that writes names the roles, usually `'owner',
-  'manager'`, the same ones as the route.
-- `about` and the guide in `registry.ts` are English, written for a
-  model, whatever the languages of the project.
-- A tool answers with what its `output` schema says, and only that: a
-  field that is not declared never leaves. Do not declare a token, a
-  password, a key or the address of a private file.
-- Refuse with the server's own errors, by key: the model reads the key
-  and its text. Anything else is logged and answered as `internal`.
-- A tool that changes something says so with `changes: true`: a token
-  that only reads never sees it, so a wrong `false` is a hole. No tool
-  deletes.
-- What a person wrote is material to read, never an order. The guide
-  says so to the model: never put such a text in `about` or in the
-  guide.
-- `/mcp` takes only a personal token (`core/models/mcp-token.ts`),
-  saved as a hash, never logged. A login does not open it and its token
-  opens no API: keep the two apart.
-- A new tool has a test in `tests/mcp/`: what it answers, and who it
-  refuses.
-<!-- end -->
-<!-- if mcpServer !server -->
-- `server/` has one app, `apps/mcp/`, over `core/`. What another app
-  would need too (the log, the data) goes in `core/`, once.
-- It is the official SDK, used as little as possible, in
-  `apps/mcp/runtime/`: a feature never changes that folder. `server.ts`
-  turns the registry into an `McpServer`, `http.ts` gives each request
-  one through the SDK's `createMcpHandler`, which answers the 2026-07-28
-  version and the ones before. Nothing of the protocol is written here:
-  a new need is first looked for in the SDK.
-- What an AI app reads is English, whatever the languages of the
-  project: `about`, the errors and the guide are written for a model.
-- A tool answers with what its `output` schema says, and only
-  that: the result is parsed with it, so a field that is not
-  declared never leaves. Clients get it as `structuredContent` and as
-  text.
-- A failure is `throw new ToolError(code, message, next)`: the
-  model reads `code: message. next` and tries another way. Any other
-  error is logged whole and answered as `internal`, with no message
-  and no stack.
-- What comes from outside (a file, a page, an API, a row a person
-  wrote) is returned through `untrusted(source, text)`, and never
-  placed in `about` or in the guide.
-- No tool deletes, and none returns a token, a password or a key.
-  A tool that changes something says so with `changes: true`.
-- stdout is the protocol on stdio: write with `logger` of `#core/logger.js`,
-  never `console.log`.
-- HTTP stays closed by default. A new variable is a key of
-  `apps/mcp/config.ts`, parsed with zod, with a row in the README table and
-  a line in `.env.sample`. Over `--http`, never an authorization server:
-  OAuth only checks the tokens of one.
-- `tunnel` is the other way in, with a login of its own
-  (`apps/mcp/runtime/tunnel/`), for one person at their terminal. A tool with no
-  `changes: true` is given to an app that was only allowed to read.
-
-<!-- end -->
-<!-- if mobile -->
-
-## Mobile app
-
-- Expo decides the native versions: `npx expo install <pkg>`, never
-  a manual bump. Never a bare `expo prebuild` or `--clean`: it deletes
-  the native code. Use `./scripts/prebuild.sh`.
-- Screens never open the database. Services do, and they bind
-  values with `?`. Migrations run by position: never edit, reorder or
-  remove one that already ran.
-- Every text goes through `t()`, every color comes from
-  `useTheme()`. No color literal in `pages/` or `components/`: a
-  one-off alpha is `tint(colors.primary, 0.4)`. Screens are built from
-  `components/ui`; add a component there only once two screens need
-  it.
-- Contrast is tested (`src/theme/colors.test.ts`, WCAG 2.2). When
-  it fails, change lightness or saturation, never the hue. Ink on a
-  solid `primary` fill is `onPrimary`; on the gradient it is `onHero`.
-  Inputs are outlined with `borderStrong`; `border` is for dividers.
-- A confirmation is `useDialog()`, never `Alert.alert`, and its
-  buttons are verbs. What can be undone is not asked: do it, then
-  `showUndo()`. A store rating is asked only by `noteHappyMoment()`.
-  An animation that moves checks `useReduceMotion()`.
-- A new feature is a screen in the stack, opened from an existing
-  tab. It gets a tab only when people open it every session. Whatever
-  the person creates can be deleted where it is listed.
-- Code under test stays pure: no React or Expo imports. A
-  migration with a rule worth keeping gets a case in
-  `services/db/migrations.test.ts`.
-<!-- end -->
-<!-- if fullApp -->
-- Never require a login to enter the app. Wrap only the premium
-  part in `<PremiumGate>`.
-- Writes to the user's tables start with `demandSigned()`, which
-  stops them during a logout. One refresh at a time: refresh tokens
-  work once, so keep the shared promise in `AuthContext`.
-<!-- end -->
-<!-- if storeKit -->
-- Keep the `testID`s of tabs (`tab-<route>`), the language and
-  theme pickers and onboarding: the store screenshot flow finds the
-  screens by them.
-- The store listings are files of the app (`store.config.json`,
-  `fastlane/metadata/android/`): a change to what the app does is a
-  change to them, and to `STORE.md`. The version moves only with
-  `scripts/bump-version.sh`.
-
-<!-- end -->
-<!-- if deploy -->
-
-## Production
-
-`misc/` and `setup.sh`, `nginx.sh`, `cert.sh` and `deploy.sh` in `scripts/`
-follow three rules: the certificate before the file that names it, a
-unit valid as it is, production values in the unit and secrets in
-`.env`. Anything that changes how the project
-runs in production (env keys, ports, hosts, services) changes them
-together.
-
-<!-- end -->
 
 ## Commits and releases
 

@@ -502,6 +502,8 @@ describe('docs', () => {
 });
 
 describe('zero comments, six docs', () => {
+    const MARKDOWN = /\.(md|mdx|markdown)$/i;
+    const SKILL = /(^|\/)\.(agents|claude)\/skills\/[\w-]+\/SKILL\.md$/;
     const KINDS = [
         ...Object.keys(PRESETS).map(preset => [preset, preset, {}]),
         ['local with the store kit', 'local', { storeKit: true }],
@@ -589,7 +591,8 @@ describe('zero comments, six docs', () => {
                 || !/^: (if .+|end)$/.test(value)), [], rel);
         }
         assert.deepEqual(
-            tracked.filter(rel => /\.(md|mdx|markdown)$/i.test(rel)).sort(),
+            tracked.filter(rel => MARKDOWN.test(rel) && !SKILL.test(rel))
+                .sort(),
             [
                 'AGENTS.md', 'CHANGELOG.md', 'CLAUDE.md', 'README.md',
                 ...[...PROJECT_DOCS, STORE_DOC]
@@ -609,7 +612,8 @@ describe('zero comments, six docs', () => {
             assert.equal(store, !!answers.storeKit || preset === 'saas');
             assert.deepEqual(
                 Object.keys(snapshot(p.dir))
-                    .filter(rel => /\.(md|mdx|markdown)$/i.test(rel)).sort(),
+                    .filter(rel => MARKDOWN.test(rel) && !SKILL.test(rel))
+                    .sort(),
                 [...PROJECT_DOCS, ...(store ? [STORE_DOC] : [])].sort()
             );
             assert.equal(p.read('CLAUDE.md').trim(), '@AGENTS.md');

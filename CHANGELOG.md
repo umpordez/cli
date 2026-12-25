@@ -3,6 +3,26 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.31.0
+
+- **Every project has skills for coding agents, in `.agents/skills/`.**
+  Five are for any project: `simple-code` (what already exists, where
+  new code goes, what to undo), `fix-bug`, `finish-change`,
+  `release-version` and `keep-a-lesson`, which also says how to write
+  one. The others come with their piece: `server-feature`,
+  `admin-page`, `site-page`, `mobile-screen`, `mcp-tool`, `production`
+  and, in `local-web`, `local-web-feature` and `worker-task`.
+- **`AGENTS.md` is shorter.** An agent loads it in every task, and it
+  carried the rules of every piece. Those are in the skill of the piece
+  now, opened only when the task needs it, and `AGENTS.md` has a table
+  that says which one to read before what.
+- **Claude Code finds them too.** It reads only `.claude/skills/`, so
+  `create` and `update` put a link there for each skill, the ones you
+  write included. A folder or a link of yours with the same name stays.
+- `umpordez update` brings the skills to an existing project. An
+  `AGENTS.md` you edited is asked about, as always: if you keep yours,
+  add the table of skills to it by hand.
+
 ## 1.30.3
 
 - **`umpordez run ios` works with Xcode 27.3 in a project on an older

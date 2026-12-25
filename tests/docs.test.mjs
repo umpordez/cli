@@ -12,8 +12,13 @@ const SOURCES = [
     'README.md',
     ...DOCS.map(rel => `template/${rel}`),
     'template/_layers/local-web/README.md',
-    'template/_layers/local-web/AGENTS.md'
+    'template/_layers/local-web/AGENTS.md',
+    ...fs.readdirSync(path.join(CLI, 'template'), { recursive: true })
+        .filter(rel => rel.endsWith('/SKILL.md'))
+        .map(rel => `template/${rel}`)
 ];
+const withoutFrontmatter = text =>
+    text.replace(/^---\n[^]*?\n---\n\n/, '');
 
 const BLOCK = /^ *<!-- (if .+?|end) -->$/;
 const INLINE = / +<!-- if .+? -->/;
@@ -310,8 +315,12 @@ describe('markdown', () => {
             const files = await renderTemplate(resolveDetails({
                 ...answers, name: 'Meu App', outputDir: '/nowhere'
             }));
-            for (const rel of DOCS.filter(doc => files.has(doc))) {
-                const text = files.get(rel).toString('utf8');
+            const docs = [...files.keys()].filter(rel =>
+                DOCS.includes(rel) || rel.endsWith('/SKILL.md'));
+            for (const rel of docs) {
+                const text = withoutFrontmatter(
+                    files.get(rel).toString('utf8')
+                );
                 for (const problem of renderedProblems(text)) {
                     found[`${rel}: ${problem}`] ??= label(answers);
                 }

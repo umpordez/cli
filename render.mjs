@@ -24,7 +24,7 @@ const IGNORED = new Set([
     '.DS_Store', 'Thumbs.db', 'node_modules', 'settings.local.json'
 ]);
 
-const ALWAYS_DIRS = new Set(['.claude']);
+const ALWAYS_DIRS = new Set(['.claude', '.agents']);
 const ALWAYS_FILES = new Set(['gitignore', '.editorconfig', '.nvmrc']);
 
 export function isBinary(filePath) {
