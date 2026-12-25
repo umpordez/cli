@@ -808,7 +808,7 @@ function server(p, name) {
             `#!/bin/bash\n${body}\n`, { mode: 0o755 });
     }
     const repo = path.join(sandbox, 'project');
-    fs.cpSync(p.dir, repo, { recursive: true, verbatimSymlinks: true });
+    fs.cpSync(p.dir, repo, { recursive: true });
     for (const script of SCRIPTS) {
         const file = path.join(repo, script);
         fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
@@ -1163,10 +1163,7 @@ describe('setup.sh, on a fake server', () => {
         await addToProject('site', app.dir, { yes: true });
         const grown = server(app, 'box-server-grown');
         fs.cpSync(path.join(grown.sandbox, 'project'),
-            path.join(box.sandbox, 'project'), {
-                recursive: true,
-                filter: from => path.basename(from) !== '.claude'
-            });
+            path.join(box.sandbox, 'project'), { recursive: true });
         for (const script of SCRIPTS) {
             const target = path.join(box.sandbox, 'project', script);
             fs.writeFileSync(target, fs.readFileSync(target, 'utf8')

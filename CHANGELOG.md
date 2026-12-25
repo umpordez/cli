@@ -18,9 +18,6 @@ What each version of `umpordez` brought. After installing one, run
   carried the rules of every piece, the style and the structure. Those
   are skills now, opened only when the task needs it, and `AGENTS.md` has a table
   that says which one to read before what.
-- **Claude Code finds them too.** It reads only `.claude/skills/`, so
-  `create` and `update` put a link there for each skill, the ones you
-  write included. A folder or a link of yours with the same name stays.
 - **Lint keeps more of the code style,** in every package: no `else`
   after a `return`, no ternary inside another, no fourth level of
   nesting, no endless loop, no regex with `g` kept by the module, a

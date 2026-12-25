@@ -24,26 +24,19 @@ show the text before you write it, unless they asked for it.
 
 ## Write a skill
 
-```
-.agents/skills/<name>/SKILL.md     the skill, read by every agent
-.claude/skills/<name>              a link to that folder, for Claude Code
-```
-
-```bash
-mkdir -p .agents/skills/<name> .claude/skills
-ln -s ../../.agents/skills/<name> .claude/skills/<name>
-```
-
-`umpordez update` also makes the links that are missing.
+It is one file, `.agents/skills/<name>/SKILL.md`. No copy and no link in
+the folder of one agent: the table in `AGENTS.md` leads all of them
+here.
 
 - `name` is the folder: lowercase, digits and hyphens.
-- `description` is all an agent sees before opening it. Say what it
-  does, then "Use when" with the words a person would use. It is always
-  loaded: three sentences at most.
+- `description` says what it does, then "Use when" with the words a
+  person would use. Some agents load it in every task: three sentences
+  at most.
 - The body is steps, in order, for someone who knows how to program
   and does not know this project. Under 150 lines.
 - Point to the file that is the example. Pasted code gets old, and the
   file does not.
 - Write each rule in one place, and link to it from the others.
 - Delete each sentence that would not change what an agent does.
-- Add its row to the table of skills in `AGENTS.md`.
+- Add its row to the table of skills in `AGENTS.md`. Without it, an
+  agent may never open the skill.

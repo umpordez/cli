@@ -38,7 +38,6 @@ adopt.mjs                umpordez adopt: the release scripts alone, in a
 run.mjs                  umpordez run: a script of the project, by name;
                          the release commands are some of them
 build.mjs                production build, whole or one piece
-skills.mjs               links .claude/skills to .agents/skills
 brand.mjs, brand/        icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
@@ -61,9 +60,9 @@ that keeps old manifests working (`detailsFromManifest`).
 
 ## Skills
 
-How to change each thing is a skill, in `.agents/skills/<name>/SKILL.md`
-(`.claude/skills/` has a link to each one, for Claude Code). Open the
-one of your task before the first edit.
+How to change each thing is a skill, in
+`.agents/skills/<name>/SKILL.md`. Open the one of your task before the
+first edit.
 
 | Before you | Read |
 |---|---|

@@ -16,7 +16,6 @@ import {
 import { DEFAULT_LOCALES } from './languages.mjs';
 import { hasMcpApp, hasMcpServer, isLocalWeb } from './layers.mjs';
 import { brandFiles, generateBrand } from './brand.mjs';
-import { linkSkills } from './skills.mjs';
 import { cyan, dim, green, red, yellow } from './colors.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -526,7 +525,6 @@ export async function updateProject(projectDirArg, opts = {}) {
     }
 
     await pruneEmptyDirs(projectDir, [...moved, ...removed]);
-    linkSkills(projectDir);
     if (dropped.length) {
         console.log('');
         console.log(yellow(

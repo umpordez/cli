@@ -1,16 +1,10 @@
-import { after, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { PRESETS, resolveDetails } from '../details.mjs';
-import { scaffoldProject } from '../create.mjs';
 import { renderTemplate } from '../render.mjs';
-import { linkSkills, SKILL_LINKS_DIR, SKILLS_DIR } from '../skills.mjs';
-import { updateProject } from '../update.mjs';
-
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-skills-'));
-after(() => fs.rmSync(root, { recursive: true }));
+import { SKILLS_DIR } from '../layers.mjs';
 
 const EVERY_PROJECT = [
     'code-style', 'finish-change', 'fix-bug', 'keep-a-lesson',
@@ -149,7 +143,7 @@ describe('skills of the cli', () => {
     const cli = path.join(import.meta.dirname, '..');
     const read = rel => fs.readFileSync(path.join(cli, rel), 'utf8');
 
-    it('each has its header, its row in AGENTS.md and its link', () => {
+    it('each has its header and its row in AGENTS.md', () => {
         const names = fs.readdirSync(path.join(cli, SKILLS_DIR)).sort();
         const listed = [...read('AGENTS.md')
             .matchAll(/\]\(\.\/\.agents\/skills\/([\w-]+)\/SKILL\.md\)/g)
@@ -160,10 +154,6 @@ describe('skills of the cli', () => {
             assert.deepEqual(Object.keys(fields), ['name', 'description']);
             assert.equal(fields.name, name);
             assert.match(fields.description, /\. Use (when|before) /);
-            assert.equal(
-                fs.readlinkSync(path.join(cli, SKILL_LINKS_DIR, name)),
-                `../../${SKILLS_DIR}/${name}`
-            );
         }
     });
 
@@ -178,85 +168,5 @@ describe('skills of the cli', () => {
                 ), `${rel}: ${to}`);
             }
         }
-    });
-});
-
-describe('skill links', () => {
-    const linkOf = (dir, name) => path.join(dir, SKILL_LINKS_DIR, name);
-    const scaffold = async name => {
-        const dir = path.join(root, name);
-        await scaffoldProject(resolveDetails({
-            ...PRESETS['local-web'].details, name: 'Meu App', outputDir: dir
-        }));
-        return dir;
-    };
-
-    it('create: each skill opens from the folder of Claude Code',
-        async () => {
-            const dir = await scaffold('create');
-            const names = fs.readdirSync(path.join(dir, SKILLS_DIR)).sort();
-            assert.deepEqual(
-                fs.readdirSync(path.join(dir, SKILL_LINKS_DIR)).sort(), names
-            );
-            for (const name of names) {
-                assert.equal(
-                    fs.readlinkSync(linkOf(dir, name)),
-                    `../../${SKILLS_DIR}/${name}`
-                );
-                assert.ok(fs.existsSync(
-                    path.join(linkOf(dir, name), 'SKILL.md')
-                ));
-            }
-        });
-
-    it('update: links a skill of the project, and drops a dead link',
-        async () => {
-            const dir = await scaffold('update');
-            const mine = path.join(dir, SKILLS_DIR, 'mine');
-            fs.mkdirSync(mine);
-            fs.writeFileSync(path.join(mine, 'SKILL.md'), 'mine\n');
-            fs.rmSync(
-                path.join(dir, SKILLS_DIR, 'fix-bug'), { recursive: true }
-            );
-            await updateProject(dir, { yes: true });
-            assert.equal(
-                fs.readFileSync(linkOf(dir, 'mine/SKILL.md'), 'utf8'), 'mine\n'
-            );
-            assert.ok(!fs.readdirSync(path.join(dir, SKILL_LINKS_DIR))
-                .includes('fix-bug'));
-        });
-
-    it('what the project put there stays', () => {
-        const dir = path.join(root, 'own');
-        for (const at of [
-            `${SKILLS_DIR}/a`, `${SKILL_LINKS_DIR}/a`, `${SKILL_LINKS_DIR}/b`
-        ]) {
-            fs.mkdirSync(path.join(dir, at), { recursive: true });
-            fs.writeFileSync(path.join(dir, at, 'SKILL.md'), at);
-        }
-        fs.symlinkSync('../elsewhere', linkOf(dir, 'c'));
-        linkSkills(dir);
-        linkSkills(dir);
-        for (const name of ['a', 'b']) {
-            assert.equal(
-                fs.readFileSync(linkOf(dir, `${name}/SKILL.md`), 'utf8'),
-                `${SKILL_LINKS_DIR}/${name}`
-            );
-        }
-        assert.equal(fs.readlinkSync(linkOf(dir, 'c')), '../elsewhere');
-    });
-
-    it('a folder that is one link to the skills is left alone', () => {
-        const dir = path.join(root, 'whole');
-        fs.mkdirSync(path.join(dir, SKILLS_DIR, 'a'), { recursive: true });
-        fs.writeFileSync(path.join(dir, SKILLS_DIR, 'a/SKILL.md'), 'a');
-        fs.mkdirSync(path.join(dir, '.claude'));
-        fs.symlinkSync(
-            `../${SKILLS_DIR}`, path.join(dir, SKILL_LINKS_DIR)
-        );
-        linkSkills(dir);
-        assert.deepEqual(
-            fs.readdirSync(path.join(dir, SKILLS_DIR)), ['a']
-        );
     });
 });

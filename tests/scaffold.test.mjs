@@ -503,7 +503,7 @@ describe('docs', () => {
 
 describe('zero comments, six docs', () => {
     const MARKDOWN = /\.(md|mdx|markdown)$/i;
-    const SKILL = /(^|\/)\.(agents|claude)\/skills\/[\w-]+\/SKILL\.md$/;
+    const SKILL = /(^|\/)\.agents\/skills\/[\w-]+\/SKILL\.md$/;
     const KINDS = [
         ...Object.keys(PRESETS).map(preset => [preset, preset, {}]),
         ['local with the store kit', 'local', { storeKit: true }],
@@ -562,8 +562,7 @@ describe('zero comments, six docs', () => {
         const texts = execFileSync('git', ['ls-files'], {
             cwd: cli, encoding: 'utf8'
         }).split('\n').filter(rel =>
-            rel && isText(rel) && !GLYPH_TABLES.test(rel)
-            && !rel.startsWith('.claude/skills/'));
+            rel && isText(rel) && !GLYPH_TABLES.test(rel));
         assert.ok(texts.length > 400, `${texts.length} files`);
         for (const rel of texts) {
             const lines = fs.readFileSync(path.join(cli, rel), 'utf8')

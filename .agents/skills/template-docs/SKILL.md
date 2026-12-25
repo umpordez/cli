@@ -49,12 +49,7 @@ and tables stay in `README.md`, linked by section. How to write one is
 the `keep-a-lesson` skill. A skill of one piece is an entry in
 `PIECE_SKILLS` (`layers.mjs`). `tests/skills.test.mjs` checks the
 header, the size, that each has its row, and that every file and
-function named is in the project. Claude Code reads only
-`.claude/skills/`, so `linkSkills()` (`skills.mjs`) puts there one link
-per skill, at create and at update, the project's own included. npm
-packages carry no links and the manifest hashes files, so the links are
-made outside `renderTemplate()` and are not in the manifest.
+function named is in the project.
 
-The skills of the CLI itself are in `.agents/skills/` of this repository,
-with their links committed: a new one needs its link, made by hand, and
-its row in `AGENTS.md`.
+The skills of the CLI itself are in `.agents/skills/` of this
+repository: a new one needs its row in `AGENTS.md`.

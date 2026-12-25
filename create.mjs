@@ -19,7 +19,6 @@ import {
     hasDeploy, hasMcp, hasMcpApp, hasWorker, isLocalApp, isLocalWeb
 } from './layers.mjs';
 import { renderTemplate, writeProjectFile } from './render.mjs';
-import { linkSkills } from './skills.mjs';
 import {
     BRAND_GLYPHS,
     generateBrand,
@@ -588,7 +587,6 @@ export async function scaffoldProject(resolved) {
     for (const [rel, content] of files) {
         await writeProjectFile(projectDir, rel, content);
     }
-    linkSkills(projectDir);
     console.log(
         green('[1/3]') + ` Template files... ${dim(`(${files.size})`)}`
     );

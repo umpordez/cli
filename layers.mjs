@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import { LANGUAGES } from './languages.mjs';
-import { SKILLS_DIR } from './skills.mjs';
 import { STORE_DOC } from './template-variables.mjs';
 
 const MOBILE = 'mobile/{{PROJECT_SLUG}}';
@@ -146,6 +145,7 @@ function withMcpScripts(scripts) {
     ]);
 }
 
+export const SKILLS_DIR = '.agents/skills';
 const PIECE_SKILLS = {
     'server-feature': 'server',
     'mcp-tool': 'mcpServer',
