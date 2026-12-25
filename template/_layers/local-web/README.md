@@ -268,20 +268,16 @@ the last 100 are kept.
 <!-- end -->
 <!-- if mcp -->
 
-The MCP server gives the AI app the tools of `server/apps/mcp/tools.ts`, what
-`GUIDE` tells it and the `STARTERS` (`server/apps/mcp/prompts.ts`). Over
-stdio only the protocol goes to the output; `--http` answers
-`POST /mcp` on `127.0.0.1:{{MCP_PORT}}` and checks `Host` and `Origin`.
-It is up whatever the state of the database, which it never creates:
-a tool that fails answers with why and what to do next. The protocol
-is the official SDK (`@modelcontextprotocol/server`), for the AI apps of
-the 2026-07-28 version and of the ones before: `server/apps/mcp/runtime/`
-turns the tools into its server.
+The MCP server gives the AI app the tools of
+`server/apps/mcp/tools.ts`, what `GUIDE` tells it and the `STARTERS`
+(`server/apps/mcp/prompts.ts`). `--http` answers `POST /mcp` on
+`127.0.0.1:{{MCP_PORT}}` and checks `Host` and `Origin`. It never
+creates the database: a tool that fails answers with why and what to
+do next. The protocol is the official SDK, put to use by
+`server/apps/mcp/runtime/`.
 
-`tunnel` serves the same on that port, for the outside: every call to
-`/mcp` needs a token, which an app gets by OAuth with the code of the
-terminal (`server/apps/mcp/runtime/tunnel/`). With `--via openai` nothing
-listens: it asks OpenAI for the calls. The tokens are kept hashed in
+With `tunnel`, every call to `/mcp` needs a token, which an app gets by
+OAuth with the code of the terminal. The tokens are kept hashed in
 `~/.config/{{PROJECT_SLUG}}/tunnel`, readable only by you.
 
 <!-- end -->

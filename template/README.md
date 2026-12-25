@@ -392,16 +392,19 @@ The texts that only you can write start with `TODO:` and say what goes
 there. The site logs the ones still left every time it starts.
 
 The default language has no prefix (`/about`), the others use theirs
-(`/en/about`). `localeMiddleware` removes the prefix, so a route is
-written once. Each page has one address: `/about/`, `/EN/about` and
-the default language with its prefix answer a 301 to it. A first visit
-to an address with no prefix goes to the language of the browser, and
-the one picked in the menu (`?lang=en`) stays in a cookie. Views
-receive `t()`, `hrefFor('/about')` (another page, in the current
-language), `urlForLocale(locale)` (this page in that language),
-`localeOptions`, `siteUrl`, `jsonLd(data)` and the store links
-(`appStoreUrl`, `playStoreUrl`, empty until set in `.env`). A route can
-pass `title`, `description` and `noindex` to `res.render`.
+(`/en/about`), and a route is written once: `localeMiddleware` removes
+the prefix. A first visit goes to the language of the browser, and the
+one picked in the menu stays in a cookie. Each page has one address:
+`/about/` and `/EN/about` answer a 301 to it.
+
+| A view has | What it is |
+|---|---|
+| `t()` | A text, in the current language |
+| `hrefFor('/about')` | Another page, in the current language |
+| `urlForLocale(locale)` | This page, in that language |
+| `localeOptions`, `siteUrl`, `jsonLd(data)` | The languages of the menu, the public address, structured data |
+| `appStoreUrl`, `playStoreUrl` | The store links, empty until set in `.env` |
+| `title`, `description`, `noindex` | What a route passes to `res.render` |
 
 **Add a page.** `views/pages/about.ejs`, including the header and
 footer like `home.ejs`; its texts in every language; in `app.ts` the
@@ -523,13 +526,17 @@ npm run mcp:tunnel -- --email=ana@example.com
 
 It asks which way the first time: the tunnel of OpenAI (only ChatGPT,
 no public address), a server of yours over ssh, or Pinggy to try it
-now. `--via` and `--url` answer that. Every way with a public address
-has a login: pick OAuth in the app and type the code of the terminal.
-The app only reads, unless you let it change things; with
-`--read-only` nobody can. `--forget` disconnects every app of that
-person, and `--help` has all of it. An app let in this way does not
-leave with the password or the tokens: only `--forget` ends it. It listens on the port after
-`MCP_PORT`, or on `MCP_TUNNEL_PORT`.
+now. With a public address there is a login: pick OAuth in the app and
+type the code of the terminal.
+
+| Flag | What it does |
+|---|---|
+| `--via`, `--url` | Answer the question |
+| `--read-only` | Nobody can let the app change things |
+| `--forget` | Disconnects every app of that person. A new password does not |
+| `--help` | All of it |
+
+It listens on the port after `MCP_PORT`, or on `MCP_TUNNEL_PORT`.
 
 <!-- end -->
 <!-- if mcpServer !server -->
@@ -570,20 +577,24 @@ npm run start:http   # HTTP, built
 npm run typecheck && npm run lint && npm test
 ```
 
-**Add a tool.** Copy a file of `apps/mcp/tools/`: `count-words.ts` is
-pure, `find-notes.ts` reads through `core/`, `read-note.ts` also fails
-with a `ToolError` and marks what it read with `untrusted()`. In it:
-`name` (snake_case), `about` (for a model that never saw this server:
-what it does, when to use it, what comes back, what comes next),
-`input` and `output` as zod schemas, `run`, and `changes: true` on a
-tool that writes. Then its line in `tools` of `apps/mcp/registry.ts`,
-and its test in `tests/mcp/`, where `e2e.test.ts` checks it as an MCP
-client sees it. A tool gets what it needs as arguments of its factory
-(`findNotes(notes)`), built once in `makeRegistry()`; what two tools
-need is a file in `core/`, as `core/notes.ts`, exported as a type
-from `kit.ts`. A resource is a file in `apps/mcp/resources/` and a
-prompt one in `apps/mcp/prompts/`, each with its line in the registry.
-Delete the three examples and `notes/` when you have your own.
+**Add a tool.** Three come as examples: `count-words.ts` is pure,
+`find-notes.ts` reads through `core/`, `read-note.ts` also fails with a
+`ToolError` and marks what it read with `untrusted()`.
+
+1. Copy one of them in `apps/mcp/tools/`. In it: `name` (snake_case),
+   `about` (for a model that never saw this server: what it does, when
+   to use it, what comes back, what comes next), `input` and `output`
+   as zod schemas, `run`, and `changes: true` on a tool that writes.
+2. Its line in `tools` of `apps/mcp/registry.ts`.
+3. Its test in `tests/mcp/`, where `e2e.test.ts` checks it as an MCP
+   client sees it.
+
+A tool gets what it needs as arguments of its factory
+(`findNotes(notes)`). What two tools need is a file in `core/`, as
+`core/notes.ts`, exported as a type from `kit.ts`. A resource is a file
+in `apps/mcp/resources/` and a prompt one in `apps/mcp/prompts/`, each
+with its line in the registry. Delete the three examples and `notes/`
+when you have your own.
 
 **Use it from an AI app.** `./install.sh` built it, and `npm link` in
 `server/` gives the command. An app that runs a command (Claude Desktop,
@@ -628,12 +639,15 @@ servers, so they cannot reach `127.0.0.1`. With no server to host it:
 
 It asks which way the first time: the tunnel of OpenAI (only ChatGPT,
 no public address), a server of yours over ssh, or Pinggy to try it
-now. Nothing to install and no port to open. Every way with a public
-address has a login: pick OAuth in the app and type the code of the
-terminal. The app only gets the tools that change nothing, unless you
-check the box; `--read-only` takes the box away. `--forget` disconnects
-every app. `{{PROJECT_SLUG}}-mcp tunnel --help` has all of it. What it
-keeps is in `~/.config/{{PROJECT_SLUG}}-mcp/tunnel`, readable only by you.
+now. With a public address there is a login: pick OAuth in the app and
+type the code of the terminal. The app only gets the tools that change
+nothing, unless you check the box.
+
+| Flag | What it does |
+|---|---|
+| `--read-only` | Takes the box away |
+| `--forget` | Disconnects every app |
+| `--help` | All of it |
 
 **HTTP is closed with nothing set.** It listens on 127.0.0.1, refuses
 a `Host` that is not this computer (DNS rebinding) and an `Origin` of
@@ -659,15 +673,13 @@ They are read from the environment, then from `server/.env`. A host that
 is not this computer, or any name in `ALLOWED_HOSTS`, needs the token
 or OAuth, or it does not start; the two together do not start either.
 
-**OAuth.** This server is the resource, never the authorization
-server: point it at one you already have (Auth0, Keycloak, WorkOS,
-Entra…) with the two variables. It then serves
-`/.well-known/oauth-protected-resource`, answers a request without a
-valid token with 401 and a `WWW-Authenticate` that names that
-document, and accepts a JWT access token signed by a key of the
-issuer's JWKS (found through its metadata), with that `iss`, that
-`aud` and an `exp` still ahead. The AI app does the rest with the
-authorization server on its own.
+**OAuth.** This server only checks tokens: point it at the
+authorization server you already have (Auth0, Keycloak, WorkOS,
+Entra…) with the two variables. It then accepts a JWT access token
+signed by that issuer, with that `aud` and not expired, and answers
+anything else with a 401 that names
+`/.well-known/oauth-protected-resource`. The AI app does the rest with
+the authorization server on its own.
 
 **Publish it.** `server/` is a package of its own: `npm publish` in it
 runs the checks and the build first (`prepublishOnly`) and ships
@@ -889,19 +901,9 @@ All in `scripts/`, run from the project root. Each one has `--help`.
 
 ## Production
 
-Compiled on your machine, pushed as a build, pulled and started on the
-server. One Linux machine with Node is enough: on Ubuntu and Debian,
-`setup.sh` installs nginx and certbot when they are missing.
+You compile on your machine. The server compiles nothing: it pulls the
+build and restarts. One Linux machine with Node is enough.
 It also needs PostgreSQL, an SMTP account and an S3 bucket. <!-- if server -->
-
-```bash
-umpordez builds <git url>             # once: starts ../builds, and saves the address
-umpordez build                        # your machine: compile, number, tag, push
-./scripts/setup.sh                    # the server, once and when misc/systemd changes
-./scripts/cert.sh --check             # the server: the certificate and its renewal
-./scripts/deploy.sh                   # the server: pull, install, restart, check
-./scripts/deploy.sh --build 12        # go back to build 12
-```
 
 | Host | Serves | Unit |
 |---|---|---|
@@ -912,42 +914,39 @@ umpordez build                        # your machine: compile, number, tag, push
 | `mcp.{{DOMAIN}}` | `server/apps/mcp`, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpServer server --> |
 | `mcp.{{DOMAIN}}` | `server/apps/mcp`, over HTTP, port {{PROD_MCP_PORT}} | `{{PROJECT_SLUG}}-mcp` <!-- if mcpServer !server --> |
 
-On the server everything is under `/apps/{{PROJECT_SLUG}}`: `app/` (the
-clone of this repository), `builds/` (the builds repository), `log/`
-(rotated weekly or at 10 MB) and `backup/` (what `setup.sh` replaced).
-The units are in `/etc/systemd/system`. You clone `app/`, and `setup.sh`
-makes the rest. On a new server, first make `/apps` yours:
-`sudo install -d -o $USER /apps`.
+On the server everything is under `/apps/{{PROJECT_SLUG}}`:
 
-Three rules, each from a deploy that went wrong:
+| Folder | What it is |
+|---|---|
+| `app/` | The clone of this repository. You clone it, `setup.sh` makes the rest |
+| `builds/` | The builds repository: the compiled code |
+| `log/` | One file per unit, rotated weekly or at 10 MB |
+| `backup/` | What `setup.sh` replaced |
 
-1. The certificate comes before the file that names it. nginx
-   refuses a site whose certificate does not exist, and then no site
-   of the server reloads. So `nginx-http.conf` goes in first, the
-   certificate is asked with `certbot certonly`, and only then
-   `nginx.conf`. `nginx -t` runs before any reload.
-2. A unit is valid as it is. It has a real user and path of node
-   (today `{{SERVER_USER}}` and `{{NODE_PATH}}`), so copying one by
-   hand works. `setup.sh` writes the server's own only when they
-   differ.
-3. What must be right for a service to come up is in its unit:
-   production mode, the port nginx points at and, for a site, its
-   public address. They win over `.env`, which is for secrets.
+### The first deploy
 
-Details of the project, changed on your machine before a build:
-`umpordez set server-user <user>`, `node-path <path>`,
-`builds-repo <git url>`, `builds-dir <path>`, `prod-site-port <port>` (also `prod-api-port`,
-`prod-site-api-port` and `prod-mcp-port`, for a server shared with
-other projects).
+Have this ready:
 
-**First deploy.** A DNS record for every host in the table and no
-other (one name that does not resolve fails the whole certificate), a
-private git repository for the builds with a deploy key on the server,
-the ports free.
-A PostgreSQL role and database: <!-- if server -->
-`sudo -u postgres createuser --pwprompt {{DB_USER}}`, then <!-- if server -->
-`sudo -u postgres createdb --owner {{DB_USER}} {{DB_NAME}}`. <!-- if server -->
-Then one build pushed, and on the server:
+- A DNS record for every host in the table, and no other. One name
+  that does not resolve fails the whole certificate.
+- Ports 80 and 443 open from outside. On AWS that is the security
+  group, and the records point at an Elastic IP.
+- A private git repository for the builds, and on the server an SSH
+  key that reads it.
+- A PostgreSQL role and database: <!-- if server -->
+  `sudo -u postgres createuser --pwprompt {{DB_USER}}`, then <!-- if server -->
+  `sudo -u postgres createdb --owner {{DB_USER}} {{DB_NAME}}`. <!-- if server -->
+- On a new server, a folder `/apps` that is yours:
+  `sudo install -d -o $USER /apps`.
+
+On your machine:
+
+```bash
+umpordez builds <git url>     # once: starts ../builds and saves the address
+umpordez build                # compiles, numbers the build, tags and pushes
+```
+
+On the server:
 
 <!-- end -->
 <!-- if deploy server -->
@@ -975,57 +974,31 @@ cd /apps/{{PROJECT_SLUG}}/app
 <!-- end -->
 <!-- if deploy -->
 
-`setup.sh` asks for the builds repository when the project has none
-saved. The services run as you, unless `server-user` says otherwise. On
-a server with other projects it looks at the ports of their units
-first: when one is taken it changes nothing and prints the
-`umpordez set` with a free port.
+`./scripts/setup.sh` prepares the server, in this order:
 
-It can run again: what is there stays. It checks DNS before
-asking for the certificate and puts the previous nginx file back when
-`nginx -t` fails.
+1. Installs git, nginx and certbot when one is missing (Ubuntu and
+   Debian).
+2. Stops when another project of the server has one of the ports, and
+   prints the `umpordez set` with a free one. Nothing was changed yet.
+3. Creates `log/` and `backup/` and clones `builds/`. It asks for the
+   builds repository when the project has none saved.
+4. Installs the systemd units and the log rotation. The services run
+   as you, unless `server-user` says otherwise.
+5. Puts a site on port 80 (`misc/nginx-http.conf`), checks DNS, asks
+   certbot for one certificate with every host, and only then links
+   `misc/nginx.conf`, the one with HTTPS.
 
-**The nginx site is a link** to `misc/nginx.conf` of the clone:
-`sites-enabled/{{DOMAIN}}` → `sites-available/{{DOMAIN}}` →
-`/apps/{{PROJECT_SLUG}}/app/misc/nginx.conf`. A `git pull` brings a new one
-and `deploy.sh` tests it and reloads, through `scripts/nginx.sh`. A
-linked file that is wrong would stop the reload of every site of the
-server, the one of a renewal included, so the last file that passed
-is kept in `backup/{{DOMAIN}}.good` and takes the place of the link
-until the new one passes. Edit it in the repository, never in
-`/etc/nginx`. When the clone moves, run `setup.sh` from the new place.
-
-**On AWS** (EC2, Ubuntu): the security group lets TCP 80 and 443 in
-from anywhere, and the DNS records point at an Elastic IP, because the
-other public address changes when the instance stops. `setup.sh` knows
-it is on EC2: it says when a host points somewhere else, and names the
-security group when certbot fails.
-
-**The certificate** is one, from Let's Encrypt, for every host in the
-table. `setup.sh` gets it through `scripts/cert.sh`, which also runs
-alone. certbot renews it with a systemd timer and reloads nginx.
-Certificates last 90 days, 64 from February 2027 and 45 from February
-2028, and no email warns that one is ending. So `deploy.sh` ends with
-`cert.sh --check`: the certificate nginx really serves for each host,
-its end date and the timer. It needs no sudo and ends with an error
-when something is wrong, so a cron or a monitor can run it too.
-`cert.sh --renew-test` rehearses a renewal: run it once, after the
-first `setup.sh`.
-
-The certbot of Ubuntu works. The snap, which
-[certbot recommends](https://certbot.eff.org/instructions?ws=nginx&os=snap),
-is newer and also asks Let's Encrypt when to renew. Have only one of
-the two.
+Run it again whenever `misc/` changes. What is there stays, and a file
+it replaces is first copied to `backup/`.
 
 <!-- end -->
 <!-- if deploy server -->
 
-It writes `builds/server/.env` (mode 600) from `.env.sample` with the
-production addresses (`https://app.`, `api.`, `api-site.{{DOMAIN}}`),
-`TRUST_PROXY=1` and a new `JWT_TOKEN_SECRET`; the rest is yours. In
-production the server also refuses to start with an admin whose
-password is a known default (`admin123`…). No build touches a `.env`:
-a new key in `.env.sample` is added on the server before the deploy.
+It also writes `builds/server/.env`, readable only by the user of the
+services, with the production addresses, `TRUST_PROXY=1` and a new
+`JWT_TOKEN_SECRET`. The rest is yours to fill in. No build touches a
+`.env`: a new key of `.env.sample` is added on the server before the
+deploy.
 `GOOGLE_REDIRECT_URI` there is the `https://api.{{DOMAIN}}` one. <!-- if fullApp -->
 
 <!-- end -->
@@ -1041,15 +1014,12 @@ Make it on the server: <!-- if !admin -->
 <!-- end -->
 <!-- if deploy mcpServer !server -->
 
-It writes `builds/server/.env` (mode 600) with a new
-`{{ENV_PREFIX}}_MCP_TOKEN`: the MCP server is on the internet, so it
-asks for it. An AI app connects to `https://mcp.{{DOMAIN}}/mcp` with
-`Authorization: Bearer <that token>`. For OAuth, empty the token there
-and set `{{ENV_PREFIX}}_MCP_OAUTH_ISSUER` and
-`{{ENV_PREFIX}}_MCP_OAUTH_AUDIENCE=https://mcp.{{DOMAIN}}/mcp`. The
-unit keeps it on 127.0.0.1 behind nginx, answers only as
-`mcp.{{DOMAIN}}`, and runs with a read-only file system and no
-privileges.
+It also writes `builds/server/.env`, readable only by the user of the
+service, with a new `{{ENV_PREFIX}}_MCP_TOKEN`. An AI app connects to
+`https://mcp.{{DOMAIN}}/mcp` with `Authorization: Bearer <that token>`.
+For OAuth, empty the token there and set
+`{{ENV_PREFIX}}_MCP_OAUTH_ISSUER` and
+`{{ENV_PREFIX}}_MCP_OAUTH_AUDIENCE=https://mcp.{{DOMAIN}}/mcp`.
 
 <!-- end -->
 <!-- if deploy site mobile -->
@@ -1061,24 +1031,37 @@ Once the app is published, `APP_STORE_ID` and `PLAY_STORE_ID` go in
 <!-- end -->
 <!-- if deploy -->
 
-**Every deploy after** is the build, then `git pull` and `deploy.sh`
-in `/apps/{{PROJECT_SLUG}}/app` on the server (`setup.sh` first when
-`misc/systemd` changed). It installs dependencies only when a lockfile changed,
-runs the migrations, <!-- if server -->
-restarts the units and fetches every address, from the process and
-through nginx. When one is not a 200 it ends with an error that says
-where to look. `--local` skips the public half.
+`./scripts/deploy.sh` puts the latest build in production:
 
-**One piece can go alone.** `umpordez release <piece>` on your machine
-builds only that piece, as `umpordez build` does, and pushes the
-build. It never connects to the server: it ends with the line to run
-there, and warns when this repository has commits that are not pushed,
-since the server pulls it too.
+| Step | What happens |
+|---|---|
+| Pull | `git pull` in `builds/` |
+| Dependencies | The production dependencies of a package, only when its lockfile changed |
+| Migrations | The ones of the database that did not run yet <!-- if server --> |
+| Restart | Every unit |
+| Check | Fetches every address, from the process and then through nginx. Anything that is not a 200 is an error, and it says where to look. `--local` skips the public half |
+| Certificate | `cert.sh --check` |
+
+### Every deploy after
+
+```bash
+umpordez build                                                    # your machine
+cd /apps/{{PROJECT_SLUG}}/app && git pull && ./scripts/deploy.sh    # the server
+```
+
+The `git pull` is of this repository: it brings a new `misc/` and new
+scripts. Run `setup.sh` first when `misc/systemd` changed.
+
+### One piece alone
 
 ```bash
 umpordez release <piece>               # your machine
 cd /apps/{{PROJECT_SLUG}}/app && git pull && ./scripts/deploy.sh --only <piece>
 ```
+
+`umpordez release <piece>` builds only that piece and pushes the
+build. It never connects to the server: it prints the line to run
+there, and warns when this repository has commits that are not pushed.
 
 | Piece | What `deploy.sh --only` does with it |
 |---|---|
@@ -1087,31 +1070,85 @@ cd /apps/{{PROJECT_SLUG}}/app && git pull && ./scripts/deploy.sh --only <piece>
 | `admin` | Static files, with no unit to restart: fetches `app.{{DOMAIN}}` <!-- if admin --> |
 | `mcp` | Restarts the unit of the MCP server, fetches `mcp.{{DOMAIN}}` <!-- if mcpServer --> |
 
-It pulls the builds and installs the dependencies of that piece when
-its lockfile changed. The pull is of the whole builds repository, so a
-build of another piece that was pushed arrives too: files that nginx
-serves from disk are live at once, and the other processes keep what
-they had loaded until their own deploy. `umpordez release server` builds every piece, for
-the plain `./scripts/deploy.sh`, and `umpordez build --only <piece>` is
-the build alone. `umpordez push builds` sends the last build again,
-when it did not reach the remote. `--only` does not go with `--build <n>`: a build is
-the whole repository, so going back takes every piece.
+The other processes keep running what they had. `umpordez release
+server` builds every piece, for the plain `./scripts/deploy.sh`, and
+`umpordez build --only <piece>` is the build alone.
+
+### Go back to a build
+
+```bash
+./scripts/deploy.sh --build 12
+```
+
+It checks out the tag of build 12 and restarts every piece. It does
+not go with `--only`: a build is the whole repository.
 
 <!-- end -->
 <!-- if deploy server -->
 
-Before a migration that deletes or rewrites data:
+It runs no migration. Roll back first, while the newer build is still
+checked out (`./knex.sh migrate:rollback` in the builds), or restore a
+dump. Before a migration that deletes or rewrites data, make one:
 `pg_dump {{DB_NAME}} | gzip > ~/{{DB_NAME}}-$(date +%F-%H%M).sql.gz`.
-Going back with `--build <n>` runs no migration: roll back first
-(`./knex.sh migrate:rollback` in the builds, while the newer build is
-checked out), or restore the dump.
 
 <!-- end -->
 <!-- if deploy -->
 
-**When it does not come up.**
+### The certificate
 
-| It says | What happened |
+One certificate from Let's Encrypt, for every host in the table.
+`setup.sh` asks for it, and certbot renews it with a systemd timer.
+
+| Command | What it does |
+|---|---|
+| `./scripts/cert.sh` | Asks for the certificate, when it is missing or a host is not in it |
+| `./scripts/cert.sh --check` | Says what nginx serves for each host, when it ends and whether the timer is on. No sudo, and an error when something is wrong, so a cron can run it |
+| `./scripts/cert.sh --renew-test` | Rehearses a renewal. Run it once, after the first `setup.sh` |
+
+Nobody emails when a certificate is about to end, so every `deploy.sh`
+ends with `cert.sh --check`. Have only one certbot on the server: the
+one of Ubuntu, or the snap.
+
+### nginx
+
+The site is a link to `misc/nginx.conf` of the clone. Edit that file in
+the repository, never in `/etc/nginx`: a `git pull` brings the new one,
+and `deploy.sh` tests it and reloads.
+
+When the new file does not pass `nginx -t`, the last one that passed
+(`backup/{{DOMAIN}}.good`) takes its place, so the other sites of the
+server keep reloading. When the clone moves, run `setup.sh` from the
+new place.
+
+TLS, the redirect to HTTPS and HSTS are done by nginx, which passes
+every path to the apps. Its `Content-Security-Policy` allows scripts only from
+files of the same host: an inline `<script>`, or one of another host,
+does not run until the policy names it.
+
+### The units
+
+A unit in `misc/systemd/` works as it is. It carries the user, the
+path of node, production mode, the port and the public address, and
+those win over `.env`, which is for secrets. To change one, on your
+machine, before a build:
+
+| `umpordez set` | What it changes |
+|---|---|
+| `server-user <user>` | The user of the services, today `{{SERVER_USER}}` |
+| `node-path <path>` | The node they run, today `{{NODE_PATH}}` |
+| `prod-site-port <port>` | A port, for a server with other projects. Also `prod-api-port`, `prod-site-api-port` and `prod-mcp-port` |
+| `builds-repo <git url>`, `builds-dir <path>` | Where the builds are |
+
+A unit has a memory cap, so a leak restarts that process and never
+takes the others down. It sees the disk read-only except `log/`: a
+process that writes somewhere else needs a `ReadWritePaths=` line.
+
+### When it does not come up
+
+Logs: `tail -f /apps/{{PROJECT_SLUG}}/log/*.log`, and
+`journalctl -u '{{PROJECT_SLUG}}-*'`.
+
+| It says | What happened, and what to do |
 |---|---|
 | `nginx -t`: cannot load certificate | `nginx.conf` went in before the certificate. `sudo rm /etc/nginx/sites-enabled/{{DOMAIN}}`, `sudo nginx -t`, then `./scripts/setup.sh` |
 | certbot fails for one name | No DNS record, or it points elsewhere (`getent hosts <name>`). Five failures in an hour lock the name out. By hand: `sudo certbot certonly --webroot -w /var/www/html --installer nginx --cert-name {{DOMAIN}} {{CERTBOT_NAMES}}` |
@@ -1119,26 +1156,13 @@ checked out), or restore the dump.
 | certbot times out | Port 80 is closed from outside: the security group on AWS, `sudo ufw status`, the panel of the provider |
 | A unit ends with `status=217/USER` or `203/EXEC` | Its user or its path of node does not exist on this server: `./scripts/setup.sh`, or `umpordez set server-user` and `node-path` |
 | The process answers and the public address does not | nginx points at another port, or the installed site is not `misc/nginx.conf`: `sudo nginx -T`, then `./scripts/setup.sh` |
+| `umpordez build` did not push | `umpordez push builds` sends the same build again |
 | The site runs and nginx answers 502 | It came up on the wrong port: the installed unit is an older copy. `systemctl show {{PROJECT_SLUG}}-site -p Environment`, then `setup.sh` and `deploy.sh` <!-- if site --> |
 | An API unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/api.log` names the keys of `.env` that are missing or still the sample <!-- if server --> |
 | `/api/status` answers 503 | The database does not answer: `DB_*` in `.env`, `systemctl status postgresql` <!-- if server --> |
 | The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log` says which variable is wrong: usually no token and no OAuth in `builds/server/.env` <!-- if mcpServer !server --> |
 | The MCP unit restarts every 5 seconds | `/apps/{{PROJECT_SLUG}}/log/mcp.log`. It reads the same `builds/server/.env` as the API, so the reason is usually the same one <!-- if mcpServer server --> |
 | An AI app gets a 401 from `mcp.{{DOMAIN}}` | Its token expired or was revoked, or the person changed the password: make another <!-- if mcpServer server --> |
-
-Logs: `tail -f /apps/{{PROJECT_SLUG}}/log/*.log`, and
-`journalctl -u '{{PROJECT_SLUG}}-*'`. Each unit has a memory cap
-(`MemoryHigh`, `MemoryMax` and the V8 heap, in its file): a leak
-restarts that process and never takes the others down. nginx does TLS,
-the redirect to HTTPS and HSTS, and passes every path to the apps
-(`/robots.txt` and `/sitemap.xml` are routes, not files).
-
-A unit sees the disk read-only except `log/`: a process that writes
-somewhere else needs a `ReadWritePaths=` line. nginx answers 404 to
-every dotfile, limits the login routes per address and keeps reset and
-verify tokens out of its access log. The `Content-Security-Policy`
-allows scripts only from files of the same host: an inline `<script>`
-or one of another host does not run until the policy names it.
 
 <!-- end -->
 <!-- if mobile -->
@@ -1148,70 +1172,72 @@ or one of another host does not run until the policy names it.
 <!-- end -->
 <!-- if storeKit -->
 
-Five commands, from any folder of the project. Each one is a script of
-`scripts/` and has `--help`. Only `release mobile` sends a version for
-review, and it asks first:
+A version goes out in three commands, from any folder of the project.
+Only `release mobile` sends it for review, and it asks first.
 
 ```bash
-umpordez pre-release                # or patch, minor, major
-umpordez push ios
-umpordez push android
-umpordez release mobile             # for review, in both stores
-umpordez store-listing              # only the pages, with no version
+umpordez pre-release                # 1. or patch, minor, major
+umpordez push                       # 2. the binaries: iOS, then Android
+umpordez release mobile             # 3. for review, in both stores
 ```
 
-1. `pre-release` prepares everything but the binaries. It bumps the
-   version, moves `[Unreleased]` of [CHANGELOG.md](./CHANGELOG.md) under
-   it, writes the release notes of both stores in every language (with
-   the `claude` command when you have it, or from `--notes <file>`),
-   shows them to you, runs the preflight, commits, and sends the texts
-   to the App Store. On Google Play it opens the version as a draft on
-   the testing track, with its notes, and sends the texts and images of
-   the page. `--dry` only shows it. A version that was cut
-   and never got to the App Store is taken up again; `patch`, `minor`
-   or `major` asks for a new number.
-2. `push ios` runs `pod install`, builds the archive and sends it to
-   App Store Connect, with no Xcode open. The account is the one of
-   Xcode → Settings → Accounts. `umpordez archive` stops before sending
-   and opens the Organizer. In Xcode by hand, open the
-   `.xcworkspace`, never the `.xcodeproj` (that one fails with
-   "Expo.modulemap not found").
-3. `push android` builds the `.aab` and sends it to the internal
-   track with its notes. The first release of a new app is uploaded by
-   hand in the Play Console. `umpordez push` alone runs the two in a
-   row, iOS first; it stops at the first that fails, and the end says
-   what was sent and what was not.
-4. `release mobile` checks that everything is committed, that both stores have
-   this version with its build, and that the notes there are the ones
-   here. With one problem it sends nothing. Then it updates the notes
-   that differ, attaches the build, sends to review in the App Store,
-   puts the versionCode in production on Google Play (`--rollout 20` for
-   20% of the people) and tags the commit of the release. Then it
-   pushes the tag and creates the release on GitHub, as in
-   [Publish a version on GitHub](#publish-a-version-on-github). When it
-   cannot, the plan says why before it asks, the stores go on and
-   `umpordez release github` does it later. `--no-github` keeps the tag
-   on your machine. `--dry` only
-   checks, and a second run skips what was sent. It enters the App
-   Store with the Apple login of `eas`, so there is nothing to set up;
-   an App Store Connect API key, in `eas.json` or in the `.env` of the
-   app (`.env.sample` has the names), takes the login away. The age rating is answered in App Store Connect.
-   The App Store keeps the page with the version. Google Play does not:
-   its page goes public when Google approves it. With Managed publishing
-   on (Play Console → Publishing overview) it waits for your click, with
-   the build.
-5. `store-listing` is only for a page that changes with no new version.
+1. `umpordez pre-release` prepares everything but the binaries. It
+   bumps the version, moves `[Unreleased]` of
+   [CHANGELOG.md](./CHANGELOG.md) under it and writes the release notes
+   of both stores in every language, with the `claude` command when you
+   have it or from `--notes <file>`. It shows them, runs the preflight
+   and commits. Then it sends the texts to the App Store and, on Google
+   Play, opens the version as a draft on the testing track and sends
+   the texts and images of the page. `--dry` only shows it.
+2. `umpordez push` sends the two binaries and stops at the first that
+   fails. `push ios` runs `pod install`, builds the archive and sends
+   it to App Store Connect, with no Xcode open and the account of
+   Xcode → Settings → Accounts. `push android` builds the `.aab` and
+   sends it to the internal track with its notes.
+3. `umpordez release mobile` checks that everything is committed, that
+   both stores have this version with its build, and that the notes
+   there are the ones here. With one problem it sends nothing. Then it
+   sends the version to review in the App Store, puts it in production
+   on Google Play, tags the commit and publishes the version on GitHub,
+   as in [Publish a version on GitHub](#publish-a-version-on-github).
+   A second run skips what was sent.
 
-To replace a build that was uploaded, bump only the build with
-`./scripts/bump-version.sh <version> <build>`: a number a store has
-seen can never be used again. `./scripts/release.sh` runs only the
-preflight and says what is next.
+| Flag of `release mobile` | What it does |
+|---|---|
+| `--dry` | Only checks |
+| `--ios`, `--android` | One store alone |
+| `--rollout 20` | On Google Play, for 20% of the people |
+| `--no-github` | Keeps the tag on your machine |
 
-Translated iOS permission texts (Expo's `locales/<code>.json`) go under
-the `"ios"` key of each file: at the top level the Android release
-build stops at `lintVitalRelease`. The listings, the screenshots, what
-only the consoles do and the checklist of a first release are in
-[STORE.md](./STORE.md).
+The other commands:
+
+| Command | What it does |
+|---|---|
+| `umpordez store-listing` | Sends only the store pages, for a page that changes with no new version |
+| `umpordez archive` | The iOS archive, open in Xcode's Organizer, with nothing sent |
+| `./scripts/bump-version.sh <version> <build>` | Bumps only the build, to replace one that was uploaded. A number a store has seen can never be used again |
+| `./scripts/release.sh` | Runs only the preflight and says what is next |
+
+What the stores ask of you:
+
+- The first release of a new app is uploaded by hand in the Play
+  Console.
+- `release mobile` enters the App Store with the Apple login of `eas`.
+  An App Store Connect API key takes the login away: in `eas.json`, or
+  in the `.env` of the app (`.env.sample` has the names).
+- The age rating is answered in App Store Connect.
+- On Google Play the page goes public when Google approves it. With
+  Managed publishing on (Play Console → Publishing overview) it waits
+  for your click, with the build.
+- When GitHub cannot be reached the stores go on, and
+  `umpordez release github` does it later.
+- In Xcode by hand, open the `.xcworkspace`, never the `.xcodeproj`.
+- Translated iOS permission texts (`locales/<code>.json`) go under the
+  `"ios"` key of each file. At the top level the Android release build
+  stops at `lintVitalRelease`.
+
+The listings, the screenshots, what only the consoles do and the
+checklist of a first release are in [STORE.md](./STORE.md).
 
 <!-- end -->
 <!-- if mobile !storeKit -->
