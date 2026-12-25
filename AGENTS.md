@@ -42,6 +42,9 @@ brand.mjs, brand/        icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
 tests/                   npm test
+misc/executable/         the executables of each release: Node.js with the
+                         package inside. .github/workflows/executables.yml
+                         makes and sends them when a release is published
 ```
 
 ## How a project is made

@@ -13,6 +13,8 @@ npm install -g umpordez     # Node 22.22+, 24.15+ or 26+
 umpordez
 ```
 
+Without Node.js, there is [an executable](#without-nodejs).
+
 It asks what you are building, the name and the languages. Everything
 else has a default, shown in a summary you can change.
 
@@ -34,6 +36,33 @@ umpordez create --preset mobile-api --name "My App" --db-user $USER --yes
 umpordez create --preset web --name "My App" --languages en,es --yes
 umpordez create --help             # every flag
 ```
+
+## Without Node.js
+
+Each release has an executable, with everything inside:
+
+| System | File |
+|---|---|
+| Windows | [umpordez-windows-x64.zip](https://github.com/umpordez/cli/releases/latest/download/umpordez-windows-x64.zip) |
+| Mac with an Apple chip | [umpordez-macos-arm64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-macos-arm64.tar.gz) |
+| Mac with an Intel chip | [umpordez-macos-x64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-macos-x64.tar.gz) |
+| Linux, Intel or AMD | [umpordez-linux-x64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-linux-x64.tar.gz) |
+| Linux, ARM | [umpordez-linux-arm64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-linux-arm64.tar.gz) |
+
+The executables are not signed, so the system does not know who made
+them. On Windows, "More info" and "Run anyway". On a Mac, get it by the
+terminal, which does not ask:
+
+```bash
+curl -L https://github.com/umpordez/cli/releases/latest/download/umpordez-macos-arm64.tar.gz | tar xz
+./umpordez
+```
+
+A small Linux may lack one library, and says `libatomic.so.1`:
+`sudo apt install libatomic1`.
+
+It creates and updates projects. The project itself still needs Node.js
+to run.
 
 ## What a project has
 

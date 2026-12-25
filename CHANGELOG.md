@@ -3,6 +3,14 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.32.0
+
+- **`umpordez` runs without Node.js.** Each release on GitHub now has an
+  executable for Windows, Mac (Apple and Intel) and Linux (x64 and
+  ARM), with everything inside. It is the package of npm plus the
+  official Node.js: the first run unpacks it in the cache folder of the
+  person. The projects it creates still need Node.js to run.
+
 ## 1.31.1
 
 - **Skills live only in `.agents/skills/`.** `create` and `update` no
