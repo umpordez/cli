@@ -23,14 +23,22 @@ asks for one.
 3. **Ask who else has it.** Search for the same pattern. A fix in the
    shared function beats one in each caller, once you know what each
    caller needs from it.
-4. **Write the test that fails**, and see it fail for that reason.
+4. **Write the test that fails**, and see it fail for that reason. The
+   `write-test` skill says what makes a good one.
 5. **Fix it where the wrong value is born,** not where it hurts. A `??`,
    a retry, a delay or a `catch` that quiets the symptom is not a fix.
 6. **Remove what the wrong guesses left:** logs, checks, flags.
 7. **Repeat step 1.** The same steps now give the right answer. Then the
    `finish-change` skill.
 
-Tools that save time here:
+## When two fixes failed
+
+Suspect what they had in common, not the fixes. Write in one sentence
+what both took for granted, and find something you could observe that
+would come out differently if it were false. Look at it before writing a
+third fix.
+
+## Tools that save time here
 
 - `./scripts/db.sh "SELECT …"` reads the database of the app in the <!-- if mobile -->
   simulator. <!-- if mobile -->
@@ -39,5 +47,6 @@ Tools that save time here:
 - `{{PROJECT_SLUG}} doctor` checks Node, the database and the port. <!-- if localWeb -->
 - `git bisect run <command>` finds the commit, when it used to work.
 
-The reply says what was broken, why, what changed and how you saw it
-work.
+## The reply
+
+It says what was broken, why, what changed and how you saw it work.

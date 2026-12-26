@@ -30,6 +30,12 @@ A change is often in two places. Did the second one move too?
 | What the app does | The store listings and [STORE.md](../../../STORE.md) <!-- if storeKit --> |
 | Something a person would notice | A line under `[Unreleased]` in `CHANGELOG.md` |
 
+Then look where a search does not reach: a stored value, a column, the
+JSON another program reads, a package that behaves otherwise in this
+version, code that runs later. Most changes are safe because of one
+fact. Name it, and prove it by running the real code, not by
+explaining. When you could not, the reply says that it is not proven.
+
 ## 3. Run the checks
 
 The commands under "Before finishing" in

@@ -68,6 +68,9 @@ then call the model from a test, then the route.
   and drop the old one in a later version.
 - Two writes that only make sense together go in
   `req.context.knexTransaction()`. An email or an upload stays out of it.
+- A console task, or anything that is called again after a failure, can
+  run twice and can stop in the middle. It looks at what is there and
+  does only what is missing.
 
 ## Secrets and files
 

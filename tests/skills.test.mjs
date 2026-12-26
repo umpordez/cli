@@ -8,7 +8,7 @@ import { SKILLS_DIR } from '../layers.mjs';
 
 const EVERY_PROJECT = [
     'code-style', 'finish-change', 'fix-bug', 'keep-a-lesson',
-    'project-structure', 'release-version', 'simple-code'
+    'project-structure', 'release-version', 'simple-code', 'write-test'
 ];
 const withMcp = preset => ({
     components: { ...PRESETS[preset].details.components, mcp: true }

@@ -78,6 +78,7 @@ function full of `if`s is worse than two short ones.
 | A `catch` that hides or only rethrows | Delete it |
 | The old way kept next to the new one | Move every caller and delete the old in the same change |
 | A special case in the middle of a general flow | Make it the flow, or move it to who needs it |
+| Two processes or requests that write the same row, file or key | One place for each, joined when read. A lock only when it has to be one |
 | A file about two subjects | One file each, named by the subject |
 
 ## Refactoring

@@ -38,6 +38,7 @@ rules, as these are.
 | Change the server, the database, a page or the command | [local-web-feature](./.agents/skills/local-web-feature/SKILL.md) |
 | Change `server/apps/mcp/` | [mcp-tool](./.agents/skills/mcp-tool/SKILL.md) <!-- if mcp --> |
 | Change `server/apps/worker/` | [worker-task](./.agents/skills/worker-task/SKILL.md) <!-- if worker --> |
+| Write, change or delete a test | [write-test](./.agents/skills/write-test/SKILL.md) |
 | Look for a bug | [fix-bug](./.agents/skills/fix-bug/SKILL.md) |
 | Say that it is done, or commit | [finish-change](./.agents/skills/finish-change/SKILL.md) |
 | Release a version | [release-version](./.agents/skills/release-version/SKILL.md) |

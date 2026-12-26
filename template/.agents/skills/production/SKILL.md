@@ -34,6 +34,10 @@ the same commit:
 `umpordez set` changes the ones it knows in every file: run it with no
 argument to see the list, before editing by hand.
 
+A step you add to a script can run again after stopping at any line: it
+looks at what is there and does only what is missing. A file that
+something reads is written beside it and then renamed.
+
 ## On the server
 
 - The server compiles nothing: it pulls the build and restarts. Never

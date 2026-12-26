@@ -3,6 +3,17 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.33.0
+
+- **A new skill for any project, `write-test`.** It says what a test must
+  prove, which one of the project to copy, and when no test is better.
+- **Five skills learned from pstack, of poteto.** `fix-bug`: after two
+  fixes that failed, test what both took for granted. `finish-change`:
+  name the fact that makes a change safe, and prove it by running.
+  `simple-code`: two writers get a place each before they get a lock.
+  `server-feature` and `production`: a task or a step of a script can
+  run twice and stop in the middle.
+
 ## 1.32.1
 
 - The executables are made in a simpler way. They work the same.
