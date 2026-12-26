@@ -3,6 +3,10 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.32.1
+
+- The executables are made in a simpler way. They work the same.
+
 ## 1.32.0
 
 - **`umpordez` runs without Node.js.** Each release on GitHub now has an
