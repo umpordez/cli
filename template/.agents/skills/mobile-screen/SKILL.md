@@ -54,7 +54,7 @@ with `borderStrong`; `border` is for dividers.
 - Expo decides the native versions: `npx expo install <pkg>`, never a
   bump by hand.
 - Never a bare `expo prebuild` and never `--clean`: they delete the
-  native code. Use `./scripts/prebuild.sh`.
+  native code. Use `./scripts/app/prebuild.sh`.
 - A package whose native side Expo Go lacks is loaded with
   `try/require`.
 

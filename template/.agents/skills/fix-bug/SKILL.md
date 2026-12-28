@@ -40,7 +40,7 @@ third fix.
 
 ## Tools that save time here
 
-- `./scripts/db.sh "SELECT …"` reads the database of the app in the <!-- if mobile -->
+- `./scripts/app/db.sh "SELECT …"` reads the database of the app in the <!-- if mobile -->
   simulator. <!-- if mobile -->
 - `createApp({ createContext })` swaps the Context in a test, to make a <!-- if server -->
   model fail on purpose. <!-- if server -->

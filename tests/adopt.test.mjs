@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { RELEASE_KIT } from '../adopt.mjs';
+import { RELEASE_KIT } from '../commands/adopt.mjs';
 import { isStarter } from '../template/scripts/store/lib.mjs';
 
 const CLI = path.join(
@@ -122,8 +122,10 @@ describe('adopt', () => {
     });
 
     before(() => {
-        fs.mkdirSync(path.join(one, 'scripts'));
-        fs.writeFileSync(path.join(one, 'scripts/bump-version.sh'), 'mine\n');
+        fs.mkdirSync(path.join(one, 'scripts/app'), { recursive: true });
+        fs.writeFileSync(
+            path.join(one, 'scripts/app/bump-version.sh'), 'mine\n'
+        );
         fs.writeFileSync(path.join(two, 'CHANGELOG.md'), '# Shop\n\n'
             + '## [Unreleased]\n\n- Free news.\n\n## [1.0.0] - 2026-01-01\n\n'
             + '- A.\n\n# Shop Pro\n\n## [Unreleased]\n\n- Pro news.\n\n'
@@ -135,13 +137,28 @@ describe('adopt', () => {
         const first = cli(one, 'adopt');
         assert.equal(first.status, 0, first.out);
         assert.match(first.out, /stayed as they were[^]*bump-version\.sh/);
-        assert.equal(read(one, 'scripts/bump-version.sh'), 'mine\n');
+        assert.equal(read(one, 'scripts/app/bump-version.sh'), 'mine\n');
         for (const name of RELEASE_KIT) {
             assert.doesNotMatch(read(one, 'scripts', name), /\{\{[A-Z]/, name);
         }
         assert.match(read(one, 'scripts/store/lib.mjs'), /\|\| 'mobile';/);
         assert.equal(cli(one, 'adopt', '--replace').status, 0);
-        assert.match(read(one, 'scripts/bump-version.sh'), /^#!\/bin\/bash/);
+        assert.match(
+            read(one, 'scripts/app/bump-version.sh'), /^#!\/bin\/bash/
+        );
+        const file = path.join(one, '.umpordez/manifest.json');
+        const manifest = JSON.parse(read(file));
+        const [flat, own] = ['scripts/db.mjs', 'scripts/archive-ios.sh'];
+        const now = 'scripts/release/archive-ios.sh';
+        fs.renameSync(path.join(one, now), path.join(one, own));
+        manifest.files[own] = manifest.files[now];
+        delete manifest.files[now];
+        fs.writeFileSync(file, JSON.stringify(manifest));
+        fs.writeFileSync(path.join(one, flat), 'mine\n');
+        assert.equal(cli(one, 'adopt').status, 0);
+        assert.ok(!fs.existsSync(path.join(one, own)));
+        assert.ok(fs.existsSync(path.join(one, now)));
+        assert.equal(read(one, flat), 'mine\n');
         const again = cli(one, 'update');
         assert.equal(again.status, 0, again.out);
         assert.doesNotMatch(again.out, /[+↑] scripts/);
@@ -190,13 +207,14 @@ describe('adopt', () => {
         assert.match(listed.out, /mobile .*\n {6}--app <free\|pro\|all>\n/);
         assert.doesNotMatch(listed.out, /release (server|api)/);
         const byHand = spawnSync(
-            'bash', [path.join(two, 'scripts/release-android.sh')],
+            'bash', [path.join(two, 'scripts/release/release-android.sh')],
             { encoding: 'utf8' }
         );
         assert.notEqual(byHand.status, 0);
         assert.match(byHand.stderr, /which app\?/);
         const checked = spawnSync(
-            process.execPath, [path.join(two, 'scripts/play-listing.mjs')],
+            process.execPath,
+            [path.join(two, 'scripts/store/play-listing.mjs')],
             { encoding: 'utf8' }
         );
         assert.equal(checked.status, 1);

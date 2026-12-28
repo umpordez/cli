@@ -339,7 +339,7 @@ describe('build', () => {
                     build: 'mkdir -p build && cp ../../stamp build/a.js'
                 }
             }));
-            write('scripts/deploy.sh', '');
+            write('scripts/deploy/deploy.sh', '');
             write('.gitignore', 'dist\nbuild\n');
             const stamp = text => write('stamp', text);
             const built = rel => fs.readFileSync(path.join(out, rel), 'utf-8');
@@ -364,7 +364,7 @@ describe('build', () => {
             );
             assert.match(said, /Server:/);
             assert.doesNotMatch(said, /Site UI/);
-            assert.match(said, /server: \.\/scripts\/deploy\.sh --only api/);
+            assert.match(said, /server: \.\/scripts\/deploy\/deploy\.sh --only api/);
 
             stamp('three');
             umpordez(['build', '--only', 'site']);
@@ -372,7 +372,7 @@ describe('build', () => {
             assert.equal(built('ui/site/a.js'), 'three');
             assert.equal(number(), '3');
             assert.match(umpordez(['build']),
-                /on the server: \.\/scripts\/deploy\.sh\n/);
+                /on the server: \.\/scripts\/deploy\/deploy\.sh\n/);
         });
 
         it('--only refuses a piece the project does not have', () => {
@@ -398,7 +398,7 @@ describe('build', () => {
             assert.equal(number(), '1');
             assert.equal(built('ui/site/a.js'), 'one');
             assert.ok(one.includes('  On the server:\n    cd /apps/app/app '
-                + '&& git pull && ./scripts/deploy.sh\n'));
+                + '&& git pull && ./scripts/deploy/deploy.sh\n'));
 
             stamp('two');
             const two = umpordez(['release', 'api'], URL,
@@ -407,7 +407,7 @@ describe('build', () => {
             assert.equal(built('server/dist/a.js'), 'two');
             assert.equal(built('ui/site/a.js'), 'one');
             assert.ok(two.includes('  On the server:\n    cd /apps/app/app '
-                + '&& git pull && ./scripts/deploy.sh --only api\n'));
+                + '&& git pull && ./scripts/deploy/deploy.sh --only api\n'));
             assert.doesNotMatch(two, /The project has/);
 
             assert.throws(() => umpordez(['release', 'admin']),

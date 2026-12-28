@@ -114,8 +114,8 @@ What comes working:
 
 ```bash
 cd my-app && ./install.sh
-cd mobile/my-app && npm run ios        # or: npm run android
-./scripts/db.sh "SELECT * FROM items"   # from the root: the simulator's database
+cd mobile/my-app && npm run ios             # or: npm run android
+./scripts/app/db.sh "SELECT * FROM items"   # from the root: the simulator's database
 ```
 
 One CRUD screen, settings (theme and language), migrations and one
@@ -273,8 +273,8 @@ umpordez builds <builds git url>           # your machine, once
 umpordez build                             # your machine
 git clone <project url> /apps/<slug>/app   # the server
 cd /apps/<slug>/app
-./scripts/setup.sh                         # the server, once
-./scripts/deploy.sh                        # the server
+./scripts/deploy/setup.sh    # the server, once
+./scripts/deploy/deploy.sh   # the server
 ```
 
 Before `setup.sh`: every host of the project already points at the
@@ -287,7 +287,7 @@ an SSH key that reads the builds repository.
 `umpordez build` compiles every piece into that folder, commits it as
 `build: #<n>`, tags it `<n>` and pushes.
 
-`./scripts/setup.sh` prepares the server, in this order:
+`./scripts/deploy/setup.sh` prepares the server, in this order:
 
 1. Installs git, nginx and certbot when one is missing (Ubuntu and
    Debian).
@@ -305,7 +305,7 @@ an SSH key that reads the builds repository.
 Run it again whenever `misc/` changes. What is already there stays, and
 a file it replaces is first copied to `backup/`.
 
-`./scripts/deploy.sh` puts the latest build in production:
+`./scripts/deploy/deploy.sh` puts the latest build in production:
 
 1. Pulls `builds/`.
 2. Installs the production dependencies of a package, when its
@@ -320,8 +320,8 @@ a file it replaces is first copied to `backup/`.
 ### Every deploy after that
 
 ```bash
-umpordez build                     # your machine
-./scripts/deploy.sh                # the server
+umpordez build               # your machine
+./scripts/deploy/deploy.sh   # the server
 ```
 
 When the project itself changed (`misc/`, `scripts/`), `git pull` in
@@ -332,8 +332,8 @@ and reloads.
 ### One piece alone
 
 ```bash
-umpordez release api               # your machine: or site, admin, mcp
-cd /apps/<slug>/app && git pull && ./scripts/deploy.sh --only api   # the server
+umpordez release api                                                       # your machine: or site, admin, mcp
+cd /apps/<slug>/app && git pull && ./scripts/deploy/deploy.sh --only api   # the server
 ```
 
 `umpordez release <piece>` builds only that piece, with its number, its
@@ -352,13 +352,13 @@ piece. The others keep running what they had.
 | `mcp` | The MCP server |
 
 `umpordez release server` is every piece, and ends with the plain
-`./scripts/deploy.sh`. `umpordez build --only <piece>` is the build
+`./scripts/deploy/deploy.sh`. `umpordez build --only <piece>` is the build
 alone.
 
 ### Go back to a build
 
 ```bash
-./scripts/deploy.sh --build 12     # the server
+./scripts/deploy/deploy.sh --build 12     # the server
 ```
 
 It checks out the tag of build 12 and restarts everything. It runs no
@@ -372,8 +372,8 @@ ones. It does not go with `--only`: a build is the whole repository.
 | `umpordez build` could not push (no network, no remote yet) | `umpordez push builds` sends the same build, with no new one |
 | `setup.sh` says a port is taken | On your machine, the `umpordez set` it printed. Commit, push, `git pull` on the server and run it again |
 | The new `misc/nginx.conf` does not pass `nginx -t` | Nothing: the last one that passed comes back by itself, and the other sites of the server keep working. Fix the file and deploy again |
-| The certificate is about to end, or a host is not in it | `./scripts/cert.sh --check` says which. `./scripts/cert.sh` asks for it again |
-| `deploy.sh` cannot reach the public addresses yet | `./scripts/deploy.sh --local` checks only the processes |
+| The certificate is about to end, or a host is not in it | `./scripts/deploy/cert.sh --check` says which. `./scripts/deploy/cert.sh` asks for it again |
+| `deploy.sh` cannot reach the public addresses yet | `./scripts/deploy/deploy.sh --local` checks only the processes |
 | The server has no clone of the project | `umpordez build-deps <builds>` installs the dependencies of a build |
 
 The certificate is renewed by certbot, and nobody emails when that
@@ -442,11 +442,11 @@ of the app. A failure on GitHub never fails the release:
 The other commands:
 
 ```bash
-umpordez store-listing             # the store pages alone; --ios, --android, --dry, --check
-umpordez store-listing --pull      # the other way: what is published, into the files
-umpordez archive                   # the iOS archive, open in Xcode's Organizer
-umpordez run ios                   # the app on your iPhone, in Release
-./scripts/build-android.sh --apk --install   # the release build on an Android phone
+umpordez store-listing                               # the store pages alone; --ios, --android, --dry, --check
+umpordez store-listing --pull                        # the other way: what is published, into the files
+umpordez archive                                     # the iOS archive, open in Xcode's Organizer
+umpordez run ios                                     # the app on your iPhone, in Release
+./scripts/release/build-android.sh --apk --install   # the release build on an Android phone
 ```
 
 The store pages are files of the app: `store.config.json` for the App

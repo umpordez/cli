@@ -67,7 +67,7 @@ esac
             'node', [CLI, 'add', 'store', project, '--yes'],
             { stdio: 'pipe' }
         );
-        const play = path.join(project, 'scripts', 'play-listing.mjs');
+        const play = path.join(project, 'scripts/store/play-listing.mjs');
         fs.renameSync(play, path.join(project, 'real-play-listing.mjs'));
         fs.writeFileSync(play, `import fs from 'node:fs';
 const arg = process.argv[2] ?? 'send';
@@ -144,7 +144,7 @@ if (arg === 'send') {
 });
 
 describe('play-listing', () => {
-    const real = path.join(project, 'scripts', 'real-play.mjs');
+    const real = path.join(project, 'scripts/store/real-play.mjs');
     const google = path.join(root, 'google.mjs');
     const hashes = {};
     let locales = [];

@@ -88,7 +88,7 @@ function script(name, args, env) {
     fs.rmSync(calls, { force: true });
     fs.rmSync(sentOptions, { force: true });
     const { status, stdout, stderr } = spawnSync(
-        'bash', [path.join(project, 'scripts', `${name}.sh`), ...args], {
+        'bash', [path.join(project, 'scripts/release', `${name}.sh`), ...args], {
             cwd: root,
             encoding: 'utf8',
             env: {
@@ -191,7 +191,7 @@ describe('archive', () => {
         const file = path.join(root, 'answers.json');
         write(file, JSON.stringify(codes));
         write(path.join(app, 'google-play-key.json'), '{}');
-        write(path.join(project, 'scripts', 'play-listing.mjs'),
+        write(path.join(project, 'scripts/store/play-listing.mjs'),
             `import fs from 'node:fs';
 const args = process.argv.slice(2);
 if (args[0] === '--on-play') {
@@ -252,7 +252,7 @@ console.log('notes ' + args);
 
     it('push ios uploads without being told to', () => {
         const project = path.resolve(ios, '..', '..', '..');
-        const script = path.join(project, 'scripts', 'archive-ios.sh');
+        const script = path.join(project, 'scripts/release/archive-ios.sh');
         const real = fs.readFileSync(script);
         fs.writeFileSync(script, 'echo "got $*"\n');
         const { stdout } = spawnSync(
@@ -266,7 +266,7 @@ console.log('notes ' + args);
     it('push stops when iOS fails, and says what was sent', () => {
         const project = path.resolve(ios, '..', '..', '..');
         const scripts = ['archive-ios.sh', 'release-android.sh']
-            .map(name => path.join(project, 'scripts', name));
+            .map(name => path.join(project, 'scripts/release', name));
         const real = scripts.map(file => fs.readFileSync(file));
         fs.writeFileSync(scripts[0], 'echo "ios $*"\nexit 65\n');
         fs.writeFileSync(scripts[1], 'echo "android $*"\n');

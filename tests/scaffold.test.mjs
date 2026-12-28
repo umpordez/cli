@@ -7,17 +7,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { contrast } from '../brand/color.mjs';
-import { scaffoldProject } from '../create.mjs';
-import { PRESETS, VALIDATORS, resolveDetails } from '../details.mjs';
-import { addToProject } from '../add.mjs';
-import { setInProject } from '../set.mjs';
-import { LANGUAGES } from '../languages.mjs';
-import { updateProject } from '../update.mjs';
+import { scaffoldProject } from '../commands/create.mjs';
+import { PRESETS, VALIDATORS, resolveDetails } from '../core/details.mjs';
+import { addToProject } from '../commands/add.mjs';
+import { setInProject } from '../commands/set.mjs';
+import { LANGUAGES } from '../core/languages.mjs';
+import { SCRIPTS_MOVED } from '../core/moves.mjs';
+import { updateProject } from '../commands/update.mjs';
 import {
     PROJECT_DOCS, STORE_DOC, buildReplacements, generateThemeFromColor,
     mobileTones
-} from '../template-variables.mjs';
-import { isBinary } from '../render.mjs';
+} from '../core/template-variables.mjs';
+import { isBinary } from '../core/render.mjs';
 import { commentsIn, hasCode, scriptComments } from './comments.mjs';
 
 const APP = 'mobile/meu-app';
@@ -242,7 +243,7 @@ describe('languages', () => {
         assert.match(p.read(`${APP}/package.json`), /"shots:play"/);
 
         const bare = await scaffold('local', 'shots-none');
-        assert.ok(!bare.has('scripts/shots.sh'));
+        assert.ok(!bare.has('scripts/shots/shots.sh'));
         assert.doesNotMatch(bare.read(`${APP}/package.json`), /resvg|shots/);
     });
 
@@ -308,8 +309,8 @@ describe('store kit', () => {
 
         const bare = await scaffold('local', 'store-none');
         for (const rel of [`${APP}/store.config.json`, `${APP}/fastlane`,
-            'scripts/check-store.mjs', 'scripts/play-listing.mjs',
-            'scripts/release.sh', 'scripts/store']) {
+            'scripts/store/check-store.mjs', 'scripts/store/play-listing.mjs',
+            'scripts/release', 'scripts/shots', 'scripts/store']) {
             assert.ok(!bare.has(rel), rel);
         }
     });
@@ -317,31 +318,29 @@ describe('store kit', () => {
     it('a fresh listing passes the limits and fails the preflight',
         async () => {
             const p = await scaffold('saas', 'store-fresh');
-            const checked = run(p, 'node', 'scripts/check-store.mjs');
+            const checked = run(p, 'node', 'scripts/store/check-store.mjs');
             assert.equal(checked.code, 0, checked.out);
             assert.match(checked.out, /still say TODO/);
 
-            const dry = run(p, 'node', 'scripts/play-listing.mjs', '--dry');
+            const dry = run(
+                p, 'node', 'scripts/store/play-listing.mjs', '--dry'
+            );
             assert.equal(dry.code, 0, dry.out);
             assert.match(dry.out, /pt-BR: "Meu App"/);
             assert.match(dry.out, /"defaultLanguage":"pt-BR"/);
             assert.match(dry.out, /Nothing sent/);
 
-            const sent = run(p, 'node', 'scripts/play-listing.mjs');
+            const sent = run(p, 'node', 'scripts/store/play-listing.mjs');
             assert.equal(sent.code, 1);
             assert.match(sent.out, /No service account key/);
 
             const preflight = run(
-                p, 'bash', 'scripts/release-preflight.sh', '--quick'
+                p, 'bash', 'scripts/release/release-preflight.sh', '--quick'
             );
             assert.equal(preflight.code, 1, preflight.out);
             assert.match(preflight.out, /PASS.* store\.config\.json agrees/);
             assert.match(preflight.out, /PASS.* store listings/);
             assert.match(preflight.out, /FAIL.* no TODO/);
-
-            const release = run(p, 'bash', 'scripts/release.sh', '--quick');
-            assert.equal(release.code, 1);
-            assert.match(release.out, /nothing was sent/);
         });
 
     it('bump moves the app and the store config, never the pods',
@@ -360,7 +359,7 @@ describe('store kit', () => {
                 );
             }
 
-            const bumped = run(p, 'bash', 'scripts/bump-version.sh',
+            const bumped = run(p, 'bash', 'scripts/app/bump-version.sh',
                 '1.2.3', '7');
             assert.equal(bumped.code, 0, bumped.out);
             assert.equal(
@@ -378,7 +377,7 @@ describe('store kit', () => {
             assert.match(bumped.out, /changelogs\/7\.txt/);
 
             const preflight = run(
-                p, 'bash', 'scripts/release-preflight.sh', '--quick'
+                p, 'bash', 'scripts/release/release-preflight.sh', '--quick'
             );
             assert.match(preflight.out, /PASS.* store\.config\.json agrees/);
             assert.match(preflight.out, /PASS.* ios\/ agrees/);
@@ -392,7 +391,8 @@ describe('store kit', () => {
             fs.mkdirSync(path.join(shots, dir), { recursive: true });
             fs.writeFileSync(path.join(shots, dir, '01-home.png'), '');
         }
-        const sync = () => run(p, 'node', 'scripts/store-screenshots.mjs');
+        const sync = () =>
+            run(p, 'node', 'scripts/store/store-screenshots.mjs');
 
         assert.equal(sync().code, 0);
         assert.deepEqual(config(p).apple.info['en-US'].screenshots, {
@@ -406,7 +406,7 @@ describe('store kit', () => {
         assert.match(sync().out, /already lists them/);
 
         fs.rmSync(path.join(shots, 'iphone69/en'), { recursive: true });
-        const checked = run(p, 'node', 'scripts/check-store.mjs');
+        const checked = run(p, 'node', 'scripts/store/check-store.mjs');
         assert.equal(checked.code, 1);
         assert.match(checked.out, /en-US\.screenshots.*not on disk/);
 
@@ -415,12 +415,12 @@ describe('store kit', () => {
             Object.keys(config(p).apple.info['en-US'].screenshots),
             ['APP_IPAD_PRO_3GEN_129']
         );
-        assert.equal(run(p, 'node', 'scripts/check-store.mjs').code, 0);
+        assert.equal(run(p, 'node', 'scripts/store/check-store.mjs').code, 0);
 
         const notes = config(p);
         notes.apple.info['en-US'].releaseNotes = 'The name is ἀπορία now ©';
         p.write(`${APP}/store.config.json`, JSON.stringify(notes));
-        const refused = run(p, 'node', 'scripts/check-store.mjs');
+        const refused = run(p, 'node', 'scripts/store/check-store.mjs');
         assert.equal(refused.code, 1);
         assert.match(refused.out, /en-US\.releaseNotes: .*refuses ἀ,/);
 
@@ -429,7 +429,7 @@ describe('store kit', () => {
         words.apple.info['en-US'].description = 'Een app: eenmalig betalen';
         words.apple.info['en-US'].keywords = ['alfabeta'];
         p.write(`${APP}/store.config.json`, JSON.stringify(words));
-        const beta = run(p, 'node', 'scripts/check-store.mjs');
+        const beta = run(p, 'node', 'scripts/store/check-store.mjs');
         assert.equal(beta.code, 1);
         assert.match(beta.out, /en-US\.description: .*"beta".*: betalen/);
         assert.match(beta.out, /en-US\.keywords: .*"beta".*: alfabeta/);
@@ -972,6 +972,31 @@ describe('update', () => {
         assert.deepEqual(kept, [ROUTES]);
         await updateProject(p.dir, { yes: true });
         assert.equal(p.read(ROUTES), '// mine');
+    });
+
+    it('flat scripts move to their folders, an edited one too', async () => {
+        const p = await scaffold('saas', 'flat-scripts');
+        const file = path.join(p.dir, '.umpordez/manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        for (const [flat, rel] of Object.entries(SCRIPTS_MOVED)) {
+            if (manifest.files[rel]) {
+                fs.renameSync(path.join(p.dir, rel), path.join(p.dir, flat));
+                manifest.files[flat] = manifest.files[rel];
+                delete manifest.files[rel];
+            }
+        }
+        fs.writeFileSync(file, JSON.stringify(manifest));
+        const mine = '#!/bin/bash\necho mine\n';
+        fs.writeFileSync(path.join(p.dir, 'scripts/deploy.sh'), mine);
+        fs.writeFileSync(path.join(p.dir, 'scripts/own.sh'), mine);
+
+        await updateProject(p.dir, { keepEdited: true });
+        for (const [flat, rel] of Object.entries(SCRIPTS_MOVED)) {
+            assert.ok(!p.has(flat), flat);
+            assert.ok(p.has(rel), rel);
+        }
+        assert.equal(p.read('scripts/deploy/deploy.sh'), mine);
+        assert.equal(p.read('scripts/own.sh'), mine);
     });
 
     it('a flat local-web server moves to core/ and apps/', async () => {

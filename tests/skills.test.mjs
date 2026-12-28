@@ -2,9 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PRESETS, resolveDetails } from '../details.mjs';
-import { renderTemplate } from '../render.mjs';
-import { SKILLS_DIR } from '../layers.mjs';
+import { PRESETS, resolveDetails } from '../core/details.mjs';
+import { renderTemplate } from '../core/render.mjs';
+import { SKILLS_DIR } from '../core/layers.mjs';
 
 const EVERY_PROJECT = [
     'code-style', 'finish-change', 'fix-bug', 'keep-a-lesson',

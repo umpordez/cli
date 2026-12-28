@@ -16,7 +16,7 @@ database that the command creates, migrations in plain SQL and no
 login. `shared/` is what the server and the UI both need, so its alias
 is `#contract/`, and `#shared/` is `server/apps/shared/`, as in every
 server. `cli.ts` imports by relative path. A file that moves goes in
-`LOCAL_WEB_MOVED` (`update.mjs`).
+`LOCAL_WEB_MOVED` (`core/moves.mjs`).
 
 ## Add an optional piece to local-web
 

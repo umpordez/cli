@@ -115,7 +115,7 @@ globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
 function send(...args) {
     const { status, stdout, stderr } = spawnSync(process.execPath, [
         '--import', pathToFileURL(fake).href,
-        path.join(project, 'scripts', 'store-creatives.mjs'), ...args
+        path.join(project, 'scripts/store/store-creatives.mjs'), ...args
     ], {
         cwd: project,
         encoding: 'utf8',

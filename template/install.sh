@@ -49,15 +49,15 @@ if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
 
         if [[ "$(uname)" == "Darwin" ]]; then
             if [ -d "mobile/{{PROJECT_SLUG}}/ios" ]; then
-                ./scripts/clean-appledouble.sh "mobile/{{PROJECT_SLUG}}"
+                ./scripts/app/clean-appledouble.sh "mobile/{{PROJECT_SLUG}}"
                 echo "Installing iOS pods..."
                 (cd "mobile/{{PROJECT_SLUG}}/ios" && pod install)
             fi
         fi
 
-        if [ -f scripts/install-native.sh ]; then
+        if [ -f scripts/app/install-native.sh ]; then
             echo "Copying custom native modules + printing manual patches..."
-            ./scripts/install-native.sh
+            ./scripts/app/install-native.sh
         fi
         echo ""
     fi

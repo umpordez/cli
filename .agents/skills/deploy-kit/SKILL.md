@@ -5,13 +5,12 @@ description: The rules of nginx, systemd, certificates and deploys in the templa
 
 # Change the deploy kit
 
-`template/misc/` (nginx before and after
-the certificate, systemd units, logrotate), `template/scripts/setup.sh`,
-`nginx.sh` (links the site, keeps the last one that passed), `cert.sh`
-(the certificate: asks for it, checks what nginx serves) and
-`deploy.sh`, and "Production" in `template/README.md`; the
-`deploy-kit` layer ships what each piece needs to every project with
-something to serve
+`template/misc/` (nginx before and after the certificate, systemd units,
+logrotate), and in `template/scripts/deploy/`: `setup.sh`, `nginx.sh`
+(links the site, keeps the last one that passed), `cert.sh` (the
+certificate: asks for it, checks what nginx serves) and `deploy.sh`, and
+"Production" in `template/README.md`; the `deploy-kit` layer ships what
+each piece needs to every project with something to serve
 (`hasDeploy()`). `.conf`, `.service`, `.sh` and `.sample` files take
 the same blocks as the docs, written `#: if site !server` and
 `#: end`. Hosts

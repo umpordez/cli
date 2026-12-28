@@ -32,8 +32,8 @@ in [README.md](./README.md), and the rules of each piece are in its
 | `server/apps/mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} <!-- if mcpServer !server --> |
 | `server/core/` | What the apps of the server share: the log, the `.env`, the data the tools read <!-- if mcpServer !server --> |
 | `mobile/{{PROJECT_SLUG}}/` | Mobile app (Expo) <!-- if mobile --> |
-| `scripts/` | Build, run, icons, versions, database <!-- if mobile --> |
-| `misc/`, `scripts/setup.sh`, `scripts/deploy.sh` | Production: nginx, systemd, the two commands <!-- if deploy --> |
+| `scripts/` | A folder per subject: `app/` runs it and moves the version <!-- if mobile --> |
+| `misc/`, `scripts/deploy/` | Production: nginx, systemd, the two commands <!-- if deploy --> |
 
 `./install.sh` brings the dependencies and the `.env` files,
 `./seed.sh` creates the database, migrates and seeds the first admin, <!-- if server -->

@@ -1,5 +1,3 @@
-#!/usr/bin/env node
-
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
@@ -188,7 +186,7 @@ if (existsSync(fdir)) {
 }
 
 if (!rows.length) {
-    console.error('No store images yet: run ./scripts/shots.sh');
+    console.error('No store images yet: run ./scripts/shots/shots.sh');
     process.exit(1);
 }
 

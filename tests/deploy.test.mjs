@@ -5,11 +5,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scaffoldProject } from '../create.mjs';
-import { PRESETS, resolveDetails } from '../details.mjs';
-import { addToProject } from '../add.mjs';
-import { change, setInProject } from '../set.mjs';
-import { updateProject } from '../update.mjs';
+import { scaffoldProject } from '../commands/create.mjs';
+import { PRESETS, resolveDetails } from '../core/details.mjs';
+import { addToProject } from '../commands/add.mjs';
+import { change, setInProject } from '../commands/set.mjs';
+import { updateProject } from '../commands/update.mjs';
 
 const log = console.log;
 let root;
@@ -122,7 +122,7 @@ const KINDS = {
 const SHARED = ['misc/logrotate.conf', 'misc/nginx-http.conf',
     'misc/nginx.conf'];
 const SCRIPTS = ['cert', 'deploy', 'nginx', 'setup']
-    .map(name => `scripts/${name}.sh`);
+    .map(name => `scripts/deploy/${name}.sh`);
 
 function service(text) {
     const out = {};
@@ -184,11 +184,10 @@ describe('deploy kit', () => {
                 }
                 assert.match(p.read('README.md'), /^## Production$/m);
                 assert.equal(
-                    p.has('scripts/bump-version.sh'), p.has('mobile')
+                    p.has('scripts/app/bump-version.sh'), p.has('mobile')
                 );
                 if (!p.has('mobile')) {
                     assert.deepEqual(p.list('scripts'), [
-                        ...(p.has('ui') ? ['scripts/brand.sh'] : []),
                         ...SCRIPTS, 'scripts/github-release.mjs'
                     ].sort());
                 }
@@ -334,7 +333,7 @@ describe('deploy kit', () => {
                 + hosts.map(host => `-d ${host}`).join(' ') + '`'
             ));
             assert.doesNotMatch(docs + full + http, /-d www\./);
-            assert.ok(p.read('scripts/setup.sh')
+            assert.ok(p.read('scripts/deploy/setup.sh')
                 .includes(`HOSTS="${hosts.join(' ')}"`));
 
             if (!available('nginx') || !available('openssl')) {
@@ -358,7 +357,7 @@ describe('deploy kit', () => {
             const p = await make(id);
             const full = p.read('misc/nginx.conf');
             const http = p.read('misc/nginx-http.conf');
-            const deploy = p.read('scripts/deploy.sh');
+            const deploy = p.read('scripts/deploy/deploy.sh');
             const same = (unit, key, upstream, sample, fallback) => {
                 const port = environment(p.read(unit))[key];
                 assert.match(port, /^\d+$/, unit);
@@ -406,7 +405,7 @@ describe('deploy kit', () => {
                     assert.equal(p.has('mcp'), false);
                     assert.doesNotMatch(unit, /MEU_APP_MCP/);
                     assert.doesNotMatch(
-                        deploy + p.read('scripts/setup.sh')
+                        deploy + p.read('scripts/deploy/setup.sh')
                             + p.read('install.sh'),
                         /MEU_APP_MCP|MCP_ENV|dist\/apps|cd mcp/
                     );
@@ -494,7 +493,7 @@ describe('deploy kit: details', () => {
             }
             assert.match(p.read('misc/logrotate.conf'),
                 /su ligeiro ligeiro/);
-            const setup = p.read('scripts/setup.sh');
+            const setup = p.read('scripts/deploy/setup.sh');
             assert.ok(setup.includes('UNIT_USER="ligeiro"'));
             assert.ok(setup.includes('UNIT_NODE="/usr/local/bin/node"'));
             assert.equal(
@@ -554,7 +553,7 @@ describe('deploy kit: add and update', () => {
             assert.ok(!p.has('misc'));
             await addToProject('site', p.dir, { yes: true });
             assert.deepEqual(p.list('misc'), [...SHARED, SITE].sort());
-            assert.ok(p.has('scripts/setup.sh'));
+            assert.ok(p.has('scripts/deploy/setup.sh'));
             assert.match(p.read('README.md'), /^## Production$/m);
             assert.doesNotMatch(p.read('README.md'), /knex|PostgreSQL/);
 
@@ -563,7 +562,7 @@ describe('deploy kit: add and update', () => {
                 p.list('misc'), [...SHARED, API, SITE_API, SITE].sort()
             );
             assert.match(p.read('misc/nginx.conf'), /api\.meuapp\.com\.br/);
-            assert.match(p.read('scripts/deploy.sh'), /knex\.sh/);
+            assert.match(p.read('scripts/deploy/deploy.sh'), /knex\.sh/);
             assert.match(p.read('README.md'), /knex\.sh/);
         });
 
@@ -582,7 +581,7 @@ describe('deploy kit: add and update', () => {
             assert.match(
                 p.read('misc/nginx-http.conf'), /127\.0\.0\.1:9020;/
             );
-            assert.match(p.read('scripts/deploy.sh'), /SITE_PORT:-9020/);
+            assert.match(p.read('scripts/deploy/deploy.sh'), /SITE_PORT:-9020/);
         });
 
     it('the manifest holds no secret, password or absolute path',
@@ -642,7 +641,7 @@ describe('deploy kit: add and update', () => {
             delete manifest.details[key];
         }
         for (const rel of Object.keys(manifest.files)) {
-            if (/^(misc\/|scripts\/(setup|nginx|cert|deploy)\.sh$)/.test(rel)) {
+            if (/^(misc\/|scripts\/deploy\/)/.test(rel)) {
                 fs.rmSync(path.join(p.dir, rel));
                 delete manifest.files[rel];
             }
@@ -664,7 +663,7 @@ describe('deploy kit: add and update', () => {
         for (const [rel, text] of Object.entries(fresh)) {
             assert.equal(p.read(rel), text, rel);
         }
-        assert.ok(fs.statSync(path.join(p.dir, 'scripts/setup.sh')).mode
+        assert.ok(fs.statSync(path.join(p.dir, 'scripts/deploy/setup.sh')).mode
             & 0o100);
     });
 
@@ -674,7 +673,7 @@ describe('deploy kit: add and update', () => {
             const mine = {
                 'misc/nginx.conf': '# mine\n',
                 [SITE]: '[Service]\nUser=ligeiro\n',
-                'scripts/setup.sh': '#!/bin/bash\n# mine\n'
+                'scripts/deploy/setup.sh': '#!/bin/bash\n# mine\n'
             };
             await asBefore(p, mine);
             const { kept } = await updateProject(p.dir, { yes: true });
@@ -683,7 +682,7 @@ describe('deploy kit: add and update', () => {
                 assert.equal(p.read(rel), text, rel);
             }
             for (const rel of ['misc/nginx-http.conf',
-                'misc/logrotate.conf', 'scripts/deploy.sh']) {
+                'misc/logrotate.conf', 'scripts/deploy/deploy.sh']) {
                 assert.ok(p.has(rel), rel);
             }
             const again = await updateProject(p.dir, { yes: true });
@@ -826,7 +825,7 @@ function server(p, name) {
             : [],
         forget: () => fs.rmSync(at('calls'), { force: true }),
         run: (script, args = [], env = {}) => spawnSync(
-            'bash', [path.join(repo, 'scripts', script), ...args], {
+            'bash', [path.join(repo, 'scripts/deploy', script), ...args], {
                 encoding: 'utf8',
                 env: {
                     ...process.env,
@@ -973,9 +972,9 @@ describe('setup.sh, on a fake server', () => {
             .replace('Group=ubuntu', `Group=${group}`)
             .replace('/usr/bin/node', process.execPath));
         fs.writeFileSync(
-            path.join(same.sandbox, 'project/scripts/setup.sh'),
+            path.join(same.sandbox, 'project/scripts/deploy/setup.sh'),
             fs.readFileSync(path.join(same.sandbox,
-                'project/scripts/setup.sh'), 'utf8')
+                'project/scripts/deploy/setup.sh'), 'utf8')
                 .replace('UNIT_USER="ubuntu"', `UNIT_USER="${me}"`)
                 .replace('UNIT_NODE="/usr/bin/node"',
                     `UNIT_NODE="${process.execPath}"`)
@@ -1114,7 +1113,7 @@ describe('setup.sh, on a fake server', () => {
         assert.equal(setup(box).status, 0);
         assert.deepEqual(user(), ['ubuntu']);
 
-        const script = box.at('project/scripts/setup.sh');
+        const script = box.at('project/scripts/deploy/setup.sh');
         fs.writeFileSync(script, fs.readFileSync(script, 'utf8')
             .replace('UNIT_USER="ubuntu"', 'UNIT_USER="deploy"'));
         assert.equal(setup(box).status, 0);
@@ -1529,7 +1528,7 @@ describe('an MCP server, on a fake server', () => {
         const early = box.run('deploy.sh');
         assert.notEqual(early.status, 0);
         assert.match(early.stderr, /still runs the MCP server from/);
-        assert.match(early.stderr, /Run scripts\/setup\.sh/);
+        assert.match(early.stderr, /Run scripts\/deploy\/setup\.sh/);
         assert.ok(!box.calls().some(call => /restart/.test(call)));
 
         const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
@@ -1652,7 +1651,7 @@ describe('deploy.sh, on a fake server', () => {
             fs.rmSync(unit);
             const none = box.run('deploy.sh');
             assert.notEqual(none.status, 0);
-            assert.match(none.stderr, /Run scripts\/setup\.sh/);
+            assert.match(none.stderr, /Run scripts\/deploy\/setup\.sh/);
         });
 
     it('server: migrates before the restart, and not when going back',

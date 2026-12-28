@@ -27,8 +27,8 @@ the same commit:
 
 - the unit in `misc/systemd/` and the `upstream` or `server_name` in
   `misc/nginx.conf`;
-- the names in `misc/nginx-http.conf` and in `scripts/cert.sh`;
-- the checks of `scripts/deploy.sh`;
+- the names in `misc/nginx-http.conf` and in `scripts/deploy/cert.sh`;
+- the checks of `scripts/deploy/deploy.sh`;
 - `.env.sample` and the tables of Production in the README.
 
 `umpordez set` changes the ones it knows in every file: run it with no

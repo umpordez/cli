@@ -5,12 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scaffoldProject } from '../create.mjs';
-import { PRESETS, resolveDetails } from '../details.mjs';
-import { addToProject } from '../add.mjs';
-import { MCP_RUNTIME } from '../layers.mjs';
-import { setInProject } from '../set.mjs';
-import { updateProject } from '../update.mjs';
+import { scaffoldProject } from '../commands/create.mjs';
+import { PRESETS, resolveDetails } from '../core/details.mjs';
+import { addToProject } from '../commands/add.mjs';
+import { MCP_RUNTIME } from '../core/layers.mjs';
+import { setInProject } from '../commands/set.mjs';
+import { updateProject } from '../commands/update.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');

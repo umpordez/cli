@@ -1,0 +1,104 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-start|tab-.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
+
+- runFlow:
+    when:
+      platform: iOS
+      visible:
+        id: "onboarding-start"
+    commands:
+      - runFlow:
+          file: shot.flow.yaml
+          env:
+            NAME: 00-welcome
+- runFlow: skip-onboarding.flow.yaml
+
+- runFlow:
+    when:
+      true: ${SEED == '1'}
+    commands:
+      - openLink: "{{MOBILE_SCHEME}}://shots-seed"
+      - waitForAnimationToEnd:
+          timeout: 3000
+
+- runFlow:
+    file: set-language.flow.yaml
+    env:
+      TAB: Profile
+
+- runFlow:
+    file: go-to-tab.flow.yaml
+    env:
+      TAB: Home
+- runFlow:
+    file: shot.flow.yaml
+    env:
+      NAME: 01-home
+
+- runFlow:
+    file: go-to-tab.flow.yaml
+    env:
+      TAB: Explore
+- runFlow:
+    file: shot.flow.yaml
+    env:
+      NAME: 02-explore
+
+- runFlow:
+    file: go-to-tab.flow.yaml
+    env:
+      TAB: Action
+- runFlow:
+    file: shot.flow.yaml
+    env:
+      NAME: 03-action
+- runFlow: close-sheet.flow.yaml
+
+- runFlow:
+    file: go-to-tab.flow.yaml
+    env:
+      TAB: Library
+- runFlow:
+    file: shot.flow.yaml
+    env:
+      NAME: 04-library
+
+- runFlow:
+    file: go-to-tab.flow.yaml
+    env:
+      TAB: Profile
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "50%,30%"
+          end: "50%,90%"
+          duration: 200
+- waitForAnimationToEnd:
+    timeout: 1000
+- runFlow:
+    file: shot.flow.yaml
+    env:
+      NAME: 05-profile
+
+- runFlow:
+    file: dark-theme.flow.yaml
+    env:
+      TAB: Profile
+- runFlow:
+    file: go-to-tab.flow.yaml
+    env:
+      TAB: Home
+- runFlow:
+    file: shot.flow.yaml
+    env:
+      NAME: 06-dark

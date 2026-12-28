@@ -48,7 +48,7 @@ answers both, then send the app that needs it.
 
 ## The version of the app
 
-It moves only with `scripts/bump-version.sh`, which writes it
+It moves only with `scripts/app/bump-version.sh`, which writes it
 everywhere. A build number that a store has seen is spent: to replace a
 binary, raise the build.
 

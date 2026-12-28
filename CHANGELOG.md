@@ -3,6 +3,21 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.34.0
+
+- **`scripts/` has a folder for each subject:** `app/`, `release/`,
+  `store/`, `shots/` and `deploy/`. `umpordez run` lists them by folder
+  and still runs one by its name. `umpordez update` and `umpordez
+  adopt` move the files. **On the server the deploy is now
+  `./scripts/deploy/deploy.sh`**: a cron or a CI with an old path needs
+  the new one, and so does a script of yours that calls another.
+- **Four scripts are gone.** `brand.sh` was `umpordez brand`,
+  `release.sh` was the preflight with a list of commands,
+  `appstore-resize.sh` had no use since `shots.sh`, and
+  `server/tests/test.sh` was `node --test`. `update` keeps one you
+  edited.
+- Inside, the CLI is `commands/`, `core/` and `brand/`.
+
 ## 1.33.0
 
 - **A new skill for any project, `write-test`.** It says what a test must

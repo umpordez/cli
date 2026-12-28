@@ -77,7 +77,7 @@ function commit(changelog) {
 
 function cut(args, { input = '', claude = true, extra = {} } = {}) {
     const { status, stdout, stderr } = spawnSync(
-        process.execPath, [at('scripts/pre-release.mjs'), ...args], {
+        process.execPath, [at('scripts/release/pre-release.mjs'), ...args], {
             cwd: root,
             encoding: 'utf8',
             input,
@@ -481,7 +481,7 @@ cat "$REPLIES/$n"`);
     });
 
     it('starts the version on Google Play, and says when it did not', () => {
-        write('scripts/play-listing.mjs', `import fs from 'node:fs';
+        write('scripts/store/play-listing.mjs', `import fs from 'node:fs';
 const line = ['play', ...process.argv.slice(2)].join(' ');
 fs.appendFileSync(process.env.LOG, line + '\\n');
 process.exit(Number(process.env.PLAY_EXIT ?? 0));
@@ -505,8 +505,8 @@ process.exit(Number(process.env.PLAY_EXIT ?? 0));
     it('keeps what another app wrote in the changelog meanwhile', () => {
         commit(`# Changelog\n\n# One\n\n## [Unreleased]\n\n- First.\n\n`
             + '# Two\n\n## [Unreleased]\n\n- Second.\n');
-        const bump = read('scripts/bump-version.sh');
-        write('scripts/bump-version.sh', `${bump}
+        const bump = read('scripts/app/bump-version.sh');
+        write('scripts/app/bump-version.sh', `${bump}
 node -e '
 const fs = require("fs");
 const text = fs.readFileSync("${at('CHANGELOG.md')}", "utf8");

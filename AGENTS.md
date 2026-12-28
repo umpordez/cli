@@ -24,21 +24,25 @@ Three rules come first, here and in every project the template makes:
 
 ```
 cli.mjs                  commands and flags
-create.mjs               the questions, writes a new project
-add.mjs                  umpordez add: turns a piece on in a project
-set.mjs                  umpordez set: changes a detail of a project
-update.mjs               brings template changes into a project
-render.mjs               project details → files. The only renderer
-details.mjs              presets, defaults and validation of the answers
-layers.mjs               variations of the template, flags for the docs
-languages.mjs            languages that ship, i18n/locales/index.ts
-template-variables.mjs   {{PLACEHOLDERS}}, theme colors, hosts and units
-adopt.mjs                umpordez adopt: the release scripts alone, in a
+commands/                one file per command
+  create.mjs             the questions, writes a new project
+  add.mjs                umpordez add: turns a piece on in a project
+  set.mjs                umpordez set: changes a detail of a project
+  update.mjs             brings template changes into a project
+  adopt.mjs              umpordez adopt: the release scripts alone, in a
                          project that did not come from here
-run.mjs                  umpordez run: a script of the project, by name;
+  run.mjs                umpordez run: a script of the project, by name;
                          the release commands are some of them
-build.mjs                production build, whole or one piece
-brand.mjs, brand/        icons, logo and site images: styles, glyphs, fonts
+  build.mjs              production build, whole or one piece
+core/                    what the commands share
+  render.mjs             project details → files. The only renderer
+  details.mjs            presets, defaults and validation of the answers
+  layers.mjs             variations of the template, flags for the docs
+  languages.mjs          languages that ship, i18n/locales/index.ts
+  template-variables.mjs {{PLACEHOLDERS}}, theme colors, hosts and units
+  manifest.mjs           reads and writes .umpordez/manifest.json
+  moves.mjs              template files that changed place
+brand/                   icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
 tests/                   npm test
@@ -113,10 +117,8 @@ SDK: check with `npx expo install --check` in a generated app.
 
 Here the feature folders are in `template/`: a piece is its folder
 there, or a layer in `template/_layers/<name>/`. The CLI itself is one
-file per command (`create.mjs`, `add.mjs`, `set.mjs`, `update.mjs`)
-over shared ones (`render.mjs`, `details.mjs`, `layers.mjs`); what
-two commands need is an export of one of those, or of `update.mjs`,
-which owns the manifest. The two sides are the CLI and `template/`: the CLI reads
+file per command in `commands/`, over `core/`: what two commands need
+goes in `core/`, which never imports a command. The two sides are the CLI and `template/`: the CLI reads
 the template as files and never imports its code; the template never
 imports the CLI. Names that carry a rule: `tests/*.test.mjs` (run by
 `npm test`), `template/_layers/<name>/` (replaces or adds files when

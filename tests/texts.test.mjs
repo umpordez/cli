@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, resolveDetails } from '../details.mjs';
-import { LANGUAGES } from '../languages.mjs';
-import { isBinary, renderTemplate } from '../render.mjs';
+import { PRESETS, resolveDetails } from '../core/details.mjs';
+import { LANGUAGES } from '../core/languages.mjs';
+import { isBinary, renderTemplate } from '../core/render.mjs';
 
 const SITE_LOCALES = /^ui\/site\/i18n\/locales\/(?!index\.ts$)(.+)\.ts$/;
 const READ_BY_PEOPLE = /\.(ejs|html|txt|json|md|ts|tsx)$/;

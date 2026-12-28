@@ -1,13 +1,13 @@
 ---
 name: brand-and-theme
-description: How icons, logos, site images and the colors of the app are made. Use before changing brand.mjs, brand/, a skin or a color.
+description: How icons, logos, site images and the colors of the app are made. Use before changing brand/, a skin or a color.
 ---
 
 # Change the brand or the mobile theme
 
 ## Change the brand
 
-`brand.mjs` lists the files of each piece
+`brand/brand.mjs` lists the files of each piece
 (`mobileFiles`, `siteFiles`, `adminFiles`) and writes them; a style is
 its entries in `brand/styles.mjs` (`BACKDROPS`, `ARTS`, `FLAT`,
 `TEXT_ON` and the scales), a glyph an entry in `brand/marks.mjs`, a

@@ -5,15 +5,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { scaffoldProject } from '../create.mjs';
-import { PRESETS, VALIDATORS, resolveDetails } from '../details.mjs';
+import { scaffoldProject } from '../commands/create.mjs';
+import { PRESETS, VALIDATORS, resolveDetails } from '../core/details.mjs';
 import {
     BRAND_GLYPHS, BRAND_STYLES, brandFiles, generateIcons, initialsOf
-} from '../brand.mjs';
+} from '../brand/brand.mjs';
 import {
     askBrand, changeBrand, redrawBrand, setInProject
-} from '../set.mjs';
-import { readManifest, updateProject } from '../update.mjs';
+} from '../commands/set.mjs';
+import { readManifest } from '../core/manifest.mjs';
+import { updateProject } from '../commands/update.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'cli.mjs');
 const APP = 'mobile/meu-app';
@@ -236,20 +237,17 @@ describe('brand', () => {
         const web = await scaffold('web', 'web');
         assert.ok(!web.has('mobile'));
         assert.ok(web.has(`${SITE}/img/logo.svg`));
-        assert.ok(web.has('scripts/brand.sh'));
 
         const local = await scaffold('local', 'local');
         assert.deepEqual(
             brandFiles(local.details).sort(),
             Object.keys(MOBILE).map(name => `${ASSETS}/${name}`).sort()
         );
-        assert.ok(local.has('scripts/brand.sh'));
 
         for (const preset of ['mcp', 'local-web']) {
             const p = await scaffold(preset, preset);
             assert.deepEqual(brandFiles(p.details), []);
             assert.deepEqual(readManifest(p.dir).brand, {});
-            assert.ok(!p.has('scripts/brand.sh'));
         }
     });
 
@@ -330,16 +328,9 @@ describe('brand', () => {
         }
     });
 
-    it('scripts/brand.sh draws again with another style, and keeps a '
-        + 'file made by hand', async () => {
+    it('umpordez brand draws again with another style, and keeps '
+        + 'a file made by hand', async () => {
         const p = await scaffold('saas', 'script');
-        const bin = path.join(root, 'bin');
-        fs.mkdirSync(bin, { recursive: true });
-        fs.writeFileSync(
-            path.join(bin, 'umpordez'),
-            `#!/bin/sh\nexec "${process.execPath}" "${CLI}" "$@"\n`,
-            { mode: 0o755 }
-        );
         const mine = await sharp({
             create: {
                 width: 1024, height: 1024, channels: 3, background: '#ff0066'
@@ -351,15 +342,10 @@ describe('brand', () => {
         );
 
         const out = execFileSync(
-            p.at('scripts/brand.sh'),
-            ['--style', 'wordmark', '--mark', 'spark', '--yes'],
-            {
-                encoding: 'utf8',
-                env: {
-                    ...process.env,
-                    PATH: `${bin}${path.delimiter}${process.env.PATH}`
-                }
-            }
+            process.execPath,
+            [CLI, 'brand', p.dir, '--style', 'wordmark', '--mark', 'spark',
+                '--yes'],
+            { encoding: 'utf8' }
         );
         assert.match(out, /icon\.png/);
         assert.match(out, /umpordez brand --all/);

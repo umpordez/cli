@@ -196,8 +196,17 @@ describe('run', () => {
         assert.equal(listed.status, 0);
         assert.match(listed.stdout, /umpordez run ios/);
         assert.match(listed.stdout, /umpordez run bump-version/);
+        assert.doesNotMatch(listed.stdout, /run lib$/m);
         assert.equal(run(['../cli']).status, 1);
         assert.equal(run(['ios'], { cwd: root }).status, 1);
+    });
+
+    it('finds a script where projects had it before the folders', () => {
+        const own = path.join(project, 'scripts/older.sh');
+        fs.writeFileSync(own, 'echo "older $*"\n');
+        const { stdout } = run(['older', '--now']);
+        fs.rmSync(own);
+        assert.equal(stdout, 'older --now\n');
     });
 
     it('has the release scripts as commands, with the store kit', () => {
@@ -260,7 +269,9 @@ describe('run', () => {
     });
 
     it('release mobile is submit-review, with what it was given', () => {
-        const own = path.join(project, 'scripts', 'submit-review.mjs');
+        const own = path.join(
+            project, 'scripts/release/submit-review.mjs'
+        );
         const real = fs.readFileSync(own, 'utf8');
         fs.writeFileSync(own, 'console.log(JSON.stringify({ '
             + 'args: process.argv.slice(2), cwd: process.cwd(), '
@@ -279,7 +290,7 @@ describe('run', () => {
 
     it('push is one store, or the two with iOS first', () => {
         const files = ['archive-ios.sh', 'release-android.sh']
-            .map(name => path.join(project, 'scripts', name));
+            .map(name => path.join(project, 'scripts/release', name));
         const real = files.map(file => fs.readFileSync(file));
         fs.writeFileSync(files[0], 'echo "ios $* in $UMPORDEZ_APP"\n');
         fs.writeFileSync(files[1], 'echo "android $*"\nexit "${FAILS:-0}"\n');
@@ -405,7 +416,7 @@ describe('run', () => {
             command: ['release'], cwd: root
         });
         assert.equal(help.status, 0);
-        assert.match(help.stdout, /deploy\.sh --only api/);
+        assert.match(help.stdout, /scripts\/deploy\/deploy\.sh --only api/);
         const away = run(['api'], { command: ['release'], cwd: root });
         assert.equal(away.status, 1);
         assert.match(away.stdout, /Not inside/);

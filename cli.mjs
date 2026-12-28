@@ -4,16 +4,17 @@ import figlet from 'figlet';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-import { createProject } from './create.mjs';
+import { createProject } from './commands/create.mjs';
 import {
     buildDeps, buildProject, isGitUrl, savedBuilds, sendBuilds, startBuilds
-} from './build.mjs';
+} from './commands/build.mjs';
 import {
     BRAND_GLYPHS, BRAND_STYLES, generateIcons, logoProblem, readLogo
-} from './brand.mjs';
-import { findProject, readManifest, updateProject } from './update.mjs';
-import { ADOPTED, runAdopt } from './adopt.mjs';
-import { addToProject, PIECES } from './add.mjs';
+} from './brand/brand.mjs';
+import { findProject, readManifest } from './core/manifest.mjs';
+import { updateProject } from './commands/update.mjs';
+import { ADOPTED, runAdopt } from './commands/adopt.mjs';
+import { addToProject, PIECES } from './commands/add.mjs';
 import {
     pushStores,
     RELEASE_SCRIPTS,
@@ -25,13 +26,13 @@ import {
     SERVER_TARGETS,
     showReleaseTargets,
     STORES
-} from './run.mjs';
+} from './commands/run.mjs';
 import {
     changeBrand, redrawBrand, setInProject, SETTABLE
-} from './set.mjs';
-import { LANGUAGES } from './languages.mjs';
-import { FLAGS, PRESETS, VALIDATORS } from './details.mjs';
-import { cyan, dim, green, red } from './colors.mjs';
+} from './commands/set.mjs';
+import { LANGUAGES } from './core/languages.mjs';
+import { FLAGS, PRESETS, VALIDATORS } from './core/details.mjs';
+import { cyan, dim, green, red } from './core/colors.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
@@ -187,10 +188,10 @@ const COMMANDS = {
             'Builds into the builds folder of the project, as umpordez',
             'build does: a number, a commit, a tag and the push. Then it',
             'says what is left, which runs on the server:',
-            '  cd /apps/<slug>/app && git pull && ./scripts/deploy.sh',
+            '  cd /apps/<slug>/app && git pull && ./scripts/deploy/deploy.sh',
             'With one piece (api, site, admin, mcp), only that one is',
             'built, and the server restarts only that one:',
-            '  ./scripts/deploy.sh --only api',
+            '  ./scripts/deploy/deploy.sh --only api',
             'It takes no flag. `umpordez release` lists the pieces.'
         ]
     },
@@ -263,7 +264,7 @@ const COMMANDS = {
         about: 'Install deps in a build',
         more: () => [
             'For a server with no clone of the project: a project\'s',
-            'scripts/deploy.sh installs them itself, then restarts.',
+            'scripts/deploy/deploy.sh installs them itself, then restarts.',
             'e.g. umpordez build-deps ../builds'
         ]
     },
