@@ -8,25 +8,37 @@ on:
 permissions:
   contents: write
 
+env:
+  SIGNER: apple-codesign-0.29.0-x86_64-unknown-linux-musl
+  SIGNER_SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm, windows-latest]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: npm ci
+          cache: npm
+      - name: what signs the ones for Mac
+        run: |
+          curl -fsSLO "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$SIGNER.tar.gz"
+          echo "$SIGNER_SHA256  $SIGNER.tar.gz" | sha256sum -c
+          sudo tar xzf "$SIGNER.tar.gz" -C /usr/local/bin --strip-components=1 "$SIGNER/rcodesign"
       - run: node bin/build.mjs
-      - run: executables/umpordez create --preset saas --name "My App" --out try --yes
+      - run: tar xzf executables/umpordez-linux-x64.tar.gz -C "$RUNNER_TEMP"
+      - run: '"$RUNNER_TEMP/umpordez" create --preset saas --name "My App" --out try --yes'
       - if: github.event_name == 'release'
-        run: gh release upload ${{ github.event.release.tag_name }} executables/*-* --clobber
+        run: gh release upload "$TAG" executables/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: executables
+          path: executables/
+          compression-level: 0
+          retention-days: 3

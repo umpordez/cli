@@ -46,8 +46,10 @@ brand/                   icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces
 tests/                   npm test
-bin/                     node bin/build.mjs: the executable for this system.
-                         .github/workflows/ makes them for each release
+bin/                     node bin/build.mjs: the executables of the five
+                         systems, or only the ones it is given, as in
+                         macos-arm64. .github/workflows/ makes them for
+                         each release
 ```
 
 ## How a project is made
