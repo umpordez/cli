@@ -84,11 +84,12 @@ Only the pieces you picked are there, and the docs only talk about
 them.
 
 The skills are for coding agents: one for each piece (`server-feature`,
-`admin-page`, `site-page`, `mobile-screen`, `mcp-tool`, `production`)
-and eight for any project (`code-style`, `simple-code`,
-`project-structure`, `write-test`, `fix-bug`, `finish-change`,
-`release-version`, `keep-a-lesson`). An agent loads one only when the
-task needs it. The table in `AGENTS.md` says which one, so
+`admin-page`, `site-page`, `mobile-screen`, `mcp-tool`, `production`),
+one for the first run of the app (`onboarding`) and eight for any
+project (`code-style`,
+`simple-code`, `project-structure`, `write-test`, `fix-bug`,
+`finish-change`, `release-version`, `keep-a-lesson`). An agent loads one
+only when the task needs it. The table in `AGENTS.md` says which one, so
 any agent finds them: a skill of yours needs its row there.
 
 ```bash

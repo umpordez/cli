@@ -705,7 +705,9 @@ src/pages/                onboarding, auth, main
 src/contexts/             Auth (login, tokens, premium), Theme, Dialog
 src/services/api.ts       every call to the API (fetch-api.ts)
 src/services/db/          SQLite and its migrations
+src/services/items.ts     the SQL of the `items` table
 src/services/             backup, content, iap, health, notifications
+src/hooks/useQuery.ts     read from a service, read again after a write
 native/, plugins/         Swift and Kotlin sources, Expo config plugins
 src/theme/                colors.ts: the skins; contrast.ts and its test
 src/components/ui/        T, Screen, Card, Row, Button…: the UI kit
@@ -748,7 +750,8 @@ npm run typecheck && npm run lint && npm test
 <!-- if fullApp -->
 
 People use the app without an account; signing in adds sync and
-premium. First time: Welcome, Onboarding, FirstAction. Afterwards five
+premium. First time: Welcome, one question, and FirstAction, which saves
+the first item with a suggestion made from the answer. Afterwards five
 tabs (Home, Explore, Action, Library, Profile), with the login as a
 modal opened from Profile or from a `PremiumGate`.
 

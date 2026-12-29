@@ -25,78 +25,39 @@ export default {
             title: '{{PROJECT_NAME}}',
             subtitle: '{{PROJECT_DESCRIPTION}}',
             cta: 'get started',
-            hint: 'less than 2 minutes to start',
-            pillars: {
-                discover: 'discover',
-                decide: 'decide',
-                advance: 'advance'
+            hint: 'no account needed'
+        },
+        question: {
+            title: 'where do you want to start?',
+            sub: 'your answer sets up the first thing for you.'
+        },
+        starts: {
+            work: {
+                label: 'work',
+                sub: 'a project or a task',
+                first: 'write down the next step of my project'
+            },
+            learn: {
+                label: 'learning',
+                sub: 'a topic or a course',
+                first: 'read for 15 minutes'
+            },
+            life: {
+                label: 'daily life',
+                sub: 'home, health, plans',
+                first: 'go for a walk'
+            },
+            other: {
+                label: 'something else',
+                sub: 'start from a blank page',
+                first: ''
             }
         },
-        questionnaire: {
-            skip: 'skip',
-            steps: [
-                {
-                    eyebrow: 'FIRST STEP',
-                    question: 'what brought you\nhere?',
-                    sub: 'no wrong answers, pick what fits.',
-                    options: [
-                        {
-                            id: 'curious',
-                            label: 'curiosity',
-                            sub: 'just want to see what this is'
-                        },
-                        {
-                            id: 'work',
-                            label: 'work',
-                            sub: 'i need it for a project'
-                        },
-                        {
-                            id: 'learn',
-                            label: 'learn',
-                            sub: 'i want to understand the topic'
-                        },
-                        {
-                            id: 'other',
-                            label: 'other',
-                            sub: 'something different'
-                        }
-                    ]
-                },
-                {
-                    eyebrow: 'WHAT MATTERS MOST',
-                    question: 'what do you want\nto achieve?',
-                    sub: 'this helps personalize the experience.',
-                    options: [
-                        {
-                            id: 'speed',
-                            label: 'speed',
-                            sub: 'solve it fast'
-                        },
-                        {
-                            id: 'depth',
-                            label: 'depth',
-                            sub: 'understand it well'
-                        },
-                        {
-                            id: 'breadth',
-                            label: 'breadth',
-                            sub: 'see many options'
-                        },
-                        {
-                            id: 'simplicity',
-                            label: 'simplicity',
-                            sub: 'less is more'
-                        }
-                    ]
-                }
-            ]
-        },
         firstAction: {
-            title: "you're all set.",
-            body: 'from here, use the app freely. when you want to sync '
-                + 'across devices or unlock premium features, just sign '
-                + 'in.',
-            cta: 'start using'
+            title: 'your first one',
+            body: 'keep it or write your own. it will be waiting for you on '
+                + 'the home screen.',
+            cta: 'save and start'
         }
     },
     auth: {
@@ -165,16 +126,13 @@ export default {
         }
     },
     home: {
-        eyebrow: 'HOME',
         greetingSigned: 'hi, {{name}}.',
         greetingAnonymous: 'hi.',
-        body: 'this is the home screen. edit ',
-        bodyAnonymousSuffix: " you're using the app without signing in.",
-        cardLabel: 'TEMPLATE READY',
-        cardTitle: 'all wired up.',
-        cardBody:
-            'auth, theme, navigation, offline sqlite, content sync, '
-            + 'iap, push, and health all ship pre-wired.'
+        delete: 'delete',
+        deleted: 'item deleted',
+        emptyTitle: 'nothing here yet',
+        empty: 'add the first one, it takes a few seconds.',
+        add: 'add the first one'
     },
     explore: {
         title: 'content',
@@ -197,10 +155,10 @@ export default {
         ]
     },
     action: {
-        title: 'primary action',
-        body: 'replace this screen with the main thing people do in '
-            + 'your app.',
-        cta: 'start'
+        title: 'new item',
+        body: 'it goes to the top of your home screen.',
+        placeholder: 'what do you want to do?',
+        cta: 'save'
     },
     library: {
         title: 'your collection',

@@ -1,49 +1,116 @@
-import { View } from 'react-native';
-import { Sparkles } from 'lucide-react-native';
+import { useEffect } from 'react';
+import { FlatList, StyleSheet } from 'react-native';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { Sparkles, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Card, IconBadge, Screen, T } from '@/components/ui';
+import { showUndo } from '@/components/ToastConfig';
+import {
+    Button,
+    Card,
+    EmptyState,
+    IconBadge,
+    IconButton,
+    Screen,
+    T
+} from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useQuery } from '@/hooks/useQuery';
+import type { MainTabsParamList } from '@/routes/types';
+import {
+    deleteItem,
+    type Item,
+    listItems,
+    restoreItem
+} from '@/services/items';
 
-export default function HomeScreen() {
+type Props = BottomTabScreenProps<MainTabsParamList, 'Home'>;
+
+export default function HomeScreen({ navigation }: Props) {
     const { colors } = useTheme();
-    const { user, signed } = useAuth();
+    const { user, signed, dataVersion } = useAuth();
     const { t } = useTranslation();
+    const { data: items, mutate, reload } = useQuery(listItems);
 
     const name = user?.display_name ?? user?.name ?? user?.email ?? '';
 
-    return (
-        <Screen>
-            <View style={{ gap: 4 }}>
-                <T variant="label">{t('home.eyebrow')}</T>
-                <T variant="display">
-                    {signed
-                        ? t('home.greetingSigned', { name })
-                        : t('home.greetingAnonymous')}
-                </T>
-            </View>
-            <T tone="textSec">
-                {t('home.body')}
-                <T variant="mono">src/pages/main/Home.tsx</T>
-                {!signed && t('home.bodyAnonymousSuffix')}
-            </T>
+    useEffect(() => {
+        void reload();
+    }, [dataVersion, reload]);
 
-            <Card variant="hero" style={{ gap: 6 }}>
-                <IconBadge background={colors.heroGlass}>
-                    <Sparkles size={20} color={colors.onHero} />
-                </IconBadge>
-                <T
-                    variant="label"
-                    tone="onHeroSoft"
-                    style={{ marginTop: 6 }}
-                >
-                    {t('home.cardLabel')}
-                </T>
-                <T variant="h2" tone="onHero">{t('home.cardTitle')}</T>
-                <T variant="small" tone="onHeroSoft">
-                    {t('home.cardBody')}
-                </T>
+    async function handleDelete(item: Item) {
+        if (await mutate(() => deleteItem(item.id))) {
+            showUndo(t('home.deleted'), () => {
+                void mutate(() => restoreItem(item));
+            });
+        }
+    }
+
+    function renderItem({ item }: { item: Item }) {
+        return (
+            <Card style={s.row}>
+                <T style={s.rowText}>{item.title}</T>
+                <IconButton
+                    icon={<Trash2 size={18} color={colors.textSec} />}
+                    onPress={() => {
+                        void handleDelete(item);
+                    }}
+                    label={t('home.delete')}
+                    background="transparent"
+                    size={32}
+                />
             </Card>
+        );
+    }
+
+    const empty = (
+        <EmptyState
+            icon={(
+                <IconBadge background={colors.primaryLight} size={56}>
+                    <Sparkles size={26} color={colors.primary} />
+                </IconBadge>
+            )}
+            title={t('home.emptyTitle')}
+            text={t('home.empty')}
+            action={(
+                <Button
+                    title={t('home.add')}
+                    onPress={() => navigation.navigate('Action')}
+                    style={s.add}
+                />
+            )}
+        />
+    );
+
+    return (
+        <Screen
+            title={signed
+                ? t('home.greetingSigned', { name })
+                : t('home.greetingAnonymous')}
+            scroll={false}
+            contentStyle={s.content}
+        >
+            <FlatList
+                data={items ?? []}
+                keyExtractor={item => item.id}
+                renderItem={renderItem}
+                contentContainerStyle={s.list}
+                showsVerticalScrollIndicator={false}
+                ListEmptyComponent={items ? empty : undefined}
+            />
         </Screen>
     );
 }
+
+const s = StyleSheet.create({
+    content: { paddingBottom: 0 },
+    list: { gap: 10, paddingBottom: 40 },
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 12
+    },
+    rowText: { flex: 1 },
+    add: { marginTop: 10 }
+});

@@ -46,12 +46,25 @@ export const MIGRATIONS: Migration[] = [
             CREATE INDEX IF NOT EXISTS idx_content_catalog_type
                 ON content_catalog(type);
         `
+    },
+    {
+        version: 3,
+        description: 'Items, what the person creates',
+        up: `
+            CREATE TABLE IF NOT EXISTS items (
+                id          TEXT NOT NULL PRIMARY KEY,
+                title       TEXT NOT NULL,
+                created_at  TEXT NOT NULL
+                    DEFAULT (datetime('now', 'localtime'))
+            );
+        `
     }
 ];
 
 export const USER_TABLES = [
     'prefs',
-    'activity_log'
+    'activity_log',
+    'items'
 ] as const;
 
 export const SHARED_TABLES = [

@@ -143,6 +143,7 @@ const PIECE_SKILLS = {
     'admin-page': 'admin',
     'site-page': 'site',
     'mobile-screen': 'mobile',
+    onboarding: 'mobile',
     production: 'deploy'
 };
 
@@ -271,6 +272,7 @@ export const LAYERS = [
         when: isLocalApp,
         exclude: [
             'src/components/AnimatedSplash.tsx',
+            'src/components/ItemForm.tsx',
             'src/components/PremiumGate.tsx',
             'src/contexts/AuthContext.tsx',
             'src/pages/auth',

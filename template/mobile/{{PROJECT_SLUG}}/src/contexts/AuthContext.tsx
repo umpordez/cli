@@ -34,8 +34,7 @@ const KEYS = {
     refresh:         '@{{PROJECT_SLUG}}:refresh_token',
     user:            '@{{PROJECT_SLUG}}:user',
     lastUserId:      '@{{PROJECT_SLUG}}:last_user_id',
-    onboardingDone:  '@{{PROJECT_SLUG}}:onboarding_done',
-    onboardingData:  '@{{PROJECT_SLUG}}:onboarding_data'
+    onboardingDone:  '@{{PROJECT_SLUG}}:onboarding_done'
 } as const;
 
 type AuthResult = { success: true } | { success: false; error: string };
@@ -69,7 +68,7 @@ interface AuthContextValue {
     }) => Promise<AuthResult>;
     activatePremium: (updatedUser: ApiUser) => Promise<void>;
     refreshPremiumStatus: () => Promise<void>;
-    completeOnboarding: (data?: Record<string, unknown>) => Promise<void>;
+    completeOnboarding: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -304,8 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             KEYS.refresh,
             KEYS.user,
             KEYS.lastUserId,
-            KEYS.onboardingDone,
-            KEYS.onboardingData
+            KEYS.onboardingDone
         ]);
         setToken(null);
         setUser(null);
@@ -422,16 +420,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setDataVersion(v => v + 1);
     }
 
-    async function completeOnboarding(
-        data?: Record<string, unknown>
-    ): Promise<void> {
-        const items: [string, string][] = [
-            [KEYS.onboardingDone, 'true']
-        ];
-        if (data) {
-            items.push([KEYS.onboardingData, JSON.stringify(data)]);
-        }
-        await AsyncStorage.multiSet(items);
+    async function completeOnboarding(): Promise<void> {
+        await AsyncStorage.setItem(KEYS.onboardingDone, 'true');
         setHasCompletedOnboarding(true);
     }
 

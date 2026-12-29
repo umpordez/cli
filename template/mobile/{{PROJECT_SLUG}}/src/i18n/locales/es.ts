@@ -25,78 +25,39 @@ export default {
             title: '{{PROJECT_NAME}}',
             subtitle: '{{PROJECT_DESCRIPTION}}',
             cta: 'empezar',
-            hint: 'menos de 2 minutos para empezar',
-            pillars: {
-                discover: 'descubrir',
-                decide: 'decidir',
-                advance: 'avanzar'
+            hint: 'no necesitas una cuenta'
+        },
+        question: {
+            title: '¿por dónde quieres empezar?',
+            sub: 'tu respuesta ya prepara lo primero.'
+        },
+        starts: {
+            work: {
+                label: 'trabajo',
+                sub: 'un proyecto o una tarea',
+                first: 'anotar el próximo paso de mi proyecto'
+            },
+            learn: {
+                label: 'estudio',
+                sub: 'un tema o un curso',
+                first: 'leer 15 minutos'
+            },
+            life: {
+                label: 'día a día',
+                sub: 'casa, salud, planes',
+                first: 'salir a caminar'
+            },
+            other: {
+                label: 'otra cosa',
+                sub: 'empezar desde cero',
+                first: ''
             }
         },
-        questionnaire: {
-            skip: 'omitir',
-            steps: [
-                {
-                    eyebrow: 'PRIMER PASO',
-                    question: '¿qué te trajo\naquí?',
-                    sub: 'no hay respuesta correcta. elige la más cercana.',
-                    options: [
-                        {
-                            id: 'curious',
-                            label: 'curiosidad',
-                            sub: 'quiero ver de qué se trata'
-                        },
-                        {
-                            id: 'work',
-                            label: 'trabajo',
-                            sub: 'lo necesito para un proyecto'
-                        },
-                        {
-                            id: 'learn',
-                            label: 'aprender',
-                            sub: 'quiero entender el tema'
-                        },
-                        {
-                            id: 'other',
-                            label: 'otro',
-                            sub: 'algo distinto'
-                        }
-                    ]
-                },
-                {
-                    eyebrow: 'LO QUE MÁS IMPORTA',
-                    question: '¿qué quieres\nlograr?',
-                    sub: 'esto ayuda a personalizar la experiencia.',
-                    options: [
-                        {
-                            id: 'speed',
-                            label: 'velocidad',
-                            sub: 'resolver rápido'
-                        },
-                        {
-                            id: 'depth',
-                            label: 'profundidad',
-                            sub: 'entender bien'
-                        },
-                        {
-                            id: 'breadth',
-                            label: 'amplitud',
-                            sub: 'ver varias opciones'
-                        },
-                        {
-                            id: 'simplicity',
-                            label: 'simplicidad',
-                            sub: 'menos es más'
-                        }
-                    ]
-                }
-            ]
-        },
         firstAction: {
-            title: 'todo listo.',
-            body: 'a partir de aquí usa la app libremente. cuando quieras '
-                + 'sincronizar entre dispositivos o desbloquear funciones '
-                + 'premium, solo tienes que entrar.',
-            cta: 'empezar a usar'
+            title: 'tu primer elemento',
+            body:
+                'usa este o escribe el tuyo. te esperará en la pantalla de inicio.',
+            cta: 'guardar y empezar'
         }
     },
     auth: {
@@ -165,16 +126,13 @@ export default {
         }
     },
     home: {
-        eyebrow: 'INICIO',
         greetingSigned: 'hola, {{name}}.',
         greetingAnonymous: 'hola.',
-        body: 'esta es la pantalla de inicio. edita ',
-        bodyAnonymousSuffix: ' estás usando la app sin entrar.',
-        cardLabel: 'PLANTILLA LISTA',
-        cardTitle: 'todo conectado.',
-        cardBody:
-            'auth, tema, navegación, sqlite offline, sincronización de '
-            + 'contenido, iap, push y health ya vienen conectados.'
+        delete: 'eliminar',
+        deleted: 'elemento eliminado',
+        emptyTitle: 'aún no hay nada',
+        empty: 'añade el primero, son unos segundos.',
+        add: 'añadir el primero'
     },
     explore: {
         title: 'contenido',
@@ -197,9 +155,10 @@ export default {
         ]
     },
     action: {
-        title: 'acción principal',
-        body: 'reemplaza esta pantalla por la acción central de tu app.',
-        cta: 'empezar'
+        title: 'nuevo elemento',
+        body: 'irá al principio de tu pantalla de inicio.',
+        placeholder: '¿qué quieres hacer?',
+        cta: 'guardar'
     },
     library: {
         title: 'tu colección',

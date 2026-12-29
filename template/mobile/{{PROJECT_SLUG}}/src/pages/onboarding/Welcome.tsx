@@ -16,12 +16,6 @@ import type { OnboardingStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Welcome'>;
 
-const PILLAR_KEYS = [
-    { key: 'discover' as const, tone: 'success' as const },
-    { key: 'decide'   as const, tone: 'primary' as const },
-    { key: 'advance'  as const, tone: 'accent' as const }
-];
-
 export default function WelcomeScreen({ navigation }: Props) {
     const { colors } = useTheme();
     const reduceMotion = useReduceMotion();
@@ -86,7 +80,7 @@ export default function WelcomeScreen({ navigation }: Props) {
                     </Text>
                 </View>
 
-                <View style={s.copy}>
+                <View>
                     <Text
                         style={[s.headline, { color: colors.text }]}
                     >
@@ -95,27 +89,6 @@ export default function WelcomeScreen({ navigation }: Props) {
                     <Text style={[s.body, { color: colors.textSec }]}>
                         {t('onboarding.welcome.subtitle')}
                     </Text>
-                </View>
-
-                <View style={s.pillars}>
-                    {PILLAR_KEYS.map(p => (
-                        <View key={p.key} style={s.pillarRow}>
-                            <View
-                                style={[
-                                    s.pillarDot,
-                                    { backgroundColor: colors[p.tone] }
-                                ]}
-                            />
-                            <Text
-                                style={[
-                                    s.pillarLabel,
-                                    { color: colors[p.tone] }
-                                ]}
-                            >
-                                {t(`onboarding.welcome.pillars.${p.key}`)}
-                            </Text>
-                        </View>
-                    ))}
                 </View>
             </Animated.View>
 
@@ -177,7 +150,6 @@ const s = StyleSheet.create({
         fontWeight: '700',
         letterSpacing: 7
     },
-    copy: { marginBottom: 52 },
     headline: {
         fontSize: 36,
         fontWeight: '300',
@@ -187,22 +159,6 @@ const s = StyleSheet.create({
     body: {
         fontSize: 15,
         lineHeight: 26
-    },
-    pillars: { gap: 14 },
-    pillarRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14
-    },
-    pillarDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3
-    },
-    pillarLabel: {
-        fontSize: 16,
-        fontWeight: '300',
-        letterSpacing: 0.5
     },
     footer: {
         paddingHorizontal: 32,

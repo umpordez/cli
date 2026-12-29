@@ -5,10 +5,12 @@ export type AuthStackParamList = {
     ForgotPassword: undefined;
 };
 
+export type Start = 'work' | 'learn' | 'life' | 'other';
+
 export type OnboardingStackParamList = {
     Welcome: undefined;
     Onboarding: undefined;
-    FirstAction: undefined;
+    FirstAction: { start: Start };
 };
 
 export type AppStackParamList = {

@@ -14,9 +14,9 @@ const withMcp = preset => ({
     components: { ...PRESETS[preset].details.components, mcp: true }
 });
 const KINDS = {
-    local: ['local', {}, ['mobile-screen']],
+    local: ['local', {}, ['mobile-screen', 'onboarding']],
     'local without the store kit': [
-        'local', { storeKit: false }, ['mobile-screen']
+        'local', { storeKit: false }, ['mobile-screen', 'onboarding']
     ],
     'local-web': ['local-web', {}, ['local-web-feature']],
     'local-web with a worker and mcp': [
@@ -24,14 +24,17 @@ const KINDS = {
         ['local-web-feature', 'mcp-tool', 'worker-task']
     ],
     'mobile-api': [
-        'mobile-api', {}, ['mobile-screen', 'production', 'server-feature']
+        'mobile-api', {},
+        [
+            'mobile-screen', 'onboarding', 'production', 'server-feature'
+        ]
     ],
     web: ['web', {}, [
         'admin-page', 'production', 'server-feature', 'site-page'
     ]],
     'saas with mcp': ['saas', withMcp('saas'), [
-        'admin-page', 'mcp-tool', 'mobile-screen', 'production',
-        'server-feature', 'site-page'
+        'admin-page', 'mcp-tool', 'mobile-screen', 'onboarding',
+        'production', 'server-feature', 'site-page'
     ]],
     mcp: ['mcp', {}, ['mcp-tool', 'production']]
 };
