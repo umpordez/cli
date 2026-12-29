@@ -762,8 +762,10 @@ modal opened from Profile or from a `PremiumGate`.
 
 **Add data.** A table in `src/services/db/migrations.ts`, listed in
 `USER_TABLES` (the user's: erased on logout, saved in the backup) or
-`SHARED_TABLES` (a cache that can be downloaded again); a folder in
-`src/services/` with the reads and writes; calls to the API in
+`SHARED_TABLES` (a cache that can be downloaded again). The id of a
+user's table is a UUID, as in `items`: a restore adds the rows of the
+cloud to the ones on the device, and numbers would clash. Then a file in
+`src/services/` with the reads and writes, and calls to the API in
 `services/api.ts`.
 
 <!-- end -->

@@ -21,7 +21,11 @@ import {
     setDbSigned,
     clearUserData
 } from '../services/db';
-import { restoreFromCloud, backupToCloud } from '../services/backup';
+import {
+    backupToCloud,
+    forgetRestore,
+    restoreFromCloud
+} from '../services/backup';
 import { fetchPremiumStatus } from '../services/iap';
 
 const SECRETS = {
@@ -272,25 +276,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         setToken(userToken);
         setUser(userData);
+    }
 
-        if (userData.is_premium && !userToken.startsWith('mock_')) {
-            restoreFromCloud(userToken)
-                .then((res) => {
-                    if (res) {
-                        setDataVersion(v => v + 1);
-                    }
-                })
-                .catch(err => {
-                    console.warn(
-                        '[auth] backup restore failed:',
-                        (err as Error).message
-                    );
-                });
-        }
+    function restoreInBackground(userToken: string) {
+        restoreFromCloud(userToken)
+            .then(restored => {
+                if (restored) {
+                    bumpDataVersion();
+                }
+            })
+            .catch(err => {
+                console.warn(
+                    '[auth] backup restore failed:',
+                    (err as Error).message
+                );
+            });
     }
 
     async function clearAuth() {
         setDbSigned(false);
+        await forgetRestore();
         try {
             await clearUserData();
         } catch (err) {
@@ -329,7 +334,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     error: data.message ?? i18n.t('errors.signIn')
                 };
             }
+            await forgetRestore();
             await persistAuth(data.user, data.token, data.refreshToken);
+            if (data.user.is_premium && !data.token.startsWith('mock_')) {
+                restoreInBackground(data.token);
+            }
             return { success: true };
         } catch (err) {
             return failure(err);

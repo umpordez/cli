@@ -311,7 +311,9 @@ const AUTO_BACKUP_INTERVAL_MS = 60 * 60 * 1000;
 let _lastAutoBackupAt = 0;
 
 function useAutoBackup() {
-    const { signed, user, ensureFreshToken } = useAuth();
+    const { signed, user, ensureFreshToken, bumpDataVersion } = useAuth();
+    const bumpRef = useRef(bumpDataVersion);
+    bumpRef.current = bumpDataVersion;
     const isPremium = !!user?.is_premium;
 
     const tryBackup = useCallback(async () => {
@@ -326,7 +328,10 @@ function useAutoBackup() {
         try {
             const t = await ensureFreshToken();
             if (t) {
-                await backupToCloud(t);
+                const { restored } = await backupToCloud(t);
+                if (restored) {
+                    bumpRef.current();
+                }
             }
         } catch (err) {
             console.warn(

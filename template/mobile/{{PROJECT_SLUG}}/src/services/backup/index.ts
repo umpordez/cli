@@ -1,6 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
 import { fetchApi } from '../fetch-api';
 import { exportUserTables, importUserTables } from './export';
+import { restoreOnce } from './restore-once';
+
+const RESTORED = '@{{PROJECT_SLUG}}:backup_restored';
 
 const infoResponse = z.object({
     ok: z.boolean(),
@@ -50,7 +54,8 @@ export async function getBackupInfo(token: string): Promise<BackupInfo> {
 
 export async function backupToCloud(
     token: string
-): Promise<{ uploadedAt: string }> {
+): Promise<{ uploadedAt: string; restored: boolean }> {
+    const restored = await restoreFromCloud(token);
     const backup = await exportUserTables();
     const body = JSON.stringify(backup);
 
@@ -82,19 +87,17 @@ export async function backupToCloud(
         );
     }
 
-    return { uploadedAt: new Date().toISOString() };
+    return { uploadedAt: new Date().toISOString(), restored };
 }
 
-export async function restoreFromCloud(
-    token: string
-): Promise<{ restoredAt: string } | null> {
+async function download(token: string): Promise<boolean> {
     const urlData = await fetchApi(
         '/api/backup/download-url',
         urlResponse,
         { token }
     );
     if (!urlData.ok || !urlData.url) {
-        return null;
+        return false;
     }
 
     const dlRes = await fetch(urlData.url);
@@ -103,7 +106,17 @@ export async function restoreFromCloud(
     }
 
     await importUserTables(backupPayload.parse(await dlRes.json()));
-    return { restoredAt: new Date().toISOString() };
+    return true;
 }
 
-export { exportUserTables, importUserTables };
+export function restoreFromCloud(token: string): Promise<boolean> {
+    return restoreOnce({
+        isDone: async () => await AsyncStorage.getItem(RESTORED) === 'true',
+        restore: () => download(token),
+        markDone: () => AsyncStorage.setItem(RESTORED, 'true')
+    });
+}
+
+export function forgetRestore(): Promise<void> {
+    return AsyncStorage.removeItem(RESTORED);
+}
