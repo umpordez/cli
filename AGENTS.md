@@ -130,11 +130,12 @@ the project is written).
 ## Commits
 
 The first line is short and lowercase: the area, a colon, what changed
-(`manifest: the generated secrets are kept only when used`). Then a
-blank line, and a body in plain sentences that tells it well: what
-was wrong or wanted, what changed, what was left out. The story goes
-in the body, never in a longer first line. A release is `<version>:`
-and what it brings: the version in `package.json` and
-`package-lock.json`, and a section in `CHANGELOG.md`. Once it is
-pushed, `node cli.mjs release github` tags it `v<version>` and
-publishes that section as its release on GitHub.
+(`manifest: the generated secrets are kept only when used`). Most
+commits are only that line. A body is for the reason, when the diff
+does not show it: one to three short lines. It never retells the diff,
+the tests or what was left alone.
+
+A release is `<version>:` and what it brings: the version in
+`package.json` and `package-lock.json`, and a section in
+`CHANGELOG.md`. Once it is pushed, `node cli.mjs release github` tags
+it `v<version>` and publishes that section as its release on GitHub.

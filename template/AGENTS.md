@@ -99,16 +99,14 @@ A new text is one key, added to every language. To add a language:
 ## Commits and releases
 
 The first line is short and lowercase: the area, a colon, what changed.
-Then a blank line, and a body in plain sentences: what was wrong or
-wanted, what changed, what was left out. The story goes in the body,
-never in a longer first line.
+Most commits are only that line. A body is for the reason, when the diff
+does not show it: one to three short lines. It never retells the diff,
+the tests or what was left alone.
 
 ```
 login: the code expires in ten minutes
 
-It was valid for a day, so a code read over a shoulder still worked
-that night. It now expires ten minutes after it is sent, and asking
-for a new one cancels the old. Codes already sent keep their day.
+It was valid for a day, so a code read over a shoulder still worked.
 ```
 
 Every change a person would notice is a line under `[Unreleased]` in

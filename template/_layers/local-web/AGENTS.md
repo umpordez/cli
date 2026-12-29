@@ -66,16 +66,14 @@ the build (`prepare`, which `npm install` runs too).
 ## Commits and releases
 
 The first line is short and lowercase: the area, a colon, what changed.
-Then a blank line, and a body in plain sentences that tells it well:
-what was wrong or wanted, what changed, what was left out. The story
-goes in the body, never in a longer first line.
+Most commits are only that line. A body is for the reason, when the diff
+does not show it: one to three short lines. It never retells the diff,
+the tests or what was left alone.
 
 ```
 items: a name is trimmed before it is saved
 
-A name pasted with a space at the end was saved with it, and the
-search by name missed the item. The model now trims it on create and
-on update. Names already saved are not touched.
+The search by name missed one pasted with a space at the end.
 ```
 
 Every change a person would notice is a line under `[Unreleased]` in
