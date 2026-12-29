@@ -245,10 +245,15 @@ describe('build', () => {
             recursive: true
         });
         fs.writeFileSync(path.join(out, 'site/.env'), 'PORT=1');
+        fs.writeFileSync(path.join(out, 'site/old.js'), 'gone');
         assert.match(build(), /Site UI:.*builds\/site/);
         assert.deepEqual(fs.readdirSync(path.join(out, 'site')).sort(), [
             '.env', 'app.js', 'node_modules', 'package.json', 'views'
         ]);
+        assert.ok(fs.existsSync(path.join(out, 'site/node_modules/ejs')));
+        assert.equal(
+            fs.readFileSync(path.join(out, 'site/.env'), 'utf-8'), 'PORT=1'
+        );
         assert.ok(!fs.existsSync(path.join(out, 'ui')));
         assert.ok(git(out, 'ls-files').split('\n')
             .includes('site/views/home.ejs'));

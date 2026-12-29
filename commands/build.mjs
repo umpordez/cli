@@ -37,6 +37,17 @@ function ignoreEnvFiles(buildDir) {
     );
 }
 
+const INSTALLED = ['node_modules', '.env'];
+
+function emptyButInstalled(dir) {
+    fs.mkdirSync(dir, { recursive: true });
+    for (const name of fs.readdirSync(dir)) {
+        if (!INSTALLED.includes(name)) {
+            fs.rmSync(path.join(dir, name), { recursive: true });
+        }
+    }
+}
+
 function hasMcpPackage(appDir) {
     return isPackage(path.join(appDir, 'mcp'))
         && !fs.existsSync(path.join(appDir, 'server', 'apps', 'mcp'));
@@ -500,23 +511,7 @@ export async function buildProject(
         run('npm run build', siteDir);
 
         const buildSiteOut = path.join(buildDir, siteFolder);
-
-        const tmpModules = `/tmp/_umpordez_site_modules_${nextNumber}`;
-        const siteModules = path.join(buildSiteOut, 'node_modules');
-        if (fs.existsSync(siteModules)) {
-            fs.renameSync(siteModules, tmpModules);
-        }
-
-        const tmpEnv = `/tmp/_umpordez_site_env_${nextNumber}`;
-        const siteEnv = path.join(buildSiteOut, '.env');
-        if (fs.existsSync(siteEnv)) {
-            fs.renameSync(siteEnv, tmpEnv);
-        }
-
-        if (fs.existsSync(buildSiteOut)) {
-            fs.rmSync(buildSiteOut, { recursive: true });
-        }
-        fs.mkdirSync(buildSiteOut, { recursive: true });
+        emptyButInstalled(buildSiteOut);
 
         run(`rsync -av build/ "${buildSiteOut}/"`, siteDir);
 
@@ -540,16 +535,6 @@ export async function buildProject(
             fs.copyFileSync(
                 lockFile,
                 path.join(buildSiteOut, 'package-lock.json'),
-            );
-        }
-
-        if (fs.existsSync(tmpEnv)) {
-            fs.renameSync(tmpEnv, path.join(buildSiteOut, '.env'));
-        }
-        if (fs.existsSync(tmpModules)) {
-            fs.renameSync(
-                tmpModules,
-                path.join(buildSiteOut, 'node_modules'),
             );
         }
     }
@@ -602,23 +587,7 @@ export async function buildProject(
         }
 
         const buildServerOut = path.join(buildDir, 'server');
-
-        const tmpServerModules = `/tmp/_umpordez_server_modules_${nextNumber}`;
-        const serverModules = path.join(buildServerOut, 'node_modules');
-        if (fs.existsSync(serverModules)) {
-            fs.renameSync(serverModules, tmpServerModules);
-        }
-
-        const tmpServerEnv = `/tmp/_umpordez_server_env_${nextNumber}`;
-        const serverEnv = path.join(buildServerOut, '.env');
-        if (fs.existsSync(serverEnv)) {
-            fs.renameSync(serverEnv, tmpServerEnv);
-        }
-
-        if (fs.existsSync(buildServerOut)) {
-            fs.rmSync(buildServerOut, { recursive: true });
-        }
-        fs.mkdirSync(buildServerOut, { recursive: true });
+        emptyButInstalled(buildServerOut);
 
         run(`rsync -av build/* "${buildServerOut}"`, serverDir);
 
@@ -631,16 +600,6 @@ export async function buildProject(
             knexSh,
             { mode: 0o755 }
         );
-
-        if (fs.existsSync(tmpServerEnv)) {
-            fs.renameSync(tmpServerEnv, path.join(buildServerOut, '.env'));
-        }
-        if (fs.existsSync(tmpServerModules)) {
-            fs.renameSync(
-                tmpServerModules,
-                path.join(buildServerOut, 'node_modules')
-            );
-        }
     }
 
     const mcpDir = path.join(appDir, 'mcp');
