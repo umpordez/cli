@@ -26,7 +26,8 @@ const KINDS = {
     'mobile-api': [
         'mobile-api', {},
         [
-            'mobile-screen', 'onboarding', 'production', 'server-feature'
+            'mobile-screen', 'onboarding', 'production', 'server-feature',
+            'sync-data'
         ]
     ],
     web: ['web', {}, [
@@ -34,7 +35,7 @@ const KINDS = {
     ]],
     'saas with mcp': ['saas', withMcp('saas'), [
         'admin-page', 'mcp-tool', 'mobile-screen', 'onboarding',
-        'production', 'server-feature', 'site-page'
+        'production', 'server-feature', 'site-page', 'sync-data'
     ]],
     mcp: ['mcp', {}, ['mcp-tool', 'production']]
 };

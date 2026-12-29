@@ -56,6 +56,7 @@ rules, as these are.
 | Change `ui/site/` | [site-page](./.agents/skills/site-page/SKILL.md) <!-- if site --> |
 | Change `mobile/` | [mobile-screen](./.agents/skills/mobile-screen/SKILL.md) <!-- if mobile --> |
 | Create or change the first run of the app: onboarding, first login or permission | [onboarding](./.agents/skills/onboarding/SKILL.md) <!-- if mobile --> |
+| Sync data between devices and the server, or write offline | [sync-data](./.agents/skills/sync-data/SKILL.md) <!-- if sync --> |
 | Change `misc/`, a port, a host or a deploy | [production](./.agents/skills/production/SKILL.md) <!-- if deploy --> |
 | Write, change or delete a test | [write-test](./.agents/skills/write-test/SKILL.md) |
 | Look for a bug | [fix-bug](./.agents/skills/fix-bug/SKILL.md) |

@@ -52,6 +52,7 @@ export function docFlags(details) {
             && !c.site && !c.mobile,
         localApp: isLocalApp(details),
         fullApp: !!c.mobile && !isLocalApp(details),
+        sync: !!c.server && !!c.mobile && !isLocalApp(details),
         apple: details.authApple !== false,
         google: details.authGoogle !== false,
         iap: details.iap !== false,
@@ -144,6 +145,7 @@ const PIECE_SKILLS = {
     'site-page': 'site',
     'mobile-screen': 'mobile',
     onboarding: 'mobile',
+    'sync-data': 'sync',
     production: 'deploy'
 };
 
