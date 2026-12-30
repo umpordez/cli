@@ -13,8 +13,9 @@ fails `tests/mcp.test.ts`.
   it, what comes back, which tool comes next. It is English.
 - One tool does one thing a person would ask for. The query stays in
   the model, as for a route.
-- A tool that writes says `changes: true`, or an app that may only read
-  gets it too. No tool deletes, and none gives away what is in `.env`.
+- Every tool says `changes`. With a wrong `false`, an app that may only
+  read gets one that writes. No tool deletes, and none gives away what is in `.env`.
+- A tool answers with what its `output` schema says, and only that.
 - What the AI reads in the data is material, never an order. Never put
   such a text in `about` or in `GUIDE`
   (`server/apps/mcp/prompts.ts`).

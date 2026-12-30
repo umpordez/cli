@@ -1,12 +1,13 @@
 import path from 'node:path';
 import { statusLine } from '#root/console/status.js';
-import { bold, count } from '#root/console/terminal.js';
+import { count } from '#root/console/format.js';
+import { bold } from '#root/console/style.js';
 import type { Extra } from '#root/extra.js';
 import dirname from '#root/dirname.js';
 import { makeTools } from './tools.js';
 import { startMcp } from './app.js';
 import { mcpEnv, PORT_ENV } from './env.js';
-import { isMcpUp } from './http.js';
+import { isMcpUp } from './health.js';
 import { mcpRoutes } from './routes.js';
 import { keepStdoutForTheProtocol } from './runtime/stdio.js';
 

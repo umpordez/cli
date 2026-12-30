@@ -27,8 +27,13 @@ export const SCRIPTS_MOVED = Object.fromEntries(
     Object.entries(SCRIPT_FOLDERS).flatMap(([folder, names]) =>
         names.map(name => [`scripts/${name}`, `scripts/${folder}/${name}`]))
 );
+const MCP = 'server/apps/mcp';
 const MOVED = {
     ...SCRIPTS_MOVED,
+    [`${MCP}/runtime/tunnel/access.ts`]: `${MCP}/runtime/tunnel/grants.ts`,
+    [`${MCP}/runtime/tunnel/door.ts`]: `${MCP}/runtime/tunnel/oauth.ts`,
+    [`${MCP}/middlewares/mcp-token.ts`]:
+        `${MCP}/middlewares/try-set-mcp-user.ts`,
     'mobile/{{PROJECT_SLUG}}/CHANGELOG.md': 'CHANGELOG.md',
     'docs/store.md': 'STORE.md',
     'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'STORE.md',
@@ -75,8 +80,10 @@ const LOCAL_WEB_MOVED = {
         'config', 'db', 'env', 'errors', 'models/items', 'models/worker-runs'
     ].map(name => [`server/${name}.ts`, `server/core/${name}.ts`])),
     'server/tools.ts': 'server/apps/mcp/tools.ts',
+    'server/mcp/http.ts': 'server/apps/mcp/health.ts',
+    'server/apps/mcp/http.ts': 'server/apps/mcp/health.ts',
     ...Object.fromEntries([
-        'mcp/app', 'mcp/env', 'mcp/extra', 'mcp/http', 'mcp/prompts',
+        'mcp/app', 'mcp/env', 'mcp/extra', 'mcp/prompts',
         'mcp/routes', 'mcp/tunnel', 'worker/app', 'worker/client',
         'worker/env', 'worker/extra', 'worker/lock', 'worker/routes',
         'worker/runner', 'worker/task'

@@ -1,24 +1,18 @@
-import type http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import {
-    LOOPBACK, makeHttpServer, METADATA_PATH, Refused, send, type Door
-} from '../http.js';
-import logger, { type Logger } from '#core/logger.js';
-import { makeServer, type Parts } from '../server.js';
-import { APPS, LoginRefused, type Access } from './access.js';
+import logger from '#core/logger.js';
+import { Refused, send, type ExtraRoute } from '../http.js';
+import { LoginRefused, type Grants } from './grants.js';
 import { askPage, policyFor } from './page.js';
 
 const FORM = 'application/x-www-form-urlencoded';
 const LONGEST_FORM = 16 * 1024;
-const LONGEST_CALL = 1024 * 1024;
 
 export interface Share {
     app: string;
     address: string;
-    access: Access;
+    grants: Grants;
     canWrite: boolean;
-    log?: Logger | undefined;
 }
 
 const registration = z.object({
@@ -68,7 +62,7 @@ function refuse(res: ServerResponse, err: unknown): void {
         throw err;
     }
     const code = isKnown ? err.code : 'invalid_request';
-    logger.warn(`[tunnel] ${code}`);
+    logger.warn(`{tunnel} ${code}`);
     send(res, code === 'invalid_client' ? 401 : 400, {
         error: code,
         error_description: isKnown
@@ -77,11 +71,11 @@ function refuse(res: ServerResponse, err: unknown): void {
     });
 }
 
-const scopesOf = ({ canWrite }: Share): string[] =>
+export const scopesOf = ({ canWrite }: Share): string[] =>
     canWrite ? ['read', 'write'] : ['read'];
 
-function makeDoor(share: Share): Door {
-    const { app, access, canWrite } = share;
+export function makeOAuthRoute(share: Share): ExtraRoute {
+    const { app, grants, canWrite } = share;
     const resource = z.string().refine(asked =>
         asked === `${share.address}/mcp`).optional();
     const question = z.object({
@@ -110,7 +104,7 @@ function makeDoor(share: Share): Door {
         })
     ]);
 
-    const describe: Door = async (_req, res) => {
+    const describe: ExtraRoute = async (_req, res) => {
         send(res, 200, {
             issuer: share.address,
             authorization_endpoint: `${share.address}/authorize`,
@@ -126,11 +120,11 @@ function makeDoor(share: Share): Door {
         return true;
     };
 
-    const register: Door = async (req, res) => {
+    const register: ExtraRoute = async (req, res) => {
         const asked = registration.parse(
             JSON.parse(await bodyOf(req, 'application/json'))
         );
-        const { id, client } = access.register({
+        const { id, client } = grants.register({
             name: asked.client_name, redirects: asked.redirect_uris
         });
         send(res, 201, {
@@ -145,9 +139,9 @@ function makeDoor(share: Share): Door {
         return true;
     };
 
-    const authorize: Door = async (req, res, url) => {
+    const authorize: ExtraRoute = async (req, res, url) => {
         const asked = question.parse(fieldsOf(url.searchParams));
-        const { name, redirects } = access.clientOf(asked.client_id);
+        const { name, redirects } = grants.clientOf(asked.client_id);
         const redirect = asked.redirect_uri;
         if (!redirects.includes(redirect)) {
             throw new LoginRefused('invalid_request', 'Another address');
@@ -155,7 +149,7 @@ function makeDoor(share: Share): Door {
         const isAnswer = req.method === 'POST';
         if (isAnswer) {
             const { code: given, write } = typed.parse(await formOf(req));
-            const code = access.approve(given, {
+            const code = grants.approve(given, {
                 client: asked.client_id, redirect,
                 challenge: asked.code_challenge,
                 write: canWrite && write === 'on'
@@ -183,12 +177,12 @@ function makeDoor(share: Share): Door {
         return true;
     };
 
-    const token: Door = async (req, res) => {
+    const token: ExtraRoute = async (req, res) => {
         const asked = exchange.parse(await formOf(req));
-        access.clientOf(asked.client_id);
+        grants.clientOf(asked.client_id);
         send(res, 200, asked.grant_type === 'refresh_token'
-            ? access.renew(asked.refresh_token, asked.client_id)
-            : access.exchange({
+            ? grants.renew(asked.refresh_token, asked.client_id)
+            : grants.exchange({
                 code: asked.code, client: asked.client_id,
                 redirect: asked.redirect_uri,
                 verifier: asked.code_verifier
@@ -196,7 +190,7 @@ function makeDoor(share: Share): Door {
         return true;
     };
 
-    const routes = new Map<string, Door>([
+    const routes = new Map<string, ExtraRoute>([
         ['GET /.well-known/oauth-authorization-server', describe],
         ['POST /register', register],
         ['GET /authorize', authorize],
@@ -216,50 +210,4 @@ function makeDoor(share: Share): Door {
             return true;
         }
     };
-}
-
-export const onlyReads = (parts: Parts): Parts =>
-    ({ ...parts, tools: parts.tools.filter(({ changes }) => !changes) });
-
-export function makeShareServer(parts: Parts, share: Share): http.Server {
-    const { access, canWrite } = share;
-    const reads = onlyReads(parts);
-
-    return makeHttpServer(({ requestInfo }) => {
-        const [, token = ''] = /^Bearer (.+)$/i.exec(
-            requestInfo?.headers.get('Authorization') ?? ''
-        ) ?? [];
-        const isWriter = canWrite && access.allowed(token)?.write === true;
-        return makeServer(isWriter ? parts : reads);
-    }, {
-        name: parts.name,
-        area: 'tunnel',
-        log: share.log,
-        maxBodyBytes: LONGEST_CALL,
-        get hosts() {
-            const outside = URL.parse(share.address)?.hostname;
-            return outside ? [...LOOPBACK, outside] : LOOPBACK;
-        },
-        get origins() {
-            return [share.address, ...APPS];
-        },
-        auth: {
-            get challenge() {
-                return `Bearer resource_metadata="${share.address}`
-                    + `${METADATA_PATH}/mcp", `
-                    + `scope="${scopesOf(share).join(' ')}"`;
-            },
-            get metadata() {
-                return {
-                    resource: `${share.address}/mcp`,
-                    authorization_servers: [share.address],
-                    scopes_supported: scopesOf(share),
-                    bearer_methods_supported: ['header'],
-                    resource_name: share.app
-                };
-            },
-            allows: async token => access.allowed(token) !== undefined
-        },
-        door: makeDoor(share)
-    });
 }

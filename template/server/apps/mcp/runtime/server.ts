@@ -1,5 +1,5 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
-import { z } from 'zod';
+import { prettifyError, z } from 'zod';
 import logger, { type Logger } from '#core/logger.js';
 import type { Tool } from './tool.js';
 
@@ -11,10 +11,10 @@ export interface Resource {
     read(): Promise<string>;
 }
 
-export interface Starter {
+export interface Prompt {
     name: string;
     about: string;
-    takes: Record<string, string>;
+    args: Record<string, string>;
     text(given: Record<string, string>): string;
 }
 
@@ -24,29 +24,35 @@ export interface Parts {
     guide: string;
     tools: Tool[];
     resources?: Resource[];
-    starters?: Starter[];
+    prompts?: Prompt[];
     explain(err: unknown): string;
     log?: Logger;
 }
 
+export function onlyReads(parts: Parts): Parts {
+    return { ...parts, tools: parts.tools.filter(({ changes }) => !changes) };
+}
+
 const structured = z.record(z.string(), z.json());
 
-function says(text: string, isError = false): CallToolResult {
+function textResult(text: string, isError = false): CallToolResult {
     return { content: [{ type: 'text', text }], isError };
 }
 
-function told(tool: Tool, result: unknown): CallToolResult {
+function resultOf(tool: Tool, result: unknown): CallToolResult {
     if (!tool.output) {
-        return says(
+        return textResult(
             typeof result === 'string' ? result : JSON.stringify(result)
         );
     }
-    const shaped = structured.safeParse(tool.output.safeParse(result).data);
+    const answer = tool.output.safeParse(result);
+    const shaped = answer.success ? structured.safeParse(answer.data) : answer;
     if (!shaped.success) {
-        throw new Error(`${tool.name} answered outside its output shape`);
+        throw new Error(`${tool.name} answered outside its output shape:\n`
+            + prettifyError(shaped.error));
     }
     return {
-        ...says(JSON.stringify(shaped.data)),
+        ...textResult(JSON.stringify(shaped.data)),
         structuredContent: shaped.data
     };
 }
@@ -62,10 +68,10 @@ function addTool(
         annotations: { readOnlyHint: !tool.changes }
     }, async (input: unknown, { mcpReq: { signal } }) => {
         try {
-            return told(tool, await tool.run(input, signal));
+            return resultOf(tool, await tool.run(input, signal));
         } catch (err) {
-            log.error(`[mcp] ${tool.name} failed`, err);
-            return says(explain(err), true);
+            log.error(`{mcp} ${tool.name} failed`, err);
+            return textResult(explain(err), true);
         }
     });
 }
@@ -80,18 +86,18 @@ function addResource(server: McpServer, resource: Resource): void {
     );
 }
 
-function addStarter(server: McpServer, starter: Starter): void {
-    const { name, about, takes } = starter;
+function addPrompt(server: McpServer, prompt: Prompt): void {
+    const { name, about, args } = prompt;
     server.registerPrompt(name, {
         description: about,
-        argsSchema: z.object(Object.fromEntries(Object.entries(takes).map(
+        argsSchema: z.object(Object.fromEntries(Object.entries(args).map(
             ([argument, what]) => [argument, z.string().describe(what)]
         )))
     }, given => ({
         description: about,
         messages: [{
             role: 'user',
-            content: { type: 'text', text: starter.text(given) }
+            content: { type: 'text', text: prompt.text(given) }
         }]
     }));
 }
@@ -107,8 +113,8 @@ export function makeServer(parts: Parts): McpServer {
     for (const resource of parts.resources ?? []) {
         addResource(server, resource);
     }
-    for (const starter of parts.starters ?? []) {
-        addStarter(server, starter);
+    for (const prompt of parts.prompts ?? []) {
+        addPrompt(server, prompt);
     }
     return server;
 }

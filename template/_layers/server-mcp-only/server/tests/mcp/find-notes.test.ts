@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
-import { folderWith, NO_SIGNAL, notesIn, notesWith } from './helpers.js';
+import { call, folderWith, notesIn, notesWith } from './helpers.js';
 import { findNotes } from '#mcp/tools/find-notes.js';
 
 test('find_notes: lists by id, and keeps what the search names', async t => {
@@ -12,27 +12,27 @@ test('find_notes: lists by id, and keeps what the search names', async t => {
         'secret.env': 'TOKEN=1'
     }));
 
-    assert.deepEqual(await tool.run({}, NO_SIGNAL), {
+    assert.deepEqual(await call(tool, {}), {
         notes: [
             { id: 'ideas', title: 'Ideas', bytes: 6 },
             { id: 'plan', title: 'Plan for March', bytes: 22 }
         ],
-        total: 2
+        total: 2, page: 1, total_pages: 1
     });
-    assert.deepEqual(await tool.run({ search: 'MARCH' }, NO_SIGNAL), {
+    assert.deepEqual(await call(tool, { search: 'MARCH' }), {
         notes: [{ id: 'plan', title: 'Plan for March', bytes: 22 }],
-        total: 1
+        total: 1, page: 1, total_pages: 1
     });
-    const one = await tool.run({ limit: 1 }, NO_SIGNAL) as {
-        notes: object[]; total: number;
-    };
-    assert.equal(one.notes.length, 1);
-    assert.equal(one.total, 2);
+    assert.deepEqual(await call(tool, { limit: 1, page: 2 }), {
+        notes: [{ id: 'plan', title: 'Plan for March', bytes: 22 }],
+        total: 2, page: 2, total_pages: 2
+    });
 });
 
 test('find_notes: a folder that is not there has no notes', async t => {
     const tool = findNotes(notesIn(path.join(folderWith(t, {}), 'gone')));
     assert.deepEqual(
-        await tool.run({}, NO_SIGNAL), { notes: [], total: 0 }
+        await call(tool, {}),
+        { notes: [], total: 0, page: 1, total_pages: 0 }
     );
 });

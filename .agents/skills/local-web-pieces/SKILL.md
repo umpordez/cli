@@ -10,7 +10,8 @@ description: How the local-web preset is built, its server and its optional piec
 It has the shape of the big one:
 `server/core/` and `server/apps/{api,mcp,worker,shared}`. The log, the
 redaction, the request line, the root, the version and the state folder
-are the files of `template/server/`, `SHARED_CORE` in `layers.mjs`: a
+are the files of `template/server/`, `SHARED_CORE` in `layers.mjs`, and
+so are the questions and the colors of the terminal, `SHARED_CONSOLE`: a
 change there reaches the three forms of server. What is its own is a
 database that the command creates, migrations in plain SQL and no
 login. `shared/` is what the server and the UI both need, so its alias

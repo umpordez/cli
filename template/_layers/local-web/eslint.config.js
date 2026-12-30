@@ -39,10 +39,12 @@ const otherApps = own => {
 };
 //: if mcp
 const MCP_RUNTIME = {
-    regex: '^#(?!core/(logger|request-log)\\.js$)'
-        + '|^\\.\\./(?!(server|http|tool|call-name)\\.js$)',
+    regex: '^#(?!core/(logger|request-log)\\.js$'
+        + '|root/console/(ask|style)\\.js$)'
+        + '|^\\.\\./(?!(server|http|tool|token|errors|call-name)\\.js$)',
     message: 'apps/mcp/runtime/ is the same in every project: it imports '
-        + 'its own files, the log of core/ and packages.'
+        + 'its own files, the log of core/, ask and style of '
+        + 'console/ and packages.'
 };
 //: end
 const server = (...more) => side(

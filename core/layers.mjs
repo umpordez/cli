@@ -78,9 +78,11 @@ const MOBILE_SCRIPTS = ['scripts/app', ...STORE_SCRIPTS];
 
 const MCP_RUNTIME_DIR = 'server/apps/mcp/runtime';
 export const MCP_RUNTIME = [
-    'server.ts', 'http.ts', 'tool.ts', 'call-name.ts', 'stdio.ts',
+    'server.ts', 'http.ts', 'tool.ts', 'token.ts', 'errors.ts',
+    'call-name.ts', 'stdio.ts',
     ...[
-        'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
+        'command', 'files', 'grants', 'oauth', 'openai', 'page', 'share', 'ssh',
+        'way'
     ].map(name => `tunnel/${name}.ts`)
 ];
 const MCP_SDK = ['server', 'node'].map(name => `@modelcontextprotocol/${name}`);
@@ -94,14 +96,15 @@ export const SHARED_CORE = [
     ...['logger', 'redact', 'request-log', 'package', 'state-dir']
         .map(name => `core/${name}.ts`)
 ];
+const SHARED_CONSOLE = ['console/ask.ts', 'console/style.ts'];
 const MCP_ONLY_KEEPS = [
     'server/.prettierrc',
     'server/eslint.config.js',
     'server/core/env.ts',
-    ...SHARED_CORE.map(name => `server/${name}`),
-    ...[...MCP_RUNTIME, 'errors.ts', 'terminal.ts']
-        .map(name => `${MCP_RUNTIME_DIR}/${name}`),
+    ...[...SHARED_CORE, ...SHARED_CONSOLE].map(name => `server/${name}`),
+    ...MCP_RUNTIME.map(name => `${MCP_RUNTIME_DIR}/${name}`),
     'server/tests/core/redact.test.ts',
+    'server/tests/mcp/runtime.test.ts',
     'server/tests/mcp/tunnel.test.ts'
 ];
 
@@ -112,6 +115,7 @@ const withMcp = (dependencies, names) => Object.fromEntries([
 
 const MCP_APP = [
     'server/apps/mcp',
+    ...SHARED_CONSOLE.map(name => `server/${name}`),
     'server/apps/api/routes/mcp-tokens.ts',
     'server/console/tasks/mcp-token.ts',
     'server/core/models/mcp-token.ts',
@@ -181,7 +185,7 @@ export const LAYERS = [
         }, {
             from: 'server',
             to: 'server',
-            paths: SHARED_CORE
+            paths: [...SHARED_CORE, ...SHARED_CONSOLE]
         }, {
             from: 'ui/admin',
             to: 'web',

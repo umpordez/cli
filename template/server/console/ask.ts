@@ -1,104 +1,15 @@
 import readline from 'node:readline';
 import { Writable } from 'node:stream';
-import { styleText } from 'node:util';
+import {
+    bold, dim, fit, hasUnicode, isDumb, mark, paint
+} from './style.js';
 
-type Format = Parameters<typeof styleText>[0];
-
-const { env } = process;
-const isDumb = env.TERM === 'dumb';
+const POINTER = hasUnicode ? '❯' : '>';
 
 export const canAsk = (): boolean =>
-    !!process.stdin.isTTY && !!process.stdout.isTTY && !env.CI;
+    !!process.stdin.isTTY && !!process.stdout.isTTY && !process.env.CI;
 
 export const canDraw = (): boolean => canAsk() && !isDumb;
-
-export function hasColor(
-    stream: { isTTY?: boolean } = process.stdout,
-    vars: NodeJS.ProcessEnv = env
-): boolean {
-    if (vars.FORCE_COLOR) {
-        return vars.FORCE_COLOR !== '0';
-    }
-    return !vars.NO_COLOR && !vars.NODE_DISABLE_COLORS
-        && vars.TERM !== 'dumb' && !!stream.isTTY;
-}
-
-export function paint(
-    format: Format, text: string, stream: { isTTY?: boolean } = process.stdout
-): string {
-    return hasColor(stream)
-        ? styleText(format, text, { validateStream: false })
-        : text;
-}
-
-export const bold = (text: string): string => paint('bold', text);
-export const dim = (text: string): string => paint('dim', text);
-
-const hasUnicode = process.platform === 'win32'
-    ? !!env.WT_SESSION || env.TERM_PROGRAM === 'vscode'
-    : env.TERM !== 'linux' && !isDumb;
-
-export type State = 'ok' | 'warn' | 'fail' | 'off';
-
-const MARKS: Record<State, [string, string, Format]> = {
-    ok: ['✔', '+', 'green'],
-    warn: ['!', '!', 'yellow'],
-    fail: ['✖', 'x', 'red'],
-    off: ['○', '-', 'dim']
-};
-const POINTER = hasUnicode ? '❯' : '>';
-const FRAMES = hasUnicode ? '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' : '-\\|/';
-
-export function mark(state: State): string {
-    const [unicode, ascii, color] = MARKS[state];
-    return paint(color, hasUnicode ? unicode : ascii);
-}
-
-function fit(text: string, used = 0): string {
-    const room = (process.stdout.columns || 80) - used - 1;
-    return text.length > room ? `${text.slice(0, room - 1)}…` : text;
-}
-
-export function count(n: number, one: string, many = `${one}s`): string {
-    return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-}
-
-export function ago(date: string | Date, now = Date.now()): string {
-    const minutes = Math.floor((now - new Date(date).getTime()) / 60_000);
-    if (minutes < 1) {
-        return 'just now';
-    }
-    if (minutes < 60) {
-        return `${count(minutes, 'minute')} ago`;
-    }
-    return minutes < 60 * 24
-        ? `${count(Math.floor(minutes / 60), 'hour')} ago`
-        : `${count(Math.floor(minutes / 60 / 24), 'day')} ago`;
-}
-
-export function closest(typed: string, known: string[]): string | undefined {
-    const cell = (cells: number[], at: number): number =>
-        cells[at] ?? Infinity;
-    function distance(a: string, b: string): number {
-        let row = [...Array(b.length + 1).keys()];
-        for (let i = 1; i <= a.length; i++) {
-            const next = [i];
-            for (let j = 1; j <= b.length; j++) {
-                next[j] = Math.min(
-                    cell(row, j) + 1, cell(next, j - 1) + 1,
-                    cell(row, j - 1) + (a[i - 1] === b[j - 1] ? 0 : 1)
-                );
-            }
-            row = next;
-        }
-        return cell(row, b.length);
-    }
-    const [best] = known
-        .map(name => ({ name, far: distance(typed.toLowerCase(), name) }))
-        .filter(({ name, far }) => far <= Math.max(1, name.length / 3))
-        .sort((a, b) => a.far - b.far);
-    return best?.name;
-}
 
 function leave(): never {
     process.stdout.write('\n');
@@ -241,42 +152,4 @@ export async function choose<T extends Option>(
     }
     console.log(`  ${mark('ok')} ${chosen.label}`);
     return chosen;
-}
-
-export interface Spinner {
-    say(text: string): void;
-    keep(line: string): void;
-    stop(): void;
-}
-
-export function spin(text = ''): Spinner {
-    if (!canDraw()) {
-        return { say() {}, keep: line => console.log(line), stop() {} };
-    }
-    let frame = 0;
-    let now = text;
-    const clear = (): boolean => process.stdout.write('\r\x1b[2K');
-    function draw(): void {
-        frame = (frame + 1) % FRAMES.length;
-        clear();
-        process.stdout.write(
-            `  ${paint('cyan', FRAMES.charAt(frame))} ${fit(now, 4)}`
-        );
-    }
-    const timer = setInterval(draw, 80);
-    draw();
-    return {
-        say(next) {
-            now = next;
-        },
-        keep(line) {
-            clear();
-            console.log(line);
-            draw();
-        },
-        stop() {
-            clearInterval(timer);
-            clear();
-        }
-    };
 }

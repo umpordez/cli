@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type Context from '#core/context.js';
-import { ForbiddenError } from '#core/errors.js';
 import type { User } from '#core/models/auth.js';
+import { demandRole, type AccountRole } from '#core/roles.js';
 import { tool, type Tool } from '../runtime/tool.js';
 
 export interface Caller {
@@ -27,20 +27,13 @@ export function userTool<In, Out>({ run, ...one }: {
     });
 }
 
-export async function accountOf(
+export async function demandAccount(
     { context, user }: Caller,
     accountId: string,
-    ...roles: ('owner' | 'manager' | 'user')[]
-): Promise<{ id: string; role: string }> {
-    const found = await context.user.getAccount(
-        user.id, accountId, user.role
-    );
-    if (!found) {
-        throw new ForbiddenError('accountForbidden');
+    ...roles: AccountRole[]
+): Promise<void> {
+    const role = await context.user.demandAccount(user, accountId);
+    if (roles.length) {
+        demandRole(role, ...roles);
     }
-    const allowed: string[] = ['admin', ...roles];
-    if (roles.length && !allowed.includes(found.role)) {
-        throw new ForbiddenError();
-    }
-    return { id: accountId, role: found.role };
 }

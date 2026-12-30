@@ -3,8 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import type { TestContext } from 'node:test';
 import { NoteStore } from '#core/notes.js';
+import type { Tool } from '#mcp/runtime/tool.js';
 
-export const NO_SIGNAL = new AbortController().signal;
+export async function call(tool: Tool, input: object): Promise<unknown> {
+    return tool.run(tool.input.parse(input), new AbortController().signal);
+}
 
 export function folderWith(
     t: TestContext, files: Record<string, string>

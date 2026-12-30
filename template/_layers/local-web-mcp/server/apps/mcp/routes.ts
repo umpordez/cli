@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { McpInfo, McpTool } from '#contract/mcp.js';
-import { isMcpUp } from './http.js';
+import { isMcpUp } from './health.js';
 
 export function mcpRoutes(port: number, tools: McpTool[]): Router {
     const router = Router();

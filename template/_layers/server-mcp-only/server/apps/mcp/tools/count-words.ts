@@ -17,6 +17,7 @@ export const countWords = tool({
         lines: z.number().int(),
         minutes: z.number()
     }),
+    changes: false,
     run: async ({ text }) => {
         const words = text.trim() ? text.trim().split(/\s+/).length : 0;
         return {

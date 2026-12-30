@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { nameField, uuidField } from '#shared/schemas.js';
-import { accountOf, userTool } from './kit.js';
+import { demandAccount, userTool } from './kit.js';
 
 export const renameAccount = userTool({
     name: 'rename_account',
@@ -13,9 +13,7 @@ export const renameAccount = userTool({
     output: z.object({ id: z.string(), name: z.string() }),
     changes: true,
     run: async ({ account_id: accountId, name }, caller) => {
-        const { id } = await accountOf(
-            caller, accountId, 'owner', 'manager'
-        );
-        return caller.context.account.update(id, { name });
+        await demandAccount(caller, accountId, 'owner', 'manager');
+        return caller.context.account.update(accountId, { name });
     }
 });

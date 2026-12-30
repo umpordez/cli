@@ -50,10 +50,10 @@ export function serverArgs(to: string, port: number): string[] {
 }
 
 export function relayArgs(
-    { to, port: door, listen }: Relay, port: number, knownHosts: string
+    { to, port: sshPort, listen }: Relay, port: number, knownHosts: string
 ): string[] {
     return [
-        '-F', 'none', '-T', '-a', '-x', '-p', `${door}`,
+        '-F', 'none', '-T', '-a', '-x', '-p', `${sshPort}`,
         ...asOptions([
             ...COMMON, 'PubkeyAuthentication=no',
             'StrictHostKeyChecking=accept-new',
@@ -83,12 +83,12 @@ export function keepSsh(args: string[], hear?: (text: string) => void): void {
             heard = `${heard}${chunk}`.slice(-KEPT);
             hear?.(heard);
         });
-        child.on('error', err => logger.error(`[tunnel] ssh: ${err.message}`));
+        child.on('error', err => logger.error(`{tunnel} ssh: ${err.message}`));
         child.on('close', () => {
             wait = Date.now() - since > LONGEST_WAIT
                 ? FIRST_WAIT
                 : Math.min(wait * 2, LONGEST_WAIT);
-            logger.error('[tunnel] ssh closed, trying again in '
+            logger.error('{tunnel} ssh closed, trying again in '
                 + `${wait / 1000} seconds`);
             setTimeout(start, wait);
         });

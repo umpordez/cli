@@ -441,7 +441,7 @@ server/
 ├── apps/mcp/app.ts, create-app.ts   listens; the Express app, as in the APIs
 ├── apps/mcp/registry.ts             the name, the guide and the list of tools
 ├── apps/mcp/tools/<name>.ts         one tool each: schemas and what it does
-├── apps/mcp/tools/kit.ts            userTool, accountOf
+├── apps/mcp/tools/kit.ts            userTool, demandAccount
 ├── apps/mcp/routes/                 POST /mcp, GET /health
 ├── apps/mcp/middlewares/            who owns the token
 ├── apps/mcp/explain.ts              what the model reads when a tool fails
@@ -500,7 +500,7 @@ In production the address is `https://mcp.{{DOMAIN}}/mcp`: [Production](#product
    `name` (snake_case), `about` (for a model that never saw this
    server: what it does, when to use it, what comes back), `input` and
    `output` as zod schemas, `changes` and `run(input, { context, user })`.
-2. On account data, `accountOf(caller, accountId, ...roles)` first. It
+2. On account data, `demandAccount(caller, accountId, ...roles)` first. It
    refuses who is not a member, or has none of the roles given.
 3. A line in `TOOLS`, in `registry.ts`.
 4. A test in `tests/mcp/`.
@@ -563,6 +563,7 @@ server/
 │                            gets in; the tunnel and its login
 ├── core/                    what every app of the server shares: the
 │                            log, the .env, and what tools read from
+├── console/                 the questions and the colors of the terminal
 ├── tests/mcp/               the tools, an MCP client over stdio and
 │                            HTTP, the HTTP rules, OAuth
 └── notes/                   the example data of the example tools
@@ -584,7 +585,7 @@ npm run typecheck && npm run lint && npm test
 1. Copy one of them in `apps/mcp/tools/`. In it: `name` (snake_case),
    `about` (for a model that never saw this server: what it does, when
    to use it, what comes back, what comes next), `input` and `output`
-   as zod schemas, `run`, and `changes: true` on a tool that writes.
+   as zod schemas, `changes` (`true` on a tool that writes) and `run`.
 2. Its line in `tools` of `apps/mcp/registry.ts`.
 3. Its test in `tests/mcp/`, where `e2e.test.ts` checks it as an MCP
    client sees it.

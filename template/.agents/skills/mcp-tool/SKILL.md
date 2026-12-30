@@ -18,9 +18,8 @@ folders and, under "Add a tool", the steps. Open only that section.
 - A tool answers with what its `output` schema says, and only that: a
   field that is not declared never leaves. Do not declare a token, a
   password, a key or the address of a private file.
-- A tool that changes something says `changes: true`. An app allowed
-  only to read never sees it, so a wrong `false` is a hole. No tool
-  deletes.
+- Every tool says `changes`. An app allowed only to read never sees one
+  that says `true`, so a wrong `false` is a hole. No tool deletes.
 
 <!-- if mcpServer server -->
 
@@ -32,7 +31,7 @@ folders and, under "Add a tool", the steps. Open only that section.
 - A tool is made with `userTool()`, and gets its `Context` and its
   person only from what it is given: it never reads a token, and no
   input says who the caller is.
-- `accountOf(caller, accountId, ...roles)` comes before anything on
+- `demandAccount(caller, accountId, ...roles)` comes before anything on
   account data. A tool that writes names the roles, the same ones as
   the route.
 - Refuse with the server's own errors, by key: the model reads the key

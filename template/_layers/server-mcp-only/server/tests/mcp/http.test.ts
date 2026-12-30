@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { sameToken } from '#mcp/auth.js';
 import { readConfig } from '#mcp/config.js';
 import { listen, makeHttpServer } from '#mcp/runtime/http.js';
-import type { Logger } from '#core/logger.js';
-import { makeRegistry, NAME } from '#mcp/registry.js';
+import logger from '#core/logger.js';
+import { makeParts, NAME } from '#mcp/registry.js';
 import { PACKAGE } from '#core/package.js';
 import { makeServer } from '#mcp/runtime/server.js';
 
@@ -34,7 +33,7 @@ async function serving(
     t.mock.method(console, 'warn', () => {});
     t.mock.method(console, 'log', () => {});
     const config = readConfig(env);
-    const parts = makeRegistry(config);
+    const parts = makeParts(config);
     const server = makeHttpServer(() => makeServer(parts), config.access);
     const port = await listen(server, '127.0.0.1', 0);
     t.after(() => {
@@ -113,9 +112,6 @@ test('http: with a token set, only who sends it gets in', async t => {
         headers: { Authorization: `Basic ${TOKEN}` }
     })).status, 401);
     assert.equal((await ask(bearer(TOKEN))).status, 200);
-
-    assert.ok(sameToken(TOKEN, TOKEN));
-    assert.ok(!sameToken('', TOKEN));
 });
 
 test('http: a page of another site is refused, a listed one gets CORS',
@@ -210,19 +206,14 @@ test('http: only a JSON POST of a fair size is read', async t => {
 
 async function logging(t: TestContext) {
     const lines: string[] = [];
-    const write = (level: string) => (message: string | Error) => {
-        lines.push(`${level} ${String(message)}`);
-    };
-    const log: Logger = {
-        debug: write('debug'),
-        info: write('info'),
-        warn: write('warn'),
-        error: write('error')
-    };
+    for (const level of ['debug', 'info', 'warn', 'error'] as const) {
+        t.mock.method(logger, level, (message: string | Error) => {
+            lines.push(`${level} ${String(message)}`);
+        });
+    }
     const { access } = readConfig({});
     const server = makeHttpServer(
-        () => new Promise(() => {}),
-        { ...access, log }
+        () => new Promise(() => {}), access
     );
     const port = await listen(server, '127.0.0.1', 0);
     t.after(() => {
@@ -251,8 +242,8 @@ test('http: each request is a line, and never its query', async t => {
     await get('/health?state=secret', { Host: 'evil.example' });
     const [reason = '', line = ''] = await until(2);
     assert.match(reason,
-        /^warn \[mcp\] 127\.0\.0\.1 GET \/health: 403 This host/);
-    assert.match(line, new RegExp('^warn \\[mcp\\] '
+        /^warn \{mcp\} 127\.0\.0\.1 GET \/health: 403 This host/);
+    assert.match(line, new RegExp('^warn \\{mcp\\} '
         + '127\\.0\\.0\\.1 GET /health : http=403 \\d+ms$'));
 });
 
@@ -260,7 +251,7 @@ test('http: the calls to /health are lines of debug', async t => {
     const { get, until } = await logging(t);
     await get('/health');
     assert.match((await until(1))[0] ?? '',
-        /^debug \[mcp\] 127\.0\.0\.1 GET \/health : http=200 \d+ms/);
+        /^debug \{mcp\} 127\.0\.0\.1 GET \/health : http=200 \d+ms/);
 });
 
 test('http: a call the client gave up on is a line too', async t => {
@@ -277,5 +268,5 @@ test('http: a call the client gave up on is a line too', async t => {
     await new Promise(done => server.once('request', done));
     asked.destroy();
     assert.match((await until(1))[0] ?? '',
-        /^info \[mcp\] 127\.0\.0\.1 POST \/mcp : closed \d+ms/);
+        /^info \{mcp\} 127\.0\.0\.1 POST \/mcp : closed \d+ms/);
 });

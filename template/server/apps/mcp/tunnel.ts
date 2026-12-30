@@ -7,10 +7,9 @@ import Context from '#core/context.js';
 import { db } from '#core/db.js';
 import logger from '#core/logger.js';
 import { stateDir } from '#core/state-dir.js';
-import { partsFor } from './registry.js';
-import * as terminal from './runtime/terminal.js';
+import { makeParts } from './registry.js';
 import {
-    forgetTunnel, runTunnel, tunnelHelp, type TunnelApp
+    forgetTunnel, runTunnel, TUNNEL_FLAGS, tunnelHelp, type TunnelApp
 } from './runtime/tunnel/command.js';
 
 const OPTIONS = `  --email <email>  who the AI app works as. Always needed
@@ -23,21 +22,12 @@ const appFor = (userId: string, email: string): TunnelApp => ({
         stateDir('{{PROJECT_SLUG}}-mcp'), 'tunnel', userId
     ),
     port: loadConfig().mcpTunnelPort,
-    portEnv: 'MCP_TUNNEL_PORT',
-    terminal,
-    log: logger
+    portEnv: 'MCP_TUNNEL_PORT'
 });
 
 async function main(): Promise<void> {
     const { values: flags } = parseArgs({
-        options: {
-            email: { type: 'string' },
-            via: { type: 'string' },
-            url: { type: 'string' },
-            'read-only': { type: 'boolean', default: false },
-            forget: { type: 'boolean', default: false },
-            help: { type: 'boolean', short: 'h', default: false }
-        }
+        options: { ...TUNNEL_FLAGS, email: { type: 'string' } }
     });
     if (flags.help) {
         console.log(tunnelHelp(appFor('', '<email>'), OPTIONS));
@@ -59,7 +49,7 @@ async function main(): Promise<void> {
         return;
     }
     await runTunnel(app, {
-        parts: partsFor(who, true),
+        parts: makeParts(who, true),
         facts: { Works: `as ${user.email}` }
     }, { via: flags.via, url: flags.url, readOnly: flags['read-only'] });
 }

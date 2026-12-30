@@ -9,15 +9,13 @@ import { PACKAGE, VERSION } from '#core/package.js';
 import { stateDir } from '#core/state-dir.js';
 import dirname from '#root/dirname.js';
 import { PORT_ENV, readConfig, type Config } from './config.js';
-import { makeRegistry, NAME } from './registry.js';
+import { makeParts, NAME } from './registry.js';
 import { listen, makeHttpServer } from './runtime/http.js';
-import { makeServer, type Parts } from './runtime/server.js';
+import { makeServer, onlyReads, type Parts } from './runtime/server.js';
 import { keepStdoutForTheProtocol } from './runtime/stdio.js';
-import * as terminal from './runtime/terminal.js';
 import {
-    forgetTunnel, runTunnel, tunnelHelp, type TunnelApp
+    forgetTunnel, runTunnel, TUNNEL_FLAGS, tunnelHelp, type TunnelApp
 } from './runtime/tunnel/command.js';
-import { onlyReads } from './runtime/tunnel/door.js';
 
 const COMMAND = '{{PROJECT_SLUG}}-mcp';
 
@@ -48,13 +46,14 @@ const tunnelFor = ({ port }: Config): TunnelApp => ({
     command: `${COMMAND} tunnel`,
     folder: path.join(stateDir(PACKAGE), 'tunnel'),
     port,
-    portEnv: PORT_ENV,
-    terminal
+    portEnv: PORT_ENV
 });
 
 async function serveHttp(config: Config, parts: Parts): Promise<void> {
     const server = makeHttpServer(() => makeServer(parts), config.access);
-    const port = await listen(server, config.host, config.port);
+    const port = await listen(
+        server, config.host, config.port, PORT_ENV
+    );
     const { auth, hosts, origins } = config.access;
     logger.info(`mcp on http://${config.host}:${port}/mcp`, {
         access: auth ? 'a bearer token' : 'this computer only',
@@ -75,12 +74,8 @@ function readFlags(args: string[]) {
         args,
         allowPositionals: true,
         options: {
+            ...TUNNEL_FLAGS,
             http: { type: 'boolean', default: false },
-            'read-only': { type: 'boolean', default: false },
-            via: { type: 'string' },
-            url: { type: 'string' },
-            forget: { type: 'boolean', default: false },
-            help: { type: 'boolean', short: 'h' },
             version: { type: 'boolean', short: 'v' }
         }
     });
@@ -93,7 +88,7 @@ async function main(args: string[]): Promise<void> {
     if ((command && !isTunnel) || rest.length) {
         throw new Error(`Unknown command. Try ${COMMAND} --help`);
     }
-    if (!isTunnel && (flags.via ?? flags.url ?? (flags.forget || undefined))) {
+    if (!isTunnel && (flags.via || flags.url || flags.forget)) {
         throw new Error('--via, --url and --forget go with '
             + `"${COMMAND} tunnel"`);
     }
@@ -115,7 +110,7 @@ async function main(args: string[]): Promise<void> {
         forgetTunnel(tunnel);
         return;
     }
-    const all = makeRegistry(config);
+    const all = makeParts(config);
     const readOnly = flags['read-only'];
     if (isTunnel) {
         await runTunnel(tunnel, { parts: all }, { ...flags, readOnly });

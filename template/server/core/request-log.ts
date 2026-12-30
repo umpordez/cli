@@ -1,4 +1,4 @@
-import logger, { type Logger } from './logger.js';
+import logger from './logger.js';
 
 export interface Handled {
     call: string;
@@ -8,20 +8,19 @@ export interface Handled {
 }
 
 export function logCall(
-    { call, started, status, isRoutine = false }: Handled,
-    log: Logger = logger
+    { call, started, status, isRoutine = false }: Handled
 ): void {
     const line = `${call} : ${status ? `http=${status}` : 'closed'} `
         + `${Date.now() - started}ms`;
     if (!status) {
-        log.info(line);
+        logger.info(line);
     } else if (status >= 500) {
-        log.error(line);
+        logger.error(line);
     } else if (status >= 400) {
-        log.warn(line);
+        logger.warn(line);
     } else if (isRoutine) {
-        log.debug(line);
+        logger.debug(line);
     } else {
-        log.info(line);
+        logger.info(line);
     }
 }

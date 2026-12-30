@@ -10,17 +10,14 @@ export interface Tool {
 }
 
 export function tool<In, Out = unknown>(
-    one: Omit<Tool, 'input' | 'output' | 'run' | 'changes'> & {
+    one: Omit<Tool, 'input' | 'output' | 'run'> & {
         input: z.ZodType<In>;
         output?: z.ZodType<Out>;
-        changes?: boolean;
         run: (input: In, signal: AbortSignal) => Promise<Out>;
     }
 ): Tool {
     return {
         ...one,
-        changes: !!one.changes,
-        run: async (input, signal) =>
-            one.run(one.input.parse(input), signal)
+        run: async (input, signal) => one.run(input as In, signal)
     };
 }

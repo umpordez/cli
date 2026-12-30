@@ -1,9 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import {
-    ForbiddenError,
-    UnauthorizedError,
-    ValidationError
-} from '#core/errors.js';
+import { UnauthorizedError, ValidationError } from '#core/errors.js';
 import { uuidField } from '../schemas.js';
 
 export default async function demandAccountAccess(
@@ -23,18 +19,9 @@ export default async function demandAccountAccess(
     }
     const accountId = id.data;
 
-    const userAccount = req.user.role === 'admin'
-        ? { role: 'admin' }
-        : await req.context.user.getAccount(
-            req.user.id,
-            accountId,
-            req.user.role
-        );
-    if (!userAccount) {
-        throw new ForbiddenError('accountForbidden');
-    }
-
+    req.accountRole = await req.context.user.demandAccount(
+        req.user, accountId
+    );
     req.accountId = accountId;
-    req.accountRole = userAccount.role;
     next();
 }

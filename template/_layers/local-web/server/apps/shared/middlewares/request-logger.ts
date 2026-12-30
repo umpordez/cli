@@ -15,7 +15,7 @@ export function requestLogger(app: string): RequestHandler {
         );
 
         res.on('close', () => logCall({
-            call: `[${app}] ${method} ${redactUrl(originalUrl)}`,
+            call: `{${app}} ${method} ${redactUrl(originalUrl)}`,
             started,
             status: res.writableFinished ? res.statusCode : undefined,
             isRoutine

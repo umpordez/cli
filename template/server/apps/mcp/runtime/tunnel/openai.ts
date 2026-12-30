@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import logger, { type Logger } from '#core/logger.js';
+import logger from '#core/logger.js';
 import { logCall } from '#core/request-log.js';
 import { callName } from '../call-name.js';
 import { makeServer, type Parts } from '../server.js';
@@ -50,7 +50,6 @@ export interface OpenAiTunnel {
     tunnel: string;
     key: string;
     base?: string;
-    log?: Logger | undefined;
 }
 
 export class TunnelRefused extends Error {}
@@ -60,7 +59,7 @@ export function tunnelIn(text: string): string | undefined {
 }
 
 const callOf = ({ command_type: type, jsonrpc }: Command): string =>
-    `[tunnel] ${callName(jsonrpc ?? {}, type)}`;
+    `{tunnel} ${callName(jsonrpc ?? {}, type)}`;
 
 export function limitOf(timeout: string | null | undefined): number {
     const [, amount, unit = ''] =
@@ -111,7 +110,7 @@ function makeAnswer(parts: Parts) {
                 resp_code: 204 };
         }
         if (type !== 'jsonrpc' || !jsonrpc) {
-            logger.error(`[tunnel] an unknown command came: ${type}`);
+            logger.error(`{tunnel} an unknown command came: ${type}`);
             return undefined;
         }
         const sent = new Headers({
@@ -144,7 +143,7 @@ function makeAnswer(parts: Parts) {
 
 export async function openTunnel(
     parts: Parts,
-    { tunnel, key, base = OPENAI, log = logger }: OpenAiTunnel,
+    { tunnel, key, base = OPENAI }: OpenAiTunnel,
     stop: AbortSignal
 ): Promise<{ name: string; ended: Promise<void> }> {
     const answer = makeAnswer(parts);
@@ -189,7 +188,7 @@ export async function openTunnel(
             'Content-Type': 'application/json', [HINT]: shard_token
         }).catch(err => {
             signal.throwIfAborted();
-            logger.error(`[tunnel] the answer did not go: ${errorText(err)}`);
+            logger.error(`{tunnel} the answer did not go: ${errorText(err)}`);
             return undefined;
         });
         await response?.body?.cancel();
@@ -198,7 +197,7 @@ export async function openTunnel(
             return deliver(command, given, signal, tries + 1);
         }
         if (!response.ok) {
-            logger.error('[tunnel] OpenAI refused an answer: '
+            logger.error('{tunnel} OpenAI refused an answer: '
                 + `${response.status}`);
         }
     }
@@ -210,13 +209,13 @@ export async function openTunnel(
             if (until.aborted) {
                 return undefined;
             }
-            logger.error(`[tunnel] a call failed: ${errorText(err)}`);
+            logger.error(`{tunnel} a call failed: ${errorText(err)}`);
             return asked === undefined ? undefined : failed(asked);
         });
         logCall({
             call: callOf(one), started,
             status: until.aborted ? undefined : given?.resp_code
-        }, log);
+        });
         until.throwIfAborted();
         if (given) {
             await deliver(one, given, until);
@@ -226,12 +225,12 @@ export async function openTunnel(
     function take(data: unknown): void {
         const { success, data: one, error } = command.safeParse(data);
         if (!success) {
-            logger.error(`[tunnel] a command came broken: ${error.message}`);
+            logger.error(`{tunnel} a command came broken: ${error.message}`);
             return;
         }
         const limit = limitOf(one.response_timeout);
         if (limit <= 0) {
-            logCall({ call: callOf(one), started: Date.now() }, log);
+            logCall({ call: callOf(one), started: Date.now() });
             return;
         }
         const until = AbortSignal.any([
@@ -240,7 +239,7 @@ export async function openTunnel(
         const ended = work(one, until)
             .catch(err => {
                 if (!stop.aborted) {
-                    logger.error('[tunnel] a call was left without an '
+                    logger.error('{tunnel} a call was left without an '
                         + `answer: ${errorText(err)}`);
                 }
             })
@@ -272,7 +271,7 @@ export async function openTunnel(
                     : { commands: [] };
                 hint = response.headers.get(HINT) ?? hint;
                 if (tries) {
-                    logger.info('[tunnel] connected again');
+                    logger.info('{tunnel} connected again');
                 }
                 tries = 0;
                 commands.forEach(take);
@@ -285,7 +284,7 @@ export async function openTunnel(
                 }
                 hint = null;
                 if (!tries) {
-                    logger.error('[tunnel] the tunnel dropped, trying '
+                    logger.error('{tunnel} the tunnel dropped, trying '
                         + `again: ${errorText(err)}`);
                 }
                 await sleep(waitFor(tries++, response), undefined, {

@@ -1,27 +1,11 @@
 import type { Knex } from 'knex';
-import { prettifyError, z, ZodError } from 'zod';
-import type { ErrorCode } from '#contract/errors.js';
+import { z } from 'zod';
 import { STATUSES } from '#contract/items.js';
-import { HttpError } from '#core/errors.js';
-import { tool, type Tool } from './runtime/tool.js';
 import { ItemModel } from '#core/models/items.js';
-import { itemInput } from '#shared/schemas.js';
+import { itemInput, itemStatus } from '#shared/schemas.js';
+import { tool, type Tool } from './runtime/tool.js';
 
-const NEXT: Partial<Record<ErrorCode, string>> = {
-    notFound: 'Ids come from find_items, never from memory: call it first',
-    invalid: 'The input does not have the shape this tool takes'
-};
-
-export function failure(err: unknown): string {
-    if (err instanceof ZodError) {
-        return `invalid: ${prettifyError(err)}\n${NEXT.invalid}`;
-    }
-    if (err instanceof HttpError) {
-        return [`${err.code}:`, err.detail && `${err.detail}.`, NEXT[err.code]]
-            .filter(Boolean).join(' ');
-    }
-    return `internal: ${err instanceof Error ? err.message : String(err)}`;
-}
+const itemOutput = itemInput.extend({ id: z.string() });
 
 const id = z.uuid().describe('of an item, as find_items gives it');
 
@@ -33,8 +17,8 @@ export function makeTools(db: Knex): Tool[] {
             name: 'find_items',
             about: 'Lists the items, the ones due first. `search` looks in '
                 + 'the name and the notes, `status` keeps one status. It '
-                + 'gives `rows`, each with its `id`, the `total` and the '
-                + '`counts` by status. Start here: the other tools take an '
+                + 'gives `items`, each with its `id`, a page at a time, the '
+                + '`total` and the `counts` by status. Start here: the other tools take an '
                 + 'id from it.',
             input: z.object({
                 search: z.string().trim().optional(),
@@ -42,7 +26,21 @@ export function makeTools(db: Knex): Tool[] {
                 page: z.number().int().min(1).default(1),
                 limit: z.number().int().min(1).max(100).default(20)
             }),
-            run: input => items.list(input)
+            output: z.object({
+                items: z.array(itemOutput),
+                total: z.number(),
+                page: z.number(),
+                total_pages: z.number(),
+                counts: z.record(itemStatus, z.number())
+            }),
+            changes: false,
+            run: async input => {
+                const { rows, total, page, totalPages, counts } =
+                    await items.list(input);
+                return {
+                    items: rows, total, page, total_pages: totalPages, counts
+                };
+            }
         }),
         tool({
             name: 'add_item',
@@ -50,12 +48,13 @@ export function makeTools(db: Knex): Tool[] {
                 + '`name` is needed: it starts as "todo", with no notes '
                 + 'and no due date. Look with find_items first, so that '
                 + 'nothing is added twice.',
-            changes: true,
             input: itemInput.extend({
                 status: itemInput.shape.status.default('todo'),
                 notes: itemInput.shape.notes.default(''),
                 due_on: itemInput.shape.due_on.default(null)
             }),
+            output: itemOutput,
+            changes: true,
             run: input => items.create(input)
         }),
         tool({
@@ -65,8 +64,9 @@ export function makeTools(db: Knex): Tool[] {
                 + '`due_on` takes a day like "2026-12-31", or null for '
                 + 'none. `notes` replaces the notes: to add to them, send '
                 + 'the old ones too.',
-            changes: true,
             input: itemInput.partial().extend({ id }),
+            output: itemOutput,
+            changes: true,
             run: ({ id, ...changes }) => items.update(id, changes)
         })
     ];

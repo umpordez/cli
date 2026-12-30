@@ -7,7 +7,9 @@ import {
     checkLines, NODE, nodeCheck, whereIs
 } from '#root/console/checks.js';
 import { statusLines, type Status } from '#root/console/status.js';
-import { ago, closest, hasColor } from '#root/console/terminal.js';
+import { closest } from '#root/console/closest.js';
+import { ago } from '#root/console/format.js';
+import { hasColor } from '#root/console/style.js';
 import { isNewer } from '#root/console/update.js';
 import dirname from '#root/dirname.js';
 

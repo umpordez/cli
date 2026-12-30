@@ -1,14 +1,9 @@
 import type { Request, Response, NextFunction } from 'express';
-import { ForbiddenError } from '#core/errors.js';
+import { demandRole, type AccountRole } from '#core/roles.js';
 
-export default function demandAccountRole(
-    ...roles: ('owner' | 'manager' | 'user')[]
-) {
-    const allowed: string[] = ['admin', ...roles];
+export default function demandAccountRole(...roles: AccountRole[]) {
     return (req: Request, _res: Response, next: NextFunction): void => {
-        if (!allowed.includes(req.accountRole ?? '')) {
-            throw new ForbiddenError();
-        }
+        demandRole(req.accountRole ?? '', ...roles);
         next();
     };
 }

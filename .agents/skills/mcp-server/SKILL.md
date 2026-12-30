@@ -36,8 +36,9 @@ The protocol is the official SDK, used as little as possible;
 use. It exists once: the two forms ship it, and `local-web-mcp` reuses
 it at the same path, with the SDK in the version of the
 `package.json` of `server-mcp-only`. So it imports only its own files,
-packages, and `#core/logger.js` and `#core/request-log.js`
-(`LOG_CORE`), takes no placeholder, and passes the lint configs. A
+packages, `#core/logger.js`, `#core/request-log.js`, and what asks and
+paints in the terminal (`#root/console/ask.js` and `style.js`,
+`SHARED_CONSOLE`), takes no placeholder, and passes the lint configs. A
 change there needs the tests of three generated projects (`--preset
 mcp`, `web --mcp` and `local-web --mcp`). In production both forms are
 one more unit and one more host of the deploy kit, out of

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import BaseModel from './base.js';
 import type { User } from './auth.js';
 import type { McpTokenRow, UserRow } from './rows.js';
+import { SUMMARY } from './user.js';
 import { NotFoundError } from '#core/errors.js';
 import logger from '#core/logger.js';
 
@@ -95,7 +96,7 @@ class McpTokenModel extends BaseModel {
                 ))
             .first();
         const user = found && await this.knex<UserRow>('users')
-            .select('id', 'email', 'name', 'role', 'utc_created_on')
+            .select(...SUMMARY)
             .where({ id: found.user_id })
             .first();
         if (!found || !user) {

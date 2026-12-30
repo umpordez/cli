@@ -39,9 +39,9 @@ export class Runner {
         let error = '';
         try {
             result = await this.task(this.db);
-            logger.info('[worker] the task ran', result);
+            logger.info('{worker} the task ran', result);
         } catch (err) {
-            logger.error('[worker] the task failed', err);
+            logger.error('{worker} the task failed', err);
             error = (err as Error).message;
         }
         return this.runs.add({
@@ -61,7 +61,7 @@ export class Runner {
         try {
             await this.run();
         } catch (err) {
-            logger.error('[worker] the run was not saved', err);
+            logger.error('{worker} the run was not saved', err);
         }
         if (this.isClosed) {
             return;

@@ -1,12 +1,8 @@
-export const ERROR_CODES = [
-    'invalid', 'notFound', 'unavailable', 'internal'
-] as const;
-
-export type ErrorCode = typeof ERROR_CODES[number];
+export type ErrorCode = 'invalid' | 'notFound' | 'unavailable';
 
 export class ToolError extends Error {
     constructor(
-        readonly code: Exclude<ErrorCode, 'internal'>,
+        readonly code: ErrorCode,
         message: string,
         readonly next = ''
     ) {

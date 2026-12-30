@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { forgetAll } from './access.js';
+import { forgetAll } from './grants.js';
 import { savePrivate } from './files.js';
 
 const way = z.object({

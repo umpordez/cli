@@ -1,7 +1,8 @@
 import type { Knex } from 'knex';
 import { STATUSES, type Status as ItemStatus } from '#contract/items.js';
 import { whoIsOn } from './checks.js';
-import { ago, count, dim } from './terminal.js';
+import { ago, count } from './format.js';
+import { dim } from './style.js';
 
 export interface Status {
     items: Record<ItemStatus, number>;

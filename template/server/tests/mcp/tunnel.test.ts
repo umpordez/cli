@@ -12,14 +12,14 @@ import {
 } from '@modelcontextprotocol/client';
 import { z } from 'zod';
 import { listen } from '#mcp/runtime/http.js';
-import type { Parts } from '#mcp/runtime/server.js';
+import { onlyReads, type Parts } from '#mcp/runtime/server.js';
 import { tool } from '#mcp/runtime/tool.js';
-import { Access } from '#mcp/runtime/tunnel/access.js';
 import { wayFrom } from '#mcp/runtime/tunnel/command.js';
-import { makeShareServer, onlyReads } from '#mcp/runtime/tunnel/door.js';
+import { Grants } from '#mcp/runtime/tunnel/grants.js';
 import {
     limitOf, openTunnel, tunnelIn, TunnelRefused
 } from '#mcp/runtime/tunnel/openai.js';
+import { makeShareServer } from '#mcp/runtime/tunnel/share.js';
 import {
     addressIn, relayArgs, RELAYS, serverArgs
 } from '#mcp/runtime/tunnel/ssh.js';
@@ -61,11 +61,11 @@ async function shared(t: TestContext, canWrite = true) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tunnel-'));
     const file = appsFile(folder);
     let code = '';
-    const access = new Access(file, next => {
+    const grants = new Grants(file, next => {
         code = next;
     });
     const server = makeShareServer(
-        PARTS, { app: 'Test <App>', address: ADDRESS, access, canWrite }
+        PARTS, { app: 'Test <App>', address: ADDRESS, grants, canWrite }
     );
     const url = `http://127.0.0.1:${await listen(server, '127.0.0.1', 0)}`;
     t.after(() => {
@@ -74,7 +74,7 @@ async function shared(t: TestContext, canWrite = true) {
         fs.rmSync(folder, { recursive: true });
     });
 
-    const disconnectAll = () => access.disconnectAll();
+    const disconnectAll = () => grants.disconnectAll();
     const register = (redirect = BACK, name = 'ChatGPT') =>
         fetch(`${url}/register`, {
             method: 'POST',
@@ -214,7 +214,7 @@ test('tunnel: each request is a line, with nothing of the login', async t => {
     }
     const all = lines.join('\n');
     assert.match(all, new RegExp('^log \\d{4}-[\\dT:.-]+Z ~ \\{\\w+\\} '
-        + '\\[tunnel\\] 127\\.0\\.0\\.1 POST /authorize '
+        + '\\{tunnel\\} 127\\.0\\.0\\.1 POST /authorize '
         + ': http=303 \\d+ms$', 'm'));
     assert.match(all, /POST \/token : http=200 /);
     for (const secret of [
@@ -541,14 +541,14 @@ test('tunnel --via openai: answers each call where it came from',
                 .replace(/ \d+ms$/, ''))
             .sort();
         assert.deepEqual(calls, [
-            'log [tunnel] notifications/initialized : http=202',
-            'log [tunnel] other : closed',
-            'log [tunnel] session_termination : http=204',
-            `log [tunnel] tools/call a2J${'b'.repeat(58)} : http=200`,
-            'log [tunnel] tools/call look : http=200',
-            'log [tunnel] tools/call move : http=200',
-            'log [tunnel] tools/list : closed',
-            'log [tunnel] tools/list : http=200'
+            'log {tunnel} notifications/initialized : http=202',
+            'log {tunnel} other : closed',
+            'log {tunnel} session_termination : http=204',
+            `log {tunnel} tools/call a2J${'b'.repeat(58)} : http=200`,
+            'log {tunnel} tools/call look : http=200',
+            'log {tunnel} tools/call move : http=200',
+            'log {tunnel} tools/list : closed',
+            'log {tunnel} tools/list : http=200'
         ]);
         assert.ok(!lines.join().includes('private'));
     });

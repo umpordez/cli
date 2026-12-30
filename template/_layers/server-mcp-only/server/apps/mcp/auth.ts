@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import {
     discoverAuthorizationServerMetadata
 } from '@modelcontextprotocol/client';
@@ -6,23 +5,17 @@ import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
 import { z } from 'zod';
 import logger from '#core/logger.js';
 import { METADATA_PATH, type Auth } from './runtime/http.js';
+import { isSameToken } from './runtime/token.js';
 
 export interface OAuth {
     issuer: string;
     audience: string;
 }
 
-const digest = (text: string): Buffer =>
-    createHash('sha256').update(text).digest();
-
-export function sameToken(given: string, expected: string): boolean {
-    return timingSafeEqual(digest(given), digest(expected));
-}
-
 export function tokenAuth(expected: string): Auth {
     return {
         challenge: 'Bearer',
-        allows: async given => sameToken(given, expected)
+        allows: async given => isSameToken(given, expected)
     };
 }
 
@@ -64,7 +57,7 @@ export function oauthAuth({ issuer, audience }: OAuth): Auth {
                 if (!(err instanceof errors.JOSEError)) {
                     throw err;
                 }
-                logger.warn(`[mcp] a token was refused: ${err.code}`);
+                logger.warn(`{mcp} a token was refused: ${err.code}`);
                 return false;
             }
         }

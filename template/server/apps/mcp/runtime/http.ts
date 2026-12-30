@@ -5,9 +5,10 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
     createMcpHandler, type McpServerFactory
 } from '@modelcontextprotocol/server';
-import logger, { type Logger } from '#core/logger.js';
+import logger from '#core/logger.js';
 import { logCall } from '#core/request-log.js';
 import { oneLine } from './call-name.js';
+import { bearerOf } from './token.js';
 
 export interface Auth {
     challenge: string;
@@ -15,7 +16,7 @@ export interface Auth {
     allows(token: string): Promise<boolean>;
 }
 
-export type Door = (
+export type ExtraRoute = (
     req: IncomingMessage, res: ServerResponse, url: URL
 ) => Promise<boolean>;
 
@@ -25,9 +26,8 @@ export interface Access {
     origins: string[];
     maxBodyBytes: number;
     auth?: Auth | undefined;
-    door?: Door;
+    extraRoute?: ExtraRoute;
     area?: string;
-    log?: Logger | undefined;
 }
 
 export const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
@@ -41,14 +41,14 @@ export type Handle = ReturnType<typeof toNodeHandler>;
 
 export function makeHandler(
     makeServer: McpServerFactory,
-    { area = 'mcp', log = logger, maxBodyBytes }:
-        Pick<Access, 'area' | 'log' | 'maxBodyBytes'>
+    { area = 'mcp', maxBodyBytes }:
+        Partial<Pick<Access, 'area' | 'maxBodyBytes'>> = {}
 ): Handle {
     return toNodeHandler(createMcpHandler(makeServer, {
         responseMode: 'json',
-        maxRequestBodySize: maxBodyBytes,
+        ...maxBodyBytes && { maxRequestBodySize: maxBodyBytes },
         maxSubscriptions: 0,
-        onerror: err => log.warn(`[${area}] ${oneLine(err.message)}`)
+        onerror: err => logger.warn(`{${area}} ${oneLine(err.message)}`)
     }));
 }
 
@@ -107,9 +107,8 @@ async function checkToken(req: IncomingMessage, auth?: Auth): Promise<void> {
     if (!auth) {
         return;
     }
-    const [scheme = '', token = ''] = (req.headers.authorization ?? '')
-        .split(' ');
-    if (scheme.toLowerCase() !== 'bearer' || !await auth.allows(token)) {
+    const token = bearerOf(req.headers.authorization);
+    if (!token || !await auth.allows(token)) {
         throw new Refused(401, 'unauthorized', 'A bearer token is needed', {
             'WWW-Authenticate': auth.challenge
         });
@@ -155,7 +154,7 @@ async function answer(
         send(res, 200, metadata);
         return;
     }
-    if (await access.door?.(req, res, url)) {
+    if (await access.extraRoute?.(req, res, url)) {
         return;
     }
     if (pathname === '/mcp') {
@@ -171,32 +170,32 @@ const pathOf = ({ url = '/' }: IncomingMessage): string =>
 export function makeHttpServer(
     makeServer: McpServerFactory, access: Access
 ): http.Server {
-    const { area = 'mcp', log = logger } = access;
+    const { area = 'mcp' } = access;
     const handle = makeHandler(makeServer, access);
     const server = http.createServer((req, res) => {
         const started = Date.now();
         const path = pathOf(req);
-        const route = `[${area}] ${req.socket.remoteAddress} `
+        const route = `{${area}} ${req.socket.remoteAddress} `
             + `${req.method} ${path}`;
         res.on('close', () => logCall({
             call: route, started,
             status: res.writableFinished ? res.statusCode : undefined,
             isRoutine: req.method === 'GET' && path === '/health'
-        }, log));
+        }));
         answer(handle, access, req, res).catch((err: unknown) => {
             if (res.headersSent) {
-                log.error(route, err);
+                logger.error(route, err);
                 res.destroy();
                 return;
             }
             if (err instanceof Refused) {
-                log.warn(`${route}: ${err.status} ${err.message}`);
+                logger.warn(`${route}: ${err.status} ${err.message}`);
                 send(res, err.status, {
                     ok: false, code: err.code, detail: err.message
                 }, err.headers);
                 return;
             }
-            log.error(route, err);
+            logger.error(route, err);
             send(res, 500, { ok: false, code: 'internal' });
         });
     });
@@ -205,12 +204,29 @@ export function makeHttpServer(
     return server;
 }
 
+function portError(
+    err: NodeJS.ErrnoException, port: number, portEnv: string
+): Error {
+    if (err.code === 'EADDRINUSE') {
+        return new Error(`Port ${port} is in use. Is it already running? `
+            + `Otherwise set ${portEnv} to a free one.`, { cause: err });
+    }
+    if (err.code === 'ERR_SOCKET_BAD_PORT') {
+        return new Error(`${portEnv} is not a port. Use a number, like 6000.`, {
+            cause: err
+        });
+    }
+    return err;
+}
+
 export async function listen(
-    server: http.Server, host: string, port: number
+    server: http.Server, host: string, port: number, portEnv = 'the port'
 ): Promise<number> {
     await new Promise<void>((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, host, resolve);
+    }).catch((err: NodeJS.ErrnoException) => {
+        throw portError(err, port, portEnv);
     });
     return (server.address() as AddressInfo).port;
 }

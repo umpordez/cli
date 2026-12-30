@@ -5,14 +5,17 @@ import knex, { type Knex } from 'knex';
 import open from 'open';
 import { startServer } from './server/apps/api/app.js';
 import { readConfig } from './server/core/config.js';
+import { canAsk } from './server/console/ask.js';
 import { checkLines, examine, whereIs } from './server/console/checks.js';
+import { closest } from './server/console/closest.js';
 import {
     isFixable, setUpDatabase
 } from './server/console/database-setup.js';
 import { readStatus, statusLines } from './server/console/status.js';
+import { spin } from './server/console/spinner.js';
 import {
-    bold, canAsk, closest, dim, mark, paint, spin
-} from './server/console/terminal.js';
+    bold, dim, mark, paint
+} from './server/console/style.js';
 import { updateNotice } from './server/console/update.js';
 import { connectionTo, openDatabase } from './server/core/db.js';
 import { env } from './server/core/env.js';
@@ -73,7 +76,7 @@ function readFlags() {
     });
 }
 
-function explain(err: unknown, port?: string): string {
+function reasonOf(err: unknown, port?: string): string | undefined {
     const { code, message } = err as NodeJS.ErrnoException;
     switch (code) {
         case 'EADDRINUSE':
@@ -105,7 +108,7 @@ function explain(err: unknown, port?: string): string {
             return '{{PROJECT_SLUG}} has not run with this database yet, '
                 + 'or an update is waiting. Run "{{PROJECT_SLUG}}" once.';
         default:
-            return message;
+            return undefined;
     }
 }
 
@@ -262,8 +265,8 @@ async function main(): Promise<void> {
                     )),
                     explain(err) {
                         const known = unready(err) as { code?: string };
-                        return `${known.code ?? 'internal'}: `
-                            + explain(known);
+                        const reason = reasonOf(known);
+                        return reason && `${known.code}: ${reason}`;
                     }
                 }
             ).catch((err: unknown) => {
@@ -304,9 +307,10 @@ async function main(): Promise<void> {
         await opening;
     } catch (err) {
         if (env.debug) {
-            logger.error('[cli]', err);
+            logger.error('{cli}', err);
         }
-        console.error(paint('red', explain(err, flags.port), process.stderr));
+        const reason = reasonOf(err, flags.port) ?? (err as Error).message;
+        console.error(paint('red', reason, process.stderr));
         process.exit(1);
     }
 }

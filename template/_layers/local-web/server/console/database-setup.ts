@@ -5,9 +5,9 @@ import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { saveConfig } from '#core/config.js';
 import { connectionTo } from '#core/db.js';
-import {
-    ask, bold, choose, confirm, dim, mark, paint, spin
-} from './terminal.js';
+import { ask, choose, confirm } from './ask.js';
+import { spin } from './spinner.js';
+import { bold, dim, mark, paint } from './style.js';
 
 const CONTAINER = '{{PROJECT_SLUG}}-db';
 const DOCKER_PORT = 40000 + Number('{{WEB_PORT}}') % 10000;
@@ -197,14 +197,14 @@ async function problem(url?: string): Promise<unknown> {
         ...connectionTo(url),
         connectionTimeoutMillis: 5000
     });
-    client.on('error', err => console.warn('[db]', err.message));
+    client.on('error', err => console.warn('{db}', err.message));
     try {
         await client.connect();
         return null;
     } catch (err) {
         return (err as { code?: string }).code === '3D000' ? null : err;
     } finally {
-        await client.end().catch(err => console.warn('[db]', err.message));
+        await client.end().catch(err => console.warn('{db}', err.message));
     }
 }
 

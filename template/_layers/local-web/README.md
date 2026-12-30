@@ -71,7 +71,7 @@ After changing the code, `npm run build` again.
 | Port {{WEB_PORT}} is in use | It is probably already open. If not, use `--port 6000` |
 | It has not run with this database yet | Run `{{PROJECT_SLUG}}` once: it creates the tables |
 | PostgreSQL did not allow it | Your user has to own the database: `createdb {{DB_NAME}}`, or another one with `--db` |
-| The worker did not start | The reason is in the terminal, in the lines with `[worker]` <!-- if worker --> |
+| The worker did not start | The reason is in the terminal, in the lines with `{worker}` <!-- if worker --> |
 | Port {{WORKER_PORT}} is taken | The worker needs it: set `{{ENV_PREFIX}}_WORKER_PORT` to a free one <!-- if worker --> |
 | There is already a worker for this database | One is enough. If it is on another port, set `{{ENV_PREFIX}}_WORKER_PORT` to it <!-- if worker --> |
 | Your AI app does not see {{PROJECT_SLUG}} | Run `{{PROJECT_SLUG}} mcp --help`: it has what to paste, and `{{PROJECT_SLUG}}` has to have run once <!-- if mcp --> |
@@ -214,8 +214,9 @@ server/apps/mcp/          the MCP server: tools.ts is what an AI can do <!-- if 
                           official SDK put to use (the same files in <!-- if mcp -->
                           every project), tunnel.ts is the way in from <!-- if mcp -->
                           outside <!-- if mcp -->
-server/console/           the terminal: colors and questions, doctor,
-                          status, installing PostgreSQL, the npm notice
+server/console/           the command line: ask.ts (questions), style.ts
+                          (colors), doctor, status, installing
+                          PostgreSQL, the npm notice
 server/launch.ts          starts the apps of the project side by side
 server/extras.ts          the pieces `umpordez add` brought, if any
 shared/<name>.ts          types and constants of both sides
@@ -269,7 +270,7 @@ the last 100 are kept.
 <!-- if mcp -->
 
 The MCP server gives the AI app the tools of
-`server/apps/mcp/tools.ts`, what `GUIDE` tells it and the `STARTERS`
+`server/apps/mcp/tools.ts`, what `GUIDE` tells it and the `PROMPTS`
 (`server/apps/mcp/prompts.ts`). `--http` answers `POST /mcp` on
 `127.0.0.1:{{MCP_PORT}}` and checks `Host` and `Origin`. It never
 creates the database: a tool that fails answers with why and what to

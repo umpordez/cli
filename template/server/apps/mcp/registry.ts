@@ -1,7 +1,6 @@
 import { VERSION } from '#core/package.js';
 import { explain, toolLog } from './explain.js';
-import type { Parts } from './runtime/server.js';
-import { onlyReads } from './runtime/tunnel/door.js';
+import { onlyReads, type Parts } from './runtime/server.js';
 import type { UserTool, Who } from './tools/kit.js';
 import { listAccounts } from './tools/list-accounts.js';
 import { listMembers } from './tools/list-members.js';
@@ -24,7 +23,7 @@ const TOOLS: UserTool[] = [
     renameAccount
 ];
 
-export function partsFor(who: Who, canWrite: boolean): Parts {
+export function makeParts(who: Who, canWrite: boolean): Parts {
     const parts: Parts = {
         name: '{{PROJECT_SLUG}}',
         version: VERSION,

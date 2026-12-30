@@ -5,19 +5,16 @@ import { AppError, ValidationError } from '#core/errors.js';
 import logger from '#core/logger.js';
 import { limiter, userLimiter } from '#shared/middlewares/rate-limit.js';
 import { buildHandler } from '#shared/utils.js';
-import {
-    demandMcpToken,
-    McpAuth,
-    trySetMcpUser
-} from '../middlewares/mcp-token.js';
-import { partsFor } from '../registry.js';
+import { McpAuth } from '../mcp-auth.js';
+import demandMcpToken from '../middlewares/demand-mcp-token.js';
+import trySetMcpUser from '../middlewares/try-set-mcp-user.js';
+import { makeParts } from '../registry.js';
 import { makeHandler } from '../runtime/http.js';
 import { callName } from '../runtime/call-name.js';
 import { makeServer } from '../runtime/server.js';
 
 const router = express.Router();
 const MINUTE = 60 * 1000;
-const MAX_BODY_BYTES = 100 * 1024;
 
 const refusedLimit = limiter(30, MINUTE, { skip: req => !!req.user });
 const callLimit = userLimiter(300, MINUTE);
@@ -27,10 +24,10 @@ const handle = makeHandler(({ authInfo }) => {
         throw new Error('an MCP call got here without its caller');
     }
     const { user, canWrite, locale } = authInfo;
-    return makeServer(partsFor(
+    return makeServer(makeParts(
         async () => ({ user, context: new Context(locale) }), canWrite
     ));
-}, { maxBodyBytes: MAX_BODY_BYTES, log: logger });
+});
 
 const isOneMessage = (body: unknown): body is object =>
     !!body && typeof body === 'object' && !Array.isArray(body);

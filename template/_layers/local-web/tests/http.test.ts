@@ -93,8 +93,8 @@ test('each request is a line, also the one that is refused', async t => {
     await send('/thing', { Host: 'evil.example' });
     const [answered = '', refused = ''] = await lines(2);
     assert.match(answered, new RegExp('^log \\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z '
-        + '~ \\{info\\} \\[test\\] GET /thing\\?page=2 : http=200 \\d+ms$'));
-    assert.match(refused, /^warn .* \[test\] GET \/thing : http=403 \d+ms$/);
+        + '~ \\{info\\} \\{test\\} GET /thing\\?page=2 : http=200 \\d+ms$'));
+    assert.match(refused, /^warn .* \{test\} GET \/thing : http=403 \d+ms$/);
 });
 
 test('health and the files of a page are lines only if they fail',
@@ -141,5 +141,5 @@ test('a request the client gave up on is a line too', async t => {
     await new Promise(done => server.once('request', done));
     asked.destroy();
     const [line = ''] = await lines(1);
-    assert.match(line, /^log .* \[test\] GET \/slow : closed \d+ms$/);
+    assert.match(line, /^log .* \{test\} GET \/slow : closed \d+ms$/);
 });

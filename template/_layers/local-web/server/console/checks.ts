@@ -8,7 +8,8 @@ import { EXTRAS } from '#root/extras.js';
 import { PACKAGE, VERSION } from '#core/package.js';
 import dirname from '#root/dirname.js';
 import { isRefused } from './database-setup.js';
-import { count, dim, mark, type State } from './terminal.js';
+import { count } from './format.js';
+import { dim, mark, type State } from './style.js';
 import {
     HOW_TO_UPDATE, isInstalled, isNewer, latestVersion
 } from './update.js';
@@ -185,7 +186,7 @@ export async function examine({ given, port, isOffline }: {
             });
         } finally {
             await client.end()
-                .catch(err => console.warn('[db]', err.message));
+                .catch(err => console.warn('{db}', err.message));
         }
     } catch (err) {
         const { code, message } = err as NodeJS.ErrnoException;

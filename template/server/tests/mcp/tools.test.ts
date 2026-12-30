@@ -106,7 +106,7 @@ test('tools: the role in the account decides who changes it', async t => {
     await db.knex('user_in_accounts')
         .where({ user_id: member.id, account_id: id }).del();
     const gone = await call(asMember, 'list_members', { account_id: id });
-    assert.match(gone.text, /^accountForbidden: /);
+    assert.match(gone.text, /^accountForbidden: You do not have access/);
 });
 
 test('tools: a failure of ours says nothing of what broke', async t => {

@@ -13,7 +13,8 @@ import { hashPassword, PASSWORD_MIN } from '#core/passwords.js';
 import {
     ValidationError,
     NotFoundError,
-    ConflictError
+    ConflictError,
+    ForbiddenError
 } from '#core/errors.js';
 
 export interface CreateUserData {
@@ -96,7 +97,9 @@ const PROFILE = [
     'utc_created_on'
 ] as const;
 
-const SUMMARY = ['id', 'email', 'name', 'role', 'utc_created_on'] as const;
+export const SUMMARY = [
+    'id', 'email', 'name', 'role', 'utc_created_on'
+] as const;
 
 class UserModel extends BaseModel {
     private users() {
@@ -184,7 +187,7 @@ class UserModel extends BaseModel {
     //: if mcpServer server
     async findByEmail(email: string): Promise<User> {
         const user = await this.users()
-            .select('id', 'email', 'name', 'role', 'utc_created_on')
+            .select(...SUMMARY)
             .where({ email: email.toLowerCase().trim() })
             .first();
 
@@ -446,6 +449,20 @@ class UserModel extends BaseModel {
 
         const { role, ...account } = row;
         return { account, role };
+    }
+
+    async demandAccount(
+        user: { id: string; role: string },
+        accountId: string
+    ): Promise<string> {
+        if (user.role === 'admin') {
+            return 'admin';
+        }
+        const found = await this.getAccount(user.id, accountId, user.role);
+        if (!found) {
+            throw new ForbiddenError('accountForbidden');
+        }
+        return found.role;
     }
 }
 

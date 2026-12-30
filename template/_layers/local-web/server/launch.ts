@@ -33,7 +33,7 @@ export async function launch(
         running.add(child);
         child.once('exit', code => end(code ?? 1));
         child.once('error', err => {
-            logger.error(`[${args[0]}] could not start`, err);
+            logger.error(`{${args[0]}} could not start`, err);
             end(1);
         });
     });
@@ -47,14 +47,14 @@ export async function launch(
             }
             if (why) {
                 if (why !== said) {
-                    logger.info(`[${name}] ${why}`);
+                    logger.info(`{${name}} ${why}`);
                 }
             } else {
                 await run(args);
                 if (signal.aborted) {
                     return;
                 }
-                logger.error(`[${name}] it ended. Starting it again`);
+                logger.error(`{${name}} it ended. Starting it again`);
             }
             said = why;
             await wait(AGAIN, undefined, { signal }).catch(err => {

@@ -9,7 +9,7 @@ import {
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { readConfig } from '#mcp/config.js';
 import { listen, makeHttpServer } from '#mcp/runtime/http.js';
-import { makeRegistry, NAME } from '#mcp/registry.js';
+import { makeParts, NAME } from '#mcp/registry.js';
 import { VERSION } from '#core/package.js';
 import dirname from '#root/dirname.js';
 import { makeServer } from '#mcp/runtime/server.js';
@@ -74,7 +74,7 @@ async function usesEverything(client: Client): Promise<void> {
     });
     assert.deepEqual(found.structuredContent, {
         notes: [{ id: 'plan', title: 'Plan for March', bytes: 22 }],
-        total: 1
+        total: 1, page: 1, total_pages: 1
     });
 
     const missing = await client.callTool({
@@ -138,7 +138,7 @@ for (const { mode, era } of ERAS) {
                 {{ENV_PREFIX}}_MCP_NOTES_DIR: notesDir(t),
                 {{ENV_PREFIX}}_MCP_TOKEN: TOKEN
             });
-            const parts = makeRegistry(config);
+            const parts = makeParts(config);
             const server = makeHttpServer(
                 () => makeServer(parts), config.access
             );

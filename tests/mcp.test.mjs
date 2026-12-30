@@ -16,9 +16,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
 const TEMPLATE = path.join(HERE, '..', 'template');
 const RUNTIME = [
-    'call-name.ts', 'http.ts', 'server.ts', 'stdio.ts', 'tool.ts',
+    'call-name.ts', 'errors.ts', 'http.ts', 'server.ts', 'stdio.ts',
+    'token.ts', 'tool.ts',
     ...[
-        'access', 'command', 'door', 'files', 'openai', 'page', 'ssh', 'way'
+        'command', 'files', 'grants', 'oauth', 'openai', 'page', 'share', 'ssh',
+        'way'
     ].map(name => `tunnel/${name}.ts`)
 ];
 const SDK = '@modelcontextprotocol/';
@@ -26,6 +28,7 @@ const EXAMPLES = ['count-words', 'find-notes', 'read-note'];
 const MCP = 'server/apps/mcp';
 const CORE = ['logger.ts', 'redact.ts', 'request-log.ts', 'package.ts',
     'state-dir.ts'];
+const CONSOLE = ['ask.ts', 'style.ts'];
 const log = console.log;
 let root;
 
@@ -106,10 +109,10 @@ describe('mcp kind', () => {
                 'server/bin/meu-app-mcp.cjs', 'server/eslint.config.js',
                 'server/core/notes.ts',
                 ...CORE.map(name => `server/core/${name}`),
+                ...CONSOLE.map(name => `server/console/${name}`),
                 ...['app', 'registry', 'config', 'auth', 'tools/kit',
-                    'resources/notes-index', 'prompts/summarize-note',
-                    'runtime/terminal'].map(name => `${MCP}/${name}.ts`),
-                ...['e2e', 'http', 'oauth', 'tunnel', ...EXAMPLES]
+                    'resources/notes-index', 'prompts/summarize-note'].map(name => `${MCP}/${name}.ts`),
+                ...['e2e', 'http', 'oauth', 'runtime', 'tunnel', ...EXAMPLES]
                     .map(name => `server/tests/mcp/${name}.test.ts`),
                 ...RUNTIME.map(name => `${MCP}/runtime/${name}`),
                 ...EXAMPLES.map(name => `${MCP}/tools/${name}.ts`)
@@ -182,7 +185,7 @@ describe('mcp kind', () => {
             }
             assert.doesNotMatch(http, /sessionIdGenerator/);
             const auth = p.read('server/apps/mcp/auth.ts');
-            for (const guard of [/timingSafeEqual/, /jwtVerify/,
+            for (const guard of [/isSameToken/, /jwtVerify/,
                 /requiredClaims: \['exp'\]/]) {
                 assert.match(auth, guard);
             }
@@ -419,8 +422,12 @@ describe('one mcp', () => {
                 name
             );
         }
-        for (const name of CORE) {
-            const rel = `server/core/${name}`;
+        const copied = [
+            ...CORE.map(name => `core/${name}`),
+            ...CONSOLE.map(name => `console/${name}`)
+        ];
+        for (const name of copied) {
+            const rel = `server/${name}`;
             assert.equal(kind.read(rel), app.read(rel), name);
             assert.equal(piece.read(rel), app.read(rel), name);
         }
@@ -462,7 +469,7 @@ describe('one mcp', () => {
                 assert.ok(
                     RUNTIME.includes(path.posix.join(
                         path.posix.dirname(name), spec
-                    ).replace(/\.js$/, '.ts')) || /^(node:|zod$|#core\/(logger|request-log)\.js$)/.test(spec)
+                    ).replace(/\.js$/, '.ts')) || /^(node:|zod$|#core\/(logger|request-log)\.js$|#root\/console\/(ask|style)\.js$)/.test(spec)
                     || spec.startsWith(SDK),
                     `${name}: ${spec}`
                 );

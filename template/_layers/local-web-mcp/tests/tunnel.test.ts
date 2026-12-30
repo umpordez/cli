@@ -10,10 +10,10 @@ import {
 } from '@modelcontextprotocol/client';
 import pg from 'pg';
 import { connectionTo, openDatabase } from '#core/db.js';
-import { partsOf } from '#mcp/app.js';
+import { makeParts } from '#mcp/registry.js';
 import { listen } from '#mcp/runtime/http.js';
-import { Access } from '#mcp/runtime/tunnel/access.js';
-import { makeShareServer } from '#mcp/runtime/tunnel/door.js';
+import { Grants } from '#mcp/runtime/tunnel/grants.js';
+import { makeShareServer } from '#mcp/runtime/tunnel/share.js';
 import dirname from '#root/dirname.js';
 import { makeTools } from '#mcp/tools.js';
 
@@ -41,13 +41,13 @@ test('tunnel: an app gets in with the code, and changes only if allowed',
         const db = await openDatabase(DATABASE);
         t.after(() => db.destroy());
         let code = '';
-        const access = new Access(
+        const grants = new Grants(
             path.join(folderFor(t), 'apps.json'), next => {
                 code = next;
             }
         );
-        const server = makeShareServer(partsOf(makeTools(db)), {
-            app: '{{PROJECT_SLUG}}', address: ADDRESS, access, canWrite: true
+        const server = makeShareServer(makeParts(makeTools(db)), {
+            app: '{{PROJECT_SLUG}}', address: ADDRESS, grants, canWrite: true
         });
         const url = `http://127.0.0.1:${await listen(server, '127.0.0.1', 0)}`;
         t.after(() => {

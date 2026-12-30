@@ -43,7 +43,7 @@ export async function latestVersion(): Promise<string | null> {
         return answer.parse(await response.json()).version;
     } catch (err) {
         if (env.debug) {
-            logger.error('[update] npm did not answer', err);
+            logger.error('{update} npm did not answer', err);
         }
         return null;
     }
@@ -61,7 +61,7 @@ export function updateNotice(): string | null {
         }
     } catch (err) {
         if (env.debug) {
-            logger.error('[update] cache ignored', err);
+            logger.error('{update} cache ignored', err);
         }
     }
     if (Date.now() - known.checked > EVERY) {
@@ -69,7 +69,7 @@ export function updateNotice(): string | null {
             writeFileFor('update.json', JSON.stringify({
                 latest: latest ?? known.latest, checked: Date.now()
             }));
-        }).catch(err => logger.error('[update] not saved', err));
+        }).catch(err => logger.error('{update} not saved', err));
     }
     return isNewer(known.latest, VERSION)
         ? `${PACKAGE} ${known.latest} is out, this is ${VERSION}. `

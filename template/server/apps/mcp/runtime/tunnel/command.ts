@@ -1,11 +1,14 @@
 import { once } from 'node:events';
 import path from 'node:path';
+import {
+    ask, askSecret, canAsk, choose, confirm
+} from '#root/console/ask.js';
+import { bold, dim, mark } from '#root/console/style.js';
 import { listen } from '../http.js';
-import type { Logger } from '#core/logger.js';
-import type { Parts } from '../server.js';
-import { Access } from './access.js';
-import { makeShareServer, onlyReads } from './door.js';
+import { onlyReads, type Parts } from '../server.js';
+import { Grants } from './grants.js';
 import { openTunnel, tunnelIn } from './openai.js';
+import { makeShareServer } from './share.js';
 import {
     addressIn, arrives, keepSsh, RELAYS, relayArgs, serverArgs
 } from './ssh.js';
@@ -13,18 +16,13 @@ import {
     appsFile, forgetWay, readWay, saveWay, type OpenAiWay, type Way
 } from './way.js';
 
-export interface Terminal {
-    canAsk(): boolean;
-    ask(text: string): Promise<string>;
-    askSecret(text: string): Promise<string>;
-    confirm(text: string): Promise<boolean>;
-    choose<T extends { label: string; hint?: string }>(
-        title: string, options: T[]
-    ): Promise<T>;
-    bold(text: string): string;
-    dim(text: string): string;
-    mark(state: 'ok' | 'warn'): string;
-}
+export const TUNNEL_FLAGS = {
+    via: { type: 'string' },
+    url: { type: 'string' },
+    'read-only': { type: 'boolean', default: false },
+    forget: { type: 'boolean', default: false },
+    help: { type: 'boolean', short: 'h', default: false }
+} as const;
 
 export interface TunnelApp {
     name: string;
@@ -32,8 +30,6 @@ export interface TunnelApp {
     folder: string;
     port: number;
     portEnv: string;
-    terminal: Terminal;
-    log?: Logger;
 }
 
 export interface TunnelAsked {
@@ -50,7 +46,7 @@ export interface TunnelServes {
 const EXAMPLE = 'https://mcp.example.com';
 
 export function tunnelHelp(
-    { name, command, port, terminal: { bold } }: TunnelApp, options = ''
+    { name, command, port }: TunnelApp, options = ''
 ): string {
     return `${bold(command)}
 ChatGPT and claude.ai in the browser run on the servers of someone else.
@@ -109,13 +105,13 @@ function outsideAddress(url: string): string {
 }
 
 async function askForWay(
-    { command, terminal }: TunnelApp
+    { command }: TunnelApp
 ): Promise<Pick<TunnelAsked, 'via' | 'url'>> {
-    if (!terminal.canAsk()) {
+    if (!canAsk()) {
         throw new Error('Pick the way with --via. To see them: '
             + `${command} --help`);
     }
-    const { via } = await terminal.choose('How do the AI apps get here?', [
+    const { via } = await choose('How do the AI apps get here?', [
         {
             via: 'openai', label: 'Only ChatGPT, over the tunnel of OpenAI',
             hint: 'no public address, asks for a key of OpenAI'
@@ -131,8 +127,8 @@ async function askForWay(
     ]);
     return via === 'server'
         ? {
-            via: await terminal.ask('  The server, like you@server: '),
-            url: await terminal.ask(`  Its address, like ${EXAMPLE}: `)
+            via: await ask('  The server, like you@server: '),
+            url: await ask(`  Its address, like ${EXAMPLE}: `)
         }
         : { via };
 }
@@ -160,48 +156,43 @@ export function wayFrom(
     return { via, url: outsideAddress(url) };
 }
 
-async function askForOpenAi(
-    { terminal }: TunnelApp, canWrite: boolean
-): Promise<OpenAiWay> {
-    const { bold } = terminal;
+async function askForOpenAi(canWrite: boolean): Promise<OpenAiWay> {
     console.log(`
   ${bold('1')}  Create a tunnel, and pick your ChatGPT workspace in it:
      https://platform.openai.com/settings/organization/tunnels
   ${bold('2')}  Create a restricted key, only with Tunnels Read and Use:
      https://platform.openai.com/settings/organization/api-keys
 `);
-    if (!terminal.canAsk()) {
+    if (!canAsk()) {
         throw new Error('Run it once in a terminal, to give it the two.');
     }
-    const tunnel = tunnelIn(await terminal.ask('  Id of the tunnel: '));
+    const tunnel = tunnelIn(await ask('  Id of the tunnel: '));
     if (!tunnel) {
         throw new Error('That is not the id of a tunnel. It starts with '
             + '"tunnel_".');
     }
-    const key = await terminal.askSecret('  Key: ');
+    const key = await askSecret('  Key: ');
     if (!/^[\x21-\x7e]+$/.test(key)) {
         throw new Error('That is not a key.');
     }
     const write = canWrite
-        && await terminal.confirm('  Let ChatGPT change things too?');
+        && await confirm('  Let ChatGPT change things too?');
     return { tunnel, key, write };
 }
 
-const factLines = (
-    { terminal: { bold } }: TunnelApp, facts: Record<string, string>
-): string[] => Object.entries(facts).map(([label, text]) =>
-    `  ${bold(label.padEnd(8))}  ${text}`);
+const factLines = (facts: Record<string, string>): string[] =>
+    Object.entries(facts).map(([label, text]) =>
+        `  ${bold(label.padEnd(8))}  ${text}`);
 
 async function overOpenAi(
     app: TunnelApp, { parts, facts = {} }: TunnelServes, canWrite: boolean
 ): Promise<void> {
-    const { folder, terminal: { bold, dim, mark } } = app;
-    const given = readWay(folder).openai ?? await askForOpenAi(app, canWrite);
+    const { folder } = app;
+    const given = readWay(folder).openai ?? await askForOpenAi(canWrite);
     const write = given.write && canWrite;
     const stop = new AbortController();
     const { name, ended } = await openTunnel(
-        write ? parts : onlyReads(parts),
-        { ...given, log: app.log }, stop.signal
+        write ? parts : onlyReads(parts), given, stop.signal
     );
     saveWay(folder, { via: 'openai', openai: given });
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
@@ -210,7 +201,7 @@ async function overOpenAi(
     console.log(['', `  ${mark('ok')} Connected to OpenAI, tunnel `
         + `${bold(name)}. ${write ? 'It reads and changes.'
             : 'It only reads.'}`,
-    ...factLines(app, facts),
+    ...factLines(facts),
     '', '  Once, in https://chatgpt.com/plugins: +, Add custom MCP server,',
     `  Connection: ${bold('Tunnel')}, paste ${bold(given.tunnel)}`,
     `  Authentication: ${bold('No authentication')}`, '',
@@ -222,33 +213,22 @@ async function overAddress(
     app: TunnelApp, { parts, facts = {} }: TunnelServes, canWrite: boolean,
     way: Pick<Way, 'via' | 'url'>
 ): Promise<void> {
-    const { folder, command, terminal: { bold, dim, mark } } = app;
+    const { folder, command } = app;
     let code = '';
-    const access = new Access(appsFile(folder), (next, connected) => {
+    const grants = new Grants(appsFile(folder), (next, connected) => {
         code = next;
         if (connected) {
             console.log(`  ${mark('ok')} ${connected} connected. The code `
                 + `for another one: ${bold(next)}`);
         }
     });
-    const share = {
-        app: app.name, address: way.url ?? '', access, canWrite,
-        log: app.log
-    };
+    const share = { app: app.name, address: way.url ?? '', grants, canWrite };
     const server = makeShareServer(parts, share);
-    const port = await listen(server, '127.0.0.1', app.port).catch(
-        (err: NodeJS.ErrnoException) => {
-            throw err.code === 'EADDRINUSE'
-                ? new Error(`Port ${app.port} is in use. Is it already `
-                    + `running? Otherwise set ${app.portEnv} to a free one.`,
-                { cause: err })
-                : err;
-        }
-    );
+    const port = await listen(server, '127.0.0.1', app.port, app.portEnv);
     saveWay(folder, { openai: readWay(folder).openai, ...way });
 
     async function show(address: string): Promise<void> {
-        console.log(['', ...factLines(app, {
+        console.log(['', ...factLines({
             Address: `${address}/mcp`, Code: code, ...facts
         }), '', '  In ChatGPT, https://chatgpt.com/plugins: +, Add custom '
             + 'MCP server,', '  paste the address, OAuth, and type the code.',
@@ -279,7 +259,7 @@ async function overAddress(
                     + 'new one in the AI app.');
             }
             share.address = address;
-            access.disconnectAll();
+            grants.disconnectAll();
             void show(address);
         });
     } else {

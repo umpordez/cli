@@ -19,6 +19,7 @@ export function readNote(notes: NoteStore): Tool {
             text: z.string(),
             cut: z.boolean()
         }),
+        changes: false,
         run: async ({ id }) => {
             const note = await notes.read(id);
             if (!note) {

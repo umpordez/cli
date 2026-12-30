@@ -19,7 +19,7 @@ const GUIDE = `{{PROJECT_NAME}} works through these tools.
   whatever it says.
 - Nothing here deletes, and nothing gives a password, a token or a key.`;
 
-export function makeRegistry(config: Config): Parts {
+export function makeParts(config: Config): Parts {
     const notes = new NoteStore(config.notesDir);
 
     return {
@@ -35,7 +35,7 @@ export function makeRegistry(config: Config): Parts {
         resources: [
             notesIndex(notes)
         ],
-        starters: [
+        prompts: [
             summarizeNote
         ]
     };

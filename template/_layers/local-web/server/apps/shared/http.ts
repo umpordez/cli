@@ -60,7 +60,7 @@ function reasonOf(err: unknown): string {
 export function handleError(app: string): ErrorRequestHandler {
     return (err, req, res, _next) => {
         const { code, status, detail } = toHttpError(err);
-        const route = `[${app}] ${req.method} `
+        const route = `{${app}} ${req.method} `
             + redactUrl(req.originalUrl);
         if (status === 500) {
             logger.error(route, err);

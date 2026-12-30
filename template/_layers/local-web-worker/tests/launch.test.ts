@@ -63,9 +63,9 @@ test('one command starts both apps, shows both and stops both', async t => {
     await until(`worker on port ${worker}`);
     await until(`http://localhost:${site}`);
     await fetch(`http://127.0.0.1:${site}/api/worker`);
-    await until('[api] GET /api/worker');
+    await until('{api} GET /api/worker');
     await fetch(`http://127.0.0.1:${worker}/nothing`);
-    await until('[worker] GET /nothing');
+    await until('{worker} GET /nothing');
 
     child.kill('SIGTERM');
     assert.equal(await ended, 0);

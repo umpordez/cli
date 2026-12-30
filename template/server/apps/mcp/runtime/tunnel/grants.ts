@@ -1,9 +1,10 @@
 import {
-    createHash, createHmac, randomBytes, randomUUID, timingSafeEqual
+    createHash, createHmac, randomBytes, randomUUID
 } from 'node:crypto';
 import fs from 'node:fs';
 import { z } from 'zod';
 import logger from '#core/logger.js';
+import { isSameToken } from '../token.js';
 import { savePrivate } from './files.js';
 
 const MINUTE = 60_000;
@@ -67,12 +68,10 @@ export class LoginRefused extends Error {
 const hash = (text: string) =>
     createHash('sha256').update(text).digest('base64url');
 
-const same = (one: string, other: string) =>
-    timingSafeEqual(Buffer.from(hash(one)), Buffer.from(hash(other)));
+const newToken = () => randomBytes(32).toString('base64url');
 
-const token = () => randomBytes(32).toString('base64url');
-
-const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const cleanCode = (code: string) =>
+    code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 function newCode(): string {
     const letters = [...randomBytes(CODE_LENGTH)]
@@ -89,7 +88,7 @@ function isKnownApp(address: string): boolean {
         && ['localhost', '127.0.0.1'].includes(url.hostname));
 }
 
-export class Access {
+export class Grants {
     private code = newCode();
     private readonly pending = new Map<string, Pending>();
 
@@ -103,7 +102,7 @@ export class Access {
 
     private read(): Saved {
         if (!fs.existsSync(this.file)) {
-            const fresh = { secret: token(), grants: [] };
+            const fresh = { secret: newToken(), grants: [] };
             this.save(fresh);
             return fresh;
         }
@@ -133,7 +132,7 @@ export class Access {
 
     clientOf(id: string): Client {
         const [body = '', signature = ''] = id.split('.');
-        if (!same(signature, this.sign(body))) {
+        if (!isSameToken(signature, this.sign(body))) {
             throw new LoginRefused('invalid_client',
                 'This app is not known here. Connect it again');
         }
@@ -145,12 +144,12 @@ export class Access {
     approve(typed: string, asked: {
         client: string; redirect: string; challenge: string; write: boolean;
     }): string | undefined {
-        if (!same(plain(typed), plain(this.code))) {
-            logger.warn('[tunnel] someone typed a wrong code');
+        if (!isSameToken(cleanCode(typed), cleanCode(this.code))) {
+            logger.warn('{tunnel} someone typed a wrong code');
             return undefined;
         }
         const { name } = this.clientOf(asked.client);
-        const code = token();
+        const code = newToken();
         this.pending.set(hash(code), {
             ...asked, name, client: hash(asked.client),
             until: Date.now() + MINUTE
@@ -168,7 +167,7 @@ export class Access {
         this.pending.delete(key);
         if (!found || found.until < Date.now() || found.client !== hash(id)
             || found.redirect !== redirect
-            || !same(hash(verifier), found.challenge)) {
+            || !isSameToken(hash(verifier), found.challenge)) {
             throw new LoginRefused('invalid_grant', 'This code is not valid');
         }
         const { name, client: owner, write } = found;
@@ -185,7 +184,7 @@ export class Access {
             this.save({
                 secret, grants: grants.filter(one => one !== stolen)
             });
-            logger.error(`[tunnel] an old key of ${stolen.name} was used `
+            logger.error(`{tunnel} an old key of ${stolen.name} was used `
                 + 'again, so it was disconnected');
         }
         const found = grants.find(one => one.refresh === key);
@@ -202,8 +201,8 @@ export class Access {
     ): Tokens {
         const { secret, grants } = this.read();
         const now = Date.now();
-        const access = token();
-        const refresh = token();
+        const access = newToken();
+        const refresh = newToken();
         this.save({
             secret,
             grants: [

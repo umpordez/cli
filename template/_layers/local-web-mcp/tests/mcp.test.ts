@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { openDatabase } from '#core/db.js';
 import { HttpError } from '#core/errors.js';
 import { makeMcp, makeMcpHttp } from '#mcp/app.js';
-import { isMcpUp } from '#mcp/http.js';
+import { isMcpUp } from '#mcp/health.js';
 import { listen } from '#mcp/runtime/http.js';
 import { tool, type Tool } from '#mcp/runtime/tool.js';
 import { VERSION } from '#core/package.js';
@@ -23,7 +23,7 @@ const DATABASE = `${process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test'}_mcp`;
 
 const double = tool({
-    name: 'double', about: 'Doubles',
+    name: 'double', about: 'Doubles', changes: false,
     input: z.object({ n: z.number() }),
     run: async ({ n }) => n * 2
 });
@@ -37,14 +37,22 @@ const gone = tool({
 });
 
 const slow = tool({
-    name: 'slow', about: 'Waits',
+    name: 'slow', about: 'Waits', changes: false,
     input: z.object({}),
     run: (_input, signal) => new Promise((_done, stop) => {
         signal.addEventListener('abort', () => stop(signal.reason));
     })
 });
 
-const FAKES = [double, gone, slow];
+const broken = tool({
+    name: 'broken', about: 'Breaks', changes: false,
+    input: z.object({}),
+    run: async () => {
+        throw new Error('column "secret" does not exist');
+    }
+});
+
+const FAKES = [double, gone, slow, broken];
 
 const ask = (id: number, method: string, params?: object) =>
     ({ jsonrpc: '2.0', id, method, params });
@@ -131,6 +139,9 @@ test('mcp: a tool runs, and one that fails says what to do', async t => {
     const missing = await call('gone', {});
     assert.ok(missing.isError);
     assert.match(missing.text, /^notFound: .*find_items/);
+    const { text: inside } = await call('broken', {});
+    assert.match(inside, /^internal: /);
+    assert.doesNotMatch(inside, /secret/);
     const wrong = await call('double', { n: 'x' });
     assert.ok(wrong.isError);
     assert.match(wrong.text, /Invalid arguments for tool double/);
@@ -242,7 +253,9 @@ test('the tools of items: add, find, change', async t => {
     function run(name: string, input: object) {
         const tool = tools.find(one => one.name === name);
         assert.ok(tool, name);
-        return tool.run(input, new AbortController().signal);
+        return tool.run(
+            tool.input.parse(input), new AbortController().signal
+        );
     }
 
     const added = await run('add_item', { name: ' Call Sam ' }) as {

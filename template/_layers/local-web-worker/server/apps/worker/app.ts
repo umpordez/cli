@@ -33,7 +33,7 @@ export function makeWorker(db: Knex, { runner }: { runner: Runner }): Express {
 
     app.post('/run', (_req, res) => {
         runner.run().catch(err => {
-            logger.error('[worker] the run was not saved', err);
+            logger.error('{worker} the run was not saved', err);
         });
         res.status(202).json({ ok: true });
     });
@@ -49,7 +49,7 @@ export async function startWorker({ db, url, port }: {
     port: number;
 }): Promise<void> {
     const place = await takePlace(url, err => {
-        logger.error('[worker] lost the database', err);
+        logger.error('{worker} lost the database', err);
         process.exit(1);
     });
     if (!place) {
