@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import BaseModel from './base.js';
+import BaseModel from './base-model.js';
 import type {
     EmailTokenPurpose,
     EmailTokenRow,

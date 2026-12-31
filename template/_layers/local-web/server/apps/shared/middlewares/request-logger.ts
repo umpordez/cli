@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { redactUrl } from '#core/redact.js';
-import { RequestCall } from '#core/request-log.js';
+import { RequestLogger } from '#core/base-request-logger.js';
 
 const HEALTH = ['/api/health', '/health'];
 const PAGE_ASSETS = ['script', 'style', 'image', 'font', 'manifest'];
@@ -14,6 +14,6 @@ export function requestLogger(app: string): RequestHandler {
             || PAGE_ASSETS.includes(req.get('Sec-Fetch-Dest') ?? '')
         );
 
-        new RequestCall(res, call, isRoutine).run(next);
+        new RequestLogger(res, call, isRoutine).run(next);
     };
 }

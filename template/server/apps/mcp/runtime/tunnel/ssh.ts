@@ -14,20 +14,20 @@ const PATIENCE = 15_000;
 const KEPT = 64_000;
 
 export interface Relay {
-    to: string;
-    port: number;
-    listen: number;
-    address: RegExp;
+    destination: string;
+    sshPort: number;
+    remotePort: number;
+    addressPattern: RegExp;
 }
 
 export const RELAYS: Record<string, Relay> = {
     'localhost.run': {
-        to: 'nokey@localhost.run', port: 22, listen: 80,
-        address: /https:\/\/[a-z0-9.-]+\.lhr\.(?:life|rocks)\b/g
+        destination: 'nokey@localhost.run', sshPort: 22, remotePort: 80,
+        addressPattern: /https:\/\/[a-z0-9.-]+\.lhr\.(?:life|rocks)\b/g
     },
     pinggy: {
-        to: 'mcp@a.pinggy.io', port: 443, listen: 0,
-        address: /https:\/\/[a-z0-9.-]+\.pinggy-free\.link\b/g
+        destination: 'mcp@a.pinggy.io', sshPort: 443, remotePort: 0,
+        addressPattern: /https:\/\/[a-z0-9.-]+\.pinggy-free\.link\b/g
     }
 };
 
@@ -50,7 +50,9 @@ export function serverArgs(to: string, port: number): string[] {
 }
 
 export function relayArgs(
-    { to, port: sshPort, listen }: Relay, port: number, knownHosts: string
+    { destination, sshPort, remotePort }: Relay,
+    port: number,
+    knownHosts: string
 ): string[] {
     return [
         '-F', 'none', '-T', '-a', '-x', '-p', `${sshPort}`,
@@ -59,59 +61,61 @@ export function relayArgs(
             'StrictHostKeyChecking=accept-new',
             `UserKnownHostsFile="${knownHosts}"`
         ]),
-        '-R', `${listen}:127.0.0.1:${port}`, '--', to
+        '-R', `${remotePort}:127.0.0.1:${port}`, '--', destination
     ];
 }
 
 export function addressIn(
-    text: string, { address }: Relay
+    text: string, { addressPattern }: Relay
 ): string | undefined {
-    return stripVTControlCharacters(text).match(address)?.at(-1);
+    return stripVTControlCharacters(text).match(addressPattern)?.at(-1);
 }
 
-export class Ssh {
-    private child: ChildProcess | undefined;
-    private wait = FIRST_WAIT;
-    private heard = '';
+export class SshTunnel {
+    private sshProcess: ChildProcess | undefined;
+    private retryDelay = FIRST_WAIT;
+    private recentOutput = '';
 
     constructor(
-        private readonly args: string[],
-        private readonly hear?: (text: string) => void
+        private readonly sshArgs: string[],
+        private readonly onOutput?: (text: string) => void
     ) {}
 
     keepOpen(): void {
-        process.on('exit', () => this.child?.kill());
+        process.on('exit', () => this.sshProcess?.kill());
         for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
             process.on(signal, () => process.exit());
         }
-        this.open();
+        this.connect();
     }
 
-    private open(): void {
+    private connect(): void {
         const since = Date.now();
-        this.heard = '';
-        this.child = spawn('ssh', this.args, {
-            stdio: ['ignore', this.hear ? 'pipe' : 'ignore', 'inherit']
+        this.recentOutput = '';
+        this.sshProcess = spawn('ssh', this.sshArgs, {
+            stdio: ['ignore', this.onOutput ? 'pipe' : 'ignore', 'inherit']
         });
-        this.child.stdout?.on('data', chunk => this.listen(`${chunk}`));
-        this.child.on('error', err => {
+        this.sshProcess.stdout?.on('data', chunk => {
+            this.keepOutput(`${chunk}`);
+        });
+        this.sshProcess.on('error', err => {
             logger.error(`{tunnel} ssh: ${err.message}`);
         });
-        this.child.on('close', () => this.openAgain(Date.now() - since));
+        this.sshProcess.on('close', () => this.reconnect(Date.now() - since));
     }
 
-    private listen(chunk: string): void {
-        this.heard = (this.heard + chunk).slice(-KEPT);
-        this.hear?.(this.heard);
+    private keepOutput(chunk: string): void {
+        this.recentOutput = (this.recentOutput + chunk).slice(-KEPT);
+        this.onOutput?.(this.recentOutput);
     }
 
-    private openAgain(lasted: number): void {
-        this.wait = lasted > LONGEST_WAIT
+    private reconnect(lasted: number): void {
+        this.retryDelay = lasted > LONGEST_WAIT
             ? FIRST_WAIT
-            : Math.min(this.wait * 2, LONGEST_WAIT);
+            : Math.min(this.retryDelay * 2, LONGEST_WAIT);
         logger.error('{tunnel} ssh closed, trying again in '
-            + `${this.wait / 1000} seconds`);
-        setTimeout(() => this.open(), this.wait);
+            + `${this.retryDelay / 1000} seconds`);
+        setTimeout(() => this.connect(), this.retryDelay);
     }
 }
 

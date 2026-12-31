@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import BaseModel from './base.js';
+import BaseModel from './base-model.js';
 import type { User } from './auth.js';
 import type { McpTokenRow, UserRow } from './rows.js';
 import { SUMMARY } from './user.js';

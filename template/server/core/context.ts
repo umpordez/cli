@@ -4,7 +4,7 @@ import AccountModel from './models/account.js';
 //: if mcpServer server
 import McpTokenModel from './models/mcp-token.js';
 //: end
-import BaseModel from './models/base.js';
+import BaseModel from './models/base-model.js';
 import { db } from './db.js';
 import { AppError } from './errors.js';
 import logger from './logger.js';

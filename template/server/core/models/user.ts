@@ -1,7 +1,7 @@
 //: if mcpServer server
 import type { User } from './auth.js';
 //: end
-import BaseModel from './base.js';
+import BaseModel from './base-model.js';
 import type {
     AccountRow,
     CountRow,

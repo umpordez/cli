@@ -109,21 +109,21 @@ type Route = (
 ) => Promise<void>;
 
 export class OAuthRoutes {
-    private readonly question: ReturnType<typeof questionFor>;
-    private readonly exchange: ReturnType<typeof exchangeFor>;
+    private readonly questionSchema: ReturnType<typeof questionFor>;
+    private readonly exchangeSchema: ReturnType<typeof exchangeFor>;
     private readonly routes: Map<string, Route>;
 
     constructor(private readonly share: Share) {
         const resource = z.string()
             .refine(asked => asked === `${share.address}/mcp`).optional();
-        this.question = questionFor(resource);
-        this.exchange = exchangeFor(resource);
+        this.questionSchema = questionFor(resource);
+        this.exchangeSchema = exchangeFor(resource);
         this.routes = new Map<string, Route>([
             [
                 'GET /.well-known/oauth-authorization-server',
-                async (_req, res) => this.describe(res)
+                async (_req, res) => this.sendMetadata(res)
             ],
-            ['POST /register', (req, res) => this.register(req, res)],
+            ['POST /register', (req, res) => this.registerClient(req, res)],
             ['GET /authorize', async (_req, res, url) =>
                 this.showLogin(res, url)],
             ['POST /authorize', (req, res, url) =>
@@ -132,7 +132,7 @@ export class OAuthRoutes {
         ]);
     }
 
-    async answer(
+    async answerRequest(
         req: IncomingMessage, res: ServerResponse, url: URL
     ): Promise<boolean> {
         const route = this.routes.get(`${req.method} ${url.pathname}`);
@@ -147,7 +147,7 @@ export class OAuthRoutes {
         return true;
     }
 
-    private describe(res: ServerResponse): void {
+    private sendMetadata(res: ServerResponse): void {
         const { address } = this.share;
         send(res, 200, {
             issuer: address,
@@ -163,7 +163,7 @@ export class OAuthRoutes {
         });
     }
 
-    private async register(
+    private async registerClient(
         req: IncomingMessage, res: ServerResponse
     ): Promise<void> {
         const asked = registration.parse(
@@ -183,8 +183,8 @@ export class OAuthRoutes {
         });
     }
 
-    private questionIn(url: URL): { asked: Question; name: string } {
-        const asked = this.question.parse(fieldsOf(url.searchParams));
+    private readQuestion(url: URL): { asked: Question; name: string } {
+        const asked = this.questionSchema.parse(fieldsOf(url.searchParams));
         const { name, redirects } =
             this.share.grants.clientOf(asked.client_id);
         if (!redirects.includes(asked.redirect_uri)) {
@@ -194,7 +194,7 @@ export class OAuthRoutes {
     }
 
     private showLogin(res: ServerResponse, url: URL, isWrong = false): void {
-        const { asked, name } = this.questionIn(url);
+        const { asked, name } = this.readQuestion(url);
         const { app, canWrite } = this.share;
         const redirect = asked.redirect_uri;
         res.writeHead(isWrong ? 403 : 200, {
@@ -209,7 +209,7 @@ export class OAuthRoutes {
     private async authorize(
         req: IncomingMessage, res: ServerResponse, url: URL
     ): Promise<void> {
-        const { asked } = this.questionIn(url);
+        const { asked } = this.readQuestion(url);
         const { grants, canWrite } = this.share;
         const { code: given, write } = typed.parse(await formOf(req));
         const code = grants.approve(given, {
@@ -221,10 +221,12 @@ export class OAuthRoutes {
             this.showLogin(res, url, true);
             return;
         }
-        send(res, 303, undefined, { Location: this.wayBack(asked, code) });
+        send(res, 303, undefined, {
+            Location: this.redirectUrlFor(asked, code)
+        });
     }
 
-    private wayBack(
+    private redirectUrlFor(
         { redirect_uri: redirect, state }: Question, code: string
     ): string {
         const back = new URL(redirect);
@@ -240,7 +242,7 @@ export class OAuthRoutes {
         req: IncomingMessage, res: ServerResponse
     ): Promise<void> {
         const { grants } = this.share;
-        const asked = this.exchange.parse(await formOf(req));
+        const asked = this.exchangeSchema.parse(await formOf(req));
         grants.clientOf(asked.client_id);
         send(res, 200, asked.grant_type === 'refresh_token'
             ? grants.renew(asked.refresh_token, asked.client_id)

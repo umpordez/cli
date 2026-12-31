@@ -44,20 +44,19 @@ async function sendInvite(accountId: string, email: string): Promise<void> {
 
 ## Classes, not functions inside functions
 
-**No function is declared inside another.** The reader has to hold every
-variable of the outer one to follow the inner ones.
+**No function is declared inside another:** to follow it, the reader has
+to hold every variable of the outer one.
 
 | You have | Write |
 |---|---|
 | Inner functions that share variables | A class: the variables are its private fields, the functions are its methods |
 | Inner functions that share nothing | Functions of the file |
-| Several of the same kind of thing | A base class with the common flow. Each one extends it and says only what is its own |
+| Several of the same kind of thing | A base class with the common flow, in a file of its own named `base-<name>.ts`. Each one extends it and says only what is its own |
 | An `if` on the kind, or an optional function, in who calls | A default in the base, and an `override` |
 | Data and the steps over it in one class | Two classes: one keeps, one drives |
 | A class with one method and no state | A function |
 
-One public method reads like a summary, and the private ones do the
-work:
+One public method reads like a summary, the private ones do the work:
 
 ```ts
 class InviteList {
@@ -84,12 +83,10 @@ class InviteList {
 
 Fine as they are: a short callback, a hook or a handler in a React
 component, the `resolve` of a promise.
-To copy: `server/core/request-log.ts` is a base, and <!-- if server -->
-`server/core/outgoing-log.ts` extends it. A model extends `BaseModel`. <!-- if server -->
-To copy: `server/core/request-log.ts` is a base, and <!-- if !server mcpServer -->
-`server/core/outgoing-log.ts` extends it. <!-- if !server mcpServer -->
-To copy: `server/core/request-log.ts` is a base, and <!-- if localWeb -->
-`server/core/outgoing-log.ts` extends it. <!-- if localWeb -->
+To copy: `server/core/outgoing-log.ts`, over `base-logger.ts`. <!-- if server -->
+To copy: `server/core/outgoing-log.ts`, over `base-logger.ts`. <!-- if mcpServer !server -->
+To copy: `server/core/outgoing-log.ts`, over `base-logger.ts`. <!-- if localWeb -->
+To copy: `src/services/session/session.ts`. <!-- if fullApp !server -->
 
 ## Names
 
@@ -99,6 +96,9 @@ To copy: `server/core/request-log.ts` is a base, and <!-- if localWeb -->
   `updateMember`, not `handleClick` or `process`. A boolean reads as a
   question: `isOpen`, `hasMembers`, `canWrite`.
 - Name the thing, not its kind: not `data`, `info`, `state`, `item2`.
+- A property or a method is read far from its class, and one of a base
+  in every file that extends it, so the name says it alone: `maxJobs`,
+  not `most`; `retryDelay`, not `wait`; `pageUrls`, not `pages`.
 - One thing has one name in the table, the model, the route and the
   screen. Before inventing a name, look at what the neighbors use.
 

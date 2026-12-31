@@ -87,7 +87,7 @@ async function chooseByNumber<T extends Option>(options: T[]): Promise<T> {
 }
 
 class Menu {
-    private at = 0;
+    private selectedIndex = 0;
 
     constructor(private readonly options: Option[]) {}
 
@@ -98,53 +98,55 @@ class Menu {
         stdin.resume();
         stdout.write(this.text());
         try {
-            await this.untilEnter();
+            await this.waitForEnter();
         } finally {
             stdin.setRawMode(false);
             stdin.pause();
         }
         this.goToTop();
         readline.clearScreenDown(stdout);
-        return this.at;
+        return this.selectedIndex;
     }
 
-    private async untilEnter(): Promise<void> {
+    private async waitForEnter(): Promise<void> {
         const presses = on(process.stdin, 'keypress') as
             AsyncIterable<[string | undefined, readline.Key]>;
         for await (const [typed, key] of presses) {
             if (key.name === 'return') {
                 return;
             }
-            this.press(typed, key);
+            this.handleKey(typed, key);
         }
     }
 
-    private press(typed: string | undefined, key: readline.Key): void {
+    private handleKey(typed: string | undefined, key: readline.Key): void {
         if (key.ctrl && key.name === 'c') {
             process.stdin.setRawMode(false);
             leave();
         }
-        this.at = this.next(typed, key.name);
+        this.selectedIndex = this.indexAfter(typed, key.name);
         this.goToTop();
         process.stdout.write(this.text());
     }
 
-    private next(typed: string | undefined, key?: string): number {
+    private indexAfter(typed: string | undefined, key?: string): number {
         const { length } = this.options;
         if (key === 'up' || key === 'k') {
-            return (this.at + length - 1) % length;
+            return (this.selectedIndex + length - 1) % length;
         }
         if (key === 'down' || key === 'j') {
-            return (this.at + 1) % length;
+            return (this.selectedIndex + 1) % length;
         }
         const number = Number(typed);
-        return number >= 1 && number <= length ? number - 1 : this.at;
+        return number >= 1 && number <= length
+            ? number - 1
+            : this.selectedIndex;
     }
 
     private lines(): string[] {
         return [
             ...this.options.flatMap(({ label, hint }, at) => [
-                at === this.at
+                at === this.selectedIndex
                     ? paint('cyan', fit(`${POINTER} ${label}`, 2))
                     : fit(`  ${label}`, 2),
                 ...hint ? [dim(fit(`    ${hint}`, 2))] : []

@@ -48,6 +48,7 @@ In the server: `#core/`, `#mcp/`, `#root/`, `#tests/`, ending in <!-- if mcpServ
 
 | Name or folder | What it tells |
 |---|---|
+| `base-*.ts` | a class that others extend, alone in its file: what changes there changes in all of them |
 | `*.test.ts` | runs in `node:test`, never ships; no other file imports it |
 | `i18n/locales/<code>.ts` | texts only; the default language defines the keys <!-- if !mcpOnly --> |
 | `server/apps/mcp/tools/kit.ts` | all a tool imports besides packages <!-- if mcpServer !server --> |

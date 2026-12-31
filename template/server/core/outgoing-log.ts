@@ -1,7 +1,7 @@
 import { subscribe } from 'node:diagnostics_channel';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import { redactPath } from './redact.js';
-import { LoggedCall } from './request-log.js';
+import { BaseLogger } from './base-logger.js';
 
 interface FetchRequest {
     origin: string | URL;
@@ -21,7 +21,7 @@ interface HttpMessage {
     error: Error;
 }
 
-class OutgoingCall extends LoggedCall {
+class OutgoingLogger extends BaseLogger {
     private readonly isRoutine: boolean;
 
     constructor(method: string, host: string, url: string) {
@@ -30,21 +30,21 @@ class OutgoingCall extends LoggedCall {
         this.isRoutine = method === 'GET' && path === '/health';
     }
 
-    override answer(status: number): void {
-        super.answer(status, this.isRoutine);
+    override logStatus(status: number): void {
+        super.logStatus(status, this.isRoutine);
     }
 
-    fail(error: Error): void {
+    logError(error: Error): void {
         if (error.name === 'AbortError') {
-            this.close();
+            this.logClosed();
             return;
         }
-        this.write('error', 'failed', error.message);
+        this.writeLine('error', 'failed', error.message);
     }
 }
 
 class OutgoingLog {
-    private readonly calls = new WeakMap<object, OutgoingCall>();
+    private readonly loggers = new WeakMap<object, OutgoingLogger>();
 
     start(): void {
         this.followFetch();
@@ -55,17 +55,17 @@ class OutgoingLog {
         subscribe('undici:request:create', message => {
             const { request } = message as FetchMessage;
             const { method, origin, path } = request;
-            this.calls.set(request, new OutgoingCall(
+            this.loggers.set(request, new OutgoingLogger(
                 method, new URL(origin).host, path
             ));
         });
         subscribe('undici:request:headers', message => {
             const { request, response } = message as FetchMessage;
-            this.take(request)?.answer(response.statusCode);
+            this.takeLogger(request)?.logStatus(response.statusCode);
         });
         subscribe('undici:request:error', message => {
             const { request, error } = message as FetchMessage;
-            this.take(request)?.fail(error);
+            this.takeLogger(request)?.logError(error);
         });
     }
 
@@ -73,24 +73,24 @@ class OutgoingLog {
         subscribe('http.client.request.created', message => {
             const { request } = message as HttpMessage;
             const host = String(request.getHeader('host') ?? request.host);
-            this.calls.set(request, new OutgoingCall(
+            this.loggers.set(request, new OutgoingLogger(
                 request.method, host, request.path
             ));
         });
         subscribe('http.client.response.finish', message => {
             const { request, response } = message as HttpMessage;
-            this.take(request)?.answer(response.statusCode ?? 0);
+            this.takeLogger(request)?.logStatus(response.statusCode ?? 0);
         });
         subscribe('http.client.request.error', message => {
             const { request, error } = message as HttpMessage;
-            this.take(request)?.fail(error);
+            this.takeLogger(request)?.logError(error);
         });
     }
 
-    private take(request: object): OutgoingCall | undefined {
-        const call = this.calls.get(request);
-        this.calls.delete(request);
-        return call;
+    private takeLogger(request: object): OutgoingLogger | undefined {
+        const logger = this.loggers.get(request);
+        this.loggers.delete(request);
+        return logger;
     }
 }
 

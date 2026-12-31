@@ -94,8 +94,8 @@ const MCP_PACKAGE = JSON.parse(fs.readFileSync(new URL(
 export const SHARED_CORE = [
     'dirname.ts',
     ...[
-        'logger', 'redact', 'request-log', 'outgoing-log', 'package',
-        'state-dir'
+        'logger', 'redact', 'base-logger', 'base-request-logger',
+        'outgoing-log', 'package', 'state-dir'
     ].map(name => `core/${name}.ts`)
 ];
 const SHARED_CONSOLE = ['console/ask.ts', 'console/style.ts'];

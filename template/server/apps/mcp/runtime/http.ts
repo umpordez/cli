@@ -6,7 +6,7 @@ import {
     createMcpHandler, type McpServerFactory
 } from '@modelcontextprotocol/server';
 import logger from '#core/logger.js';
-import { RequestCall } from '#core/request-log.js';
+import { RequestLogger } from '#core/base-request-logger.js';
 import { oneLine } from './call-name.js';
 import { bearerOf } from './token.js';
 
@@ -194,7 +194,7 @@ export function makeHttpServer(
         const route = `{${area}} ${req.socket.remoteAddress} `
             + `${req.method} ${path}`;
         const isRoutine = req.method === 'GET' && path === '/health';
-        new RequestCall(res, route, isRoutine).run(() => {
+        new RequestLogger(res, route, isRoutine).run(() => {
             answer(handle, access, req, res)
                 .catch((err: unknown) => answerError(res, route, err));
         });

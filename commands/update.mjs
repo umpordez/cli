@@ -13,7 +13,7 @@ import {
     detailsFromManifest, kitVersion, readManifest, writeManifest
 } from '../core/manifest.mjs';
 import {
-    SCRIPTS_MOVED, applyMoves, isMcpAlone, movesFor
+    BASE_MODEL_WAS, SCRIPTS_MOVED, applyMoves, isMcpAlone, movesFor
 } from '../core/moves.mjs';
 import { brandFiles, generateBrand } from '../brand/brand.mjs';
 import { cyan, dim, green, red, yellow } from '../core/colors.mjs';
@@ -39,6 +39,17 @@ async function moveMcpEnv(projectDir) {
     await fs.promises.rename(from, to);
     console.log(cyan('  →') + ' mcp/.env → server/.env');
     await pruneEmptyDirs(projectDir, ['mcp/.env']);
+}
+
+function importersOfOldBaseModel(projectDir) {
+    const core = path.join(projectDir, 'server/core');
+    return fs.readdirSync(core, { recursive: true })
+        .filter(rel => rel.endsWith('.ts'))
+        .filter(rel => /['"][./#\w]*\/base\.js['"]/.test(
+            fs.readFileSync(path.join(core, rel), 'utf8')
+        ))
+        .map(rel => `server/core/${rel}`)
+        .sort();
 }
 
 const FILLED_IN_BY_THE_PROJECT = new Set([
@@ -391,6 +402,23 @@ export async function updateProject(projectDirArg, opts = {}) {
         ));
     }
 
+    const importers = moved.includes(BASE_MODEL_WAS)
+        ? importersOfOldBaseModel(projectDir)
+        : [];
+    if (importers.length) {
+        console.log('');
+        console.log(yellow(
+            '  BaseModel is in server/core/models/base-model.ts now.'
+        ));
+        console.log(dim(
+            '  These are yours and still import base.js. Change it to '
+            + 'base-model.js:'
+        ));
+        for (const rel of importers) {
+            console.log(dim(`    ${rel}`));
+        }
+    }
+
     if (hadMcpPackage && isMcpAlone(details)) {
         await moveMcpEnv(projectDir);
         console.log('');
@@ -444,7 +472,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         + `asked=${asked} removed=${removed.length} moved=${moved.length}`
     ));
     console.log('');
-    return { kept, removed, dropped, brand };
+    return { kept, removed, dropped, importers, brand };
 }
 
 export async function writeInitialManifest({

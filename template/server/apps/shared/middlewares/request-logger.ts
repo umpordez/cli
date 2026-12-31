@@ -1,17 +1,17 @@
 import type { Request, Response, NextFunction } from 'express';
 import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
-import { RequestCall } from '#core/request-log.js';
+import { RequestLogger } from '#core/base-request-logger.js';
 
-class ApiCall extends RequestCall {
+class ApiLogger extends RequestLogger {
     constructor(private readonly req: Request, res: Response) {
         const { ip, method, originalUrl } = req;
         super(res, `{req} [${ip}] ${method} ${redactUrl(originalUrl)}`);
     }
 
-    protected override describe(): string {
+    protected override describeCall(): string {
         const userId = this.req.user?.id;
-        return super.describe() + (userId ? ` u=${userId}` : '');
+        return super.describeCall() + (userId ? ` u=${userId}` : '');
     }
 }
 
@@ -20,7 +20,7 @@ export default function requestLogger(
     res: Response,
     next: NextFunction
 ): void {
-    new ApiCall(req, res).run(() => {
+    new ApiLogger(req, res).run(() => {
         logger.debug(`{req} receiving ${redactUrl(req.originalUrl)}`);
         next();
     });

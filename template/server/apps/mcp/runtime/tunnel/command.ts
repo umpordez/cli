@@ -11,7 +11,8 @@ import { openTunnel, tunnelIn } from './openai.js';
 import type { Share } from './oauth.js';
 import { makeShareServer } from './share.js';
 import {
-    addressIn, arrives, RELAYS, relayArgs, serverArgs, Ssh, type Relay
+    addressIn, arrives, RELAYS, relayArgs, serverArgs, SshTunnel,
+    type Relay
 } from './ssh.js';
 import {
     appsFile, forgetWay, readWay, saveWay, type OpenAiWay, type Way
@@ -211,13 +212,13 @@ async function overOpenAi(
 }
 
 class AddressTunnel {
-    private code = '';
+    private loginCode = '';
     private port = 0;
     private readonly share: Share;
 
     constructor(
         private readonly app: TunnelApp,
-        private readonly serves: TunnelServes,
+        private readonly served: TunnelServes,
         canWrite: boolean,
         private readonly way: Pick<Way, 'via' | 'url'>
     ) {
@@ -225,14 +226,14 @@ class AddressTunnel {
             app: app.name, address: way.url ?? '', canWrite,
             grants: new Grants(
                 appsFile(app.folder),
-                (code, connected) => this.newCode(code, connected)
+                (code, connected) => this.showNewCode(code, connected)
             )
         };
     }
 
     async run(): Promise<void> {
         const { folder, port, portEnv } = this.app;
-        const server = makeShareServer(this.serves.parts, this.share);
+        const server = makeShareServer(this.served.parts, this.share);
         this.port = await listen(server, '127.0.0.1', port, portEnv);
         saveWay(folder, { openai: readWay(folder).openai, ...this.way });
         this.open();
@@ -243,26 +244,26 @@ class AddressTunnel {
         const { via } = this.way;
         const relay = via ? RELAYS[via] : undefined;
         if (relay) {
-            this.openRelay(relay);
+            this.openOverRelay(relay);
             return;
         }
         if (via) {
-            new Ssh(serverArgs(via, this.port)).keepOpen();
+            new SshTunnel(serverArgs(via, this.port)).keepOpen();
         }
-        void this.show(this.share.address);
+        void this.showAddress(this.share.address);
     }
 
-    private openRelay(relay: Relay): void {
+    private openOverRelay(relay: Relay): void {
         console.log(dim(`  Opening it with ssh, over ${this.way.via}. Whoever `
             + 'runs it can read what passes.'));
         const knownHosts = path.join(this.app.folder, 'known_hosts');
-        new Ssh(
+        new SshTunnel(
             relayArgs(relay, this.port, knownHosts),
-            heard => this.moveTo(addressIn(heard, relay))
+            output => this.changeAddress(addressIn(output, relay))
         ).keepOpen();
     }
 
-    private moveTo(address: string | undefined): void {
+    private changeAddress(address: string | undefined): void {
         if (!address || address === this.share.address) {
             return;
         }
@@ -272,20 +273,21 @@ class AddressTunnel {
         }
         this.share.address = address;
         this.share.grants.disconnectAll();
-        void this.show(address);
+        void this.showAddress(address);
     }
 
-    private newCode(code: string, connected?: string): void {
-        this.code = code;
+    private showNewCode(code: string, connected?: string): void {
+        this.loginCode = code;
         if (connected) {
             console.log(`  ${mark('ok')} ${connected} connected. The code `
                 + `for another one: ${bold(code)}`);
         }
     }
 
-    private async show(address: string): Promise<void> {
+    private async showAddress(address: string): Promise<void> {
         console.log(['', ...factLines({
-            Address: `${address}/mcp`, Code: this.code, ...this.serves.facts
+            Address: `${address}/mcp`, Code: this.loginCode,
+            ...this.served.facts
         }), '', '  In ChatGPT, https://chatgpt.com/plugins: +, Add custom '
             + 'MCP server,', '  paste the address, OAuth, and type the code.',
         '', dim('  Ctrl+C closes it. To disconnect every app: '

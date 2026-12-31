@@ -44,6 +44,6 @@ export function makeShareServer(parts: Parts, share: Share): http.Server {
             },
             allows: async token => grants.allowed(token) !== undefined
         },
-        extraRoute: (req, res, url) => login.answer(req, res, url)
+        extraRoute: (req, res, url) => login.answerRequest(req, res, url)
     });
 }

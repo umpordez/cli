@@ -1000,6 +1000,32 @@ describe('update', () => {
         assert.equal(p.read('scripts/own.sh'), mine);
     });
 
+    it('BaseModel changes its file, and says who still imports the old one',
+        async () => {
+            const p = await scaffold('web', 'base-model');
+            const fresh = snapshot(p.dir);
+            const models = 'server/core/models';
+            const manifest = JSON.parse(p.read('.umpordez/manifest.json'));
+            p.write(`${models}/base.ts`, p.read(`${models}/base-model.ts`));
+            fs.rmSync(path.join(p.dir, models, 'base-model.ts'));
+            manifest.files[`${models}/base.ts`] =
+                manifest.files[`${models}/base-model.ts`];
+            delete manifest.files[`${models}/base-model.ts`];
+            p.write('.umpordez/manifest.json', JSON.stringify(manifest));
+            p.write(`${models}/mine.ts`,
+                'import BaseModel from \'./base.js\';');
+
+            const { importers } = await updateProject(
+                p.dir, { keepEdited: true }
+            );
+            assert.deepEqual(importers, [`${models}/mine.ts`]);
+            assert.ok(!p.has(`${models}/base.ts`));
+            assert.equal(
+                snapshot(p.dir)[`${models}/base-model.ts`],
+                fresh[`${models}/base-model.ts`]
+            );
+        });
+
     it('a flat local-web server moves to core/ and apps/', async () => {
         const OLD = {
             'server/apps/api/app.ts': 'server/app.ts',
@@ -1873,7 +1899,7 @@ describe('request log', () => {
             /\bhttp\.createServer\(/.test(text));
         assert.ok(servers.length >= 3);
         for (const [rel, text] of servers) {
-            assert.match(text, /\bmakeApp\('\w+'\)|\bnew RequestCall\(/, rel);
+            assert.match(text, /\bmakeApp\('\w+'\)|\bnew RequestLogger\(/, rel);
         }
     });
 });

@@ -15,44 +15,44 @@ const nodeArgs = (args: string[]): string[] =>
     [...process.execArgv, ...process.argv.slice(1, 2), ...args];
 
 export class Launcher {
-    private readonly running = new Set<ChildProcess>();
-    private readonly over = new AbortController();
+    private readonly runningChildren = new Set<ChildProcess>();
+    private readonly stopping = new AbortController();
 
-    constructor(private readonly env: NodeJS.ProcessEnv) {}
+    constructor(private readonly extraEnv: NodeJS.ProcessEnv) {}
 
     async launch(main: string[], others: App[]): Promise<number> {
         this.listenToSignals();
-        const kept = others.map(app => this.keepUp(app));
-        const code = await this.run(main);
-        const wasAsked = this.isOver;
-        this.stop();
+        const kept = others.map(app => this.keepRunning(app));
+        const code = await this.runUntilExit(main);
+        const wasAsked = this.isStopping;
+        this.stopAll();
         await Promise.all(kept);
         return wasAsked ? 0 : code;
     }
 
-    private get isOver(): boolean {
-        return this.over.signal.aborted;
+    private get isStopping(): boolean {
+        return this.stopping.signal.aborted;
     }
 
     private listenToSignals(): void {
-        process.on('SIGTERM', () => this.stop());
-        process.on('SIGHUP', () => this.stop());
+        process.on('SIGTERM', () => this.stopAll());
+        process.on('SIGHUP', () => this.stopAll());
         process.on('SIGINT', () => {
             if (process.stdin.isTTY) {
-                this.over.abort();
+                this.stopping.abort();
             } else {
-                this.stop();
+                this.stopAll();
             }
         });
     }
 
-    private async run(args: string[]): Promise<number> {
+    private async runUntilExit(args: string[]): Promise<number> {
         const child = spawn(process.execPath, nodeArgs(args), {
             stdio: ['ignore', 'inherit', 'inherit'],
             windowsHide: true,
-            env: { ...process.env, ...this.env }
+            env: { ...process.env, ...this.extraEnv }
         });
-        this.running.add(child);
+        this.runningChildren.add(child);
         try {
             const [code] = await once(child, 'exit') as [number | null];
             return code ?? 1;
@@ -60,15 +60,15 @@ export class Launcher {
             logger.error(`{${args[0]}} could not start`, err);
             return 1;
         } finally {
-            this.running.delete(child);
+            this.runningChildren.delete(child);
         }
     }
 
-    private async keepUp({ name, args, blocked }: App): Promise<void> {
+    private async keepRunning({ name, args, blocked }: App): Promise<void> {
         let said = '';
-        while (!this.isOver) {
+        while (!this.isStopping) {
             const why = await blocked().catch((err: Error) => err.message);
-            if (this.isOver) {
+            if (this.isStopping) {
                 return;
             }
             if (why) {
@@ -76,30 +76,30 @@ export class Launcher {
                     logger.info(`{${name}} ${why}`);
                 }
             } else {
-                await this.run(args);
-                if (this.isOver) {
+                await this.runUntilExit(args);
+                if (this.isStopping) {
                     return;
                 }
                 logger.error(`{${name}} it ended. Starting it again`);
             }
             said = why;
-            await this.pause();
+            await this.waitToRetry();
         }
     }
 
-    private async pause(): Promise<void> {
+    private async waitToRetry(): Promise<void> {
         try {
-            await wait(AGAIN, undefined, { signal: this.over.signal });
+            await wait(AGAIN, undefined, { signal: this.stopping.signal });
         } catch (err) {
-            if (!this.isOver) {
+            if (!this.isStopping) {
                 throw err;
             }
         }
     }
 
-    private stop(): void {
-        this.over.abort();
-        for (const child of this.running) {
+    private stopAll(): void {
+        this.stopping.abort();
+        for (const child of this.runningChildren) {
             child.kill('SIGTERM');
         }
     }

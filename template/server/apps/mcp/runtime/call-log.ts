@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { withLogId, type Logger } from '#core/logger.js';
-import { LoggedCall } from '#core/request-log.js';
+import { BaseLogger } from '#core/base-logger.js';
 import { callName, oneLine } from './call-name.js';
 
 type Middleware = Parameters<McpServer['server']['use']>[1];
@@ -19,7 +19,7 @@ function wrongInput(content: unknown): string {
     return oneLine(why);
 }
 
-class McpCall extends LoggedCall {
+class McpLogger extends BaseLogger {
     constructor(request: object, log: Logger) {
         super(`{mcp} ${callName(request)}`, undefined, log);
     }
@@ -27,28 +27,28 @@ class McpCall extends LoggedCall {
     async run(answer: () => Promise<Result>): Promise<Result> {
         try {
             const result = await withLogId(answer, this.id);
-            this.end(result);
+            this.logResult(result);
             return result;
         } catch (err) {
-            this.write('warn', 'refused', oneLine(
+            this.writeLine('warn', 'refused', oneLine(
                 err instanceof Error ? err.message : String(err)
             ));
             throw err;
         }
     }
 
-    private end({ isError, content }: Result): void {
+    private logResult({ isError, content }: Result): void {
         if (isError) {
-            this.write('warn', 'failed', wrongInput(content));
+            this.writeLine('warn', 'failed', wrongInput(content));
             return;
         }
-        this.write('info', 'ok');
+        this.writeLine('info', 'ok');
     }
 }
 
 export function logCalls({ server }: McpServer, log: Logger): void {
     for (const method of LOGGED) {
         server.use(method, (request, ctx, next) =>
-            new McpCall(request, log).run(() => next(request, ctx)));
+            new McpLogger(request, log).run(() => next(request, ctx)));
     }
 }

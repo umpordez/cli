@@ -27,9 +27,12 @@ export const SCRIPTS_MOVED = Object.fromEntries(
     Object.entries(SCRIPT_FOLDERS).flatMap(([folder, names]) =>
         names.map(name => [`scripts/${name}`, `scripts/${folder}/${name}`]))
 );
+export const BASE_MODEL_WAS = 'server/core/models/base.ts';
 const MCP = 'server/apps/mcp';
 const MOVED = {
     ...SCRIPTS_MOVED,
+    [BASE_MODEL_WAS]: 'server/core/models/base-model.ts',
+    'server/core/request-log.ts': 'server/core/base-request-logger.ts',
     [`${MCP}/runtime/tunnel/access.ts`]: `${MCP}/runtime/tunnel/grants.ts`,
     [`${MCP}/runtime/tunnel/door.ts`]: `${MCP}/runtime/tunnel/oauth.ts`,
     [`${MCP}/middlewares/mcp-token.ts`]:
