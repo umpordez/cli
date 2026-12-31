@@ -65,20 +65,23 @@ export default {
             wordmark: '{{PROJECT_NAME_UPPER}}',
             title: 'welcome.',
             subtitle: 'sign in or create an account to begin.',
-            apple: 'continue with apple',
-            google: 'continue with google',
             createWithEmail: 'create account with email',
             loginWithEmail: 'sign in with email',
-            terms: 'by continuing, you accept our terms and privacy.',
+            //: if apple
+            apple: 'continue with apple',
+            appleFailed: 'failed to sign in with apple.',
+            //: end
+            //: if google
+            google: 'continue with google',
+            googleFailed: 'failed to start google sign-in.',
+            //: end
+            //: if social
             divider: 'or',
-            errors: {
-                tokenMissing: "couldn't get a token.",
-                appleNoToken: "apple didn't return an identity token.",
-                appleGeneric: 'failed to sign in with apple.',
-                googleStart: 'failed to start google sign-in.'
-            },
+            tokenMissing: "couldn't get a token.",
             success: 'welcome!',
-            signInFailed: 'sign-in failed'
+            signInFailed: 'sign-in failed',
+            //: end
+            terms: 'by continuing, you accept our terms and privacy.'
         },
         login: {
             eyebrow: 'EXISTING ACCOUNT',
@@ -145,12 +148,22 @@ export default {
             },
             {
                 title: 'sample feature 2',
+                //: if iap
                 body: 'mix free and premium content. wrap premium '
                     + 'ones in <PremiumGate />.'
+                //: end
+                //: if !iap
+                body: 'one more card, with a title and a text.'
+                //: end
             },
             {
                 title: 'sample feature 3',
+                //: if iap
                 body: 'auth is reached via profile or any premium gate.'
+                //: end
+                //: if !iap
+                body: 'signing in is optional, and starts in profile.'
+                //: end
             }
         ]
     },
@@ -162,13 +175,9 @@ export default {
     },
     library: {
         title: 'your collection',
+        //: if iap
         sub: 'free items + a few premium features.',
-        sectionFree: 'FREE',
         sectionPremium: 'PREMIUM',
-        freeCard: {
-            title: 'sample item (free)',
-            body: 'core features, always available without sign-in.'
-        },
         premiumCard: {
             title: 'backup active',
             body: 'your data is saved to the cloud when the app opens, at '
@@ -184,7 +193,16 @@ export default {
             + 'features unlock after upgrading.',
         freeAccountNote:
             'free account active. tap "upgrade" to unlock premium '
-            + 'features.'
+            + 'features.',
+        //: end
+        //: if !iap
+        sub: 'everything you keep, in one place.',
+        //: end
+        sectionFree: 'FREE',
+        freeCard: {
+            title: 'sample item (free)',
+            body: 'core features, always available without sign-in.'
+        }
     },
     skins: {
         brand: '{{PROJECT_NAME}}',
@@ -203,15 +221,23 @@ export default {
         title: 'profile',
         signInCard: {
             title: 'create your account',
+            //: if iap
             body: 'sync across devices, recover your data anywhere, '
                 + 'and unlock premium features.',
+            //: end
+            //: if !iap
+            body: 'sync across devices and recover your data '
+                + 'anywhere.',
+            //: end
             cta: 'sign in / create account'
         },
         nameLabel: 'name',
         emailLabel: 'email',
+        //: if iap
         planLabel: 'plan',
         planFree: 'free',
         planPremium: 'premium',
+        //: end
         appearance: 'appearance',
         languageLabel: 'language',
         rateApp: 'rate the app',
@@ -221,11 +247,13 @@ export default {
         },
         signOut: 'sign out'
     },
+    //: if iap
     premiumGate: {
         defaultHeadline: 'premium feature',
         defaultDescription: 'upgrade to unlock this feature.',
         cta: 'upgrade'
     },
+    //: end
     tabs: {
         home: 'home',
         explore: 'explore',
@@ -235,12 +263,14 @@ export default {
     errors: {
         network: 'connection error. check your internet.',
         generic: 'something went wrong. try again.',
-        signIn: 'couldn\'t sign you in. try again.',
+        //: if iap
         iapUnavailable: 'purchases aren\'t available in this build.',
         iapConnection: 'couldn\'t reach the store. check your account.',
         iapOwned:
             'you already have an active subscription. tap "restore purchase".',
         iapTimeout: 'the store took too long. close it and try again.',
-        iapFailed: 'the purchase wasn\'t completed.'
+        iapFailed: 'the purchase wasn\'t completed.',
+        //: end
+        signIn: 'couldn\'t sign you in. try again.'
     }
 };

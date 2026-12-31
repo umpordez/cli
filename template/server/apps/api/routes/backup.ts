@@ -3,15 +3,14 @@ import express from 'express';
 import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { backupLimit } from '#shared/middlewares/rate-limit.js';
+import { userLimiter } from '#shared/middlewares/rate-limit.js';
 import { buildHandler, signedIn } from '#shared/utils.js';
 import {
-    generatePutUrl,
     generateSignedUrl,
-    copyS3Object,
     deleteFromS3,
     headS3Object
 } from '#core/s3.js';
+import { copyS3Object, generatePutUrl } from '#core/s3-backup.js';
 import { AppError, NotFoundError } from '#core/errors.js';
 import logger from '#core/logger.js';
 
@@ -25,6 +24,8 @@ function stagingKey(userId: string): string {
 }
 
 const URL_TTL_S = 600;
+const HOUR = 60 * 60 * 1000;
+const backupLimit = userLimiter(20, HOUR);
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 async function handleInfo(req: Request, res: Response): Promise<void> {

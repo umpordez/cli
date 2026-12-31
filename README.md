@@ -197,6 +197,7 @@ umpordez add admin      # React admin webapp (brings the server)
 umpordez add site       # public site
 umpordez add mobile     # mobile app
 umpordez add store      # store listings as files, screenshots, release scripts
+umpordez add iap        # in-app purchases; also apple and google, the logins
 umpordez add es         # a language, in every app: pt-BR, en, es
 ```
 

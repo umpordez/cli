@@ -23,6 +23,7 @@ import { commentsIn, hasCode, scriptComments } from './comments.mjs';
 import { assertHas } from './assert-text.mjs';
 
 const APP = 'mobile/meu-app';
+const NO_OPTIONS = { iap: false, authApple: false, authGoogle: false };
 const ROUTES = `${APP}/src/routes/index.tsx`;
 const log = console.log;
 let root;
@@ -494,12 +495,20 @@ describe('docs', () => {
             });
     }
 
-    it('the API table of README.md matches the routes', async () => {
-        const p = await scaffold('web', 'api-docs');
-        execFileSync(process.execPath, [
-            '--test', path.join(p.dir, 'server/tests/api/docs.test.ts')
-        ], { env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
-    });
+    for (const [name, preset, answers] of [
+        ['web', 'web', {}],
+        ['saas', 'saas', {}],
+        ['saas without its options', 'saas', NO_OPTIONS],
+        ['mobile-api', 'mobile-api', {}]
+    ]) {
+        it(`${name}: the API table of README.md matches the routes`,
+            async () => {
+                const p = await scaffold(preset, `api-docs ${name}`, answers);
+                execFileSync(process.execPath, [
+                    '--test', path.join(p.dir, 'server/tests/api/docs.test.ts')
+                ], { env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+            });
+    }
 });
 
 describe('zero comments, six docs', () => {
@@ -507,6 +516,7 @@ describe('zero comments, six docs', () => {
     const SKILL = /(^|\/)\.agents\/skills\/[\w-]+\/SKILL\.md$/;
     const KINDS = [
         ...Object.keys(PRESETS).map(preset => [preset, preset, {}]),
+        ['saas without its options', 'saas', NO_OPTIONS],
         ['local with the store kit', 'local', { storeKit: true }],
         ['local-web with both', 'local-web', { worker: true, mcp: true }]
     ];
@@ -1027,6 +1037,36 @@ describe('update', () => {
             );
         });
 
+    it('a file that left stays when a file of the project imports it',
+        async () => {
+            const p = await scaffold('web', 'still-imported');
+            const manifest = JSON.parse(p.read('.umpordez/manifest.json'));
+            const leaving = {
+                'server/core/used.ts': 'import \'./deep.js\';',
+                'server/core/deep.ts': 'export const deep = 1;',
+                'server/core/alone.ts': 'import \'./alone-too.js\';',
+                'server/core/alone-too.ts': 'export const alone = 1;'
+            };
+            for (const [rel, code] of Object.entries(leaving)) {
+                p.write(rel, code);
+                manifest.files[rel] = crypto.createHash('sha256')
+                    .update(code).digest('hex');
+            }
+            p.write('.umpordez/manifest.json', JSON.stringify(manifest));
+            p.write('server/apps/api/routes/mine.ts',
+                'import { used } from \'#core/used.js\';');
+
+            const { dropped } = await updateProject(
+                p.dir, { keepEdited: true }
+            );
+            assert.deepEqual(Object.keys(leaving).filter(p.has), [
+                'server/core/used.ts', 'server/core/deep.ts'
+            ]);
+            assert.deepEqual(dropped, [
+                'server/core/used.ts', 'server/core/deep.ts'
+            ]);
+        });
+
     it('a flat local-web server moves to core/ and apps/', async () => {
         const OLD = {
             'server/apps/api/app.ts': 'server/app.ts',
@@ -1185,9 +1225,10 @@ describe('mobile pieces', () => {
         }],
         'mobile-api': ['mobile-api', {}],
         saas: ['saas', {}],
-        'saas without purchases and social login': ['saas', {
-            iap: false, authApple: false, authGoogle: false
-        }]
+        'saas without Apple': ['saas', { authApple: false }],
+        'saas without Google': ['saas', { authGoogle: false }],
+        'saas without purchases': ['saas', { iap: false }],
+        'saas without purchases and social login': ['saas', NO_OPTIONS]
     };
     const packageOf = spec => spec.split('/')
         .slice(0, spec.startsWith('@') ? 2 : 1).join('/');
@@ -1244,6 +1285,67 @@ describe('mobile pieces', () => {
                 });
         }
     }
+});
+
+describe('options of the app with a login', () => {
+    const HISTORY = [
+        'server/migrations/20260208000003_add-mobile-auth.ts',
+        'server/core/models/rows.ts'
+    ];
+    const OPTIONS = {
+        apple: {
+            answer: 'authApple',
+            trace: ['expo-apple-authentication', 'auth/apple', 'APPLE_BUNDLE',
+                'usesAppleSignIn', 'apple-sign-in', 'AppleButton']
+        },
+        google: {
+            answer: 'authGoogle',
+            trace: ['expo-web-browser', 'auth/google', 'GOOGLE_WEB_CLIENT',
+                'google-sign-in', 'GoogleButton', 'pkce']
+        },
+        iap: {
+            answer: 'iap',
+            trace: ['expo-iap', 'api/iap', 'iap-verify', 'PremiumGate',
+                'vending.BILLING', 'is_premium', 'isPremium']
+        }
+    };
+    const tracesOf = (project, words) => Object.entries(snapshot(project.dir))
+        .filter(([rel]) => !HISTORY.includes(rel) && !isBinary(rel))
+        .flatMap(([rel, base64]) => {
+            const text = `${rel}\n${Buffer.from(base64, 'base64')}`;
+            return words.filter(word => text.includes(word)
+                    && !(rel === 'README.md' && word === 'PremiumGate'))
+                .map(word => `${rel}: ${word}`);
+        });
+
+    for (const [piece, { answer, trace }] of Object.entries(OPTIONS)) {
+        it(`${piece}: not chosen, not there; add brings it all`, async () => {
+            const all = await scaffold('saas', `${piece} on`);
+            for (const word of trace) {
+                assert.ok(tracesOf(all, [word]).length, word);
+            }
+            const p = await scaffold(
+                'saas', `${piece} off`, { [answer]: false }
+            );
+            assert.deepEqual(tracesOf(p, trace), []);
+            await addToProject(piece, p.dir, { yes: true });
+            assert.deepEqual(snapshot(p.dir), snapshot(all.dir));
+        });
+    }
+
+    it('a server alone has none of them, nor what only the app calls',
+        async () => {
+            const p = await scaffold('web', 'server alone');
+            const words = Object.values(OPTIONS).flatMap(o => o.trace);
+            assert.deepEqual(tracesOf(p, [
+                ...words, 'api/backup', 'api/content', 'api/health'
+            ]), []);
+            const before = snapshot(p.dir);
+            await addToProject('iap', p.dir, { yes: true });
+            assert.equal(process.exitCode, 1);
+            process.exitCode = 0;
+            assert.deepEqual(snapshot(p.dir), before);
+        });
 });
 
 describe('web theme', () => {

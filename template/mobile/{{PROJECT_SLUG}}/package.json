@@ -30,7 +30,8 @@
         "expo-constants": "~58.0.16",
         "expo-crypto": "~58.0.9",
         "expo-dev-client": "~58.0.23",
-        "expo-haptics": "~58.0.8",{{IAP_DEP_JSON}}
+        "expo-haptics": "~58.0.8",
+        "expo-iap": "^6.7.3",
         "expo-linear-gradient": "~58.0.4",
         "expo-localization": "~58.0.5",
         "expo-secure-store": "~58.0.4",

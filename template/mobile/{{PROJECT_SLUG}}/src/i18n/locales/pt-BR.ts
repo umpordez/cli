@@ -64,20 +64,23 @@ export default {
             wordmark: '{{PROJECT_NAME_UPPER}}',
             title: 'bem-vindo.',
             subtitle: 'entre ou crie sua conta para começar.',
-            apple: 'continuar com apple',
-            google: 'continuar com google',
             createWithEmail: 'criar conta com e-mail',
             loginWithEmail: 'login com e-mail',
-            terms: 'ao continuar, você aceita nossos termos e privacidade.',
+            //: if apple
+            apple: 'continuar com apple',
+            appleFailed: 'erro ao entrar com apple.',
+            //: end
+            //: if google
+            google: 'continuar com google',
+            googleFailed: 'erro ao iniciar login com google.',
+            //: end
+            //: if social
             divider: 'ou',
-            errors: {
-                tokenMissing: 'não foi possível obter o token.',
-                appleNoToken: 'apple não retornou o token de identidade.',
-                appleGeneric: 'erro ao entrar com apple.',
-                googleStart: 'erro ao iniciar login com google.'
-            },
+            tokenMissing: 'não foi possível obter o token.',
             success: 'bem-vindo!',
-            signInFailed: 'falha no login'
+            signInFailed: 'falha no login',
+            //: end
+            terms: 'ao continuar, você aceita nossos termos e privacidade.'
         },
         login: {
             eyebrow: 'JÁ TEM CONTA',
@@ -143,13 +146,23 @@ export default {
             },
             {
                 title: 'recurso de exemplo 2',
+                //: if iap
                 body: 'misture conteúdo livre e premium. envolva os '
                     + 'premium em <PremiumGate />.'
+                //: end
+                //: if !iap
+                body: 'mais um cartão, com título e texto.'
+                //: end
             },
             {
                 title: 'recurso de exemplo 3',
+                //: if iap
                 body: 'auth é alcançado pelo perfil ou por qualquer '
                     + 'gate de premium.'
+                //: end
+                //: if !iap
+                body: 'entrar é opcional, e começa no perfil.'
+                //: end
             }
         ]
     },
@@ -161,13 +174,9 @@ export default {
     },
     library: {
         title: 'sua coleção',
+        //: if iap
         sub: 'itens livres + alguns recursos premium.',
-        sectionFree: 'LIVRE',
         sectionPremium: 'PREMIUM',
-        freeCard: {
-            title: 'item de exemplo (livre)',
-            body: 'funcionalidades base, sempre disponíveis sem login.'
-        },
         premiumCard: {
             title: 'backup ativo',
             body: 'seus dados são salvos na nuvem quando o app abre, no '
@@ -183,7 +192,16 @@ export default {
             + 'cadeado ficam disponíveis após upgrade.',
         freeAccountNote:
             'conta gratuita ativa. toque em "fazer upgrade" para '
-            + 'desbloquear recursos premium.'
+            + 'desbloquear recursos premium.',
+        //: end
+        //: if !iap
+        sub: 'tudo o que você guarda, em um lugar.',
+        //: end
+        sectionFree: 'LIVRE',
+        freeCard: {
+            title: 'item de exemplo (livre)',
+            body: 'funcionalidades base, sempre disponíveis sem login.'
+        }
     },
     skins: {
         brand: '{{PROJECT_NAME}}',
@@ -202,15 +220,23 @@ export default {
         title: 'perfil',
         signInCard: {
             title: 'crie sua conta',
+            //: if iap
             body: 'sincronize entre dispositivos, recupere seus dados '
                 + 'em qualquer lugar e desbloqueie recursos premium.',
+            //: end
+            //: if !iap
+            body: 'sincronize entre aparelhos e recupere seus dados '
+                + 'em qualquer lugar.',
+            //: end
             cta: 'entrar / criar conta'
         },
         nameLabel: 'nome',
         emailLabel: 'e-mail',
+        //: if iap
         planLabel: 'plano',
         planFree: 'gratuito',
         planPremium: 'premium',
+        //: end
         appearance: 'aparência',
         languageLabel: 'idioma',
         rateApp: 'avaliar o app',
@@ -220,11 +246,13 @@ export default {
         },
         signOut: 'sair'
     },
+    //: if iap
     premiumGate: {
         defaultHeadline: 'recurso premium',
         defaultDescription: 'faça upgrade para desbloquear este recurso.',
         cta: 'fazer upgrade'
     },
+    //: end
     tabs: {
         home: 'início',
         explore: 'explorar',
@@ -234,13 +262,15 @@ export default {
     errors: {
         network: 'erro de conexão. verifique sua internet.',
         generic: 'algo deu errado. tente novamente.',
-        signIn: 'não foi possível entrar. tente novamente.',
+        //: if iap
         iapUnavailable: 'compras indisponíveis neste build.',
         iapConnection:
             'não foi possível conectar à loja. verifique sua conta.',
         iapOwned:
             'você já tem uma assinatura ativa. toque em "restaurar compra".',
         iapTimeout: 'a loja demorou demais. feche e tente novamente.',
-        iapFailed: 'a compra não foi concluída.'
+        iapFailed: 'a compra não foi concluída.',
+        //: end
+        signIn: 'não foi possível entrar. tente novamente.'
     }
 };

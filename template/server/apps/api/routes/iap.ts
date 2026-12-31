@@ -62,8 +62,7 @@ async function handleValidate(
         throw new ValidationError('purchaseInactive');
     }
 
-    const updated = await req.context.user.setPremium(signedIn(req).id, {
-        active: true,
+    const updated = await req.context.premium.turnOn(signedIn(req).id, {
         until: verified.until,
         provider: body.platform === 'ios' ? 'apple' : 'google',
         externalId: verified.externalId
@@ -80,28 +79,8 @@ async function handleStatus(
     req: Request,
     res: Response
 ): Promise<void> {
-    const row = await req.context.user.getPremiumStatus(signedIn(req).id);
-
-    if (
-        row.is_premium
-        && row.premium_until
-        && new Date(row.premium_until) < new Date()
-    ) {
-        await req.context.user.setPremium(signedIn(req).id, {
-            active: false,
-            until: null,
-            provider: null,
-            externalId: null
-        });
-        res.json({ ok: true, is_premium: false });
-        return;
-    }
-
-    res.json({
-        ok: true,
-        is_premium: row.is_premium,
-        premium_until: row.premium_until
-    });
+    const premium = await req.context.premium.statusOf(signedIn(req).id);
+    res.json({ ok: true, ...premium });
 }
 
 const simulateSchema = z.object({
@@ -116,12 +95,9 @@ async function handleSimulate(
         throw new ForbiddenError('simulationDisabled');
     }
     const { active } = simulateSchema.parse(req.body);
-    const user = await req.context.user.setPremium(signedIn(req).id, {
-        active,
-        until: null,
-        provider: null,
-        externalId: null
-    });
+    const { premium } = req.context;
+    const { id } = signedIn(req);
+    const user = active ? await premium.turnOn(id) : await premium.turnOff(id);
     res.json({ ok: true, is_premium: active, user });
 }
 

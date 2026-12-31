@@ -36,8 +36,15 @@ export function hasDeploy(details) {
         && !!(c.server || c.adminUi || c.site || c.mcp);
 }
 
+export function isFullApp(details) {
+    return !!details.components.mobile && !isLocalApp(details);
+}
+
 export function docFlags(details) {
     const c = details.components;
+    const isFull = isFullApp(details);
+    const apple = isFull && details.authApple !== false;
+    const google = isFull && details.authGoogle !== false;
     return {
         server: !!c.server,
         admin: !!c.adminUi,
@@ -51,11 +58,12 @@ export function docFlags(details) {
         mcpOnly: hasMcpServer(details) && !c.server && !c.adminUi
             && !c.site && !c.mobile,
         localApp: isLocalApp(details),
-        fullApp: !!c.mobile && !isLocalApp(details),
-        sync: !!c.server && !!c.mobile && !isLocalApp(details),
-        apple: details.authApple !== false,
-        google: details.authGoogle !== false,
-        iap: details.iap !== false,
+        fullApp: isFull,
+        sync: !!c.server && isFull,
+        apple,
+        google,
+        social: apple || google,
+        iap: isFull && details.iap !== false,
         storeKit: hasStoreKit(details),
         brand: hasBrand(c),
         templateSource: false
@@ -155,6 +163,69 @@ const PIECE_SKILLS = {
     'sync-data': 'sync',
     production: 'deploy'
 };
+
+const ROUTES = 'server/apps/api/routes';
+const SYNC_ONLY = [
+    ...['backup', 'content', 'health'].map(name => `${ROUTES}/${name}.ts`),
+    'server/content',
+    'server/core/content.ts',
+    'server/core/s3-backup.ts',
+    'server/tests/core/content.test.ts',
+    ...['backup', 'content', 'health']
+        .map(name => `server/tests/api/${name}.test.ts`)
+];
+const APPLE_ONLY = [
+    `${ROUTES}/auth-apple.ts`,
+    'server/core/apple-sign-in.ts',
+    'server/tests/api/auth-apple.test.ts',
+    `${MOBILE}/src/pages/auth/AppleButton.tsx`,
+    `${MOBILE}/src/services/sign-in/apple-sign-in.ts`
+];
+const GOOGLE_ONLY = [
+    `${ROUTES}/auth-google.ts`,
+    'server/core/google-sign-in.ts',
+    'server/tests/api/auth-google.test.ts',
+    `${MOBILE}/src/pages/auth/GoogleButton.tsx`,
+    `${MOBILE}/src/services/sign-in/google-sign-in.ts`,
+    `${MOBILE}/src/services/sign-in/pkce.ts`
+];
+const SOCIAL_ONLY = [
+    'server/core/models/oauth.ts',
+    'server/core/oauth.ts',
+    'server/tests/core/oauth.test.ts',
+    'server/tests/api/auth-social.test.ts',
+    'server/tests/identity-provider.ts',
+    ...['SocialButton.tsx', 'SocialButtons.tsx', 'useSocialSignIn.ts']
+        .map(name => `${MOBILE}/src/pages/auth/${name}`),
+    `${MOBILE}/src/services/sign-in`
+];
+const IAP_ONLY = [
+    `${ROUTES}/iap.ts`,
+    'server/core/iap-verify.ts',
+    'server/core/models/premium.ts',
+    'server/tests/api/iap.test.ts',
+    ...['PremiumGate', 'PremiumStatusRefresher']
+        .map(name => `${MOBILE}/src/components/${name}.tsx`),
+    `${MOBILE}/src/services/iap`,
+    ...['premium-session.ts', 'premium-session.test.ts']
+        .map(name => `${MOBILE}/src/services/session/${name}`)
+];
+
+const without = (list, ...gone) => list.filter(item => !gone.includes(item));
+
+function dropPackages(names, changeExpo = () => {}) {
+    return {
+        [`${MOBILE}/package.json`]: json => {
+            for (const name of names) {
+                delete json.dependencies[name];
+            }
+        },
+        [`${MOBILE}/app.json`]: ({ expo }) => {
+            expo.plugins = without(expo.plugins, ...names);
+            changeExpo(expo);
+        }
+    };
+}
 
 export const LAYERS = [
     {
@@ -273,6 +344,44 @@ export const LAYERS = [
         }
     },
     {
+        name: 'without-sync',
+        when: d => !!d.components.server && !docFlags(d).sync,
+        exclude: SYNC_ONLY
+    },
+    {
+        name: 'without-apple',
+        when: d => !docFlags(d).apple,
+        exclude: APPLE_ONLY,
+        patch: dropPackages(['expo-apple-authentication'], expo => {
+            delete expo.ios.usesAppleSignIn;
+        })
+    },
+    {
+        name: 'without-google',
+        when: d => !docFlags(d).google,
+        exclude: GOOGLE_ONLY,
+        patch: dropPackages(['expo-web-browser'])
+    },
+    {
+        name: 'without-social',
+        when: d => !docFlags(d).social,
+        exclude: SOCIAL_ONLY
+    },
+    {
+        name: 'without-iap',
+        when: d => !docFlags(d).iap,
+        exclude: IAP_ONLY,
+        patch: dropPackages(['expo-iap'], ({ android }) => {
+            android.permissions = without(
+                android.permissions, 'com.android.vending.BILLING'
+            );
+        })
+    },
+    {
+        name: 'free-backup',
+        when: d => isFullApp(d) && !docFlags(d).iap
+    },
+    {
         name: 'app-landing',
         when: d => !!d.components.site && !!d.appLanding
     },
@@ -282,7 +391,6 @@ export const LAYERS = [
         exclude: [
             'src/components/AnimatedSplash.tsx',
             'src/components/ItemForm.tsx',
-            'src/components/PremiumGate.tsx',
             'src/contexts/AuthContext.tsx',
             'src/pages/auth',
             'src/pages/onboarding',
@@ -302,18 +410,17 @@ export const LAYERS = [
         patch: {
             [`${MOBILE}/package.json`]: (json, details) => {
                 for (const dep of [
-                    'expo-apple-authentication',
                     'expo-crypto',
                     'expo-secure-store',
-                    'expo-web-browser',
                     ...(details.components.server ? [] : ['zod'])
                 ]) {
                     delete json.dependencies[dep];
                 }
             },
             [`${MOBILE}/app.json`]: json => {
-                json.expo.plugins = json.expo.plugins.filter(p =>
-                    !['expo-web-browser', 'expo-secure-store'].includes(p));
+                json.expo.plugins = without(
+                    json.expo.plugins, 'expo-secure-store'
+                );
                 delete json.expo.android.allowBackup;
                 const privacy = json.expo.ios.privacyManifests;
                 const type = api => api.NSPrivacyAccessedAPIType

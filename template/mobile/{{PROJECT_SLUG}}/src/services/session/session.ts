@@ -15,7 +15,7 @@ export interface SessionState {
 
 export interface SessionServices {
     vault: Pick<SessionVault, keyof SessionVault>;
-    api: Omit<typeof api, 'appleNonce'>;
+    api: typeof api;
     db: {
         init: () => Promise<void>;
         setSigned: (isSigned: boolean) => void;
@@ -25,10 +25,8 @@ export interface SessionServices {
         backup: (token: string) => Promise<unknown>;
         restore: (token: string) => Promise<boolean>;
         forgetRestore: () => Promise<void>;
+        isFor: (user: ApiUser) => boolean;
     };
-    fetchPremiumStatus: (
-        token: string
-    ) => Promise<{ ok: boolean; is_premium: boolean }>;
     translate: (key: 'errors.network' | 'errors.signIn') => string;
 }
 
@@ -56,7 +54,7 @@ function isRefusal(err: unknown): boolean {
     return status === 401 || status === 403;
 }
 
-function isMock(token: string): boolean {
+export function isMock(token: string): boolean {
     return token.startsWith('mock_');
 }
 
@@ -71,7 +69,7 @@ export class Session {
     private readonly watchers = new Set<() => void>();
     private refreshInFlight: Promise<RefreshOutcome> | null = null;
 
-    constructor(private readonly services: SessionServices) {}
+    constructor(protected readonly services: SessionServices) {}
 
     getState(): SessionState {
         return this.state;
@@ -109,18 +107,12 @@ export class Session {
         );
     }
 
-    signInWithApple(
-        payload: Parameters<typeof api.appleMobile>[0]
-    ): Promise<AuthResult> {
-        return this.authenticate(this.services.api.appleMobile(payload));
+    //: if social
+    signInWith(request: Promise<AuthResponse>): Promise<AuthResult> {
+        return this.authenticate(request);
     }
 
-    signInWithGoogleCode(code: string, verifier: string): Promise<AuthResult> {
-        return this.authenticate(
-            this.services.api.googleExchange(code, verifier)
-        );
-    }
-
+    //: end
     async forgotPassword(email: string): Promise<AuthResult> {
         try {
             await this.services.api.forgotPassword(email);
@@ -157,26 +149,6 @@ export class Session {
         return this.state.token;
     }
 
-    async activatePremium(updated: ApiUser): Promise<void> {
-        const user = { ...this.state.user, ...updated, is_premium: true };
-        this.updateState({ user });
-        await this.services.vault.saveUser(user);
-    }
-
-    async refreshPremiumStatus(): Promise<void> {
-        const { token } = this.state;
-        if (!token || isMock(token)) {
-            return;
-        }
-        const { ok, is_premium } =
-            await this.services.fetchPremiumStatus(token);
-        const { user } = this.state;
-        if (!ok || !user || is_premium === !!user.is_premium) {
-            return;
-        }
-        this.updateUser({ ...user, is_premium });
-    }
-
     async completeOnboarding(): Promise<void> {
         await this.services.vault.completeOnboarding();
         this.updateState({ hasCompletedOnboarding: true });
@@ -186,7 +158,7 @@ export class Session {
         this.updateState({ dataVersion: this.state.dataVersion + 1 });
     }
 
-    private updateState(changes: Partial<SessionState>): void {
+    protected updateState(changes: Partial<SessionState>): void {
         this.state = { ...this.state, ...changes };
         for (const watcher of this.watchers) {
             watcher();
@@ -202,7 +174,7 @@ export class Session {
         }
     }
 
-    private updateUser(user: ApiUser): void {
+    protected updateUser(user: ApiUser): void {
         this.updateState({ user });
         this.services.vault.saveUser(user).catch(err => {
             console.warn('[auth] user not saved:', err);
@@ -276,7 +248,7 @@ export class Session {
             }
             await this.services.cloud.forgetRestore();
             await this.saveSignIn(user, token, refreshToken);
-            if (user.is_premium && !isMock(token)) {
+            if (this.services.cloud.isFor(user) && !isMock(token)) {
                 void this.restoreBackup(token);
             }
             return { success: true };
@@ -324,13 +296,15 @@ export class Session {
     }
 
     private async backupBeforeLeaving(token: string): Promise<void> {
-        if (!this.state.user?.is_premium || isMock(token)) {
+        const { user } = this.state;
+        const { cloud } = this.services;
+        if (!user || !cloud.isFor(user) || isMock(token)) {
             return;
         }
         try {
             const fresh = await this.ensureFreshToken();
             if (fresh) {
-                await this.services.cloud.backup(fresh);
+                await cloud.backup(fresh);
             }
         } catch (err) {
             console.warn('[auth] no backup on sign out:', err);

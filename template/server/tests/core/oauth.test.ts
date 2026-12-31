@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     signingKey,
-    verifyAppleIdToken,
-    verifyGoogleIdToken,
+    verifyIdToken,
     type FetchJson
 } from '#core/oauth.js';
 
@@ -25,9 +24,11 @@ function keyServer(answers: unknown[]): { read: FetchJson; calls: number } {
 }
 
 test('[oauth] a malformed token is refused before any request', async () => {
-    await assert.rejects(verifyAppleIdToken('not.a.token', 'com.app.bundle'));
-    await assert.rejects(verifyGoogleIdToken('not.a.token', 'web.client.id'));
-    await assert.rejects(verifyGoogleIdToken('a.b', 'web.client.id'));
+    for (const token of ['not.a.token', 'a.b', '']) {
+        await assert.rejects(verifyIdToken(
+            token, 'https://keys.test/none', ['issuer'], 'com.app.bundle'
+        ));
+    }
 });
 
 test('[oauth] keys are cached, and read again once for a new kid', async () => {

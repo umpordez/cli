@@ -1,9 +1,7 @@
 import {
     S3Client,
     GetObjectCommand,
-    PutObjectCommand,
     DeleteObjectCommand,
-    CopyObjectCommand,
     HeadObjectCommand,
     type GetObjectCommandInput
 } from '@aws-sdk/client-s3';
@@ -163,37 +161,6 @@ export async function downloadFromS3(key: string): Promise<Buffer> {
     }
 
     return Buffer.concat(chunks);
-}
-
-export async function generatePutUrl(
-    key: string,
-    options: {
-        expiresIn?: number;
-        contentType?: string;
-    } = {}
-): Promise<string> {
-    const command = new PutObjectCommand({
-        Bucket: getBucketName(),
-        Key: key,
-        ContentType: options.contentType ?? 'application/json'
-    });
-    return getSignedUrl(
-        getS3Client(),
-        command,
-        { expiresIn: options.expiresIn ?? 600 }
-    );
-}
-
-export async function copyS3Object(
-    sourceKey: string,
-    destKey: string
-): Promise<void> {
-    const bucket = getBucketName();
-    await getS3Client().send(new CopyObjectCommand({
-        Bucket: bucket,
-        Key: destKey,
-        CopySource: `${bucket}/${encodeURIComponent(sourceKey)}`
-    }));
 }
 
 export async function headS3Object(key: string): Promise<{

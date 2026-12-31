@@ -25,7 +25,11 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+//: if iap
+import PremiumStatusRefresher from '../components/PremiumStatusRefresher';
+//: end
 import { backupToCloud } from '../services/backup';
+import { isBackupFor } from '../services/backup/is-backup-for';
 import { hideSplash } from '../services/splash';
 import { flushPendingTarget, navigationRef } from './navigation';
 import type {
@@ -285,39 +289,17 @@ function AppStack() {
     );
 }
 
-function PremiumStatusRefresher() {
-    const { refreshPremiumStatus, signed } = useAuth();
-    const ref = useRef(refreshPremiumStatus);
-    ref.current = refreshPremiumStatus;
-
-    useEffect(() => {
-        if (!signed) {
-            return;
-        }
-        const sub = AppState.addEventListener('change', state => {
-            if (state === 'active') {
-                ref.current().catch(err => {
-                    console.warn('[premium] refresh error:', err);
-                });
-            }
-        });
-        return () => sub.remove();
-    }, [signed]);
-
-    return null;
-}
-
 const AUTO_BACKUP_INTERVAL_MS = 60 * 60 * 1000;
 let _lastAutoBackupAt = 0;
 
 function useAutoBackup() {
-    const { signed, user, ensureFreshToken, bumpDataVersion } = useAuth();
+    const { user, ensureFreshToken, bumpDataVersion } = useAuth();
     const bumpRef = useRef(bumpDataVersion);
     bumpRef.current = bumpDataVersion;
-    const isPremium = !!user?.is_premium;
+    const hasBackup = !!user && isBackupFor(user);
 
     const tryBackup = useCallback(async () => {
-        if (!signed || !isPremium) {
+        if (!hasBackup) {
             return;
         }
         const now = Date.now();
@@ -339,7 +321,7 @@ function useAutoBackup() {
                 (err as Error).message
             );
         }
-    }, [signed, isPremium, ensureFreshToken]);
+    }, [hasBackup, ensureFreshToken]);
 
     useEffect(() => {
         void tryBackup();
@@ -415,7 +397,9 @@ export default function Routes() {
             >
                 {hasCompletedOnboarding ? <AppStack /> : <OnboardingStack />}
             </NavigationContainer>
+            //: if iap
             <PremiumStatusRefresher />
+            //: end
         </>
     );
 }

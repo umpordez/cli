@@ -1148,7 +1148,9 @@ describe('setup.sh, on a fake server', () => {
 
     it('a server gets its .env once, and a host added later joins the '
         + 'certificate', async () => {
-        const app = await scaffold('mobile-api', 'setup-server');
+        const app = await scaffold(
+            'mobile-api', 'setup-server', { authGoogle: true }
+        );
         const box = server(app, 'box-server');
         const first = box.run('setup.sh', [], { BUILDS_REPO: origin });
         assert.equal(first.status, 0, first.stderr);

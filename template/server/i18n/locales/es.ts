@@ -31,15 +31,19 @@ export default {
         resetTokenInvalid: 'Token no válido o caducado',
         refreshTokenInvalid: 'Sesión no válida. Inicia sesión de nuevo',
         refreshTokenExpired: 'Sesión caducada. Inicia sesión de nuevo',
+        //: if apple
         appleNotConfigured:
             'APPLE_BUNDLE_ID no está configurado en el servidor',
         appleTokenInvalid: 'Token de Apple no válido',
         appleEmailMissing:
             'Apple no compartió tu correo. Permítelo en la pantalla de '
             + 'consentimiento.',
+        //: end
+        //: if google
         googleNotConfigured:
             'El acceso con Google no está configurado en el servidor',
         googleFailed: 'Falló el acceso con Google',
+        //: end
 
         userNotFound: 'Usuario no encontrado',
         userSelfDelete: 'No puedes eliminar tu propio usuario',
@@ -59,13 +63,17 @@ export default {
         fileKeyRequired: 'La clave del archivo es obligatoria',
         filesNotConfigured:
             'El almacenamiento de archivos no está configurado en el servidor',
+        //: if sync
         contentPathInvalid: 'Ruta de contenido no válida',
         contentNotFound: 'Contenido no encontrado',
         backupFailed: 'No se pudo completar la copia de seguridad',
         backupTooLarge: 'La copia de seguridad es demasiado grande',
+        //: end
+        //: if iap
         purchaseNotVerified: 'No se pudo validar la compra',
         purchaseInactive: 'Compra inactiva o caducada',
         simulationDisabled: 'Simulación no disponible en producción',
+        //: end
 
         tooManyRequests:
             'Demasiados intentos. Espera un momento e inténtalo de nuevo',

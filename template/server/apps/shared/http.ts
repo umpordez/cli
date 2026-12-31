@@ -24,7 +24,9 @@ interface BuildOptions extends AppOptions {
 }
 
 export const BODY_LIMIT = '100kb';
+//: if sync
 export const LARGE_BODY_LIMIT = '1mb';
+//: end
 
 export function buildApp(options: BuildOptions): Express {
     const app = express();

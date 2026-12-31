@@ -110,21 +110,4 @@ test('bodies: JSON only, 100 kB, and 1 MB where a route asks', async () => {
     const big = await request(app).post('/api/login')
         .send({ email: 'a@test.local', password: 'x'.repeat(150 * 1024) });
     assert.equal(big.status, 413);
-
-    const events = (bytes: number) => ({
-        events: [{
-            kind: 'steps',
-            occurredAt: new Date().toISOString(),
-            payload: { note: 'x'.repeat(bytes) }
-        }]
-    });
-    const anonymous = await request(app).post('/api/health/sync')
-        .send(events(10));
-    assert.equal(anonymous.status, 401);
-
-    const auth = await tokenOf('user');
-    const sync = (bytes: number) =>
-        request(app).post('/api/health/sync').set(...auth).send(events(bytes));
-    assert.equal((await sync(300 * 1024)).status, 200);
-    assert.equal((await sync(2 * 1024 * 1024)).status, 413);
 });

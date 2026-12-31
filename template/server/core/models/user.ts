@@ -90,9 +90,11 @@ const PROFILE = [
     'email',
     'role',
     'avatar_key',
+    //: if iap
     'is_premium',
     'premium_until',
     'premium_provider',
+    //: end
     'utc_email_verified_on',
     'utc_created_on'
 ] as const;
@@ -199,45 +201,6 @@ class UserModel extends BaseModel {
     }
 
     //: end
-    async setPremium(
-        userId: string,
-        args: {
-            active: boolean;
-            until: Date | null;
-            provider: 'apple' | 'google' | null;
-            externalId: string | null;
-        }
-    ) {
-        await this.findById(userId);
-        await this.users()
-            .where({ id: userId })
-            .update({
-                is_premium: args.active,
-                premium_until: args.until,
-                premium_provider: args.provider,
-                premium_external_id: args.externalId
-            });
-        logger.info(
-            `{user} premium-${args.active ? 'on' : 'off'} `
-            + `user_id=${userId} provider=${args.provider ?? 'none'}`
-        );
-        return this.findById(userId);
-    }
-
-    async getPremiumStatus(userId: string): Promise<{
-        is_premium: boolean;
-        premium_until: Date | null;
-    }> {
-        const row = await this.users()
-            .select('is_premium', 'premium_until')
-            .where({ id: userId })
-            .first();
-        return {
-            is_premium: !!row?.is_premium,
-            premium_until: row?.premium_until ?? null
-        };
-    }
-
     async updateAvatar(userId: string, avatarKey: string | null) {
         await this.findById(userId);
         await this.users()

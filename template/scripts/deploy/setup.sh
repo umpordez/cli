@@ -270,9 +270,8 @@ else
         -e "s|^DOMAIN=.*|DOMAIN=https://app.$DOMAIN|" \
         -e "s|^SITE_DOMAIN=.*|SITE_DOMAIN=https://$DOMAIN|" \
         -e "s|^BASE_UI_URL=.*|BASE_UI_URL=https://app.$DOMAIN|" \
-        -e "s|^BASE_API_URL=.*|BASE_API_URL=https://api.$DOMAIN|" \
+        -e "s|=http://localhost:{{API_PORT}}|=https://api.$DOMAIN|" \
         -e "s|^BASE_SITE_API_URL=.*|BASE_SITE_API_URL=https://api-site.$DOMAIN|" \
-        -e "s|^GOOGLE_REDIRECT_URI=.*|GOOGLE_REDIRECT_URI=https://api.$DOMAIN/api/auth/google/callback|" \
         -e "s|^TRUST_PROXY=.*|TRUST_PROXY=1|" \
         -e "s|^DB_PASSWORD=.*|DB_PASSWORD=|" \
         -e "s|^JWT_TOKEN_SECRET=.*|JWT_TOKEN_SECRET=$(openssl rand -hex 32)|" \

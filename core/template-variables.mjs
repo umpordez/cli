@@ -405,38 +405,5 @@ export function buildReplacements(details) {
         '{{MOBILE_SCHEME}}': details.mobileScheme,
         '{{SPLASH_ANIMATED}}':
             details.splashStyle === 'animated' ? 'true' : 'false',
-        '{{AUTH_GOOGLE_ENABLED}}':
-            details.authGoogle === false ? 'false' : 'true',
-        '{{AUTH_APPLE_ENABLED}}':
-            details.authApple === false ? 'false' : 'true',
-        '{{IOS_APPLE_SIGNIN_JSON}}': details.authApple === false
-            ? ''
-            : '\n            "usesAppleSignIn": true,',
-        '{{APPLE_AUTH_PLUGIN_JSON}}': details.authApple === false
-            ? ''
-            : '\n            "expo-apple-authentication",',
-        '{{IAP_ENABLED}}': details.iap === false ? 'false' : 'true',
-        '{{IAP_DEP_JSON}}': details.iap === false
-            ? ''
-            : '\n        "expo-iap": "^6.7.3",',
-        '{{IAP_PLUGIN_JSON}}': details.iap === false
-            ? ''
-            : ',\n            "expo-iap"',
-        '{{IAP_BILLING_PERMISSION_JSON}}': details.iap === false
-            ? ''
-            : ',\n                "com.android.vending.BILLING"',
-        '{{IAP_REQUIRE_BLOCK}}': details.iap === false
-            ? 'const _iap: IAPNative | null = null;'
-            : 'let _iap: IAPNative | null = null;\n'
-                + 'try {\n'
-                + '    // eslint-disable-next-line '
-                + '@typescript-eslint/no-require-imports\n'
-                + '    _iap = require(\'expo-iap\') as IAPNative;\n'
-                + '} catch {\n'
-                + '    console.info(\n'
-                + '        \'[iap] expo-iap not available (Expo Go)'
-                + ': IAP disabled\'\n'
-                + '    );\n'
-                + '}',
     };
 }

@@ -7,7 +7,7 @@ import Context from '#core/context.js';
 import { createUser } from '#tests/helpers.js';
 
 const app = createApp();
-const auth = new Context().auth;
+const { auth, oauth } = new Context();
 
 process.env.GOOGLE_WEB_CLIENT_ID = 'test-client.apps.googleusercontent.com';
 process.env.GOOGLE_WEB_CLIENT_SECRET = 'test-client-secret';
@@ -32,7 +32,7 @@ test('google: the app sends a challenge, the state is signed', async () => {
     const target = new URL(res.headers.location ?? '');
     assert.equal(target.host, 'accounts.google.com');
     const state = target.searchParams.get('state') ?? '';
-    assert.deepEqual(auth.readState(state).challenge, challenge);
+    assert.deepEqual(oauth.readState(state).challenge, challenge);
 });
 
 test('google: a state we did not sign ends the callback', async () => {
@@ -53,14 +53,14 @@ test('google: a state we did not sign ends the callback', async () => {
     assert.equal(none.status, 400);
 
     assert.throws(() => auth.verifyToken(
-        auth.signState({ challenge: pkce().challenge })
+        oauth.signState({ challenge: pkce().challenge })
     ));
 });
 
 test('google: the code is traded once, by who has the verifier', async () => {
     const user = await createUser();
     const { verifier, challenge } = pkce();
-    const issue = () => auth.issueCode(
+    const issue = () => oauth.issueCode(
         'google-app', 60000, { userId: user.id, challenge }
     );
     const exchange = (code: string, withVerifier: string) =>
@@ -79,19 +79,8 @@ test('google: the code is traded once, by who has the verifier', async () => {
     assert.ok(res.body.refreshToken);
     assert.equal((await exchange(code, verifier)).status, 403);
 
-    const late = await auth.issueCode(
+    const late = await oauth.issueCode(
         'google-app', -1000, { userId: user.id, challenge }
     );
     assert.equal((await exchange(late, verifier)).status, 403);
-});
-
-test('apple: a nonce is ours, and works once', async () => {
-    const { body } = await request(app).post('/api/auth/apple/nonce');
-    assert.match(body.nonce, /^[0-9a-f]{64}$/);
-
-    assert.equal(await auth.useCode(body.nonce, 'google-app'), null);
-    const other = await request(app).post('/api/auth/apple/nonce');
-    assert.ok(await auth.useCode(other.body.nonce, 'apple-nonce'));
-    assert.equal(await auth.useCode(other.body.nonce, 'apple-nonce'), null);
-    assert.equal(await auth.useCode('made-up', 'apple-nonce'), null);
 });

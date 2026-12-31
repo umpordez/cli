@@ -65,8 +65,6 @@ export function userLimiter(limit: number, windowMs: number): RequestHandler {
 
 export const changePasswordLimit = userLimiter(5, MINUTE);
 
-export const backupLimit = userLimiter(20, HOUR);
-
 export const publicWriteLimit = limiter(60, MINUTE, {
     skip: req => ['GET', 'HEAD', 'OPTIONS'].includes(req.method)
 });

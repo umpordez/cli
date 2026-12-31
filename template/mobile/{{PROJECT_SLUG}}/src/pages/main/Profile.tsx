@@ -8,7 +8,9 @@ import ThemePicker from '@/components/ThemePicker';
 import {
     Button,
     Card,
+    //: if iap
     Chip,
+    //: end
     IconBadge,
     Row,
     RowGroup,
@@ -27,7 +29,10 @@ type Nav = NativeStackNavigationProp<AppStackParamList>;
 
 export default function ProfileScreen() {
     const { colors } = useTheme();
-    const { signed, user, signOut, isPremium } = useAuth();
+    const { signed, user, signOut } = useAuth();
+    //: if iap
+    const { isPremium } = useAuth();
+    //: end
     const { t } = useTranslation();
     const dialog = useDialog();
     const locale = getCurrentLocale();
@@ -86,6 +91,7 @@ export default function ProfileScreen() {
                         subtitle={t('profile.emailLabel')}
                         titleLines={1}
                     />
+                    //: if iap
                     <Row
                         title={t('profile.planLabel')}
                         right={(
@@ -98,6 +104,7 @@ export default function ProfileScreen() {
                             />
                         )}
                     />
+                    //: end
                 </RowGroup>
             )}
 

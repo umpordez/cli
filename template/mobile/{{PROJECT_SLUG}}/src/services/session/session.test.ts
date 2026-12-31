@@ -2,101 +2,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { ApiUser, AuthResponse } from '../api';
-import { Session, type SessionServices } from './session';
-
-const ANA: ApiUser = { id: 'ana', email: 'ana@example.com' };
-const BIA: ApiUser = { id: 'bia', email: 'bia@example.com' };
-
-function tokenFor(minutes: number): string {
-    const exp = Math.floor(Date.now() / 1000) + minutes * 60;
-    return `head.${btoa(JSON.stringify({ exp }))}.sign`;
-}
-
-function answer(user: ApiUser, token: string): AuthResponse {
-    return { ok: true, user, token, refreshToken: `after-${token}` };
-}
-
-function refused(): Promise<never> {
-    return Promise.reject(Object.assign(new Error('no'), { status: 401 }));
-}
-
-function offline(): Promise<never> {
-    return Promise.reject(new TypeError('Network request failed'));
-}
-
-class Phone {
-    user: ApiUser | null = null;
-    token: string | null = null;
-    refresh: string | null = null;
-    lastUserId: string | null = null;
-    isOnboarded = false;
-    hasData = true;
-    backups: string[] = [];
-
-    keep(user: ApiUser, token: string, refresh = 'refresh'): this {
-        Object.assign(this, { user, token, refresh, lastUserId: user.id });
-        return this;
-    }
-
-    session(server: Partial<SessionServices['api']> = {}): Session {
-        return new Session({
-            vault: this.vault(),
-            api: {
-                login: offline, signup: offline, me: offline,
-                refresh: offline, logout: offline, forgotPassword: offline,
-                googleExchange: offline, appleMobile: offline, ...server
-            },
-            db: {
-                init: async () => undefined,
-                setSigned: () => undefined,
-                clear: async () => { this.hasData = false; }
-            },
-            cloud: {
-                backup: async token => this.backups.push(token),
-                restore: async () => true,
-                forgetRestore: async () => undefined
-            },
-            fetchPremiumStatus: async () => ({ ok: true, is_premium: true }),
-            translate: key => key
-        });
-    }
-
-    private vault(): SessionServices['vault'] {
-        return {
-            load: async () => ({
-                user: this.user, token: this.token,
-                refreshToken: this.refresh,
-                hasCompletedOnboarding: this.isOnboarded
-            }),
-            refreshToken: async () => this.refresh,
-            lastUserId: async () => this.lastUserId,
-            saveSignIn: async (user, token, refresh) => {
-                this.keep(user, token, refresh);
-            },
-            saveUser: async user => { this.user = user; },
-            completeOnboarding: async () => { this.isOnboarded = true; },
-            clear: async () => {
-                this.user = this.token = this.refresh = null;
-                this.lastUserId = null;
-            }
-        };
-    }
-}
-
-function until(
-    session: Session,
-    isReached: (session: Session) => boolean
-): Promise<void> {
-    return new Promise(resolve => {
-        const stop = session.subscribe(() => {
-            if (isReached(session)) {
-                stop();
-                resolve();
-            }
-        });
-    });
-}
+import {
+    ANA,
+    answer,
+    BIA,
+    Phone,
+    refused,
+    tokenFor,
+    until
+} from './fake-phone';
 
 describe('session', () => {
     it('opens with who was signed in, even offline', async () => {
@@ -170,26 +84,27 @@ describe('session', () => {
         }
     });
 
-    it('a premium person gets the backup when signing in', async () => {
-        const session = new Phone().session({
-            login: async () => answer(
-                { ...ANA, is_premium: true }, tokenFor(60)
-            )
+    it('who has a backup gets it when signing in', async () => {
+        const phone = new Phone();
+        phone.paying = ANA.id;
+        const session = phone.session({
+            login: async () => answer(ANA, tokenFor(60))
         });
         const restored = until(session, s => s.getState().dataVersion === 1);
         await session.signIn(ANA.email, 'secret');
         await restored;
     });
 
-    it('signing out saves a backup of who is premium, then clears',
+    it('signing out saves a backup of who has one, then clears',
         async () => {
-            for (const is_premium of [true, false]) {
+            for (const paying of [ANA.id, null]) {
                 const token = tokenFor(60);
-                const phone = new Phone().keep({ ...ANA, is_premium }, token);
+                const phone = new Phone().keep(ANA, token);
+                phone.paying = paying;
                 const session = phone.session();
                 await session.open();
                 await session.signOut();
-                assert.deepEqual(phone.backups, is_premium ? [token] : []);
+                assert.deepEqual(phone.backups, paying ? [token] : []);
                 assert.equal(session.getState().user, null);
                 assert.equal(phone.token, null);
                 assert.equal(phone.hasData, false);

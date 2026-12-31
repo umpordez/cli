@@ -28,15 +28,7 @@ const baseApiUrl = isProdBuild
 
 const APP_VERSION = '0.1.0';
 
-const GOOGLE_CLIENT_ID = 'TODO_GOOGLE_WEB_CLIENT_ID';
-const GOOGLE_IOS_CLIENT_ID = 'TODO_GOOGLE_IOS_CLIENT_ID';
-
 export const SPLASH_ANIMATED = {{SPLASH_ANIMATED}};
-
-const GOOGLE_AUTH_ENABLED = {{AUTH_GOOGLE_ENABLED}};
-const APPLE_AUTH_ENABLED = {{AUTH_APPLE_ENABLED}};
-
-const IAP_ENABLED = {{IAP_ENABLED}};
 
 const APP_STORE_ID = '';
 const PLAY_PACKAGE = '';
@@ -54,11 +46,6 @@ export default {
     isExpoGo,
     isPhysicalDevice,
     version: APP_VERSION,
-    googleClientId: GOOGLE_CLIENT_ID,
-    googleIosClientId: GOOGLE_IOS_CLIENT_ID,
-    googleAuth: GOOGLE_AUTH_ENABLED,
-    appleAuth: APPLE_AUTH_ENABLED,
-    iap: IAP_ENABLED,
     store: { appStoreId: APP_STORE_ID, playPackage: PLAY_PACKAGE },
     scheme: '{{MOBILE_SCHEME}}'
 };

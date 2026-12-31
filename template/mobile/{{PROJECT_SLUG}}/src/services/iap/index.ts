@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import config from '@/config';
 import i18n from '@/i18n';
 import { z } from 'zod';
 import { fetchApi } from '../fetch-api';
@@ -30,7 +29,13 @@ interface IAPNative {
     } | null) => Promise<unknown>;
 }
 
-{{IAP_REQUIRE_BLOCK}}
+let _iap: IAPNative | null = null;
+try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    _iap = require('expo-iap') as IAPNative;
+} catch {
+    console.info('[iap] expo-iap not available (Expo Go): IAP disabled');
+}
 
 export const PRODUCT_IDS = {
     monthly: '{{PROJECT_SLUG_UNDERSCORE}}_premium_monthly',
@@ -351,9 +356,6 @@ export async function fetchPremiumStatus(token: string): Promise<{
     ok: boolean;
     is_premium: boolean;
 }> {
-    if (!config.iap) {
-        return { ok: false, is_premium: false };
-    }
     try {
         return await fetchApi('/api/iap/status', statusResponse, { token });
     } catch (err) {

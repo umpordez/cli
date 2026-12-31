@@ -38,8 +38,8 @@ Paths below are inside `mobile/{{PROJECT_SLUG}}/`.
 - `demandSigned()` drops a write, in silence, for whoever has no login. <!-- if fullApp -->
   Use it only in data that belongs to an account. What people make <!-- if fullApp -->
   before signing in is written as in `src/services/items.ts`. <!-- if fullApp -->
-- Never require a login to enter the app. Wrap only the premium part in <!-- if fullApp -->
-  `<PremiumGate>`. <!-- if fullApp -->
+- Never require a login to enter the app. <!-- if fullApp -->
+- What is paid goes inside `<PremiumGate>`, and nothing else does. <!-- if iap -->
 - One refresh at a time: refresh tokens work once, so keep the shared <!-- if fullApp -->
   promise in `src/services/session/session.ts`. <!-- if fullApp -->
 

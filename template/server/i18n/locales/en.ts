@@ -30,13 +30,17 @@ export default {
         resetTokenInvalid: 'Invalid or expired token',
         refreshTokenInvalid: 'Invalid session. Sign in again',
         refreshTokenExpired: 'Session expired. Sign in again',
+        //: if apple
         appleNotConfigured: 'APPLE_BUNDLE_ID is not set on the server',
         appleTokenInvalid: 'Invalid Apple token',
         appleEmailMissing:
             'Apple did not share your email. Allow it on the consent '
             + 'screen.',
+        //: end
+        //: if google
         googleNotConfigured: 'Google sign-in is not set up on the server',
         googleFailed: 'Google sign-in failed',
+        //: end
 
         userNotFound: 'User not found',
         userSelfDelete: 'You cannot delete your own user',
@@ -55,13 +59,17 @@ export default {
         fileKeyRequired: 'File key is required',
         filesNotConfigured:
             'File storage is not set up on the server',
+        //: if sync
         contentPathInvalid: 'Invalid content path',
         contentNotFound: 'Content not found',
         backupFailed: 'Could not finish the backup',
         backupTooLarge: 'The backup is too large',
+        //: end
+        //: if iap
         purchaseNotVerified: 'Could not verify the purchase',
         purchaseInactive: 'Purchase is inactive or expired',
         simulationDisabled: 'Simulation is not available in production',
+        //: end
 
         tooManyRequests: 'Too many attempts. Wait a moment and try again',
         payloadTooLarge: 'Too much data in one request',

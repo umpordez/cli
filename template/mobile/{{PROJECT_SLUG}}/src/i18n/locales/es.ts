@@ -65,20 +65,23 @@ export default {
             wordmark: '{{PROJECT_NAME_UPPER}}',
             title: 'hola.',
             subtitle: 'entra o crea tu cuenta para empezar.',
-            apple: 'continuar con apple',
-            google: 'continuar con google',
             createWithEmail: 'crear cuenta con correo',
             loginWithEmail: 'entrar con correo',
-            terms: 'al continuar, aceptas nuestros términos y privacidad.',
+            //: if apple
+            apple: 'continuar con apple',
+            appleFailed: 'error al entrar con apple.',
+            //: end
+            //: if google
+            google: 'continuar con google',
+            googleFailed: 'error al iniciar el acceso con google.',
+            //: end
+            //: if social
             divider: 'o',
-            errors: {
-                tokenMissing: 'no se pudo obtener el token.',
-                appleNoToken: 'apple no devolvió el token de identidad.',
-                appleGeneric: 'error al entrar con apple.',
-                googleStart: 'error al iniciar el acceso con google.'
-            },
+            tokenMissing: 'no se pudo obtener el token.',
             success: '¡hola!',
-            signInFailed: 'no se pudo entrar'
+            signInFailed: 'no se pudo entrar',
+            //: end
+            terms: 'al continuar, aceptas nuestros términos y privacidad.'
         },
         login: {
             eyebrow: 'YA TIENES CUENTA',
@@ -144,13 +147,23 @@ export default {
             },
             {
                 title: 'función de ejemplo 2',
+                //: if iap
                 body: 'mezcla contenido libre y premium. envuelve lo '
                     + 'premium en <PremiumGate />.'
+                //: end
+                //: if !iap
+                body: 'una tarjeta más, con título y texto.'
+                //: end
             },
             {
                 title: 'función de ejemplo 3',
+                //: if iap
                 body: 'se entra desde el perfil o desde cualquier gate '
                     + 'premium.'
+                //: end
+                //: if !iap
+                body: 'entrar es opcional, y empieza en el perfil.'
+                //: end
             }
         ]
     },
@@ -162,13 +175,9 @@ export default {
     },
     library: {
         title: 'tu colección',
+        //: if iap
         sub: 'elementos libres + algunas funciones premium.',
-        sectionFree: 'LIBRE',
         sectionPremium: 'PREMIUM',
-        freeCard: {
-            title: 'elemento de ejemplo (libre)',
-            body: 'funciones base, siempre disponibles sin entrar.'
-        },
         premiumCard: {
             title: 'copia activa',
             body: 'tus datos se guardan en la nube cuando se abre la app, '
@@ -182,7 +191,16 @@ export default {
             + 'candado se desbloquean al mejorar el plan.',
         freeAccountNote:
             'cuenta gratuita activa. toca "mejorar plan" para desbloquear '
-            + 'funciones premium.'
+            + 'funciones premium.',
+        //: end
+        //: if !iap
+        sub: 'todo lo que guardas, en un lugar.',
+        //: end
+        sectionFree: 'LIBRE',
+        freeCard: {
+            title: 'elemento de ejemplo (libre)',
+            body: 'funciones base, siempre disponibles sin entrar.'
+        }
     },
     skins: {
         brand: '{{PROJECT_NAME}}',
@@ -201,15 +219,23 @@ export default {
         title: 'perfil',
         signInCard: {
             title: 'crea tu cuenta',
+            //: if iap
             body: 'sincroniza entre dispositivos, recupera tus datos en '
                 + 'cualquier lugar y desbloquea funciones premium.',
+            //: end
+            //: if !iap
+            body: 'sincroniza entre dispositivos y recupera tus datos '
+                + 'en cualquier lugar.',
+            //: end
             cta: 'entrar / crear cuenta'
         },
         nameLabel: 'nombre',
         emailLabel: 'correo',
+        //: if iap
         planLabel: 'plan',
         planFree: 'gratuito',
         planPremium: 'premium',
+        //: end
         appearance: 'apariencia',
         languageLabel: 'idioma',
         rateApp: 'valorar la app',
@@ -219,11 +245,13 @@ export default {
         },
         signOut: 'salir'
     },
+    //: if iap
     premiumGate: {
         defaultHeadline: 'función premium',
         defaultDescription: 'mejora tu plan para desbloquear esta función.',
         cta: 'mejorar plan'
     },
+    //: end
     tabs: {
         home: 'inicio',
         explore: 'explorar',
@@ -233,12 +261,14 @@ export default {
     errors: {
         network: 'error de conexión. revisa tu internet.',
         generic: 'algo salió mal. inténtalo de nuevo.',
-        signIn: 'no se pudo entrar. inténtalo de nuevo.',
+        //: if iap
         iapUnavailable: 'las compras no están disponibles en este build.',
         iapConnection: 'no se pudo conectar con la tienda. revisa tu cuenta.',
         iapOwned:
             'ya tienes una suscripción activa. toca "restaurar compra".',
         iapTimeout: 'la tienda tardó demasiado. ciérrala e inténtalo de nuevo.',
-        iapFailed: 'la compra no se completó.'
+        iapFailed: 'la compra no se completó.',
+        //: end
+        signIn: 'no se pudo entrar. inténtalo de nuevo.'
     }
 };

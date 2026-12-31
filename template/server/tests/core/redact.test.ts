@@ -15,8 +15,8 @@ test('redactUrl hides one-time tokens in the path', () => {
 
 test('redactUrl hides secret query parameters, keeps the others', () => {
     assert.equal(
-        redactUrl('/api/auth/google/callback?code=4/abc&state=xyz'),
-        `/api/auth/google/callback?code=${REDACTED}&state=xyz`
+        redactUrl('/api/auth/callback?code=4/abc&state=xyz'),
+        `/api/auth/callback?code=${REDACTED}&state=xyz`
     );
     assert.equal(
         redactUrl('/x?refreshToken=abc&page=2&password=p'),

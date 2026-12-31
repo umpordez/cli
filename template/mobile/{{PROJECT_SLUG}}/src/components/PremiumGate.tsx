@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Lock } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import config from '../config';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { Button, Card, IconBadge, T } from './ui';
@@ -23,7 +22,7 @@ export default function PremiumGate({
     const { colors } = useTheme();
     const { t } = useTranslation();
 
-    if (!config.iap || user?.is_premium) {
+    if (user?.is_premium) {
         return <>{children}</>;
     }
 

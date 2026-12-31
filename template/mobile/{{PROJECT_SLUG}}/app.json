@@ -10,7 +10,8 @@
         "ios": {
             "supportsTablet": false,
             "bundleIdentifier": "{{IOS_BUNDLE_ID}}",
-            "buildNumber": "1",{{IOS_APPLE_SIGNIN_JSON}}
+            "buildNumber": "1",
+            "usesAppleSignIn": true,
             "infoPlist": {
                 "ITSAppUsesNonExemptEncryption": false
             },
@@ -59,7 +60,8 @@
                 "backgroundColor": "{{BRAND_BACKGROUND}}"
             },
             "permissions": [
-                "android.permission.INTERNET"{{IAP_BILLING_PERMISSION_JSON}}
+                "android.permission.INTERNET",
+                "com.android.vending.BILLING"
             ],
             "blockedPermissions": [
                 "android.permission.READ_EXTERNAL_STORAGE",
@@ -98,8 +100,10 @@
                 }
             ],
             "expo-web-browser",
-            "expo-secure-store",{{APPLE_AUTH_PLUGIN_JSON}}
-            "expo-sqlite"{{IAP_PLUGIN_JSON}}
+            "expo-secure-store",
+            "expo-apple-authentication",
+            "expo-sqlite",
+            "expo-iap"
         ],
         "extra": {
             "eas": {

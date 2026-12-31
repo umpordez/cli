@@ -4,6 +4,12 @@ import AccountModel from './models/account.js';
 //: if mcpServer server
 import McpTokenModel from './models/mcp-token.js';
 //: end
+//: if social
+import OAuthModel from './models/oauth.js';
+//: end
+//: if iap
+import PremiumModel from './models/premium.js';
+//: end
 import BaseModel from './models/base-model.js';
 import { db } from './db.js';
 import { AppError } from './errors.js';
@@ -25,6 +31,12 @@ class Context {
     //: if mcpServer server
     mcpToken: McpTokenModel;
     //: end
+    //: if social
+    oauth: OAuthModel;
+    //: end
+    //: if iap
+    premium: PremiumModel;
+    //: end
 
     constructor(locale: Locale = DEFAULT_LOCALE) {
         this.locale = locale;
@@ -34,6 +46,12 @@ class Context {
         this.account = new AccountModel(this);
         //: if mcpServer server
         this.mcpToken = new McpTokenModel(this);
+        //: end
+        //: if social
+        this.oauth = new OAuthModel(this);
+        //: end
+        //: if iap
+        this.premium = new PremiumModel(this);
         //: end
     }
 

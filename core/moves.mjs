@@ -45,6 +45,8 @@ const MOVED = {
     [`${MCP}/runtime/tunnel/door.ts`]: `${MCP}/runtime/tunnel/oauth.ts`,
     [`${MCP}/middlewares/mcp-token.ts`]:
         `${MCP}/middlewares/try-set-mcp-user.ts`,
+    'mobile/{{PROJECT_SLUG}}/src/services/pkce.ts':
+        'mobile/{{PROJECT_SLUG}}/src/services/sign-in/pkce.ts',
     'mobile/{{PROJECT_SLUG}}/CHANGELOG.md': 'CHANGELOG.md',
     'docs/store.md': 'STORE.md',
     'mobile/{{PROJECT_SLUG}}/docs/store-listing.md': 'STORE.md',

@@ -3,7 +3,8 @@ import inquirer from 'inquirer';
 import { presetName, resolveDetails } from '../core/details.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
 import {
-    hasDeploy, hasMcp, hasMcpApp, hasMcpServer, hasWorker, isLocalApp, isLocalWeb
+    hasDeploy, hasMcp, hasMcpApp, hasMcpServer, hasWorker, isFullApp,
+    isLocalApp, isLocalWeb
 } from '../core/layers.mjs';
 import { detailsFromManifest, readManifest } from '../core/manifest.mjs';
 import { updateProject } from './update.mjs';
@@ -15,6 +16,7 @@ const withComponents = extra => d => ({
 
 const LOCAL_WEB_PIECES = ['worker', 'mcp'];
 const LOCAL_WEB_ONLY = ['worker'];
+const FULL_APP_ONLY = ['apple', 'google', 'iap'];
 
 export const PIECES = {
     server: {
@@ -47,6 +49,21 @@ export const PIECES = {
         label: 'store launch kit (listing, screenshots, releases)',
         has: d => !d.components.mobile || d.storeKit !== false,
         change: () => ({ storeKit: true })
+    },
+    apple: {
+        label: 'sign-in with Apple (app with a login)',
+        has: d => d.authApple !== false,
+        change: () => ({ authApple: true })
+    },
+    google: {
+        label: 'sign-in with Google (app with a login)',
+        has: d => d.authGoogle !== false,
+        change: () => ({ authGoogle: true })
+    },
+    iap: {
+        label: 'in-app purchases (app with a login)',
+        has: d => d.iap !== false,
+        change: () => ({ iap: true })
     },
     worker: {
         label: 'background worker (local web app only)',
@@ -113,6 +130,13 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         console.log(red(
             'A local web app is a single package: only languages, '
             + `${LOCAL_WEB_PIECES.join(' and ')} can be added.`
+        ));
+        process.exitCode = 1;
+        return;
+    }
+    if (FULL_APP_ONLY.includes(piece) && !isFullApp(current)) {
+        console.log(red(
+            `${piece} is a piece of a mobile app with a login.`
         ));
         process.exitCode = 1;
         return;

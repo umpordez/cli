@@ -31,32 +31,25 @@ const jwtPayload = z.looseObject({
 
 type JwtPayload = z.infer<typeof jwtPayload>;
 
-const googleTokens = z.object({ id_token: z.string().min(1) });
-const googleError = z.object({ error: z.string() });
+const failedAnswer = z.object({ error: z.string() });
 
 const FETCH_TIMEOUT_MS = 5000;
 const JWKS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const _jwksCache = new Map<string, { keys: Jwk[]; expiresAt: number }>();
 
-const APPLE_JWKS_URL  = 'https://appleid.apple.com/auth/keys';
-const APPLE_ISSUER    = 'https://appleid.apple.com';
-const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
-const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const GOOGLE_ISSUERS  = [
-    'https://accounts.google.com',
-    'accounts.google.com'
-];
-
 export type FetchJson = (url: string, init?: RequestInit) => Promise<unknown>;
 
-async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
+export async function fetchJson(
+    url: string,
+    init?: RequestInit
+): Promise<unknown> {
     const res = await fetch(url, {
         ...init,
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
     });
     const body: unknown = await res.json();
     if (!res.ok) {
-        const failed = googleError.safeParse(body);
+        const failed = failedAnswer.safeParse(body);
         throw new Error(
             `${url} answered ${res.status}`
             + (failed.success ? `: ${failed.data.error}` : '')
@@ -99,7 +92,7 @@ function decodePart(part: string): unknown {
     return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
 }
 
-async function verifyIdToken(
+export async function verifyIdToken(
     idToken: string,
     jwksUrl: string,
     issuers: string[],
@@ -138,78 +131,8 @@ async function verifyIdToken(
     return payload;
 }
 
-function verifiedEmail(payload: JwtPayload): string | undefined {
+export function verifiedEmail(payload: JwtPayload): string | undefined {
     const isVerified = payload.email_verified === true
         || payload.email_verified === 'true';
     return isVerified ? payload.email : undefined;
-}
-
-export interface VerifiedAppleToken {
-    sub: string;
-    email?: string | undefined;
-    nonce?: string | undefined;
-}
-
-export async function verifyAppleIdToken(
-    idToken: string,
-    audience: string
-): Promise<VerifiedAppleToken> {
-    const payload = await verifyIdToken(
-        idToken,
-        APPLE_JWKS_URL,
-        [APPLE_ISSUER],
-        audience
-    );
-    return {
-        sub: payload.sub,
-        email: verifiedEmail(payload),
-        nonce: payload.nonce
-    };
-}
-
-export interface VerifiedGoogleToken {
-    sub: string;
-    email: string;
-    name?: string | undefined;
-    picture?: string | undefined;
-}
-
-export async function verifyGoogleIdToken(
-    idToken: string,
-    audience: string
-): Promise<VerifiedGoogleToken> {
-    const payload = await verifyIdToken(
-        idToken,
-        GOOGLE_JWKS_URL,
-        GOOGLE_ISSUERS,
-        audience
-    );
-    const email = verifiedEmail(payload);
-    if (!email) {
-        throw new Error('Google email missing or not verified');
-    }
-    return {
-        sub: payload.sub,
-        email,
-        name: payload.name,
-        picture: payload.picture
-    };
-}
-
-export async function exchangeGoogleCode(args: {
-    code: string;
-    clientId: string;
-    clientSecret: string;
-    redirectUri: string;
-}): Promise<{ id_token: string }> {
-    return googleTokens.parse(await fetchJson(GOOGLE_TOKEN_URL, {
-        method: 'POST',
-        body: new URLSearchParams({
-            code: args.code,
-            client_id: args.clientId,
-            client_secret: args.clientSecret,
-            redirect_uri: args.redirectUri,
-            grant_type: 'authorization_code'
-        })
-    }));
 }

@@ -1,5 +1,7 @@
 import { after } from 'node:test';
 import crypto from 'node:crypto';
+import type { Express } from 'express';
+import request from 'supertest';
 import Context from '#core/context.js';
 import { db } from '#core/db.js';
 
@@ -26,6 +28,25 @@ export async function createUser(
     });
     deleteAfterTests(user.id);
     return user;
+}
+
+export interface Person {
+    id: string;
+    email: string;
+    accountId: string;
+    auth: [string, string];
+}
+
+export async function signUp(app: Express): Promise<Person> {
+    const { body } = await request(app).post('/api/signup')
+        .send({ email: testEmail(), password: PASSWORD, name: 'Ana' });
+    deleteAfterTests(body.user.id);
+    return {
+        id: body.user.id,
+        email: body.user.email,
+        accountId: body.account.id,
+        auth: ['Authorization', `Bearer ${body.token}`]
+    };
 }
 
 after(async () => {

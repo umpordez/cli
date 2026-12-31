@@ -108,8 +108,8 @@ server/
 ├── apps/shared/           middlewares, buildHandler, zod fields, http.ts
 ├── core/context.ts        every model, created fresh on each request
 ├── core/models/           one class per entity: the only place with SQL
-├── core/                  errors, email, s3, oauth, content, logger,
-│                          redact, env.ts and config.ts (checks .env)
+├── core/                  errors, email, s3, logger, redact, env.ts and
+│                          config.ts (checks .env)
 ├── i18n/locales/          errors, messages and emails in each language
 ├── emails/                HTML templates (texts come from i18n)
 ├── migrations/            raw SQL
@@ -267,11 +267,11 @@ fails when the table below misses an endpoint or keeps an old one.
 | `GET /api/reset-password/:token` | public | | `ok: false` when expired or used |
 | `POST /api/reset-password/:token` | public | `password` (8 to 72) | `message`. Also how an invited member chooses a password |
 | `POST /api/verify-email/:token` | public | | `message`; 404 when expired or used |
-| `POST /api/auth/apple/nonce` | public | | `nonce` to give Apple: 10 minutes, one use |
-| `POST /api/auth/apple/mobile` | public | `id_token` (with that nonce), `firstName?`, `lastName?` | `user`, tokens |
-| `GET /api/auth/google/app` | public | `?challenge=`: base64url SHA-256 of a verifier the app keeps | redirect to Google, with a signed state |
-| `GET /api/auth/google/callback` | public | called by Google | redirect to `{{MOBILE_SCHEME}}://auth?code=…` (60 seconds, one use), or `?error=…`. No token goes in a URL |
-| `POST /api/auth/google/exchange` | public | `code`, `verifier` | `user`, tokens |
+| `POST /api/auth/apple/nonce` | public | | `nonce` to give Apple: 10 minutes, one use <!-- if apple server --> |
+| `POST /api/auth/apple/mobile` | public | `id_token` (with that nonce), `firstName?`, `lastName?` | `user`, tokens <!-- if apple server --> |
+| `GET /api/auth/google/app` | public | `?challenge=`: base64url SHA-256 of a verifier the app keeps | redirect to Google, with a signed state <!-- if google server --> |
+| `GET /api/auth/google/callback` | public | called by Google | redirect to `{{MOBILE_SCHEME}}://auth?code=…` (60 seconds, one use), or `?error=…`. No token goes in a URL <!-- if google server --> |
+| `POST /api/auth/google/exchange` | public | `code`, `verifier` | `user`, tokens <!-- if google server --> |
 | `GET /api/auth` | user | `?account=<id>` (optional) | `user`; with `account`, also `account` and the `role` in it |
 | `GET /api/user/accounts` | user | | `accounts: { account, role }[]` |
 | `POST /api/user/update-profile` | user | `name`, `email`, `current_password` (only for a new email) | `user`. A new email is unverified and gets a new link |
@@ -298,18 +298,18 @@ fails when the table below misses an endpoint or keeps an old one.
 | `POST /api/account/:accountId/files/upload` | member | form field `file`: PDF, JPG, PNG, WebP, Word or Excel up to 10 MB | `file: { key, originalName, size, mimetype }`; the key is `uploads/<accountId>/…` |
 | `GET /api/account/:accountId/files/signed-url` | member | `?key=` | `signedUrl`, valid for 1 hour |
 | `GET /api/account/:accountId/files/download/*key` | member | key in the path | the file, as an attachment |
-| `GET /api/backup/info` | user | | `exists`, `size`, `lastModified` |
-| `POST /api/backup/upload-url` | user | | `url` for a `PUT` of the JSON, valid 10 minutes |
-| `POST /api/backup/promote` | user | | the upload becomes the backup; 413 and deleted when over 20 MB |
-| `GET /api/backup/download-url` | user | | `url`, `size`; `ok: false` when there is none |
-| `GET /api/content/version` | public | | `version`, `generatedAt` |
-| `GET /api/content/catalog` | public | | `version`, `generatedAt`, `items` |
-| `POST /api/content/sign` | user | `path` of the file on S3, under `content/` | `url` (1 hour), `size` |
-| `POST /api/content/reload` | admin | | `version`; rereads the catalog without a restart |
-| `POST /api/iap/validate` | user | iOS: `platform`, `transactionId`, `originalTransactionId`. Android: `platform`, `purchaseToken`, `productId` | `is_premium`, `user` |
-| `GET /api/iap/status` | user | | `is_premium`, `premium_until` |
-| `POST /api/iap/simulate` | user | `active` (boolean) | `is_premium`, `user`; refused in production |
-| `POST /api/health/sync` | user | `events: { kind, occurredAt, durationMs?, payload? }[]` (up to 500) | `accepted`; only logs for now |
+| `GET /api/backup/info` | user | | `exists`, `size`, `lastModified` <!-- if sync --> |
+| `POST /api/backup/upload-url` | user | | `url` for a `PUT` of the JSON, valid 10 minutes <!-- if sync --> |
+| `POST /api/backup/promote` | user | | the upload becomes the backup; 413 and deleted when over 20 MB <!-- if sync --> |
+| `GET /api/backup/download-url` | user | | `url`, `size`; `ok: false` when there is none <!-- if sync --> |
+| `GET /api/content/version` | public | | `version`, `generatedAt` <!-- if sync --> |
+| `GET /api/content/catalog` | public | | `version`, `generatedAt`, `items` <!-- if sync --> |
+| `POST /api/content/sign` | user | `path` of the file on S3, under `content/` | `url` (1 hour), `size` <!-- if sync --> |
+| `POST /api/content/reload` | admin | | `version`; rereads the catalog without a restart <!-- if sync --> |
+| `POST /api/iap/validate` | user | iOS: `platform`, `transactionId`, `originalTransactionId`. Android: `platform`, `purchaseToken`, `productId` | `is_premium`, `user` <!-- if iap server --> |
+| `GET /api/iap/status` | user | | `is_premium`, `premium_until` <!-- if iap server --> |
+| `POST /api/iap/simulate` | user | `active` (boolean) | `is_premium`, `user`; refused in production <!-- if iap server --> |
+| `POST /api/health/sync` | user | `events: { kind, occurredAt, durationMs?, payload? }[]` (up to 500) | `accepted`; only logs for now <!-- if sync --> |
 | `GET /site/health` | public | | `message`; 503 when the database does not answer |
 | `POST /mcp` | MCP token | a message of the Model Context Protocol | its answer, one message at a time <!-- if mcpServer server --> |
 | `GET /health` | public | | `message`; 503 when the database does not answer <!-- if mcpServer server --> |
@@ -317,11 +317,9 @@ fails when the table below misses an endpoint or keeps an old one.
 - A file belongs to the account it was sent to, and only its members
   read it. Without `AWS_*` and `S3_BUCKET` the file routes answer 503
   `filesNotConfigured`; the rest of the server runs.
-- `backup`, `content`, `iap` and `health` are used only by the full
-  mobile app: without it, delete those route files, their lines in
-  `routes/index.ts` and their rows here. `core/iap-verify.ts` approves
-  every purchase and refuses to run in production: write it before
-  selling.
+- `core/iap-verify.ts` approves every purchase and refuses to run in <!-- if iap -->
+  production: write it before selling. <!-- if iap -->
+- Backups: 20 an hour per user, and 20 MB each. <!-- if sync -->
 - Limits per minute: login 20 per IP and 5 per email (wrong passwords
   only), forgot-password 5, reset 10, refresh and social logins 60,
   writes on the public API 60; signup 10 an hour, backups 20 an hour
@@ -706,14 +704,14 @@ Expo + React Native + TypeScript, in `mobile/{{PROJECT_SLUG}}/`.
 
 ```
 App.tsx                   providers, fonts, splash, content sync
-src/config.ts             API address and what is on (logins, purchases)
+src/config.ts             API address, version, ids in the stores
 src/routes/               navigation, its types, navigation.ts
 src/pages/                onboarding, auth, main
-src/contexts/             Auth (login, tokens, premium), Theme, Dialog
+src/contexts/             Auth (login, tokens), Theme, Dialog
 src/services/api.ts       every call to the API (fetch-api.ts)
 src/services/db/          SQLite and its migrations
 src/services/items.ts     the SQL of the `items` table
-src/services/             backup, content, iap, health, notifications
+src/services/             backup, content, health, notifications
 src/hooks/useQuery.ts     read from a service, read again after a write
 native/, plugins/         Swift and Kotlin sources, Expo config plugins
 src/theme/                colors.ts: the skins; contrast.ts and its test
@@ -756,11 +754,11 @@ npm run typecheck && npm run lint && npm test
 <!-- end -->
 <!-- if fullApp -->
 
-People use the app without an account; signing in adds sync and
-premium. First time: Welcome, one question, and FirstAction, which saves
+People use the app without an account; signing in adds the
+backup. First time: Welcome, one question, and FirstAction, which saves
 the first item with a suggestion made from the answer. Afterwards five
 tabs (Home, Explore, Action, Library, Profile), with the login as a
-modal opened from Profile or from a `PremiumGate`.
+modal opened from Profile.
 
 **Add a screen.** `src/pages/main/Thing.tsx`, typed with
 `NativeStackScreenProps<ParamList, 'Thing'>` and built from
@@ -795,7 +793,7 @@ redirect address `http://localhost:{{API_PORT}}/api/auth/google/callback`
 `MOBILE_SCHEME={{MOBILE_SCHEME}}`. The API talks to Google and returns
 through `{{MOBILE_SCHEME}}://auth` with a code that lives 60 seconds;
 the app trades it for the tokens with the verifier only it has
-(`src/services/pkce.ts`). The secret never enters the app, and no
+(`src/services/sign-in/pkce.ts`). The secret never enters the app, and no
 token travels in a URL.
 
 <!-- end -->
@@ -809,12 +807,9 @@ store, `POST /api/iap/simulate`. <!-- if server -->
 <!-- end -->
 <!-- if fullApp !iap -->
 
-**Purchases are off** (`IAP_ENABLED` in `src/config.ts`), so
-`PremiumGate` shows everything unlocked. To turn them on:
-`npx expo install expo-iap`, add `"expo-iap"` to the plugins and
-`com.android.vending.BILLING` to the Android permissions in `app.json`,
-load it with `try/require` in `src/services/iap/index.ts` and set
-`IAP_ENABLED` to `true`.
+**Purchases are off**: nothing in the app is locked, and whoever signs
+in has the backup. `umpordez add iap` brings the store, the
+`PremiumGate` and the routes of the server.
 
 <!-- end -->
 <!-- if localApp -->

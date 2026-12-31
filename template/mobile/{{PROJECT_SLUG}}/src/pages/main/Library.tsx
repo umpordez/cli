@@ -1,17 +1,25 @@
+//: if iap
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+//: end
 import { useTranslation } from 'react-i18next';
+//: if iap
 import PremiumGate from '@/components/PremiumGate';
+//: end
 import { Card, Screen, Section, T } from '@/components/ui';
+//: if iap
 import { useAuth } from '@/contexts/AuthContext';
 import type { AppStackParamList } from '@/routes/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
+//: end
 
 export default function LibraryScreen() {
+    //: if iap
     const { signed, isPremium } = useAuth();
-    const { t } = useTranslation();
     const navigation = useNavigation<Nav>();
+    //: end
+    const { t } = useTranslation();
 
     return (
         <Screen title={t('library.title')} subtitle={t('library.sub')}>
@@ -25,6 +33,7 @@ export default function LibraryScreen() {
                     </T>
                 </Card>
             </Section>
+            //: if iap
 
             <Section title={t('library.sectionPremium')}>
                 <PremiumGate
@@ -52,6 +61,7 @@ export default function LibraryScreen() {
                         : t('library.anonymousNote')}
                 </T>
             )}
+            //: end
         </Screen>
     );
 }

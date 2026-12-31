@@ -15,6 +15,7 @@ import {
 import {
     BASE_MODEL_WAS, SCRIPTS_MOVED, applyMoves, isMcpAlone, movesFor
 } from '../core/moves.mjs';
+import { ProjectImports } from '../core/imports.mjs';
 import { brandFiles, generateBrand } from '../brand/brand.mjs';
 import { cyan, dim, green, red, yellow } from '../core/colors.mjs';
 
@@ -39,17 +40,6 @@ async function moveMcpEnv(projectDir) {
     await fs.promises.rename(from, to);
     console.log(cyan('  →') + ' mcp/.env → server/.env');
     await pruneEmptyDirs(projectDir, ['mcp/.env']);
-}
-
-function importersOfOldBaseModel(projectDir) {
-    const core = path.join(projectDir, 'server/core');
-    return fs.readdirSync(core, { recursive: true })
-        .filter(rel => rel.endsWith('.ts'))
-        .filter(rel => /['"][./#\w]*\/base\.js['"]/.test(
-            fs.readFileSync(path.join(core, rel), 'utf8')
-        ))
-        .map(rel => `server/core/${rel}`)
-        .sort();
 }
 
 const FILLED_IN_BY_THE_PROJECT = new Set([
@@ -329,35 +319,33 @@ export async function updateProject(projectDirArg, opts = {}) {
         skipped++;
     }
 
-    const removed = [];
     const dropped = [];
+    const leaving = [];
     const drawn = brandFiles(details);
     for (const rel of Object.keys(oldHashes)) {
-        if (template.has(rel)) {
+        const hash = template.has(rel) ? null : hashOf(projectDir, rel);
+        if (!hash) {
             continue;
         }
-        const projAbs = path.join(projectDir, rel);
-        if (!fs.existsSync(projAbs)) {
-            continue;
-        }
-
         if (drawn.includes(rel)) {
             newHashes[rel] = oldHashes[rel];
-            continue;
-        }
-
-        const projBuf = await fs.promises.readFile(projAbs);
-        const projHash = sha256(projBuf);
-        if (projHash === oldHashes[rel]) {
-            await fs.promises.rm(projAbs);
-            console.log(red('  −') + ` ${rel} ` + dim('(removed)'));
-            removed.push(rel);
+        } else if (hash === oldHashes[rel]) {
+            leaving.push(rel);
         } else {
-            console.log(
-                dim('  =') + ` ${rel} ` + dim('(kept; template dropped)')
-            );
             dropped.push(rel);
         }
+    }
+
+    const imports = new ProjectImports(projectDir);
+    const needed = imports.stillNeeded(leaving);
+    const removed = leaving.filter(rel => !needed.includes(rel));
+    for (const rel of removed) {
+        await fs.promises.rm(path.join(projectDir, rel));
+        console.log(red('  −') + ` ${rel} ` + dim('(removed)'));
+    }
+    dropped.push(...needed);
+    for (const rel of dropped) {
+        console.log(dim('  =') + ` ${rel} ` + dim('(kept; template dropped)'));
     }
 
     await pruneEmptyDirs(projectDir, [...moved, ...removed]);
@@ -365,7 +353,7 @@ export async function updateProject(projectDirArg, opts = {}) {
         console.log('');
         console.log(yellow(
             '  The template no longer ships these, and you had edited '
-            + 'them.'
+            + 'them\n  or a file of yours imports them.'
         ));
         console.log(dim(
             '  They stay as they are and are yours from now on: '
@@ -403,7 +391,7 @@ export async function updateProject(projectDirArg, opts = {}) {
     }
 
     const importers = moved.includes(BASE_MODEL_WAS)
-        ? importersOfOldBaseModel(projectDir)
+        ? imports.importersOf(BASE_MODEL_WAS)
         : [];
     if (importers.length) {
         console.log('');

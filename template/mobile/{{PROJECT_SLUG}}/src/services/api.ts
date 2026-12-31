@@ -6,13 +6,15 @@ export const apiUser = z.looseObject({
     email: z.string(),
     name: z.string().optional(),
     display_name: z.string().optional(),
-    avatar_id: z.string().optional(),
-    is_premium: z.boolean().optional()
+    //: if iap
+    is_premium: z.boolean().optional(),
+    //: end
+    avatar_id: z.string().optional()
 });
 
 export type ApiUser = z.infer<typeof apiUser>;
 
-const authResponse = z.object({
+export const authResponse = z.object({
     ok: z.boolean(),
     user: apiUser.optional(),
     token: z.string().optional(),
@@ -27,8 +29,6 @@ const okResponse = z.object({
     user: apiUser.optional(),
     message: z.string().optional()
 });
-
-const nonceResponse = z.object({ ok: z.boolean(), nonce: z.string() });
 
 export const api = {
     login(email: string, password: string) {
@@ -63,27 +63,6 @@ export const api = {
             method: 'POST',
             token,
             body: { refreshToken }
-        });
-    },
-    appleNonce() {
-        return fetchApi('/api/auth/apple/nonce', nonceResponse, {
-            method: 'POST'
-        });
-    },
-    googleExchange(code: string, verifier: string) {
-        return fetchApi('/api/auth/google/exchange', authResponse, {
-            method: 'POST',
-            body: { code, verifier }
-        });
-    },
-    appleMobile(payload: {
-        id_token: string;
-        firstName?: string | null;
-        lastName?: string | null;
-    }) {
-        return fetchApi('/api/auth/apple/mobile', authResponse, {
-            method: 'POST',
-            body: payload
         });
     }
 };
