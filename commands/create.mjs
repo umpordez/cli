@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import inquirer from 'inquirer';
-import { dim, green, red, yellow } from '../core/colors.mjs';
+import { dim, green, red, refuse, yellow } from '../core/terminal.mjs';
 import { isMcpOnly } from '../core/components.mjs';
-import { showNextSteps, showSummary } from '../core/create-summary.mjs';
+import { showNextSteps, showSummary } from '../core/create/summary.mjs';
 import {
     PRESETS, VALIDATORS, presetName, resolveDetails
 } from '../core/details.mjs';
@@ -15,10 +15,9 @@ import { writeInitialManifest } from '../core/manifest.mjs';
 import { writeProjectFile } from '../core/project-files.mjs';
 import {
     GROUPS, MCP, MOBILE_EXTRAS, WORKER, confirm
-} from '../core/questions.mjs';
-import { refuse } from '../core/refuse.mjs';
+} from '../core/create/questions.mjs';
 import { renderTemplate } from '../core/render.mjs';
-import { confirmVolume } from '../core/volume.mjs';
+import { confirmVolume } from '../core/create/volume.mjs';
 import { generateBrand } from '../brand/brand.mjs';
 
 async function promptComponents() {

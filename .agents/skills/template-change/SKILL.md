@@ -27,7 +27,7 @@ Anything longer is a file of its own, in a layer.
 
 ## Move a template file
 
-Add it to `MOVED` in `core/moves.mjs`, so
+Add it to `MOVED` in `core/update/moves.mjs`, so
 `update` carries the project's copy along, edited or not.
 
 ## Retire a template file

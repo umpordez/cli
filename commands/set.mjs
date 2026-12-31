@@ -1,12 +1,10 @@
-import { applyDetails } from '../core/apply-details.mjs';
 import {
-    FIXED, SETTABLE, changeDetail, changesOf, showValue
+    FIXED, SETTABLE, applyDetails, changeDetail, changesOf, showValue
 } from '../core/change-details.mjs';
-import { dim, green } from '../core/colors.mjs';
+import { dim, green, refuse } from '../core/terminal.mjs';
 import {
     detailsFromManifest, openProject, readManifest
 } from '../core/manifest.mjs';
-import { refuse } from '../core/refuse.mjs';
 
 const REDRAWS = new Set([
     'primaryColor', 'name', 'description', 'brandStyle', 'brandMark'

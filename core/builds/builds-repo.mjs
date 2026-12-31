@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { dim, red } from '../colors.mjs';
+import { dim, red, stop } from '../terminal.mjs';
 import { git, hasCommits, isGitOk, showGit, tryGit } from '../git.mjs';
-import { stop } from '../refuse.mjs';
 
 const IGNORED = ['.env', '.DS_Store', '.deployed-lock-sha'];
 

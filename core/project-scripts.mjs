@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { dim, green, red } from './colors.mjs';
+import { dim, green, red } from './terminal.mjs';
 import { findProject } from './manifest.mjs';
 
 const RUNNERS = { '.sh': 'bash', '.mjs': 'node', '.js': 'node' };

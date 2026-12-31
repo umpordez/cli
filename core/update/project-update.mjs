@@ -1,23 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { askOverride } from './ask-override.mjs';
-import { cyan, dim, green, red } from './colors.mjs';
-import { STORE_DOC } from './components.mjs';
+import { cyan, dim, green, red, stop } from '../terminal.mjs';
+import { STORE_DOC } from '../components.mjs';
 import { ProjectImports } from './imports.mjs';
 import {
     detailsFromManifest, kitVersion, readManifest, writeManifest
-} from './manifest.mjs';
-import {
-    BASE_MODEL_WAS, applyMoves, isMcpAlone, movesFor
-} from './moves.mjs';
+} from '../manifest.mjs';
+import { BASE_MODEL_WAS, applyMoves, isMcpAlone, movesFor } from './moves.mjs';
 import {
     hashOf, pruneEmptyDirs, sha256, writeProjectFile
-} from './project-files.mjs';
-import { stop } from './refuse.mjs';
-import { renderTemplate } from './render.mjs';
-import { sayNotices } from './update-notices.mjs';
-import { brandFiles } from '../brand/brand.mjs';
-import { drawBrandFiles } from '../brand/redraw.mjs';
+} from '../project-files.mjs';
+import { renderTemplate } from '../render.mjs';
+import { sayNotices } from './notices.mjs';
+import { brandFiles } from '../../brand/brand.mjs';
+import { drawBrandFiles } from './redraw-brand.mjs';
 
 const NEVER_OVERWRITE = new Set([
     'server/.env',

@@ -2,7 +2,7 @@ import figlet from 'figlet';
 import { GLYPH_NAMES } from '../brand/marks.mjs';
 import { STYLES } from '../brand/styles.mjs';
 import { SETTABLE } from '../core/change-details.mjs';
-import { cyan, dim, green } from '../core/colors.mjs';
+import { cyan, dim, green } from '../core/terminal.mjs';
 import { APP_OPTIONS, FLAGS, PRESETS } from '../core/details.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
 import { kitVersion } from '../core/manifest.mjs';

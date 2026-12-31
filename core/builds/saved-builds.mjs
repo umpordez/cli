@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { dim, red } from '../colors.mjs';
+import { dim, red } from '../terminal.mjs';
 import { VALIDATORS } from '../details.mjs';
 import { isGitUrl, tryGit } from '../git.mjs';
 import {

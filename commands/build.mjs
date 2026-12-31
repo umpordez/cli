@@ -7,10 +7,9 @@ import {
     folderOf, serverPieces, siteFolderOf
 } from '../core/builds/project-pieces.mjs';
 import { rememberRepo } from '../core/builds/saved-builds.mjs';
-import { cyan, dim, green, red } from '../core/colors.mjs';
+import { cyan, dim, green, red, stop } from '../core/terminal.mjs';
 import { countUncommitted, hasCommits, tryGit } from '../core/git.mjs';
 import { readManifest } from '../core/manifest.mjs';
-import { stop } from '../core/refuse.mjs';
 
 const DEPLOY_SCRIPTS = ['scripts/deploy/deploy.sh', 'scripts/deploy.sh'];
 

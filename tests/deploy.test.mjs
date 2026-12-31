@@ -9,7 +9,7 @@ import { PRESETS, resolveDetails } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { changeDetail } from '../core/change-details.mjs';
-import { updateProject } from '../core/project-update.mjs';
+import { updateProject } from '../core/update/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 import { root, scaffold as scaffoldApp } from './project.mjs';
 

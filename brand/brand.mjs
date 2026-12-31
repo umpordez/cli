@@ -1,18 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { withoutAccents } from '../core/text.mjs';
+import { withoutAccents } from './type.mjs';
 import { brandPalette } from './color.mjs';
 import { brandSource, readLogo } from './logo.mjs';
 import { GLYPH_NAMES } from './marks.mjs';
 import {
-    FLAT,
-    SMALL,
-    backgroundSvg,
-    bannerSvg,
-    foregroundSvg,
-    iconSvg,
-    logoSvg,
+    FLAT, SMALL, backgroundSvg, bannerSvg, foregroundSvg, iconSvg, logoSvg,
     silhouetteSvg
 } from './styles.mjs';
 

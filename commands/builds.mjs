@@ -5,8 +5,7 @@ import { execSync } from 'node:child_process';
 import { BuildsRepo } from '../core/builds/builds-repo.mjs';
 import { SITE_FOLDERS, isPackage } from '../core/builds/project-pieces.mjs';
 import { rememberBuilds } from '../core/builds/saved-builds.mjs';
-import { cyan, dim, green, red } from '../core/colors.mjs';
-import { stop } from '../core/refuse.mjs';
+import { cyan, dim, green, red, stop } from '../core/terminal.mjs';
 
 function sayBuilds({ dir, origin }, projectDir, isPushed) {
     console.log('');

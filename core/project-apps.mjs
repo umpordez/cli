@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { mobileApps } from './components.mjs';
-import { dim, green, red } from './colors.mjs';
+import { dim, green, red } from './terminal.mjs';
 import { findProject, readManifest } from './manifest.mjs';
 
 function takeApp(args) {

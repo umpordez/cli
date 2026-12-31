@@ -9,7 +9,7 @@ import { PRESETS } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { MCP_RUNTIME } from '../core/layers.mjs';
 import { setInProject } from '../commands/set.mjs';
-import { updateProject } from '../core/project-update.mjs';
+import { updateProject } from '../core/update/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 import { projectAt, root, scaffold, snapshot } from './project.mjs';
 

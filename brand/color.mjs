@@ -11,6 +11,8 @@ function fromLinear(v) {
     return Math.round(Math.min(1, Math.max(0, c)) * 255);
 }
 
+export const asHexColor = text => `#${text.replace('#', '')}`;
+
 export function hexToRgb(hex) {
     const clean = hex.replace('#', '');
     return [0, 2, 4].map(at => parseInt(clean.slice(at, at + 2), 16));

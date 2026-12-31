@@ -8,19 +8,21 @@ const fontOf = style => loadFont(SERIF.has(style) ? 'serif' : 'sans');
 
 const n = v => Math.round(v * 100) / 100;
 
-function squircle(cx, cy, r, power = 5) {
+function squircle(cx, cy, r) {
     const points = [];
     for (let i = 0; i < 96; i++) {
         const a = i / 96 * Math.PI * 2;
         const cos = Math.cos(a);
         const sin = Math.sin(a);
         points.push(
-            `${n(cx + r * Math.sign(cos) * Math.abs(cos) ** (2 / power))} `
-            + `${n(cy + r * Math.sign(sin) * Math.abs(sin) ** (2 / power))}`
+            `${n(cx + r * Math.sign(cos) * Math.abs(cos) ** (2 / 5))} `
+            + `${n(cy + r * Math.sign(sin) * Math.abs(sin) ** (2 / 5))}`
         );
     }
     return `M${points.join('L')}Z`;
 }
+
+const SHELL = squircle(512, 512, 512);
 
 const WEAK_ALONE = /^[fijlrt]$/i;
 
@@ -110,7 +112,7 @@ const TEXT_ON = {
 
 const GHOST = { monogram: 0.1, tile: 0.09, wordmark: 0.06, serif: 0.07 };
 
-export function backdrop(style, p, w, h, id = 'b') {
+function backdrop(style, p, w, h, id = 'b') {
     return BACKDROPS[style](p, w, h, id);
 }
 
@@ -176,20 +178,19 @@ function svg(w, h, body, { width = w, height = h } = {}) {
         + `viewBox="0 0 ${w} ${h}">${body}</svg>\n`;
 }
 
+function square(size, body) {
+    return svg(1024, 1024, body, { width: size, height: size });
+}
+
 export function iconSvg(
-    style, p, mark, { size = 1024, rounded = false, scale = 1 } = {}
+    style, p, mark, { size, rounded = false, scale = 1 }
 ) {
     const body = backdrop(style, p, 1024, 1024)
         + art(style, p, mark, { cx: 512, cy: 512, s: 1024 * scale });
-    if (!rounded) {
-        return svg(1024, 1024, body, { width: size, height: size });
-    }
-    return svg(
-        1024, 1024,
-        `<clipPath id="c"><path d="${squircle(512, 512, 512)}"/></clipPath>`
-        + `<g clip-path="url(#c)">${body}</g>`,
-        { width: size, height: size }
-    );
+    return square(size, rounded
+        ? `<clipPath id="c"><path d="${SHELL}"/></clipPath>`
+            + `<g clip-path="url(#c)">${body}</g>`
+        : body);
 }
 
 export const SMALL = { monogram: 1.12, tile: 1.36, wordmark: 1.15, serif: 1.3 };
@@ -198,20 +199,16 @@ const SAFE = { monogram: 0.8, tile: 0.7, wordmark: 0.8, serif: 0.8 };
 export function foregroundSvg(
     style, p, mark, { size = 1024, scale = SAFE[style] } = {}
 ) {
-    return svg(
-        1024, 1024,
-        art(style, p, mark, { cx: 512, cy: 512, s: 1024 * scale }),
-        { width: size, height: size }
+    return square(
+        size, art(style, p, mark, { cx: 512, cy: 512, s: 1024 * scale })
     );
 }
 
-export function backgroundSvg(style, p, { size = 1024 } = {}) {
-    return svg(1024, 1024, backdrop(style, p, 1024, 1024), {
-        width: size, height: size
-    });
+export function backgroundSvg(style, p) {
+    return square(1024, backdrop(style, p, 1024, 1024));
 }
 
-export function silhouetteSvg(style, mark, { size = 1024, fill = 0.5 } = {}) {
+export function silhouetteSvg(style, mark, { size = 1024, fill }) {
     const at = { cx: 512, cy: 512, s: 1024 * fill / 0.58 };
     const body = mark.kind === 'text' && style === 'wordmark'
         ? dotted(style, { bright: '#FFFFFF' }, mark, at)
@@ -219,7 +216,7 @@ export function silhouetteSvg(style, mark, { size = 1024, fill = 0.5 } = {}) {
             cx: 512, cy: 512, size: 1024 * fill, fill: '#FFFFFF',
             silhouette: true
         });
-    return svg(1024, 1024, body, { width: size, height: size });
+    return square(size, body);
 }
 
 function linesOf(words, fits) {
@@ -252,13 +249,13 @@ function wrap(font, text, height, maxWidth, maxLines) {
 
 function chip(style, p, mark, { x, y, side, id }) {
     const k = side / 1024;
-    return `<defs><clipPath id="${id}c"><path d="${squircle(512, 512, 512)}"/>`
+    return `<defs><clipPath id="${id}c"><path d="${SHELL}"/>`
         + `</clipPath><filter id="${id}f" x="-40%" y="-40%" width="180%" `
         + 'height="180%"><feDropShadow dx="0" dy="22" stdDeviation="34" '
         + 'flood-color="#000000" flood-opacity="0.26"/></filter></defs>'
         + `<g transform="translate(${n(x)} ${n(y)}) `
         + `scale(${n(k * 1000) / 1000})">`
-        + `<path d="${squircle(512, 512, 512)}" fill="${FLAT[style](p)}" `
+        + `<path d="${SHELL}" fill="${FLAT[style](p)}" `
         + `filter="url(#${id}f)"/><g clip-path="url(#${id}c)">`
         + backdrop(style, p, 1024, 1024, `${id}b`)
         + art(style, p, mark, { cx: 512, cy: 512, s: 1024, id: `${id}a` })
@@ -346,7 +343,7 @@ export function logoSvg(style, p, mark, name) {
     const k = 60 / 1024;
     return svg(
         Math.ceil(78 + title.width + 4), h,
-        `<clipPath id="c"><path d="${squircle(512, 512, 512)}"/></clipPath>`
+        `<clipPath id="c"><path d="${SHELL}"/></clipPath>`
         + `<g transform="translate(2 2) scale(${k.toFixed(5)})" `
         + 'clip-path="url(#c)">'
         + backdrop(style, p, 1024, 1024)

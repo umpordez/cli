@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import inquirer from 'inquirer';
-import { cyan, dim, green, red, yellow } from '../core/colors.mjs';
+import { cyan, dim, green, red, refuse, yellow } from '../core/terminal.mjs';
 import { APP_OPTIONS, presetName, resolveDetails } from '../core/details.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
 import {
@@ -8,8 +8,7 @@ import {
     isLocalApp, isLocalWeb
 } from '../core/flags.mjs';
 import { openProject } from '../core/manifest.mjs';
-import { updateProject } from '../core/project-update.mjs';
-import { refuse } from '../core/refuse.mjs';
+import { updateProject } from '../core/update/project-update.mjs';
 
 const withComponents = extra => d => ({
     components: { ...d.components, ...extra }

@@ -1,6 +1,6 @@
-import { dim, green } from '../core/colors.mjs';
-import { hashOf } from '../core/project-files.mjs';
-import { brandFiles, generateBrand } from './brand.mjs';
+import { dim, green } from '../terminal.mjs';
+import { hashOf } from '../project-files.mjs';
+import { brandFiles, generateBrand } from '../../brand/brand.mjs';
 
 function hashesOf(projectDir, rels) {
     return Object.fromEntries(

@@ -1,7 +1,7 @@
-import { VALIDATORS } from './details.mjs';
-import { hasBrand, hasDeploy, isLocalApp, isLocalWeb } from './flags.mjs';
-import { initialsOf } from '../brand/brand.mjs';
-import { GLYPH_NAMES } from '../brand/marks.mjs';
+import { VALIDATORS } from '../details.mjs';
+import { hasBrand, hasDeploy, isLocalApp, isLocalWeb } from '../flags.mjs';
+import { initialsOf } from '../../brand/brand.mjs';
+import { GLYPH_NAMES } from '../../brand/marks.mjs';
 
 export function confirm(name, message, value = true) {
     return { type: 'confirm', name, message, default: value };

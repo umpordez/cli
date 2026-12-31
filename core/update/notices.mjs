@@ -1,5 +1,5 @@
-import { dim, yellow } from './colors.mjs';
-import { hasMcpApp, isLocalWeb } from './flags.mjs';
+import { dim, yellow } from '../terminal.mjs';
+import { hasMcpApp, isLocalWeb } from '../flags.mjs';
 import { SCRIPTS_MOVED, isMcpAlone } from './moves.mjs';
 
 const NOTICES = [

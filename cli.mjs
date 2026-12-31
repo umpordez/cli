@@ -20,12 +20,11 @@ import { setInProject } from './commands/set.mjs';
 import { runUpdate } from './commands/update.mjs';
 import { isHelp, parseFlags, positional } from './core/args.mjs';
 import { savedBuilds } from './core/builds/saved-builds.mjs';
-import { dim, green, red } from './core/colors.mjs';
+import { dim, green, red, stopWithHelp } from './core/terminal.mjs';
 import { APP_OPTIONS, FLAGS, PRESETS, VALIDATORS } from './core/details.mjs';
 import { isGitUrl } from './core/git.mjs';
 import { ADOPTED, findProject, readManifest } from './core/manifest.mjs';
-import { stopWithHelp } from './core/refuse.mjs';
-import { asHexColor } from './core/text.mjs';
+import { asHexColor } from './brand/color.mjs';
 
 function check(flag, detail, value) {
     const valid = value === true ? 'needs a value' : VALIDATORS[detail](value);

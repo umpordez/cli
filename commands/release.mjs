@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { isHelp } from '../core/args.mjs';
 import { serverPieces } from '../core/builds/project-pieces.mjs';
 import { savedBuilds } from '../core/builds/saved-builds.mjs';
-import { dim, green, red } from '../core/colors.mjs';
+import { dim, green, red, stopWithHelp } from '../core/terminal.mjs';
 import { mobileApps } from '../core/components.mjs';
 import {
     ADOPTED, detailsFromManifest, findProject, readManifest
@@ -13,7 +13,6 @@ import { eachApp } from '../core/project-apps.mjs';
 import {
     runProgram, scriptsOf, startScript
 } from '../core/project-scripts.mjs';
-import { stopWithHelp } from '../core/refuse.mjs';
 import { buildProject } from './build.mjs';
 import { showCommandHelp } from './help.mjs';
 

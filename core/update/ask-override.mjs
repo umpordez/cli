@@ -1,6 +1,6 @@
 import readline from 'node:readline/promises';
-import { dim, green, red, yellow } from './colors.mjs';
-import { isBinary } from './render.mjs';
+import { dim, green, red, yellow } from '../terminal.mjs';
+import { isBinary } from '../render.mjs';
 
 const MAX_LINES_SHOWN = 20;
 

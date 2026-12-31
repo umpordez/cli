@@ -3,7 +3,7 @@ import path from 'node:path';
 import { DEFAULT_LOCALES } from './languages.mjs';
 import { componentsForPreset, wantsAppLanding } from './components.mjs';
 import { hashOf } from './project-files.mjs';
-import { refuse } from './refuse.mjs';
+import { refuse } from './terminal.mjs';
 
 const MANIFEST_PATH = '.umpordez/manifest.json';
 export const ADOPTED = 'adopted';

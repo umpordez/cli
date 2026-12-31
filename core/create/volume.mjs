@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import inquirer from 'inquirer';
-import { dim, red } from './colors.mjs';
+import { dim, red } from '../terminal.mjs';
 
 const NON_NATIVE_FS = new Set([
     'exfat', 'msdos', 'fat32', 'vfat',

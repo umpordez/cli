@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { withoutAccents } from '../core/text.mjs';
 
 const FONTS = new Map();
 
@@ -9,6 +8,10 @@ export function loadFont(name) {
         FONTS.set(name, JSON.parse(fs.readFileSync(file, 'utf8')));
     }
     return FONTS.get(name);
+}
+
+export function withoutAccents(text) {
+    return text.normalize('NFD').replace(/\p{M}/gu, '');
 }
 
 function glyphFor(font, ch) {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cyan } from './colors.mjs';
-import { hasMcpApp, hasMcpServer, isLocalWeb } from './flags.mjs';
+import { cyan } from '../terminal.mjs';
+import { hasMcpApp, hasMcpServer, isLocalWeb } from '../flags.mjs';
 
 const PLAY_KEY = 'scripts/release/extract-play-key.mjs';
 const SCRIPT_FOLDERS = {

@@ -3,14 +3,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     SCRIPTS_MOVED, SCRIPTS_RENAMED, applyMoves
-} from '../core/moves.mjs';
+} from '../core/update/moves.mjs';
 import { mobileApps } from '../core/components.mjs';
 import { sha256, writeProjectFile } from '../core/project-files.mjs';
 import { withoutDefaultApp } from '../core/template-variables.mjs';
 import {
     ADOPTED, kitVersion, readManifest, writeManifest
 } from '../core/manifest.mjs';
-import { cyan, dim, green, red, yellow } from '../core/colors.mjs';
+import { cyan, dim, green, red, yellow } from '../core/terminal.mjs';
 
 const SCRIPTS = fileURLToPath(new URL(
     '../template/scripts/', import.meta.url

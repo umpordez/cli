@@ -2,15 +2,13 @@ import os from 'node:os';
 import path from 'node:path';
 import inquirer from 'inquirer';
 import { brandFiles, initialsOf } from '../brand/brand.mjs';
+import { brandSource, logoProblem, readLogo, setLogo } from '../brand/logo.mjs';
 import {
-    brandSource, logoProblem, readLogo, setLogo
-} from '../brand/logo.mjs';
-import { applyDetails } from '../core/apply-details.mjs';
-import { SETTABLE, changeDetail } from '../core/change-details.mjs';
-import { green, yellow } from '../core/colors.mjs';
+    SETTABLE, applyDetails, changeDetail
+} from '../core/change-details.mjs';
+import { green, refuse, yellow } from '../core/terminal.mjs';
 import { openProject } from '../core/manifest.mjs';
-import { LOOK } from '../core/questions.mjs';
-import { refuse } from '../core/refuse.mjs';
+import { LOOK } from '../core/create/questions.mjs';
 
 const DRAWN = 'none';
 

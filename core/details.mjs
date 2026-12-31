@@ -4,7 +4,8 @@ import { GLYPH_NAMES } from '../brand/marks.mjs';
 import {
     componentsForPreset, isMcpOnly, presetNameForComponents
 } from './components.mjs';
-import { asHexColor, withoutAccents } from './text.mjs';
+import { asHexColor } from '../brand/color.mjs';
+import { withoutAccents } from '../brand/type.mjs';
 
 export const APP_OPTIONS = {
     apple: 'authApple',

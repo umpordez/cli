@@ -11,7 +11,7 @@ import { STYLES } from '../brand/styles.mjs';
 import { askBrand, changeBrand, redrawBrand } from '../commands/brand.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { readManifest } from '../core/manifest.mjs';
-import { updateProject } from '../core/project-update.mjs';
+import { updateProject } from '../core/update/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 import { root, scaffold as scaffoldApp } from './project.mjs';
 
