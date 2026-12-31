@@ -8,7 +8,7 @@ import {
 } from '../core/change-details.mjs';
 import { green, refuse, yellow } from '../core/terminal.mjs';
 import { openProject } from '../core/manifest.mjs';
-import { LOOK } from '../core/create/questions.mjs';
+import { LOOK } from '../core/questions.mjs';
 
 const DRAWN = 'none';
 

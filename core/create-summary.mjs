@@ -1,8 +1,8 @@
 import chalk from 'chalk';
-import { cyan, dim, green } from '../terminal.mjs';
+import { cyan, dim, green } from './terminal.mjs';
 import {
     hasDeploy, hasMcp, hasMcpApp, hasWorker, isLocalApp
-} from '../flags.mjs';
+} from './flags.mjs';
 
 function sayRow(label, value) {
     console.log(`  ${chalk.bold(`${label}:`.padEnd(13))} ${value}`);

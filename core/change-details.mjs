@@ -3,7 +3,7 @@ import { FLAGS, VALIDATORS, resolveDetails } from './details.mjs';
 import { brandFiles } from '../brand/brand.mjs';
 import { brandSource } from '../brand/logo.mjs';
 import { dim, green, yellow } from './terminal.mjs';
-import { updateProject } from './update/project-update.mjs';
+import { syncProject } from './sync/sync-project.mjs';
 
 export const FIXED = new Set(['slug', 'out', 'db-name']);
 
@@ -124,7 +124,7 @@ export async function applyDetails(
             + `${green('umpordez brand --logo none')} goes back to it.`
         ));
     }
-    const { kept, brand } = await updateProject(projectDir, {
+    const { kept, brand } = await syncProject(projectDir, {
         details, yes, keepEdited: yes, redraw
     });
     if (redraw && brandFiles(details).length) {

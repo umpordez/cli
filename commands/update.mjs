@@ -1,5 +1,5 @@
 import { ADOPTED, readManifest } from '../core/manifest.mjs';
-import { updateProject } from '../core/update/project-update.mjs';
+import { syncProject } from '../core/sync/sync-project.mjs';
 import { runAdopt } from './adopt.mjs';
 
 export async function runUpdate(projectDir, { yes }) {
@@ -7,5 +7,5 @@ export async function runUpdate(projectDir, { yes }) {
         await runAdopt([projectDir]);
         return;
     }
-    await updateProject(projectDir, { yes });
+    await syncProject(projectDir, { yes });
 }

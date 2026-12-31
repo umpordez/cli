@@ -18,7 +18,7 @@ login. `shared/` is what the server and the UI both need: `#shared/` in
 the server, `@shared/` in the UI. `#apps-shared/` is
 `server/apps/shared/`, as in every server. `cli.ts` imports by relative
 path. A file that moves goes in `LOCAL_WEB_MOVED`
-(`core/update/moves.mjs`).
+(`core/sync/moves.mjs`).
 
 ## Add an optional piece to local-web
 

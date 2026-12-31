@@ -9,7 +9,7 @@ import { PRESETS } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { MCP_RUNTIME } from '../core/layers.mjs';
 import { setInProject } from '../commands/set.mjs';
-import { updateProject } from '../core/update/project-update.mjs';
+import { syncProject } from '../core/sync/sync-project.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 import { projectAt, root, scaffold, snapshot } from './project.mjs';
 
@@ -180,7 +180,7 @@ describe('mcp kind', () => {
         assertHas(p.read('server/apps/mcp/config.ts'), '.default(7200)');
         assertHas(p.read('README.md'), '127.0.0.1:7200/mcp');
         const before = snapshot(p.dir);
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         assert.deepEqual(snapshot(p.dir), before);
     });
 
@@ -234,7 +234,7 @@ describe('add mcp', () => {
 
                 const before = snapshot(grown.dir);
                 await addToProject('mcp', grown.dir, { yes: true });
-                await updateProject(grown.dir, { yes: true });
+                await syncProject(grown.dir, { yes: true });
                 assert.deepEqual(snapshot(grown.dir), before);
             });
     }
@@ -259,7 +259,7 @@ describe('add mcp', () => {
         delete manifest.details.components.mcp;
         delete manifest.details.mcpPort;
         p.write('.umpordez/manifest.json', JSON.stringify(manifest));
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         assert.deepEqual(snapshot(p.dir), before);
     });
 
@@ -337,7 +337,7 @@ describe('add mcp', () => {
         p.write('mcp/.env', 'MEU_APP_MCP_PORT=1\n');
         p.write('.umpordez/manifest.json', JSON.stringify(manifest));
 
-        await updateProject(p.dir, { keepEdited: true });
+        await syncProject(p.dir, { keepEdited: true });
         assert.match(p.read(`${MCP}/registry.ts`), /\/\/ me\n$/);
         assert.equal(p.read('server/.env'), 'MEU_APP_MCP_PORT=1\n');
         assert.ok(p.has('server/core/logger.ts'));

@@ -41,6 +41,8 @@ commands/                one file per command
 core/                    what the commands share
   render.mjs             project details → files. The only renderer
   details.mjs            presets, defaults and validation of the answers
+  questions.mjs          what create asks, by group
+  create-summary.mjs     what create shows before and after
   flags.mjs              what a project has, and the flags for the docs
   components.mjs         folders, root files, hosts and units of each piece
   layers.mjs             variations of the template
@@ -50,8 +52,8 @@ core/                    what the commands share
   manifest.mjs           reads and writes .umpordez/manifest.json
   change-details.mjs     a detail that changes, for set and brand
   terminal.mjs           the colors of the terminal, and how a command stops
-  create/                what create asks and shows
-  update/                renders again and compares: update, add, set, brand.
+  sync/                  brings a project in line with the template: renders
+                         again and compares, for update, add, set and brand.
                          `moves.mjs` has the template files that changed place
   builds/                a class for each piece that is built
 brand/                   icons, logo and site images: styles, glyphs, fonts.

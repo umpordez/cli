@@ -32,7 +32,7 @@ const FILLED_IN_BY_THE_PROJECT = new Set([
     'CHANGELOG.md', 'ROADMAP.md', STORE_DOC
 ]);
 
-class ProjectUpdate {
+class ProjectSync {
     newHashes = {};
     added = 0;
     updated = 0;
@@ -244,7 +244,7 @@ class ProjectUpdate {
     }
 }
 
-export async function updateProject(dir, opts = {}) {
+export async function syncProject(dir, opts = {}) {
     const projectDir = path.resolve(dir);
     if (!fs.existsSync(projectDir)) {
         stop(`Path not found: ${projectDir}`);
@@ -263,5 +263,5 @@ export async function updateProject(dir, opts = {}) {
     if (!manifest.details || !manifest.files) {
         stop('Manifest is missing required fields.');
     }
-    return new ProjectUpdate(projectDir, manifest, opts).run();
+    return new ProjectSync(projectDir, manifest, opts).run();
 }

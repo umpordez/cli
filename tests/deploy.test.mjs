@@ -9,7 +9,7 @@ import { PRESETS, resolveDetails } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { changeDetail } from '../core/change-details.mjs';
-import { updateProject } from '../core/update/project-update.mjs';
+import { syncProject } from '../core/sync/sync-project.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 import { root, scaffold as scaffoldApp } from './project.mjs';
 
@@ -596,7 +596,7 @@ describe('deploy kit: add and update', () => {
             p.write(file, JSON.stringify(old, null, 2));
             const before = p.read('server/.env.sample');
 
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
 
             const { details } = JSON.parse(p.read(file));
             for (const key of ['jwtTokenSecret', 'contentSecret',
@@ -632,7 +632,7 @@ describe('deploy kit: add and update', () => {
                 .map(rel => [rel, p.read(rel)])
         );
         await asBefore(p, {});
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         for (const [rel, text] of Object.entries(fresh)) {
             assert.equal(p.read(rel), text, rel);
         }
@@ -649,7 +649,7 @@ describe('deploy kit: add and update', () => {
                 'scripts/deploy/setup.sh': '#!/bin/bash\n# mine\n'
             };
             await asBefore(p, mine);
-            const { kept } = await updateProject(p.dir, { yes: true });
+            const { kept } = await syncProject(p.dir, { yes: true });
             assert.deepEqual(kept.sort(), Object.keys(mine).sort());
             for (const [rel, text] of Object.entries(mine)) {
                 assert.equal(p.read(rel), text, rel);
@@ -658,7 +658,7 @@ describe('deploy kit: add and update', () => {
                 'misc/logrotate.conf', 'scripts/deploy/deploy.sh']) {
                 assert.ok(p.has(rel), rel);
             }
-            const again = await updateProject(p.dir, { yes: true });
+            const again = await syncProject(p.dir, { yes: true });
             assert.deepEqual(again.kept, []);
             assert.equal(p.read('misc/nginx.conf'), '# mine\n');
         });
@@ -677,7 +677,7 @@ describe('deploy kit: add and update', () => {
             manifest.files[www] = manifest.files[API];
             p.write(file, JSON.stringify(manifest));
 
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assertHas(p.read(API), 'Environment=PORT=4000');
             assertHas(p.read(API), 'Environment=LISTEN_HOST=127.0.0.1');
             assert.ok(!p.has(www));

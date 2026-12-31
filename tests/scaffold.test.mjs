@@ -11,8 +11,8 @@ import { PRESETS, VALIDATORS, resolveDetails } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
-import { SCRIPTS_MOVED } from '../core/update/moves.mjs';
-import { updateProject } from '../core/update/project-update.mjs';
+import { SCRIPTS_MOVED } from '../core/sync/moves.mjs';
+import { syncProject } from '../core/sync/sync-project.mjs';
 import { PROJECT_DOCS, STORE_DOC } from '../core/components.mjs';
 import { buildReplacements } from '../core/template-variables.mjs';
 import { generateThemeFromColor, mobileTones } from '../core/theme.mjs';
@@ -60,7 +60,7 @@ describe('create', () => {
                     JSON.parse(text);
                 }
             }
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assert.deepEqual(snapshot(p.dir), files);
         });
     }
@@ -135,7 +135,7 @@ describe('create', () => {
         fs.mkdirSync(path.dirname(mine), { recursive: true });
         fs.writeFileSync(mine, 'x');
         const p = await scaffold('local', 'existing');
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         assert.equal(fs.readFileSync(mine, 'utf8'), 'x');
     });
 
@@ -222,7 +222,7 @@ describe('languages', () => {
         const manifest = JSON.parse(p.read(file));
         delete manifest.details.locales;
         p.write(file, JSON.stringify(manifest));
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         assert.deepEqual(localeFiles(p.dir), before);
     });
 });
@@ -782,7 +782,7 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
             for (const rel of its.files) {
                 assert.ok(p.has(rel), rel);
             }
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assert.deepEqual(snapshot(p.dir), files);
         });
 
@@ -796,7 +796,7 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
 
             const before = snapshot(grown.dir);
             await addToProject(piece, grown.dir, { yes: true });
-            await updateProject(grown.dir, { yes: true });
+            await syncProject(grown.dir, { yes: true });
             assert.deepEqual(snapshot(grown.dir), before);
         });
 
@@ -818,7 +818,7 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
             delete manifest.details[piece];
             delete manifest.details[`${piece}Port`];
             p.write(file, JSON.stringify(manifest));
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assert.deepEqual(snapshot(p.dir), before);
         });
 
@@ -935,11 +935,11 @@ describe('update', () => {
         p.write(ROUTES, '// mine');
         ageManifest(p, ROUTES);
 
-        const { kept } = await updateProject(p.dir, {
+        const { kept } = await syncProject(p.dir, {
             keepEdited: true
         });
         assert.deepEqual(kept, [ROUTES]);
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         assert.equal(p.read(ROUTES), '// mine');
     });
 
@@ -959,7 +959,7 @@ describe('update', () => {
         fs.writeFileSync(path.join(p.dir, 'scripts/deploy.sh'), mine);
         fs.writeFileSync(path.join(p.dir, 'scripts/own.sh'), mine);
 
-        await updateProject(p.dir, { keepEdited: true });
+        await syncProject(p.dir, { keepEdited: true });
         for (const [flat, rel] of Object.entries(SCRIPTS_MOVED)) {
             assert.ok(!p.has(flat), flat);
             assert.ok(p.has(rel), rel);
@@ -983,7 +983,7 @@ describe('update', () => {
             p.write(`${models}/mine.ts`,
                 'import BaseModel from \'./base.js\';');
 
-            const { importers } = await updateProject(
+            const { importers } = await syncProject(
                 p.dir, { keepEdited: true }
             );
             assert.deepEqual(importers, [`${models}/mine.ts`]);
@@ -1041,7 +1041,7 @@ describe('update', () => {
                 "import db from './db.js';"
             ].join('\n');
             for (const round of ['first', 'second']) {
-                await updateProject(p.dir, { keepEdited: true });
+                await syncProject(p.dir, { keepEdited: true });
                 assert.equal(p.read('server/core/mine.ts'), updated, round);
             }
             assert.equal(p.read('server/apps/extras.ts'), [
@@ -1073,7 +1073,7 @@ describe('update', () => {
             p.write('server/apps/api/routes/mine.ts',
                 'import { used } from \'#core/used.js\';');
 
-            const { dropped } = await updateProject(
+            const { dropped } = await syncProject(
                 p.dir, { keepEdited: true }
             );
             assert.deepEqual(Object.keys(leaving).filter(p.has), [
@@ -1112,7 +1112,7 @@ describe('update', () => {
         p.write('server/worker/task.ts', '// mine');
         p.write('server/routes/mine.ts', '// mine too');
 
-        await updateProject(p.dir, { keepEdited: true });
+        await syncProject(p.dir, { keepEdited: true });
         assert.equal(p.read('server/apps/worker/task.ts'), '// mine');
         assert.equal(p.read('server/routes/mine.ts'), '// mine too');
         for (const [now, before] of Object.entries(OLD)) {
@@ -1162,7 +1162,7 @@ describe('update', () => {
             const fresh = snapshot(p.dir);
             olderDocs(p);
 
-            const { removed, dropped } = await updateProject(
+            const { removed, dropped } = await syncProject(
                 p.dir, { yes: true }
             );
             assert.deepEqual(snapshot(p.dir), fresh);
@@ -1185,7 +1185,7 @@ describe('update', () => {
         }
         fs.rmSync(path.join(p.dir, 'docs/product.md'));
 
-        const { removed, dropped } = await updateProject(
+        const { removed, dropped } = await syncProject(
             p.dir, { yes: true }
         );
         assert.equal(p.read('CHANGELOG.md'), mine[`${APP}/CHANGELOG.md`]);
@@ -1202,7 +1202,7 @@ describe('update', () => {
         assert.equal(p.has(`${APP}/CHANGELOG.md`), false);
 
         const files = snapshot(p.dir);
-        const again = await updateProject(p.dir, { yes: true });
+        const again = await syncProject(p.dir, { yes: true });
         assert.deepEqual(snapshot(p.dir), files);
         assert.deepEqual([again.removed, again.dropped], [[], []]);
     });
@@ -1214,7 +1214,7 @@ describe('update', () => {
             p.write('CHANGELOG.md', '# mine\n');
             p.write(`${APP}/CHANGELOG.md`, '# the app, edited\n');
 
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assert.equal(p.read('CHANGELOG.md'), '# mine\n');
             assert.equal(
                 p.read(`${APP}/CHANGELOG.md`), '# the app, edited\n'
@@ -1225,7 +1225,7 @@ describe('update', () => {
         const p = await scaffold('local', 'deleted');
         fs.rmSync(path.join(p.dir, ROUTES));
         ageManifest(p, ROUTES);
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         assert.equal(p.has(ROUTES), false);
     });
 });
@@ -1560,7 +1560,7 @@ describe('set', () => {
             assert.equal(p.read(touch), 'my own icon');
 
             fs.rmSync(path.join(p.dir, og));
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assert.equal(snapshot(p.dir)[og], after[og]);
         });
 
@@ -1582,7 +1582,7 @@ describe('set', () => {
             assert.deepEqual(snapshot(p.dir), snapshot(fresh));
 
             const files = snapshot(p.dir);
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assert.deepEqual(snapshot(p.dir), files);
         });
 

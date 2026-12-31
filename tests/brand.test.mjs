@@ -11,7 +11,7 @@ import { STYLES } from '../brand/styles.mjs';
 import { askBrand, changeBrand, redrawBrand } from '../commands/brand.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { readManifest } from '../core/manifest.mjs';
-import { updateProject } from '../core/update/project-update.mjs';
+import { syncProject } from '../core/sync/sync-project.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 import { root, scaffold as scaffoldApp } from './project.mjs';
 
@@ -342,7 +342,7 @@ describe('brand', () => {
         const again = Object.fromEntries(
             brandFiles(p.details).map(rel => [rel, p.bytes(rel)])
         );
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         for (const [rel, bytes] of Object.entries(again)) {
             assert.equal(p.bytes(rel), bytes, rel);
         }
@@ -375,7 +375,7 @@ describe('brand', () => {
             .raw().toBuffer({ resolveWithObject: true });
         assert.deepEqual([...data], [255, 204, 0]);
         assert.ok(fs.existsSync(p.at('brand/logo.svg')));
-        await updateProject(p.dir, { yes: true });
+        await syncProject(p.dir, { yes: true });
         assert.ok(fs.existsSync(p.at('brand/logo.svg')));
     });
 
@@ -612,7 +612,7 @@ describe('brand', () => {
             );
             fs.rmSync(p.at(`${SITE}/favicon.ico`));
             fs.writeFileSync(p.at(`${SITE}/img/logo.svg`), '<svg/>');
-            await updateProject(p.dir, { yes: true });
+            await syncProject(p.dir, { yes: true });
             assert.equal(
                 p.bytes(`${SITE}/favicon.ico`), before[`${SITE}/favicon.ico`]
             );

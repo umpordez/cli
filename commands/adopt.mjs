@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     SCRIPTS_MOVED, SCRIPTS_RENAMED, applyMoves
-} from '../core/update/moves.mjs';
+} from '../core/sync/moves.mjs';
 import { mobileApps } from '../core/components.mjs';
 import { sha256, writeProjectFile } from '../core/project-files.mjs';
 import { withoutDefaultApp } from '../core/template-variables.mjs';

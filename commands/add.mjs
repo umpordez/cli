@@ -8,7 +8,7 @@ import {
     isLocalApp, isLocalWeb
 } from '../core/flags.mjs';
 import { openProject } from '../core/manifest.mjs';
-import { updateProject } from '../core/update/project-update.mjs';
+import { syncProject } from '../core/sync/sync-project.mjs';
 
 const withComponents = extra => d => ({
     components: { ...d.components, ...extra }
@@ -217,7 +217,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         ...current,
         ...PIECES[piece].change(current)
     });
-    const { kept } = await updateProject(projectDir, {
+    const { kept } = await syncProject(projectDir, {
         details,
         preset: presetName(details),
         keepEdited: true
