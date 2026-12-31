@@ -7,13 +7,14 @@ import {
 } from '../core/moves.mjs';
 import { writeProjectFile } from '../core/render.mjs';
 import { mobileApps, withoutDefaultApp } from '../core/template-variables.mjs';
-import { kitVersion, readManifest, writeManifest } from '../core/manifest.mjs';
+import {
+    ADOPTED, kitVersion, readManifest, writeManifest
+} from '../core/manifest.mjs';
 import { cyan, dim, green, red, yellow } from '../core/colors.mjs';
 
 const SCRIPTS = fileURLToPath(new URL(
     '../template/scripts/', import.meta.url
 ));
-export const ADOPTED = 'adopted';
 export const RELEASE_KIT = [
     'app/bump-version.sh',
     'app/clean-appledouble.sh',

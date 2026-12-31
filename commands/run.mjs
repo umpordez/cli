@@ -2,12 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ADOPTED } from './adopt.mjs';
-import { serverPieces } from './build.mjs';
+import { serverPieces } from '../core/builds/project-pieces.mjs';
 import { dim, green, red } from '../core/colors.mjs';
 import { mobileApps } from '../core/template-variables.mjs';
 import {
-    detailsFromManifest, findProject, readManifest
+    ADOPTED, detailsFromManifest, findProject, readManifest
 } from '../core/manifest.mjs';
 
 export const RELEASE_SCRIPTS = {

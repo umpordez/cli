@@ -4,6 +4,7 @@ import { DEFAULT_LOCALES } from './languages.mjs';
 import { componentsForPreset, wantsAppLanding } from './template-variables.mjs';
 
 const MANIFEST_PATH = '.umpordez/manifest.json';
+export const ADOPTED = 'adopted';
 const PACKAGE = new URL('../package.json', import.meta.url);
 
 export const kitVersion = () =>

@@ -5,15 +5,16 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 import { createProject } from './commands/create.mjs';
-import {
-    buildDeps, buildProject, isGitUrl, savedBuilds, sendBuilds, startBuilds
-} from './commands/build.mjs';
+import { buildProject } from './commands/build.mjs';
+import { buildDeps, sendBuilds, startBuilds } from './commands/builds.mjs';
 import {
     BRAND_GLYPHS, BRAND_STYLES, generateIcons, logoProblem, readLogo
 } from './brand/brand.mjs';
-import { findProject, readManifest } from './core/manifest.mjs';
+import { savedBuilds } from './core/builds/saved-builds.mjs';
+import { isGitUrl } from './core/git.mjs';
+import { ADOPTED, findProject, readManifest } from './core/manifest.mjs';
 import { updateProject } from './commands/update.mjs';
-import { ADOPTED, runAdopt } from './commands/adopt.mjs';
+import { runAdopt } from './commands/adopt.mjs';
 import { addToProject, PIECES } from './commands/add.mjs';
 import {
     pushStores,
@@ -625,7 +626,7 @@ async function runBuilds(args) {
     await startBuilds(buildDir, remote || known, project);
 }
 
-async function runBuildDeps(args) {
+function runBuildDeps(args) {
     const buildDir = args[1];
 
     if (!buildDir) {
@@ -638,7 +639,7 @@ async function runBuildDeps(args) {
         process.exit(1);
     }
 
-    await buildDeps(buildDir);
+    buildDeps(buildDir);
 }
 
 function withoutFlags(args) {
