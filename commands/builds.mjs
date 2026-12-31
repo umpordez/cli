@@ -6,6 +6,7 @@ import { BuildsRepo } from '../core/builds/builds-repo.mjs';
 import { SITE_FOLDERS, isPackage } from '../core/builds/project-pieces.mjs';
 import { rememberBuilds } from '../core/builds/saved-builds.mjs';
 import { cyan, dim, green, red } from '../core/colors.mjs';
+import { stop } from '../core/refuse.mjs';
 
 function sayBuilds({ dir, origin }, projectDir, isPushed) {
     console.log('');
@@ -76,9 +77,10 @@ function commitDependencies(repo) {
 export function buildDeps(dir) {
     const repo = new BuildsRepo(dir);
     if (!fs.existsSync(repo.dir)) {
-        console.log(red(`Build directory not found: ${repo.dir}`));
-        console.log(dim('Run umpordez build first.'));
-        process.exit(1);
+        stop(
+            `Build directory not found: ${repo.dir}`,
+            'Run umpordez build first.'
+        );
     }
 
     console.log('');
@@ -92,9 +94,7 @@ export function buildDeps(dir) {
 
     const pieces = piecesWithDependencies(repo.dir);
     if (!pieces.length) {
-        console.log(red('No build output found.'));
-        console.log(dim('Run umpordez build first.'));
-        process.exit(1);
+        stop('No build output found.', 'Run umpordez build first.');
     }
     for (const [i, piece] of pieces.entries()) {
         console.log(green(`[${i + 1}/${pieces.length}]`)

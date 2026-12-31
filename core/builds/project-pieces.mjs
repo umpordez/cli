@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { hasDeploy } from '../layers.mjs';
+import { hasDeploy } from '../flags.mjs';
 import { ADOPTED, detailsFromManifest, readManifest } from '../manifest.mjs';
 
 export const SITE_FOLDERS = ['ui/site', 'site'];

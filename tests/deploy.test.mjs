@@ -8,8 +8,9 @@ import path from 'node:path';
 import { scaffoldProject } from '../commands/create.mjs';
 import { PRESETS, resolveDetails } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
-import { change, setInProject } from '../commands/set.mjs';
-import { updateProject } from '../commands/update.mjs';
+import { setInProject } from '../commands/set.mjs';
+import { changeDetail } from '../core/change-details.mjs';
+import { updateProject } from '../core/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 
 const log = console.log;
@@ -548,9 +549,9 @@ describe('deploy kit: details', () => {
             ['builds-repo', 'git@x.com:a b.git'],
             ['builds-repo', 'https://me:token@x.com/a.git'],
             ['builds-dir', '/home/me/builds'], ['builds-dir', '']]) {
-            assert.ok(change(details, key, value).error, `${key}=${value}`);
+            assert.ok(changeDetail(details, key, value).error, `${key}=${value}`);
         }
-        assert.equal(change(details, 'builds-repo', '').buildsRepo, '');
+        assert.equal(changeDetail(details, 'builds-repo', '').buildsRepo, '');
     });
 });
 

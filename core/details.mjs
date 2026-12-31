@@ -2,9 +2,8 @@ import { DEFAULT_LOCALES, LANGUAGES, parseLocales } from './languages.mjs';
 import { STYLES } from '../brand/styles.mjs';
 import { GLYPH_NAMES } from '../brand/marks.mjs';
 import {
-    componentsForPreset,
-    presetNameForComponents
-} from './template-variables.mjs';
+    componentsForPreset, isMcpOnly, presetNameForComponents
+} from './components.mjs';
 import { asHexColor, withoutAccents } from './text.mjs';
 
 export const APP_OPTIONS = {
@@ -57,11 +56,7 @@ export const PRESETS = {
     }
 };
 
-export function isMcpOnly(c) {
-    return !!c.mcp && !c.server && !c.adminUi && !c.site && !c.mobile;
-}
-
-export function slugify(text) {
+function slugify(text) {
     return withoutAccents(text.toLowerCase())
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
@@ -191,6 +186,8 @@ const port = v => /^\d+$/.test(v) && +v > 0 && +v < 65536
     ? true
     : 'Must be a valid port number';
 
+const optionalPort = v => v === '' || port(v);
+
 export const VALIDATORS = {
     name: v => v.trim() ? plainText(v) : 'Project name is required',
     description: plainText,
@@ -236,10 +233,10 @@ export const VALIDATORS = {
     webPort: port,
     workerPort: port,
     mcpPort: port,
-    prodSitePort: v => v === '' ? true : port(v),
-    prodApiPort: v => v === '' ? true : port(v),
-    prodSiteApiPort: v => v === '' ? true : port(v),
-    prodMcpPort: v => v === '' ? true : port(v),
+    prodSitePort: optionalPort,
+    prodApiPort: optionalPort,
+    prodSiteApiPort: optionalPort,
+    prodMcpPort: optionalPort,
     serverUser: matches(
         /^[a-z_][a-z0-9_-]*$/, 'Must be a Linux user name (e.g. ubuntu)'
     ),

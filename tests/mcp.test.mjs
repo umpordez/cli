@@ -10,7 +10,7 @@ import { PRESETS, resolveDetails } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { MCP_RUNTIME } from '../core/layers.mjs';
 import { setInProject } from '../commands/set.mjs';
-import { updateProject } from '../commands/update.mjs';
+import { updateProject } from '../core/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

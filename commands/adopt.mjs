@@ -1,12 +1,12 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     SCRIPTS_MOVED, SCRIPTS_RENAMED, applyMoves
 } from '../core/moves.mjs';
-import { writeProjectFile } from '../core/render.mjs';
-import { mobileApps, withoutDefaultApp } from '../core/template-variables.mjs';
+import { mobileApps } from '../core/components.mjs';
+import { sha256, writeProjectFile } from '../core/project-files.mjs';
+import { withoutDefaultApp } from '../core/template-variables.mjs';
 import {
     ADOPTED, kitVersion, readManifest, writeManifest
 } from '../core/manifest.mjs';
@@ -38,8 +38,6 @@ export const RELEASE_KIT = [
 ];
 
 const KEEPS_DEFAULT = ['shots/lib.mjs'];
-
-const sha256 = text => crypto.createHash('sha256').update(text).digest('hex');
 
 function readExpo(projectDir, dir) {
     const file = path.join(projectDir, dir, 'app.json');
@@ -139,7 +137,7 @@ async function writeKit(projectDir, details, recorded, replace) {
     return { hashes, kept };
 }
 
-export async function adoptProject(from, { apps = [], replace = false } = {}) {
+async function adoptProject(from, { apps = [], replace = false } = {}) {
     const projectDir = path.resolve(from);
     const manifest = readManifest(projectDir);
     const found = appsOf(projectDir, manifest, apps);

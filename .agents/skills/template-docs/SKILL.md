@@ -10,7 +10,7 @@ description: How the markdown of a generated project works, with its conditions 
 A project has six markdown files besides its skills,
 all at the root of
 `template/` (`PROJECT_DOCS` and `STORE_DOC` in
-`template-variables.mjs`; local-web has its own `README.md` and
+`core/components.mjs`; local-web has its own `README.md` and
 `AGENTS.md` in `_layers/local-web/`). One file serves every
 combination of pieces through blocks; the flags are in `docFlags()`:
 

@@ -28,20 +28,30 @@ commands/                one file per command
   create.mjs             the questions, writes a new project
   add.mjs                umpordez add: turns a piece on in a project
   set.mjs                umpordez set: changes a detail of a project
+  brand.mjs              umpordez brand: another look or logo, redrawn
   update.mjs             brings template changes into a project
   adopt.mjs              umpordez adopt: the release scripts alone, in a
                          project that did not come from here
-  run.mjs                umpordez run: a script of the project, by name;
-                         the release commands are some of them
+  run.mjs                umpordez run: a script of the project, by name
+  release.mjs            release, push and archive: the store and GitHub
+                         scripts, and the pieces of the server
   build.mjs              production build, whole or one piece
+  builds.mjs             the builds repository: start, push, install
+  help.mjs               the texts of --help
 core/                    what the commands share
   render.mjs             project details → files. The only renderer
   details.mjs            presets, defaults and validation of the answers
-  layers.mjs             variations of the template, flags for the docs
+  questions.mjs          what create asks, by group
+  flags.mjs              what a project has, and the flags for the docs
+  components.mjs         folders, root files, hosts and units of each piece
+  layers.mjs             variations of the template
   languages.mjs          languages that ship, i18n/locales/index.ts
-  template-variables.mjs {{PLACEHOLDERS}}, theme colors, hosts and units
+  template-variables.mjs {{PLACEHOLDERS}}
+  theme.mjs              theme colors, from the color of the project
   manifest.mjs           reads and writes .umpordez/manifest.json
+  project-update.mjs     renders again and compares: update, add, set, brand
   moves.mjs              template files that changed place
+  builds/                a class for each piece that is built
 brand/                   icons, logo and site images: styles, glyphs, fonts
 template/                the full product, as real code
 template/_layers/<name>/ files a layer adds or replaces

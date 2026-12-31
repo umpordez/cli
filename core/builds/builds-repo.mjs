@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dim, red } from '../colors.mjs';
 import { git, hasCommits, isGitOk, showGit, tryGit } from '../git.mjs';
+import { stop } from '../refuse.mjs';
 
 const IGNORED = ['.env', '.DS_Store', '.deployed-lock-sha'];
 
@@ -166,16 +167,18 @@ export class BuildsRepo {
             return;
         }
         showGit(['reset', '-q'], this.dir);
-        console.log(red(`  This build would delete ${lost.length} `
-            + 'file(s) under node_modules. Nothing was committed.'));
-        console.log(dim(`  To put them back: git -C ${this.dir} `
-            + 'checkout -- .'));
-        process.exit(1);
+        stop(
+            `  This build would delete ${lost.length} file(s) under `
+                + 'node_modules. Nothing was committed.',
+            `To put them back: git -C ${this.dir} checkout -- .`
+        );
     }
 
     push() {
         if (!this.origin) {
-            console.log(dim('  No remote yet, so nothing was pushed. Add one:'));
+            console.log(dim(
+                '  No remote yet, so nothing was pushed. Add one:'
+            ));
             console.log(dim(`  umpordez builds ${this.dir} <git url>`));
             return false;
         }

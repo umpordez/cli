@@ -7,14 +7,13 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { scaffoldProject } from '../commands/create.mjs';
 import { PRESETS, VALIDATORS, resolveDetails } from '../core/details.mjs';
-import {
-    BRAND_GLYPHS, BRAND_STYLES, brandFiles, generateIcons, initialsOf
-} from '../brand/brand.mjs';
-import {
-    askBrand, changeBrand, redrawBrand, setInProject
-} from '../commands/set.mjs';
+import { brandFiles, generateIcons, initialsOf } from '../brand/brand.mjs';
+import { GLYPH_NAMES } from '../brand/marks.mjs';
+import { STYLES } from '../brand/styles.mjs';
+import { askBrand, changeBrand, redrawBrand } from '../commands/brand.mjs';
+import { setInProject } from '../commands/set.mjs';
 import { readManifest } from '../core/manifest.mjs';
-import { updateProject } from '../commands/update.mjs';
+import { updateProject } from '../core/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'cli.mjs');
@@ -256,9 +255,9 @@ describe('brand', () => {
         + 'in the safe zone', async () => {
         const letters = ['', 'Abc', 'é'];
         const seen = new Set();
-        for (const style of BRAND_STYLES) {
+        for (const style of STYLES) {
             const marks = style === 'tile'
-                ? [...letters, ...BRAND_GLYPHS]
+                ? [...letters, ...GLYPH_NAMES]
                 : letters;
             for (const mark of marks) {
                 const dir = path.join(root, 'styles', `${style}-${mark}`);
@@ -291,7 +290,7 @@ describe('brand', () => {
         }
         assert.equal(
             seen.size,
-            BRAND_STYLES.length * letters.length + BRAND_GLYPHS.length
+            STYLES.length * letters.length + GLYPH_NAMES.length
         );
     });
 

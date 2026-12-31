@@ -1,16 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
-    buildReplacements,
-    includesForComponents,
-    rootFilesForComponents
-} from './template-variables.mjs';
+    includesForComponents, rootFilesForComponents
+} from './components.mjs';
+import { buildReplacements } from './template-variables.mjs';
 import { applyLocales } from './languages.mjs';
-import { LAYERS, docFlags } from './layers.mjs';
+import { docFlags } from './flags.mjs';
+import { LAYERS } from './layers.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE_DIR = path.join(__dirname, '..', 'template');
+const TEMPLATE_DIR = path.join(import.meta.dirname, '..', 'template');
 const LAYERS_DIR = '_layers';
 
 const BINARY_EXTENSIONS = new Set([
@@ -41,12 +39,12 @@ async function listFiles(root, prefix = '') {
             continue;
         }
         const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) {
-            for (const [k, v] of await listFiles(root, rel)) {
-                out.set(k, v);
-            }
-        } else {
+        if (!entry.isDirectory()) {
             out.set(rel, path.join(root, rel));
+            continue;
+        }
+        for (const [inside, abs] of await listFiles(root, rel)) {
+            out.set(inside, abs);
         }
     }
     return out;
@@ -68,11 +66,9 @@ function isUnder(rel, target) {
 }
 
 function applyPlaceholders(content, replacements) {
-    let out = content;
-    for (const [key, value] of Object.entries(replacements)) {
-        out = out.replaceAll(key, () => value);
-    }
-    return out;
+    return Object.entries(replacements).reduce(
+        (text, [key, value]) => text.replaceAll(key, () => value), content
+    );
 }
 
 const BLOCKS = [
@@ -125,73 +121,99 @@ function projectPath(rel, slug) {
         : out;
 }
 
-export async function renderTemplate(details) {
-    const all = await listFiles(TEMPLATE_DIR);
-    const base = new Map();
-    for (const [rel, abs] of all) {
-        if (!rel.startsWith(`${LAYERS_DIR}/`)
-            && shipsWithComponents(rel, details.components)) {
-            base.set(rel, abs);
-        }
+function patched(text, patches, details) {
+    if (!patches.length) {
+        return text;
     }
-
-    const sources = new Map(base);
-    const patches = [];
-    for (const layer of LAYERS.filter(l => l.when(details))) {
-        const exclude = typeof layer.exclude === 'function'
-            ? layer.exclude(details)
-            : layer.exclude;
-        for (const rel of [...sources.keys()]) {
-            if (exclude?.some(target => isUnder(rel, target))) {
-                sources.delete(rel);
-            }
-        }
-        for (const rel of layer.include ?? []) {
-            sources.set(rel, base.get(rel));
-        }
-        for (const { from, to, paths } of [layer.reuse ?? []].flat()) {
-            for (const rel of paths) {
-                sources.set(`${to}/${rel}`, all.get(`${from}/${rel}`));
-            }
-        }
-        const prefix = `${LAYERS_DIR}/${layer.name}/`;
-        for (const [rel, abs] of all) {
-            if (rel.startsWith(prefix)) {
-                sources.set(rel.slice(prefix.length), abs);
-            }
-        }
-        patches.push(...Object.entries(layer.patch ?? {}));
+    const json = JSON.parse(text);
+    for (const patch of patches) {
+        patch(json, details);
     }
-
-    const replacements = buildReplacements(details);
-    const flags = docFlags(details);
-    const out = new Map();
-    for (const [rel, abs] of sources) {
-        let content = await fs.promises.readFile(abs);
-        if (!isBinary(abs)) {
-            let text = content.toString('utf8');
-            text = applyConditions(rel, text, flags);
-            text = closeGaps(rel, applyPlaceholders(text, replacements));
-            for (const [target, patch] of patches) {
-                if (target === rel) {
-                    const json = JSON.parse(text);
-                    patch(json, details);
-                    text = JSON.stringify(json, null, 4) + '\n';
-                }
-            }
-            content = Buffer.from(text);
-        }
-        out.set(projectPath(rel, details.slug), content);
-    }
-    applyLocales(out, details.locales);
-    return out;
+    return `${JSON.stringify(json, null, 4)}\n`;
 }
 
-export async function writeProjectFile(projectDir, rel, content) {
-    const abs = path.join(projectDir, rel);
-    await fs.promises.mkdir(path.dirname(abs), { recursive: true });
-    await fs.promises.writeFile(abs, content);
-    if (rel.endsWith('.sh')) {
-        await fs.promises.chmod(abs, 0o755);
+class TemplateRender {
+    constructor(details, all) {
+        this.details = details;
+        this.all = all;
+        this.base = new Map([...all].filter(([rel]) =>
+            !rel.startsWith(`${LAYERS_DIR}/`)
+            && shipsWithComponents(rel, details.components)));
+        this.sources = new Map(this.base);
+        this.patches = [];
+        this.replacements = buildReplacements(details);
+        this.flags = docFlags(details);
     }
+
+    async run() {
+        for (const layer of LAYERS.filter(l => l.when(this.details))) {
+            this.exclude(layer);
+            this.include(layer);
+            this.takeFilesOf(layer);
+            this.patches.push(...Object.entries(layer.patch ?? {}));
+        }
+        const out = new Map();
+        for (const [rel, abs] of this.sources) {
+            out.set(
+                projectPath(rel, this.details.slug),
+                await this.render(rel, abs)
+            );
+        }
+        applyLocales(out, this.details.locales);
+        return out;
+    }
+
+    exclude({ exclude = [] }) {
+        const targets = typeof exclude === 'function'
+            ? exclude(this.details)
+            : exclude;
+        for (const rel of [...this.sources.keys()]) {
+            if (targets.some(target => isUnder(rel, target))) {
+                this.sources.delete(rel);
+            }
+        }
+    }
+
+    include({ include = [], reuse = [] }) {
+        for (const rel of include) {
+            this.sources.set(rel, this.base.get(rel));
+        }
+        for (const { from, to, paths } of [reuse].flat()) {
+            for (const rel of paths) {
+                this.sources.set(
+                    `${to}/${rel}`, this.all.get(`${from}/${rel}`)
+                );
+            }
+        }
+    }
+
+    takeFilesOf({ name }) {
+        const prefix = `${LAYERS_DIR}/${name}/`;
+        for (const [rel, abs] of this.all) {
+            if (rel.startsWith(prefix)) {
+                this.sources.set(rel.slice(prefix.length), abs);
+            }
+        }
+    }
+
+    async render(rel, abs) {
+        const content = await fs.promises.readFile(abs);
+        if (isBinary(abs)) {
+            return content;
+        }
+        const text = applyPlaceholders(
+            applyConditions(rel, content.toString('utf8'), this.flags),
+            this.replacements
+        );
+        const patches = this.patches
+            .filter(([target]) => target === rel)
+            .map(([, patch]) => patch);
+        return Buffer.from(
+            patched(closeGaps(rel, text), patches, this.details)
+        );
+    }
+}
+
+export async function renderTemplate(details) {
+    return new TemplateRender(details, await listFiles(TEMPLATE_DIR)).run();
 }

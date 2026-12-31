@@ -10,16 +10,9 @@ import { rememberRepo } from '../core/builds/saved-builds.mjs';
 import { cyan, dim, green, red } from '../core/colors.mjs';
 import { countUncommitted, hasCommits, tryGit } from '../core/git.mjs';
 import { readManifest } from '../core/manifest.mjs';
+import { stop } from '../core/refuse.mjs';
 
 const DEPLOY_SCRIPTS = ['scripts/deploy/deploy.sh', 'scripts/deploy.sh'];
-
-function refuse(message, ...hints) {
-    console.log(red(message));
-    for (const hint of hints) {
-        console.log(dim(`  ${hint}`));
-    }
-    process.exit(1);
-}
 
 function unpushedWork(appDir) {
     if (!hasCommits(appDir)) {
@@ -68,11 +61,11 @@ class ProjectBuild {
 
     choosePieces() {
         if (!fs.existsSync(this.appDir)) {
-            refuse(`App directory not found: ${this.appDir}`);
+            stop(`App directory not found: ${this.appDir}`);
         }
         const pieces = piecesToBuild(this.appDir, this.repo.dir);
         if (!pieces.length) {
-            refuse(
+            stop(
                 `Nothing to build in ${this.appDir}.`,
                 'A build takes ui/admin, ui/site, server and mcp, '
                     + 'and this project has none.',
@@ -93,7 +86,7 @@ class ProjectBuild {
         if (names.includes(this.only)) {
             return;
         }
-        refuse(
+        stop(
             `No piece called ${this.only} to build in ${this.appDir}.`,
             names.length
                 ? `--only takes: ${names.join(', ')}`

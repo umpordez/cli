@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_LOCALES } from './languages.mjs';
-import { componentsForPreset, wantsAppLanding } from './template-variables.mjs';
+import { componentsForPreset, wantsAppLanding } from './components.mjs';
+import { hashOf } from './project-files.mjs';
+import { refuse } from './refuse.mjs';
 
 const MANIFEST_PATH = '.umpordez/manifest.json';
 export const ADOPTED = 'adopted';
@@ -60,6 +62,16 @@ function withoutSecrets(details) {
     );
 }
 
+export function openProject(projectDir) {
+    const manifest = readManifest(projectDir);
+    if (!manifest?.details) {
+        refuse(`${projectDir} is not an umpordez project `
+            + '(no .umpordez/manifest.json).');
+        return null;
+    }
+    return detailsFromManifest(manifest);
+}
+
 export function findProject(from) {
     let dir = path.resolve(from);
     while (!readManifest(dir)) {
@@ -73,19 +85,31 @@ export function findProject(from) {
 }
 
 export async function writeManifest(projectDir, manifest) {
-    manifest = {
+    const saved = {
         ...manifest,
         details: withoutSecrets(manifest.details)
     };
-    const dir = path.join(projectDir, '.umpordez');
-    if (!fs.existsSync(dir)) {
-        await fs.promises.mkdir(dir, { recursive: true });
-    }
+    const file = path.join(projectDir, MANIFEST_PATH);
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
     await fs.promises.writeFile(
-        path.join(projectDir, MANIFEST_PATH),
-        JSON.stringify(manifest, null, 2) + '\n',
-        'utf8'
+        file, `${JSON.stringify(saved, null, 2)}\n`
     );
+}
+
+export async function writeInitialManifest({
+    projectDir, preset, details, files, brand
+}) {
+    const hashes = Object.fromEntries(
+        files.map(rel => [rel, hashOf(projectDir, rel)])
+    );
+    await writeManifest(projectDir, {
+        templateVersion: kitVersion(),
+        generatedAt: new Date().toISOString(),
+        preset,
+        details,
+        files: hashes,
+        brand: Object.fromEntries(brand.map(rel => [rel, hashes[rel]]))
+    });
 }
 
 export async function saveDetails(projectDir, details) {

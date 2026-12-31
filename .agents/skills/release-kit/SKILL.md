@@ -1,6 +1,6 @@
 ---
 name: release-kit
-description: How the store kit and the GitHub release work, and which projects get them. Use before changing a release, store or version script in template/scripts, commands/run.mjs or commands/adopt.mjs.
+description: How the store kit and the GitHub release work, and which projects get them. Use before changing a release, store or version script in template/scripts, commands/release.mjs or commands/adopt.mjs.
 ---
 
 # Change the release scripts
@@ -22,7 +22,7 @@ from inside `eas-cli`). The ones that cut and send a version are in
 `scripts/shots/` makes the images. The three folders are the store kit:
 `no-store-kit` leaves them out whole, so a script that ships without it
 goes in `scripts/app/`, as `bump-version.sh`. The ones that are commands
-are `RELEASE_SCRIPTS` in `run.mjs`, and `RELEASE_KIT` in `adopt.mjs` is
+are `RELEASE_SCRIPTS` in `release.mjs`, and `RELEASE_KIT` in `adopt.mjs` is
 what a project that did not come from here gets: a new release script
 goes there too. The folder of the app is `UMPORDEZ_APP`, which the CLI
 sets for a project with several (`details.mobileApps`), or

@@ -222,30 +222,32 @@ export function silhouetteSvg(style, mark, { size = 1024, fill = 0.5 } = {}) {
     return svg(1024, 1024, body, { width: size, height: size });
 }
 
-function wrap(font, text, height, maxWidth, maxLines) {
-    const words = text.trim().split(/\s+/).filter(Boolean);
-    const scale = height / font.capHeight;
-    const fits = some => {
-        const run = typeset(font, some.join(' '));
-        return (run.x1 - run.x0) * scale <= maxWidth;
-    };
-    const lines = [];
-    let current = [];
+function linesOf(words, fits) {
+    const lines = [[]];
     for (const word of words) {
-        if (current.length && !fits([...current, word])) {
-            lines.push(current);
-            current = [];
+        const line = lines.at(-1);
+        if (line.length && !fits([...line, word])) {
+            lines.push([word]);
+            continue;
         }
-        current.push(word);
+        line.push(word);
     }
-    if (current.length) {
-        lines.push(current);
+    return lines.map(line => line.join(' ')).filter(Boolean);
+}
+
+function wrap(font, text, height, maxWidth, maxLines) {
+    const scale = height / font.capHeight;
+    const lines = linesOf(text.trim().split(/\s+/), words => {
+        const { x0, x1 } = typeset(font, words.join(' '));
+        return (x1 - x0) * scale <= maxWidth;
+    });
+    if (lines.length <= maxLines) {
+        return lines;
     }
-    const kept = lines.slice(0, maxLines).map(l => l.join(' '));
-    if (lines.length > maxLines) {
-        kept[maxLines - 1] = kept[maxLines - 1].replace(/[.,;:]?$/, '…');
-    }
-    return kept;
+    return [
+        ...lines.slice(0, maxLines - 1),
+        lines[maxLines - 1].replace(/[.,;:]?$/, '…')
+    ];
 }
 
 function chip(style, p, mark, { x, y, side, id }) {

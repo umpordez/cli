@@ -24,7 +24,7 @@ checks sizes, alpha and the Android safe zone, not taste.
 
 Skins are in the app's
 `src/theme/colors.ts`; the first one takes its tones from
-`mobileTones()` (`template-variables.mjs`), which fits them to that
+`mobileTones()` (`core/theme.mjs`), which fits them to that
 skin's surfaces. Every skin passes the app's `colors.test.ts` (WCAG
 AA), and `npm test` here runs it for many project colors: change a
 surface of the first skin and `mobileTones()` together. Screens are

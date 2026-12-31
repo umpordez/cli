@@ -16,11 +16,11 @@ export function hexToRgb(hex) {
     return [0, 2, 4].map(at => parseInt(clean.slice(at, at + 2), 16));
 }
 
-function rgbToHex(rgb) {
+export function rgbToHex(rgb) {
     return '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('');
 }
 
-export function toOklch(hex) {
+function toOklch(hex) {
     const [r, g, b] = hexToRgb(hex).map(toLinear);
     const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
     const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);

@@ -1,85 +1,19 @@
 import fs from 'node:fs';
+import { STORE_DOC } from './components.mjs';
+import {
+    docFlags, hasDeploy, hasMcp, hasMcpApp, hasMcpServer, hasStoreKit,
+    hasWorker, isFullApp, isLocalApp, isLocalWeb
+} from './flags.mjs';
 import { LANGUAGES } from './languages.mjs';
-import { STORE_DOC } from './template-variables.mjs';
 
 const MOBILE = 'mobile/{{PROJECT_SLUG}}';
 const PLAY_LISTING = `${MOBILE}/fastlane/metadata/android`;
-
-export function isLocalApp(details) {
-    return !!details.components.mobile
-        && details.mobileStarter === 'local';
-}
-
-export function isLocalWeb(details) {
-    return !!details.components.localWeb;
-}
-
-export function hasWorker(details) {
-    return isLocalWeb(details) && !!details.worker;
-}
-
-export function hasMcp(details) {
-    return isLocalWeb(details) && !!details.mcp;
-}
-
-export function hasMcpServer(details) {
-    return !isLocalWeb(details) && !!details.components.mcp;
-}
-
-export function hasMcpApp(details) {
-    return hasMcpServer(details) && !!details.components.server;
-}
-
-export function hasDeploy(details) {
-    const c = details.components;
-    return !isLocalWeb(details)
-        && !!(c.server || c.adminUi || c.site || c.mcp);
-}
-
-export function isFullApp(details) {
-    return !!details.components.mobile && !isLocalApp(details);
-}
-
-export function docFlags(details) {
-    const c = details.components;
-    const isFull = isFullApp(details);
-    const apple = isFull && details.authApple !== false;
-    const google = isFull && details.authGoogle !== false;
-    return {
-        server: !!c.server,
-        admin: !!c.adminUi,
-        site: !!c.site,
-        mobile: !!c.mobile,
-        deploy: hasDeploy(details),
-        localWeb: isLocalWeb(details),
-        worker: hasWorker(details),
-        mcp: hasMcp(details),
-        mcpServer: hasMcpServer(details),
-        mcpOnly: hasMcpServer(details) && !c.server && !c.adminUi
-            && !c.site && !c.mobile,
-        localApp: isLocalApp(details),
-        fullApp: isFull,
-        sync: !!c.server && isFull,
-        apple,
-        google,
-        social: apple || google,
-        iap: isFull && details.iap !== false,
-        storeKit: hasStoreKit(details),
-        brand: hasBrand(c),
-        templateSource: false
-    };
-}
-
-function hasStoreKit(details) {
-    return !!details.components.mobile && details.storeKit !== false;
-}
 
 const UNITS = 'misc/systemd/{{PROJECT_SLUG}}';
 const DEPLOY_KIT = ['misc', 'scripts/deploy'];
 const SERVER_UNITS = [`${UNITS}-api.service`, `${UNITS}-site-api.service`];
 const SITE_UNITS = [`${UNITS}-site.service`];
 const MCP_UNITS = [`${UNITS}-mcp.service`];
-const hasBrand = c => !!(c.mobile || c.site || c.adminUi);
 const STORE_SCRIPTS = ['release', 'shots', 'store']
     .map(folder => `scripts/${folder}`);
 const MOBILE_SCRIPTS = ['scripts/app', ...STORE_SCRIPTS];
@@ -389,18 +323,19 @@ export const LAYERS = [
         name: 'local-app',
         when: isLocalApp,
         exclude: [
-            'src/components/AnimatedSplash.tsx',
-            'src/components/ItemForm.tsx',
-            'src/contexts/AuthContext.tsx',
-            'src/pages/auth',
-            'src/pages/onboarding',
-            'src/pages/main',
-            'src/services',
-            'native',
-            'plugins'
-        ].map(p => `${MOBILE}/${p}`).concat([
-            'scripts/app/install-native.sh'
-        ]),
+            'scripts/app/install-native.sh',
+            ...[
+                'src/components/AnimatedSplash.tsx',
+                'src/components/ItemForm.tsx',
+                'src/contexts/AuthContext.tsx',
+                'src/pages/auth',
+                'src/pages/onboarding',
+                'src/pages/main',
+                'src/services',
+                'native',
+                'plugins'
+            ].map(p => `${MOBILE}/${p}`)
+        ],
         include: [
             'splash.ts',
             'review-prompt.ts',
@@ -441,7 +376,7 @@ export const LAYERS = [
     },
     {
         name: 'store-kit',
-        when: d => !!d.components.mobile && d.storeKit !== false,
+        when: hasStoreKit,
         exclude: details => Object.entries(LANGUAGES)
             .filter(([code]) => !details.locales.includes(code))
             .map(([, language]) => `${PLAY_LISTING}/${language.play}`),

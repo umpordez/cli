@@ -1,14 +1,15 @@
 import chalk from 'chalk';
 import inquirer from 'inquirer';
+import { cyan, dim, green, red, yellow } from '../core/colors.mjs';
 import { APP_OPTIONS, presetName, resolveDetails } from '../core/details.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
 import {
     hasDeploy, hasMcp, hasMcpApp, hasMcpServer, hasWorker, isFullApp,
     isLocalApp, isLocalWeb
-} from '../core/layers.mjs';
-import { detailsFromManifest, readManifest } from '../core/manifest.mjs';
-import { updateProject } from './update.mjs';
-import { cyan, dim, green, red, yellow } from '../core/colors.mjs';
+} from '../core/flags.mjs';
+import { openProject } from '../core/manifest.mjs';
+import { updateProject } from '../core/project-update.mjs';
+import { refuse } from '../core/refuse.mjs';
 
 const withComponents = extra => d => ({
     components: { ...d.components, ...extra }
@@ -82,145 +83,153 @@ export const PIECES = {
     ))
 };
 
-export function grow(details, piece) {
-    return resolveDetails({
-        ...details,
-        ...PIECES[piece].change(details)
-    });
+function showPieces() {
+    console.log(red('Usage: umpordez add <piece> [path] [--yes]'));
+    console.log('');
+    for (const [name, { label }] of Object.entries(PIECES)) {
+        console.log(`  ${green(name.padEnd(8))} ${dim(label)}`);
+    }
+    process.exitCode = 1;
 }
 
-export async function addToProject(piece, projectDir, { yes = false } = {}) {
-    if (!Object.hasOwn(PIECES, piece ?? '')) {
-        console.log(red('Usage: umpordez add <piece> [path] [--yes]'));
-        console.log('');
-        for (const [name, p] of Object.entries(PIECES)) {
-            console.log(`  ${green(name.padEnd(8))} ${dim(p.label)}`);
-        }
-        process.exitCode = 1;
-        return;
-    }
-
-    const manifest = readManifest(projectDir);
-    if (!manifest?.details) {
-        console.log(red(
-            `${projectDir} is not an umpordez project `
-            + '(no .umpordez/manifest.json).'
-        ));
-        process.exitCode = 1;
-        return;
-    }
-
-    const current = detailsFromManifest(manifest);
+function whyNot(piece, current) {
     if (piece === 'store' && !current.components.mobile) {
-        console.log(red('The store kit needs a mobile app first.'));
-        process.exitCode = 1;
-        return;
+        return 'The store kit needs a mobile app first.';
     }
     if (LOCAL_WEB_ONLY.includes(piece) && !isLocalWeb(current)) {
-        console.log(red(`${piece} is a piece of a local web app.`));
-        process.exitCode = 1;
-        return;
+        return `${piece} is a piece of a local web app.`;
     }
     if (isLocalWeb(current) && !LOCAL_WEB_PIECES.includes(piece)
         && !Object.hasOwn(LANGUAGES, piece)) {
-        console.log(red(
-            'A local web app is a single package: only languages, '
-            + `${LOCAL_WEB_PIECES.join(' and ')} can be added.`
-        ));
-        process.exitCode = 1;
-        return;
+        return 'A local web app is a single package: only languages, '
+            + `${LOCAL_WEB_PIECES.join(' and ')} can be added.`;
     }
     if (Object.hasOwn(APP_OPTIONS, piece) && !isFullApp(current)) {
-        console.log(red(
-            `${piece} is a piece of a mobile app with a login.`
-        ));
-        process.exitCode = 1;
+        return `${piece} is a piece of a mobile app with a login.`;
+    }
+    return null;
+}
+
+async function confirmPiece(piece, { name }) {
+    const { ok } = await inquirer.prompt([{
+        type: 'confirm',
+        name: 'ok',
+        message: `Add ${PIECES[piece].label} to "${name}"? `
+            + 'Files you edited are kept.',
+        default: true
+    }]);
+    return ok;
+}
+
+function sayKept(kept) {
+    if (!kept.length) {
         return;
     }
-    if (PIECES[piece].has(current)) {
-        console.log(`Nothing to do: the project already has ${piece}.`);
-        return;
+    console.log(yellow(
+        '  You edited these, so they stayed as they were. The '
+        + 'template\n  has a new version of each: merge by hand '
+        + 'if you need it:'
+    ));
+    for (const rel of kept) {
+        console.log(`    ${rel}`);
     }
+    console.log('');
+}
 
-    if (!yes) {
-        const { ok } = await inquirer.prompt([{
-            type: 'confirm',
-            name: 'ok',
-            message: `Add ${PIECES[piece].label} to `
-                + `"${current.name}"? Files you edited are kept.`,
-            default: true
-        }]);
-        if (!ok) {
-            console.log(yellow('Aborted.'));
-            return;
-        }
-    }
+function sayStep(command, note = '') {
+    console.log(`  ${green('>')} ${command}${note && `   ${dim(note)}`}`);
+}
 
-    const details = grow(current, piece);
-    const { kept } = await updateProject(projectDir, {
-        details,
-        preset: presetName(details),
-        keepEdited: true
-    });
-
-    if (kept.length) {
-        console.log(yellow(
-            '  You edited these, so they stayed as they were. The '
-            + 'template\n  has a new version of each: merge by hand '
-            + 'if you need it:'
-        ));
-        for (const rel of kept) {
-            console.log(`    ${rel}`);
-        }
-        console.log('');
-    }
-
-    console.log(chalk.bold('  Next steps:'));
-    if (isLocalWeb(details)) {
-        console.log(`  ${green('>')} npm run dev`);
-        if (piece === 'mcp') {
-            console.log(`  ${green('>')} npm run build && npm link   ${dim(
-                `(then: ${details.slug} mcp --help)`
-            )}`);
-        }
-        console.log('');
-        return;
-    }
-    console.log(`  ${green('>')} ./install.sh`);
+function sayLocalWebSteps(piece, { slug }) {
+    sayStep('npm run dev');
     if (piece === 'mcp') {
-        const command = hasMcpApp(details)
-            ? 'cd server && npm run migrate:latest'
-            : 'cd server && npm test';
-        console.log(`  ${green('>')} ${command}   ${dim(
-            '(then README.md: "MCP server")'
-        )}`);
+        sayStep('npm run build && npm link', `(then: ${slug} mcp --help)`);
     }
-    if (hasMcpServer(current) && !hasMcpApp(current)
-        && hasMcpApp(details)) {
+}
+
+function sayMcpStep(details) {
+    sayStep(
+        hasMcpApp(details)
+            ? 'cd server && npm run migrate:latest'
+            : 'cd server && npm test',
+        '(then README.md: "MCP server")'
+    );
+}
+
+function sayServerSteps(details) {
+    sayStep('./seed.sh', `(creates the "${details.dbName}" PostgreSQL db)`);
+    if (isLocalApp(details)) {
+        console.log(dim(
+            '  The app keeps working offline. Call the API with '
+            + 'fetchApi()\n  from src/services/fetch-api.ts: it '
+            + 'points at the public Site API\n  '
+        ) + cyan(`(http://<your machine>:${details.siteApiPort})`));
+    }
+}
+
+function saySteps(piece, before, details) {
+    sayStep('./install.sh');
+    if (piece === 'mcp') {
+        sayMcpStep(details);
+    }
+    if (hasMcpServer(before) && !hasMcpApp(before) && hasMcpApp(details)) {
         console.log(dim(
             '  server/.env was of the MCP server alone: add what '
             + 'server/.env.sample has.\n  A tool of yours in '
             + 'server/apps/mcp/tools/ is now made with userTool.'
         ));
     }
-    if (details.components.server && !current.components.server) {
-        console.log(`  ${green('>')} ./seed.sh   ${dim(
-            `(creates the "${details.dbName}" PostgreSQL db)`
-        )}`);
-        if (isLocalApp(details)) {
-            console.log(dim(
-                '  The app keeps working offline. Call the API with '
-                + 'fetchApi()\n  from src/services/fetch-api.ts: it '
-                + 'points at the public Site API\n  '
-            ) + cyan(`(http://<your machine>:${details.siteApiPort})`));
-        }
+    if (details.components.server && !before.components.server) {
+        sayServerSteps(details);
     }
-    console.log(`  ${green('>')} ./dev.sh`);
-    if (hasDeploy(details) && !hasDeploy(current)) {
+    sayStep('./dev.sh');
+    if (hasDeploy(details) && !hasDeploy(before)) {
         console.log(dim(
             '  Production: README.md (misc/, scripts/deploy/setup.sh and '
             + 'scripts/deploy/deploy.sh came with it)'
         ));
+    }
+}
+
+export async function addToProject(piece, projectDir, { yes = false } = {}) {
+    if (!Object.hasOwn(PIECES, piece ?? '')) {
+        showPieces();
+        return;
+    }
+    const current = openProject(projectDir);
+    if (!current) {
+        return;
+    }
+    const reason = whyNot(piece, current);
+    if (reason) {
+        refuse(reason);
+        return;
+    }
+    if (PIECES[piece].has(current)) {
+        console.log(`Nothing to do: the project already has ${piece}.`);
+        return;
+    }
+    if (!yes && !await confirmPiece(piece, current)) {
+        console.log(yellow('Aborted.'));
+        return;
+    }
+
+    const details = resolveDetails({
+        ...current,
+        ...PIECES[piece].change(current)
+    });
+    const { kept } = await updateProject(projectDir, {
+        details,
+        preset: presetName(details),
+        keepEdited: true
+    });
+
+    sayKept(kept);
+    console.log(chalk.bold('  Next steps:'));
+    if (isLocalWeb(details)) {
+        sayLocalWebSteps(piece, details);
+    } else {
+        saySteps(piece, current, details);
     }
     console.log('');
 }

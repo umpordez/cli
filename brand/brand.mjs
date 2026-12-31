@@ -3,11 +3,11 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { withoutAccents } from '../core/text.mjs';
 import { brandPalette } from './color.mjs';
+import { brandSource, readLogo } from './logo.mjs';
 import { GLYPH_NAMES } from './marks.mjs';
 import {
     FLAT,
     SMALL,
-    STYLES,
     backgroundSvg,
     bannerSvg,
     foregroundSvg,
@@ -15,10 +15,6 @@ import {
     logoSvg,
     silhouetteSvg
 } from './styles.mjs';
-
-export const BRAND_STYLES = STYLES;
-export const BRAND_GLYPHS = GLYPH_NAMES;
-export const BRAND_SOURCES = ['brand/logo.svg', 'brand/logo.png'];
 
 export function initialsOf(name) {
     const words = withoutAccents(name)
@@ -30,9 +26,6 @@ export function initialsOf(name) {
     }
     return words.slice(0, 2).map(word => word[0]).join('').toUpperCase();
 }
-
-const dataUri = (type, buffer) =>
-    `data:${type};base64,${buffer.toString('base64')}`;
 
 const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
 
@@ -46,105 +39,8 @@ async function whiteOf(image, size) {
     }).joinChannel(alpha).png().toBuffer();
 }
 
-const LOGO_FORMATS = ['svg', 'png'];
-const LOGO_DRAWN = 1536;
-const LOGO_SMALLEST = 512;
-const LOGO_LONGEST_SIDE = 2;
-
-function densityFor({ width, height }) {
-    const fit = 72 * LOGO_DRAWN / Math.max(width, height);
-    return Math.min(100000, Math.max(1, fit));
-}
-
-export async function readLogo(file) {
-    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
-        return { error: `There is no file at ${file}.` };
-    }
-    const source = await fs.promises.readFile(file);
-    try {
-        const meta = await sharp(source).metadata();
-        const drawn = await sharp(
-            source,
-            meta.format === 'svg' ? { density: densityFor(meta) } : {}
-        ).ensureAlpha().png().toBuffer();
-        const corner = await sharp(drawn)
-            .extract({ left: 0, top: 0, width: 1, height: 1 })
-            .raw().toBuffer();
-        const solid = corner[3] !== 0;
-        const { data: image, info } = await (
-            solid ? sharp(drawn) : sharp(drawn).trim()
-        ).png().toBuffer({ resolveWithObject: true });
-        const { channels } = await sharp(image).stats();
-        return {
-            source,
-            format: meta.format,
-            solid,
-            empty: channels[3].max === 0,
-            image,
-            width: info.width,
-            height: info.height
-        };
-    } catch (err) {
-        return {
-            error: `${file} is not an image that can be read: ${err.message}`
-        };
-    }
-}
-
-export function logoProblem({ format, empty, width, height }) {
-    const [short, long] = [width, height].sort((a, b) => a - b);
-    if (!LOGO_FORMATS.includes(format)) {
-        return `The logo is a ${format} file. Save it as SVG or PNG.`;
-    }
-    if (empty) {
-        return 'The logo is empty: every pixel is transparent.';
-    }
-    if (long > short * LOGO_LONGEST_SIDE) {
-        return `The logo is too ${width > height ? 'wide' : 'tall'} for an `
-            + `icon (${(long / short).toFixed(1)} to 1, the limit is `
-            + `${LOGO_LONGEST_SIDE} to 1). Use only the symbol, without the `
-            + 'name next to it.';
-    }
-    if (format === 'png' && long < LOGO_SMALLEST) {
-        return `The logo is too small: ${width} x ${height} pixels without `
-            + `the empty margin. A PNG needs ${LOGO_SMALLEST} on its longer `
-            + 'side; an SVG can have any size.';
-    }
-    return null;
-}
-
-function setAsideName(projectDir, rel, bytes) {
-    for (let i = 1; ; i++) {
-        const old = rel.replace('logo.', `logo-old-${i}.`);
-        const file = path.join(projectDir, old);
-        if (!fs.existsSync(file) || fs.readFileSync(file).equals(bytes)) {
-            return old;
-        }
-    }
-}
-
-export function setLogo(projectDir, logo) {
-    const target = logo && `brand/logo.${logo.format}`;
-    const aside = [];
-    for (const rel of BRAND_SOURCES) {
-        const file = path.join(projectDir, rel);
-        if (!fs.existsSync(file)) {
-            continue;
-        }
-        const bytes = fs.readFileSync(file);
-        if (rel === target && bytes.equals(logo.source)) {
-            continue;
-        }
-        const old = setAsideName(projectDir, rel, bytes);
-        fs.renameSync(file, path.join(projectDir, old));
-        aside.push(old);
-    }
-    if (logo) {
-        fs.mkdirSync(path.join(projectDir, 'brand'), { recursive: true });
-        fs.writeFileSync(path.join(projectDir, target), logo.source);
-    }
-    return { saved: target, aside };
-}
+const dataUri = (type, buffer) =>
+    `data:${type};base64,${buffer.toString('base64')}`;
 
 async function imageMark(file) {
     const { error, source, image, format } = await readLogo(file);
@@ -194,12 +90,12 @@ function ico(images) {
     return Buffer.concat([header, ...images.map(image => image.png)]);
 }
 
-const png = (svg, flat) => {
+function png(svg, flat) {
     const image = sharp(Buffer.from(svg));
     return (flat ? image.flatten({ background: flat }).removeAlpha() : image)
         .png({ compressionLevel: 9 })
         .toBuffer();
-};
+}
 
 async function silhouetteOf(file, size, fill) {
     const inner = Math.round(size * fill);
@@ -319,12 +215,6 @@ export function brandFiles(details) {
         : []);
 }
 
-export function brandSource(projectDir) {
-    return BRAND_SOURCES
-        .map(rel => path.join(projectDir, rel))
-        .find(file => fs.existsSync(file)) ?? null;
-}
-
 async function drawInto(dir, files, only) {
     const written = [];
     for (const [name, make] of Object.entries(files)) {
@@ -339,7 +229,7 @@ async function drawInto(dir, files, only) {
     return written;
 }
 
-async function context({
+async function prepareDrawing({
     name, description, primaryColor, style, mark, sourcePath
 }) {
     const p = brandPalette(primaryColor);
@@ -359,7 +249,7 @@ export async function generateBrand({
     const foreground = handMade.find(
         rel => rel.endsWith('/assets/adaptive-icon.png')
     );
-    const drawing = await context({
+    const drawing = await prepareDrawing({
         name: details.name,
         description: details.description,
         primaryColor: details.primaryColor,
@@ -383,7 +273,7 @@ export async function generateBrand({
 export async function generateIcons({
     outDir, primaryColor, name, style = 'monogram', mark, sourcePath
 }) {
-    const drawing = await context({
+    const drawing = await prepareDrawing({
         name, primaryColor, style, mark, sourcePath
     });
     return drawInto(outDir, mobileFiles(drawing));

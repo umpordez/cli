@@ -13,11 +13,10 @@ import { addToProject } from '../commands/add.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
 import { SCRIPTS_MOVED } from '../core/moves.mjs';
-import { updateProject } from '../commands/update.mjs';
-import {
-    PROJECT_DOCS, STORE_DOC, buildReplacements, generateThemeFromColor,
-    mobileTones
-} from '../core/template-variables.mjs';
+import { updateProject } from '../core/project-update.mjs';
+import { PROJECT_DOCS, STORE_DOC } from '../core/components.mjs';
+import { buildReplacements } from '../core/template-variables.mjs';
+import { generateThemeFromColor, mobileTones } from '../core/theme.mjs';
 import { isBinary } from '../core/render.mjs';
 import { commentsIn, hasCode, scriptComments } from './comments.mjs';
 import { assertHas } from './assert-text.mjs';

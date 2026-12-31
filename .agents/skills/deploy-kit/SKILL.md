@@ -15,7 +15,7 @@ each piece needs to every project with something to serve
 the same blocks as the docs, written `#: if site !server` and
 `#: end`. Hosts
 and units come from one list each (`hostsFor()`, `unitsFor()` in
-`template-variables.mjs`): nginx, certbot and the checks of
+`core/components.mjs`): nginx, certbot and the checks of
 `deploy.sh` must name the same ones. `deploy.sh --only <piece>` is
 the deploy of one piece (`api`, `site`, `admin`, `mcp`), the half on
 the server of `umpordez release <piece>`: a piece is its units and its

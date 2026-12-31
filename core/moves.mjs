@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cyan } from './colors.mjs';
-import { hasMcpApp, hasMcpServer, isLocalWeb } from './layers.mjs';
+import { hasMcpApp, hasMcpServer, isLocalWeb } from './flags.mjs';
 
 const PLAY_KEY = 'scripts/release/extract-play-key.mjs';
 const SCRIPT_FOLDERS = {
@@ -103,8 +103,9 @@ const LOCAL_WEB_MOVED = {
     ].map(name => [`server/${name}.ts`, `server/apps/${name}.ts`]))
 };
 
-export const isMcpAlone = details =>
-    hasMcpServer(details) && !hasMcpApp(details);
+export function isMcpAlone(details) {
+    return hasMcpServer(details) && !hasMcpApp(details);
+}
 
 export function movesFor(details) {
     return Object.fromEntries(Object.entries({
