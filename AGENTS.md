@@ -17,8 +17,8 @@ Three rules come first, here and in every project the template makes:
   sentence. Every generated `eslint.config` refuses the two characters
   (`local/no-dashes`), and `npm test` reads every tracked file here
   but the glyph tables in `brand/fonts/`.
-- **Markdown is `README.md`, `CHANGELOG.md`, `AGENTS.md` and
-  `CLAUDE.md`** (a project also has `ROADMAP.md`, `STORE.md` with
+- **Markdown is `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`,
+  `AGENTS.md` and `CLAUDE.md`** (a project also has `ROADMAP.md`, `STORE.md` with
   the store kit, and the `SKILL.md` of each skill). Never create another, and never write documentation
   unless the owner asks: say it in the reply or the commit.
 

@@ -555,13 +555,12 @@ umpordez <command> --help            more about one command
 | Mobile | Expo SDK 58 (React Native 0.88, React 19.3), expo-sqlite, expo-iap, i18next |
 | Uploads, email | AWS S3 with signed URLs; Nodemailer |
 
-## Working on the CLI
+## Contributing
 
-[AGENTS.md](./AGENTS.md) says how the generator works, with recipes.
-`npm test` before sending a change. What each version brought is in
-[CHANGELOG.md](./CHANGELOG.md).
+A bug report, an idea or a pull request is welcome.
+[CONTRIBUTING.md](./CONTRIBUTING.md) goes from the clone to the pull
+request, and [AGENTS.md](./AGENTS.md) says how the generator works. What
+each version brought is in [CHANGELOG.md](./CHANGELOG.md).
 
-A release is one commit, `<version>: ...`, with the version in
-`package.json` and `package-lock.json` and a section in `CHANGELOG.md`.
-Once it is pushed, `node cli.mjs release github` tags it and publishes
-that section on GitHub.
+[MIT](./LICENSE): use it, change it, sell what you make with it. What it
+generates is yours.

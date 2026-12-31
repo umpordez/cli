@@ -594,7 +594,8 @@ describe('zero comments, six docs', () => {
             tracked.filter(rel => MARKDOWN.test(rel) && !SKILL.test(rel))
                 .sort(),
             [
-                'AGENTS.md', 'CHANGELOG.md', 'CLAUDE.md', 'README.md',
+                'AGENTS.md', 'CHANGELOG.md', 'CLAUDE.md',
+                'CONTRIBUTING.md', 'README.md',
                 ...[...PROJECT_DOCS, STORE_DOC]
                     .map(rel => `template/${rel}`),
                 'template/_layers/local-web/AGENTS.md',
