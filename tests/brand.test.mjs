@@ -1,12 +1,10 @@
-import { after, before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { scaffoldProject } from '../commands/create.mjs';
-import { PRESETS, VALIDATORS, resolveDetails } from '../core/details.mjs';
+import { VALIDATORS } from '../core/details.mjs';
 import { brandFiles, generateIcons, initialsOf } from '../brand/brand.mjs';
 import { GLYPH_NAMES } from '../brand/marks.mjs';
 import { STYLES } from '../brand/styles.mjs';
@@ -15,45 +13,16 @@ import { setInProject } from '../commands/set.mjs';
 import { readManifest } from '../core/manifest.mjs';
 import { updateProject } from '../core/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { root, scaffold as scaffoldApp } from './project.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'cli.mjs');
 const APP = 'mobile/meu-app';
 const ASSETS = `${APP}/assets`;
 const SITE = 'ui/site/public';
-const log = console.log;
-let root;
 
-before(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-brand-'));
-    console.log = () => {};
+const scaffold = (preset, id, answers = {}) => scaffoldApp(preset, id, {
+    description: 'Um app de exemplo, com acento e tudo', ...answers
 });
-
-after(() => {
-    console.log = log;
-    fs.rmSync(root, { recursive: true, force: true });
-});
-
-async function scaffold(preset, id, answers = {}) {
-    const dir = path.join(root, id);
-    const details = resolveDetails({
-        ...PRESETS[preset].details,
-        name: 'Meu App',
-        description: 'Um app de exemplo, com acento e tudo',
-        outputDir: dir,
-        ...answers
-    });
-    await scaffoldProject(details);
-    const at = rel => path.join(dir, rel);
-    return {
-        dir,
-        details,
-        at,
-        has: rel => fs.existsSync(at(rel)),
-        read: rel => fs.readFileSync(at(rel), 'utf8'),
-        bytes: rel => fs.readFileSync(at(rel)).toString('base64'),
-        json: rel => JSON.parse(fs.readFileSync(at(rel), 'utf8'))
-    };
-}
 
 const circle = (color, w = 10, h = 10) =>
     '<svg xmlns="http://www.w3.org/2000/svg" '

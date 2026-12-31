@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
 );
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-listing-'));
+const root = makeTempFolder('listing');
 const project = path.join(root, 'project');
 const app = path.join(project, 'mobile', 'lister');
 const bin = path.join(root, 'bin');

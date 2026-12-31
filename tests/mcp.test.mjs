@@ -1,17 +1,17 @@
-import { after, before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scaffoldProject } from '../commands/create.mjs';
-import { PRESETS, resolveDetails } from '../core/details.mjs';
+import { PRESETS } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { MCP_RUNTIME } from '../core/layers.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { updateProject } from '../core/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { projectAt, root, scaffold, snapshot } from './project.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
@@ -31,55 +31,6 @@ const CORE = ['logger.ts', 'redact.ts', 'base-logger.ts',
     'base-request-logger.ts', 'outgoing-log.ts',
     'package.ts', 'state-dir.ts'];
 const CONSOLE = ['ask.ts', 'style.ts'];
-const log = console.log;
-let root;
-
-before(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-mcp-'));
-    console.log = () => {};
-});
-
-after(() => {
-    console.log = log;
-    fs.rmSync(root, { recursive: true, force: true });
-});
-
-function project(dir) {
-    const at = rel => path.join(dir, rel);
-    return {
-        dir,
-        has: rel => fs.existsSync(at(rel)),
-        read: rel => fs.readFileSync(at(rel), 'utf8'),
-        write: (rel, text) => fs.writeFileSync(at(rel), text),
-        manifest: () => JSON.parse(
-            fs.readFileSync(at('.umpordez/manifest.json'), 'utf8')
-        )
-    };
-}
-
-async function scaffold(preset, id, answers = {}) {
-    const dir = path.join(root, id);
-    await scaffoldProject(resolveDetails({
-        ...PRESETS[preset].details,
-        name: 'Meu App',
-        outputDir: dir,
-        ...answers
-    }));
-    return project(dir);
-}
-
-function snapshot(dir) {
-    const out = {};
-    for (const rel of fs.readdirSync(dir, { recursive: true })) {
-        const abs = path.join(dir, rel);
-        if (/^\.(git|umpordez)(\/|$)/.test(rel)
-            || fs.statSync(abs).isDirectory()) {
-            continue;
-        }
-        out[rel] = fs.readFileSync(abs, 'base64');
-    }
-    return out;
-}
 
 const withMcp = preset => ({
     components: { ...PRESETS[preset].details.components, mcp: true }
@@ -241,14 +192,14 @@ describe('mcp kind', () => {
         const solo = path.join(root, 'cli-solo');
         const out = run('--preset', 'mcp', '--out', solo);
         assertHas(out, 'MCP:');
-        assert.ok(project(solo).has('server/apps/mcp/app.ts'));
-        assert.ok(!project(solo).has('server/apps/api'));
+        assert.ok(projectAt(solo).has('server/apps/mcp/app.ts'));
+        assert.ok(!projectAt(solo).has('server/apps/api'));
 
         const web = path.join(root, 'cli-web');
         run('--preset', 'web', '--mcp', '--out', web);
-        assert.ok(project(web).has('server/apps/mcp/tools/list-accounts.ts'));
-        assert.ok(project(web).has('server/package.json'));
-        assert.equal(project(web).manifest().details.components.mcp, true);
+        assert.ok(projectAt(web).has('server/apps/mcp/tools/list-accounts.ts'));
+        assert.ok(projectAt(web).has('server/package.json'));
+        assert.equal(projectAt(web).manifest().details.components.mcp, true);
 
         assert.throws(() => run('--mcp', '--out', path.join(root, 'none')));
     });
@@ -270,7 +221,7 @@ describe('add mcp', () => {
                     grown.manifest().details.components.mcp, true
                 );
 
-                const fresh = project(path.join(root, `${preset}-fresh`));
+                const fresh = projectAt(path.join(root, `${preset}-fresh`));
                 await scaffoldProject({
                     ...grown.manifest().details, outputDir: fresh.dir
                 });

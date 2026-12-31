@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
 );
 const APP = 'mobile/sender';
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-release-'));
+const root = makeTempFolder('release');
 const project = path.join(root, 'project');
 const stores = path.join(root, 'stores.json');
 const log = path.join(root, 'calls.log');
@@ -299,7 +299,6 @@ describe('release', () => {
 
     after(() => {
         const isGhCalled = fs.existsSync(`${githubLog}.gh`);
-        fs.rmSync(root, { recursive: true, force: true });
         assert.ok(!isGhCalled, 'a test reached gh');
     });
 

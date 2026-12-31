@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -21,7 +21,7 @@ const BUILDS = '\n## [0.1.0] Launch (Android versionCode 1, iOS build 1)\n'
 const LONG_DASH = String.fromCodePoint(0x2014);
 const PARTY = String.fromCodePoint(0x1f389);
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-cut-'));
+const root = makeTempFolder('cut');
 const project = path.join(root, 'project');
 const bin = path.join(root, 'bin');
 const claudeBin = path.join(root, 'claude-bin');
@@ -195,8 +195,6 @@ cat "$REPLIES/$n"`);
         fs.mkdirSync(replies);
         fs.writeFileSync(path.join(replies, 'count'), '0');
     });
-
-    after(() => fs.rmSync(root, { recursive: true, force: true }));
 
     it('cuts the version, writes everything, commits and sends', () => {
         const notes = goodNotes();

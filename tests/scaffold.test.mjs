@@ -1,9 +1,8 @@
-import { after, before, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { contrast } from '../brand/color.mjs';
@@ -20,52 +19,11 @@ import { generateThemeFromColor, mobileTones } from '../core/theme.mjs';
 import { isBinary } from '../core/render.mjs';
 import { commentsIn, hasCode, scriptComments } from './comments.mjs';
 import { assertHas } from './assert-text.mjs';
+import { root, scaffold, snapshot } from './project.mjs';
 
 const APP = 'mobile/meu-app';
 const NO_OPTIONS = { iap: false, authApple: false, authGoogle: false };
 const ROUTES = `${APP}/src/routes/index.tsx`;
-const log = console.log;
-let root;
-
-before(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-'));
-    console.log = () => {};
-});
-
-after(() => {
-    console.log = log;
-    fs.rmSync(root, { recursive: true, force: true });
-});
-
-async function scaffold(preset, id = preset, answers = {}) {
-    const dir = path.join(root, id);
-    await scaffoldProject(resolveDetails({
-        ...PRESETS[preset].details,
-        name: 'Meu App',
-        outputDir: dir,
-        ...answers
-    }));
-    const at = rel => path.join(dir, rel);
-    return {
-        dir,
-        has: rel => fs.existsSync(at(rel)),
-        read: rel => fs.readFileSync(at(rel), 'utf8'),
-        write: (rel, text) => fs.writeFileSync(at(rel), text)
-    };
-}
-
-function snapshot(dir) {
-    const out = {};
-    for (const rel of fs.readdirSync(dir, { recursive: true })) {
-        const abs = path.join(dir, rel);
-        if (/^\.(git|umpordez)(\/|$)/.test(rel)
-            || fs.statSync(abs).isDirectory()) {
-            continue;
-        }
-        out[rel] = fs.readFileSync(abs, 'base64');
-    }
-    return out;
-}
 
 async function lintConfig(p, dir) {
     const at = dir ? `${dir}/` : '';

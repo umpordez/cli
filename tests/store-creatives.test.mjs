@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { assertHas } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
 );
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-creatives-'));
+const root = makeTempFolder('creatives');
 const project = path.join(root, 'project');
 const app = path.join(project, 'mobile', 'poster');
 const shots = path.join(app, 'screenshots', 'store');
@@ -168,8 +168,6 @@ describe('store-creatives', () => {
             placements: {}, count: 0
         }));
     });
-
-    after(() => fs.rmSync(root, { recursive: true, force: true }));
 
     it('uploads, places, and skips what is there', async () => {
         for (const locale of locales) {

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -35,7 +35,7 @@ const WATCH = {
     }
 };
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-run-'));
+const root = makeTempFolder('run');
 const project = path.join(root, 'project');
 const inside = path.join(project, 'mobile', 'runner', 'src');
 const bin = path.join(root, 'bin');

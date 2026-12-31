@@ -1,61 +1,25 @@
-import { after, before, describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scaffoldProject } from '../commands/create.mjs';
 import { PRESETS, resolveDetails } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { changeDetail } from '../core/change-details.mjs';
 import { updateProject } from '../core/project-update.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
-
-const log = console.log;
-let root;
-
-before(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-deploy-'));
-    console.log = () => {};
-});
-
-after(() => {
-    console.log = log;
-    fs.rmSync(root, { recursive: true, force: true });
-});
+import { root, scaffold as scaffoldApp } from './project.mjs';
 
 const DOMAIN = 'meuapp.com.br';
+const scaffold = (preset, id, answers = {}) => scaffoldApp(
+    preset, id, { domain: DOMAIN, ...answers }
+);
 const withSite = preset => ({
     components: { ...PRESETS[preset].details.components, site: true }
 });
-
-async function scaffold(preset, id, answers = {}) {
-    const dir = path.join(root, id);
-    await scaffoldProject(resolveDetails({
-        ...PRESETS[preset].details,
-        name: 'Meu App',
-        domain: DOMAIN,
-        outputDir: dir,
-        ...answers
-    }));
-    const at = rel => path.join(dir, rel);
-    return {
-        dir,
-        has: rel => fs.existsSync(at(rel)),
-        read: rel => fs.readFileSync(at(rel), 'utf8'),
-        write: (rel, text) => {
-            fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
-            fs.writeFileSync(at(rel), text);
-        },
-        list: rel => fs.existsSync(at(rel))
-            ? fs.readdirSync(at(rel), { recursive: true })
-                .filter(name => fs.statSync(at(`${rel}/${name}`)).isFile())
-                .map(name => `${rel}/${name}`).sort()
-            : []
-    };
-}
 
 const available = command =>
     spawnSync('sh', ['-c', `command -v ${command}`]).status === 0;

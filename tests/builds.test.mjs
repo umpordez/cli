@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -28,7 +28,7 @@ function builds(...args) {
 }
 
 function scratch() {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-builds-'));
+    const dir = makeTempFolder('builds');
     const remote = path.join(dir, 'remote.git');
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
     return { dir, remote };

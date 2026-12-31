@@ -10,6 +10,7 @@ import {
     describe as describeRelease, repositoryOf, tagOf, unwrap, versionsOf
 } from '../template/scripts/github-release.mjs';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, '..', 'template', 'scripts',
@@ -18,7 +19,7 @@ const OWN_CHANGELOG = path.join(HERE, '..', 'CHANGELOG.md');
 const GITHUB = 'git@github.com:acme/app.git';
 const RELEASES = 'https://github.com/acme/app/releases/tag/';
 const COMPARE = 'https://github.com/acme/app/compare/';
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-gh-release-'));
+const root = makeTempFolder('gh-release');
 const NODE_BIN = path.dirname(process.execPath);
 const GIT_BIN = path.dirname(execFileSync('which', ['git'], {
     encoding: 'utf8'

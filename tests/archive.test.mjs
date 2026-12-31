@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertHas, assertLacks } from './assert-text.mjs';
+import { makeTempFolder } from './temp-folder.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -14,9 +14,7 @@ const APP_ID = 'com.example.archiver';
 const VERSION = '0.1.0';
 const BUILD = '1';
 
-const root = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), 'umpordez-archive-'))
-);
+const root = makeTempFolder('archive');
 const project = path.join(root, 'project');
 const app = path.join(project, 'mobile', 'archiver');
 const ios = path.join(app, 'ios');
@@ -203,8 +201,6 @@ if (args[0] === '--on-play') {
 console.log('notes ' + args);
 `);
     }
-
-    after(() => fs.rmSync(root, { recursive: true, force: true }));
 
     beforeEach(() => writeIos());
 
