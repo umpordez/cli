@@ -2,12 +2,12 @@ import http from 'node:http';
 import path from 'node:path';
 import express, { type Express } from 'express';
 import type { Knex } from 'knex';
-import { EXTRAS } from '#root/extras.js';
-import { handleError, listen, makeApp, notFound } from '#shared/http.js';
+import { EXTRAS } from '#apps/extras.js';
+import { handleError, listen, makeApp, notFound } from '#apps-shared/http.js';
 import { APP } from '#core/config.js';
 import { logOutgoing } from '#core/outgoing-log.js';
 import { VERSION } from '#core/package.js';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 import { itemRoutes } from './routes/items.js';
 
 export function makeApi(db: Knex): Express {

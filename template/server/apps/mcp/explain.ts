@@ -1,6 +1,6 @@
 import { AppError } from '#core/errors.js';
 import logger, { type Logger } from '#core/logger.js';
-import { matchLocale, translator, type ErrorKey } from '#root/i18n/index.js';
+import { matchLocale, translator, type ErrorKey } from '#i18n/index.js';
 import { explain as explainTool } from './runtime/errors.js';
 
 const isRefusal = (err: unknown): err is AppError =>

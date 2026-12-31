@@ -2,8 +2,8 @@ import { once } from 'node:events';
 import path from 'node:path';
 import {
     ask, askSecret, canAsk, choose, confirm
-} from '#root/console/ask.js';
-import { bold, dim, mark } from '#root/console/style.js';
+} from '#console/ask.js';
+import { bold, dim, mark } from '#console/style.js';
 import { listen } from '../http.js';
 import { onlyReads, type Parts } from '../server.js';
 import { Grants } from './grants.js';

@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import BaseModel from './base-model.js';
-import { hashToken, type User } from './auth.js';
+import { hashToken } from './auth.js';
 import type { McpTokenRow, UserRow } from './rows.js';
 import { SUMMARY } from './user.js';
 import { NotFoundError } from '#core/errors.js';
 import logger from '#core/logger.js';
+import type { McpToken } from '#shared/mcp-token.js';
+import type { User } from '#shared/user.js';
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -14,8 +16,6 @@ const TOKEN = /^mcp_[0-9a-f]{64}$/;
 export const MCP_TOKEN_DAYS = [30, 90, 365] as const;
 
 export type McpTokenDays = typeof MCP_TOKEN_DAYS[number];
-
-export type McpToken = Omit<McpTokenRow, 'user_id' | 'token_hash'>;
 
 export interface McpCaller {
     user: User;
@@ -36,7 +36,7 @@ class McpTokenModel extends BaseModel {
         name: string;
         days: McpTokenDays;
         canWrite: boolean;
-    }): Promise<{ token: string; mcpToken: McpToken }> {
+    }): Promise<{ token: string; mcpToken: McpToken<Date> }> {
         const token = PREFIX + crypto.randomBytes(32).toString('hex');
         const [mcpToken] = await this.tokens()
             .insert({
@@ -58,7 +58,7 @@ class McpTokenModel extends BaseModel {
         return { token, mcpToken };
     }
 
-    async list(userId: string): Promise<McpToken[]> {
+    async list(userId: string): Promise<McpToken<Date>[]> {
         return this.tokens()
             .select(...SHOWN)
             .where({ user_id: userId })

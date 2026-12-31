@@ -2,6 +2,10 @@ import { dim, yellow } from '../terminal.mjs';
 import { hasMcpApp, isLocalWeb } from '../flags.mjs';
 import { SCRIPTS_MOVED, isMcpAlone } from './moves.mjs';
 
+const byHand = ({ unread }, kept) => [
+    ...unread, ...kept.filter(rel => rel.endsWith('eslint.config.js'))
+];
+
 const NOTICES = [
     {
         when: ({ dropped }) => dropped.length > 0,
@@ -27,8 +31,23 @@ const NOTICES = [
         text: 'A route of yours moves by hand to server/apps/api/routes/ '
             + 'and a model to\n  server/core/models/. They, and what you '
             + 'had edited, still import from the old\n  places: #core/, '
-            + '#shared/ (server/apps/shared/) and #contract/ (shared/). '
-            + 'npm run\n  typecheck lists them.'
+            + '#apps-shared/ (server/apps/shared/) and #shared/ (shared/). '
+            + 'npm\n  run typecheck lists them.'
+    },
+    {
+        when: ({ renamedImports }) => renamedImports.renamed.length > 0,
+        title: 'An import has the name of its folder now: #apps/, #console/ '
+            + 'and\n  #shared/, which is shared/. #apps-shared/ is '
+            + 'server/apps/shared/.',
+        text: 'Your files import by the new names already:',
+        files: ({ renamedImports }) => renamedImports.renamed
+    },
+    {
+        when: ({ renamedImports, kept }) => renamedImports.isOld
+            && byHand(renamedImports, kept).length > 0,
+        title: 'These still have the old names, #root/, #api/ and #mcp/:',
+        text: 'You had edited them, so change the names by hand.',
+        files: ({ renamedImports, kept }) => byHand(renamedImports, kept)
     },
     {
         when: ({ importers }) => importers.length > 0,

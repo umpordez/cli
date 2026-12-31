@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ForbiddenError, UnauthorizedError } from '#core/errors.js';
+import type { Role } from '#shared/role.js';
 
 type AsyncHandler = (req: Request, res: Response) => Promise<void>;
 
@@ -20,7 +21,7 @@ export function signedIn(
 
 export function accountOf(
     req: Express.Request
-): { id: string; role: string } {
+): { id: string; role: Role } {
     if (!req.accountId || !req.accountRole) {
         throw new ForbiddenError('accountForbidden');
     }

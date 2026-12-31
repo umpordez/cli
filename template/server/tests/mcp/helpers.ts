@@ -5,7 +5,7 @@ import {
     Client,
     StreamableHTTPClientTransport
 } from '@modelcontextprotocol/client';
-import createApp from '#root/apps/mcp/create-app.js';
+import createApp from '#apps/mcp/create-app.js';
 import Context from '#core/context.js';
 
 export async function makeToken(

@@ -5,6 +5,7 @@ import { ACCESS_TOKEN_TTL_SECONDS } from '#core/models/auth.js';
 import { isPremiumNow } from '#core/models/premium.js';
 //: end
 import { generateSignedUrl } from '#core/s3.js';
+import type { Role } from '#shared/role.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const ACCESS_COOKIE = 'auth_token';
@@ -81,7 +82,7 @@ interface Profile {
     id: string;
     email: string;
     name: string;
-    role: string;
+    role: Role;
     avatar_key: string | null;
     //: if iap
     is_premium: boolean;

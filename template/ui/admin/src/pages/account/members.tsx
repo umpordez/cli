@@ -20,14 +20,14 @@ import {
     useAddMember,
     useMembers,
     useRemoveMember,
-    useUpdateMemberRole,
-    type Member
+    useUpdateMemberRole
 } from '@/hooks/queries/use-members';
 import { useConfirm } from '@/hooks/use-confirm';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { useAccountContext } from '@/layouts/account';
 import { fieldErrors } from '@/lib/fetch-api';
-import type { Role } from '@/lib/types';
+import type { Member } from '@shared/account';
+import type { Role } from '@shared/role';
 import { formatDate } from '@/lib/utils';
 
 function useAssignableRoles(): Role[] {

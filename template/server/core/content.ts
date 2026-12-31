@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 const CATALOG_PATH = path.resolve(dirname, 'content', 'catalog.json');
 

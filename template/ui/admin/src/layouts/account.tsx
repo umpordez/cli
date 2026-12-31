@@ -14,7 +14,8 @@ import { UserProvider, useUser } from '@/hooks/use-user';
 import fetchApi from '@/lib/fetch-api';
 import { showError } from '@/lib/query-client';
 import { loginUrl } from '@/lib/return-to';
-import type { Account, Role } from '@/lib/types';
+import type { Account } from '@shared/account';
+import type { Role } from '@shared/role';
 
 interface AccountContextType {
     account: Account;

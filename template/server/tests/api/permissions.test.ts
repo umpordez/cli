@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Request, Response } from 'express';
-import demandAccountRole from '#shared/middlewares/demand-account-role.js';
+import demandAccountRole from '#apps-shared/middlewares/demand-account-role.js';
 
 function passes(accountRole?: string): boolean {
     let passed = false;

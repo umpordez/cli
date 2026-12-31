@@ -5,7 +5,7 @@ import { PASSWORD_MIN } from '#core/passwords.js';
 import type { UserRow } from '#core/models/rows.js';
 import { sendEmail, isEmailConfigured } from '#core/email.js';
 import { normalizeEmail } from '#core/models/auth.js';
-import type { Locale } from '#root/i18n/index.js';
+import type { Locale } from '#i18n/index.js';
 
 async function welcome(
     email: string, name: string, locale: Locale

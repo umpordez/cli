@@ -1,12 +1,5 @@
 import type { CountRow } from './rows.js';
-
-export interface PaginatedResult<T> {
-    rows: T[];
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-}
+import type { Page } from '#shared/page.js';
 
 export interface PageOptions {
     page?: number | undefined;
@@ -33,6 +26,6 @@ export function paginate<T>(
     rows: T[],
     total: number,
     { page, limit }: { page: number; limit: number }
-): PaginatedResult<T> {
+): Page<T> {
     return { rows, total, page, limit, totalPages: Math.ceil(total / limit) };
 }

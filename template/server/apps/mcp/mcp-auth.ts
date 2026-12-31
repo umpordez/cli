@@ -1,7 +1,7 @@
 import type { AuthInfo } from '@modelcontextprotocol/server';
-import type { User } from '#core/models/auth.js';
+import type { User } from '#shared/user.js';
 import type { McpCaller } from '#core/models/mcp-token.js';
-import type { Locale } from '#root/i18n/index.js';
+import type { Locale } from '#i18n/index.js';
 
 export class McpAuth implements AuthInfo {
     readonly token = '';

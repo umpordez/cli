@@ -19,8 +19,8 @@
         "outDir": "./dist",
         "rootDir": ".",
         "paths": {
-            "#root/*": ["./*"],
-            "#mcp/*": ["./apps/mcp/*"],
+            "#apps/*": ["./apps/*"],
+            "#console/*": ["./console/*"],
             "#core/*": ["./core/*"],
             "#tests/*": ["./tests/*"]
         }

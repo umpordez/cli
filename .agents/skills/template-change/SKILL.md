@@ -79,7 +79,7 @@ empty ones) to the project's own imports and to a list of planted
 ones: a new ban goes in the config, in `PLANTED` there and in the
 table of that skill, and only when the template already passes it. A group
 is a gitignore pattern: an alias that starts with `#` is written
-`\\#api/**`.
+`\\#apps/**`.
 
 ## Change a rule of style
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 const file = path.join(dirname, '.env');
 if (fs.existsSync(file)) {

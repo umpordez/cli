@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ConfigError, parseConfig } from '#core/config.js';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 const SECRET = 'a3f1'.repeat(16);
 const production = {

@@ -2,7 +2,7 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { ValidationError } from '#core/errors.js';
 import { PASSWORD_MAX, PASSWORD_MIN } from '#core/passwords.js';
-import type { ErrorKey } from '#root/i18n/index.js';
+import type { ErrorKey } from '#i18n/index.js';
 
 export const emailField = z.email('emailInvalid' satisfies ErrorKey)
     .max(255, 'emailInvalid' satisfies ErrorKey);

@@ -26,11 +26,13 @@ nothing is moved or renamed only to fit.
 
 Import with the alias, never `../../`: lint refuses two `../` in a row.
 In the mobile app `@/` is `src/`. <!-- if mobile -->
-In the admin `@/` is `src/`. <!-- if admin -->
-In the server: `#core/`, `#shared/`, `#api/`, `#root/`, `#tests/`, <!-- if server -->
-ending in `.js` even for `.ts` files. <!-- if server -->
+In the admin `@/` is `src/`, and `@shared/` is `shared/`. <!-- if admin -->
+In the server an alias is the name of its folder: `#core/`, `#apps/`, <!-- if server -->
+`#console/`, `#i18n/`, `#tests/`. `#apps-shared/` is `apps/shared/`, and <!-- if server -->
+`#shared/` is `shared/`, with types only. They end in `.js` even for <!-- if server -->
+`.ts` files. <!-- if server -->
 The site has no alias, and no file deep enough to need one. <!-- if site -->
-In the server: `#core/`, `#mcp/`, `#root/`, `#tests/`, ending in <!-- if mcpServer !server -->
+In the server: `#core/`, `#apps/`, `#console/`, `#tests/`, ending in <!-- if mcpServer !server -->
 `.js` even for `.ts` files. <!-- if mcpServer !server -->
 
 ## The borders of each package
@@ -57,6 +59,7 @@ In the server: `#core/`, `#mcp/`, `#root/`, `#tests/`, ending in <!-- if mcpServ
 | `ui/admin/src/components/ui/` | shadcn/ui as it came: not restyled, not linted for format <!-- if admin --> |
 | `server/migrations/` | ran somewhere already: never edited, only added <!-- if server --> |
 | `server/core/models/` | the only place with SQL <!-- if server --> |
+| `shared/*.d.ts` | types only, imported with `import type`: the build of the server leaves them out <!-- if server --> |
 
 ## File names
 

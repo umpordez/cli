@@ -2,15 +2,15 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { changePasswordLimit } from '#shared/middlewares/rate-limit.js';
-import { emailField, nameField, passwordField } from '#shared/schemas.js';
-import { buildHandler, signedIn } from '#shared/utils.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
+import { changePasswordLimit } from '#apps-shared/middlewares/rate-limit.js';
+import { emailField, nameField, passwordField } from '#apps-shared/schemas.js';
+import { buildHandler, signedIn } from '#apps-shared/utils.js';
 import { ValidationError } from '#core/errors.js';
 import logger from '#core/logger.js';
 import { createS3Upload, deleteFromS3, IMAGES } from '#core/s3.js';
-import type { ErrorKey } from '#root/i18n/index.js';
+import type { ErrorKey } from '#i18n/index.js';
 import { answerSession, refreshTokenOf, userWithAvatar } from '../session.js';
 
 const router = express.Router();

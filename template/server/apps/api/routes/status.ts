@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
-import { buildHandler } from '#shared/utils.js';
+import { buildHandler } from '#apps-shared/utils.js';
 
 const router = express.Router();
 

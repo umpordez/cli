@@ -39,6 +39,7 @@ export function includesForComponents(c) {
     return [
         ...(c.server || c.adminUi || c.site || c.mcp ? ['misc'] : []),
         'scripts',
+        ...(c.server ? ['shared'] : []),
         ...(c.server || c.mcp ? ['server'] : []),
         ...(c.adminUi ? ['ui/admin'] : []),
         ...(c.site ? ['ui/site'] : []),

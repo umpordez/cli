@@ -27,6 +27,7 @@ in [README.md](./README.md), and the rules of each piece are in its
 | `server/apps/site-api/` | Public API, no login, port {{SITE_API_PORT}} <!-- if server --> |
 | `server/apps/mcp/` | MCP server for AI apps, one token per person, port {{MCP_PORT}} <!-- if mcpServer server --> |
 | `server/core/` | Models, database, email, S3: all the business logic <!-- if server --> |
+| `shared/` | Types of what the API answers: no code, no package <!-- if server --> |
 | `ui/admin/` | Admin webapp (React), port {{ADMIN_UI_PORT}} <!-- if admin --> |
 | `ui/site/` | Public site (Express + EJS), port {{SITE_PORT}} <!-- if site --> |
 | `server/apps/mcp/` | MCP server for AI apps: stdio, and HTTP on port {{MCP_PORT}} <!-- if mcpServer !server --> |

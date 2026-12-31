@@ -23,10 +23,12 @@
         "declarationMap": true,
         "sourceMap": true,
         "paths": {
-            "#root/*": ["./*"],
-            "#api/*": ["./apps/api/*"],
-            "#shared/*": ["./apps/shared/*"],
             "#core/*": ["./core/*"],
+            "#apps/*": ["./apps/*"],
+            "#apps-shared/*": ["./apps/shared/*"],
+            "#console/*": ["./console/*"],
+            "#i18n/*": ["./i18n/*"],
+            "#shared/*": ["../shared/*"],
             "#tests/*": ["./tests/*"]
         }
     },

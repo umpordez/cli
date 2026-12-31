@@ -34,12 +34,9 @@ const MCP_PACKAGE = JSON.parse(fs.readFileSync(new URL(
     `../template/_layers/${MCP_ONLY}/server/package.json`, import.meta.url
 ), 'utf8'));
 export const SHARED_CORE = [
-    'dirname.ts',
-    ...[
-        'logger', 'redact', 'base-logger', 'base-request-logger',
-        'outgoing-log', 'package', 'state-dir'
-    ].map(name => `core/${name}.ts`)
-];
+    'dirname', 'logger', 'redact', 'base-logger', 'base-request-logger',
+    'outgoing-log', 'package', 'state-dir'
+].map(name => `core/${name}.ts`);
 const SHARED_CONSOLE = ['console/ask.ts', 'console/style.ts'];
 const MCP_ONLY_KEEPS = [
     'server/.prettierrc',
@@ -66,6 +63,7 @@ const MCP_APP = [
     'server/core/models/mcp-token.ts',
     'server/migrations/20261223000002_mcp-tokens.ts',
     'server/tests/mcp',
+    'shared/mcp-token.d.ts',
     'ui/admin/src/hooks/queries/use-mcp-tokens.ts',
     'ui/admin/src/pages/user/mcp-tokens.tsx'
 ];
@@ -233,11 +231,7 @@ export const LAYERS = [
             paths: MCP_RUNTIME
         },
         patch: {
-            'tsconfig.json': json => {
-                json.compilerOptions.paths['#mcp/*'] = ['./server/apps/mcp/*'];
-            },
             'package.json': json => {
-                json.imports['#mcp/*'] = './dist/server/apps/mcp/*';
                 json.dependencies = withMcp(json.dependencies, MCP_SDK);
                 json.devDependencies = withMcp(
                     json.devDependencies, [MCP_CLIENT]
@@ -264,11 +258,7 @@ export const LAYERS = [
         name: 'server-mcp',
         when: hasMcpApp,
         patch: {
-            'server/tsconfig.json': json => {
-                json.compilerOptions.paths['#mcp/*'] = ['./apps/mcp/*'];
-            },
             'server/package.json': json => {
-                json.imports['#mcp/*'] = './apps/mcp/*';
                 json.scripts = withMcpScripts(json.scripts);
                 json.dependencies = withMcp(json.dependencies, MCP_SDK);
                 json.devDependencies = withMcp(

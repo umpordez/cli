@@ -11,6 +11,7 @@ import { BASE_MODEL_WAS, applyMoves, isMcpAlone, movesFor } from './moves.mjs';
 import {
     hashOf, pruneEmptyDirs, sha256, writeProjectFile
 } from '../project-files.mjs';
+import { RenamedImports } from './renamed-imports.mjs';
 import { renderTemplate } from '../render.mjs';
 import { sayNotices } from './notices.mjs';
 import { brandFiles } from '../../brand/brand.mjs';
@@ -54,13 +55,20 @@ class ProjectUpdate {
     async run() {
         this.sayStart();
         this.template = await renderTemplate(this.details);
+        const moves = movesFor(this.details);
         this.moved = await applyMoves(
-            this.projectDir, this.oldHashes, this.template,
-            movesFor(this.details)
+            this.projectDir, this.oldHashes, this.template, moves
         );
         for (const [rel, theirs] of this.template) {
             await this.updateFile(rel, theirs);
         }
+        this.renamedImports = new RenamedImports({
+            ...this,
+            moved: Object.fromEntries(
+                this.moved.map(rel => [rel, moves[rel]])
+            )
+        });
+        await this.renamedImports.run();
         await this.dropLeftovers();
         await this.moveMcpEnv();
         sayNotices(this);

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { test, type TestContext } from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { readConfig } from '#mcp/config.js';
-import { listen, makeHttpServer } from '#mcp/runtime/http.js';
-import { makeParts } from '#mcp/registry.js';
-import { makeServer } from '#mcp/runtime/server.js';
+import { readConfig } from '#apps/mcp/config.js';
+import { listen, makeHttpServer } from '#apps/mcp/runtime/http.js';
+import { makeParts } from '#apps/mcp/registry.js';
+import { makeServer } from '#apps/mcp/runtime/server.js';
 
 const AUDIENCE = 'https://mcp.example.com/mcp';
 const KEY_ID = 'key-of-the-test';

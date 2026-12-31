@@ -1,13 +1,6 @@
-//: if mcpServer server
-import { normalizeEmail, type User } from './auth.js';
-//: end
-//: if !mcpServer server
 import { normalizeEmail } from './auth.js';
-//: end
 import BaseModel from './base-model.js';
-import {
-    pageOf, paginate, totalOf, type PageOptions, type PaginatedResult
-} from './pages.js';
+import { pageOf, paginate, totalOf, type PageOptions } from './pages.js';
 import type {
     AccountRow,
     CountRow,
@@ -22,12 +15,21 @@ import {
     ConflictError,
     ForbiddenError
 } from '#core/errors.js';
+import type { Account, UserAccount } from '#shared/account.js';
+import type { Page } from '#shared/page.js';
+import type { Role } from '#shared/role.js';
+//: if mcpServer server
+import type { User, UserWithAccounts } from '#shared/user.js';
+//: end
+//: if !mcpServer server
+import type { UserWithAccounts } from '#shared/user.js';
+//: end
 
 export interface CreateUserData {
     email: string;
     password: string | null;
     name: string;
-    role?: string | undefined;
+    role?: Role | undefined;
     accountName?: string | undefined;
     skipAccountCreation?: boolean;
     provider?: 'google' | 'apple';
@@ -36,27 +38,9 @@ export interface CreateUserData {
     emailVerified?: boolean;
 }
 
-export interface UserAccount {
-    account: {
-        id: string;
-        name: string;
-        status: string;
-    };
-    role: string;
-}
-
-export interface UserWithAccounts {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-    utc_created_on: string;
-    accounts: { id: string; name: string; role: string }[];
-}
-
 interface AccountLink {
     user_id: string;
-    role: string;
+    role: Role;
     id: string;
     name: string;
 }
@@ -189,7 +173,7 @@ class UserModel extends BaseModel {
 
     async list(
         options: PageOptions = {}
-    ): Promise<PaginatedResult<UserWithAccounts>> {
+    ): Promise<Page<UserWithAccounts>> {
         const asked = pageOf(options);
         const { search } = asked;
 
@@ -230,7 +214,7 @@ class UserModel extends BaseModel {
         data: {
             name?: string | undefined;
             email?: string | undefined;
-            role?: string | undefined;
+            role?: Role | undefined;
             password?: string | undefined;
         }
     ) {
@@ -350,7 +334,7 @@ class UserModel extends BaseModel {
         const rows = await this.knex('user_in_accounts as ua')
             .join('accounts as a', 'a.id', 'ua.account_id')
             .where('ua.user_id', userId)
-            .select<(UserAccount['account'] & { role: string })[]>(
+            .select<(Account & { role: Role })[]>(
                 'a.id', 'a.name', 'a.status', 'ua.role'
             );
 
@@ -360,7 +344,7 @@ class UserModel extends BaseModel {
     async getAccount(
         userId: string,
         accountId: string,
-        userRole: string
+        userRole: Role
     ): Promise<UserAccount | null> {
         if (userRole === 'admin') {
             const account = await this.knex<AccountRow>('accounts')
@@ -374,7 +358,7 @@ class UserModel extends BaseModel {
         const row = await this.knex('user_in_accounts as ua')
             .join('accounts as a', 'a.id', 'ua.account_id')
             .where({ 'ua.user_id': userId, 'ua.account_id': accountId })
-            .first<UserAccount['account'] & { role: string }>(
+            .first<Account & { role: Role }>(
                 'a.id', 'a.name', 'a.status', 'ua.role'
             );
 
@@ -387,9 +371,9 @@ class UserModel extends BaseModel {
     }
 
     async demandAccount(
-        user: { id: string; role: string },
+        user: { id: string; role: Role },
         accountId: string
-    ): Promise<string> {
+    ): Promise<Role> {
         if (user.role === 'admin') {
             return 'admin';
         }

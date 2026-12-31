@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import createApp from '#api/create-app.js';
+import createApp from '#apps/api/create-app.js';
 import { AppError } from '#core/errors.js';
 import { downloadName, getBucketName, getS3Client } from '#core/s3.js';
 import { newPerson } from '#tests/helpers.js';

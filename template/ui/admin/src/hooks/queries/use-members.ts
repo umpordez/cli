@@ -6,15 +6,9 @@ import {
 import fetchApi from '@/lib/fetch-api';
 import { invalidate } from '@/lib/query-client';
 import { queryKeys, type PaginationFilters } from '@/lib/query-keys';
-import type { Page, Role } from '@/lib/types';
-
-export interface Member {
-    id: string;
-    name: string;
-    email: string;
-    role: Role;
-    utc_created_on: string;
-}
+import type { Member } from '@shared/account';
+import type { Page } from '@shared/page';
+import type { Role } from '@shared/role';
 
 export interface AddMemberData {
     email: string;

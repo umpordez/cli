@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { ZodError } from 'zod';
-import { ISSUER_ENV, readConfig, TOKEN_ENV } from '#mcp/config.js';
-import { explain, ToolError } from '#mcp/runtime/errors.js';
+import { ISSUER_ENV, readConfig, TOKEN_ENV } from '#apps/mcp/config.js';
+import { explain, ToolError } from '#apps/mcp/runtime/errors.js';
 import logger from '#core/logger.js';
 import { PACKAGE } from '#core/package.js';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 const TOKEN = 'a-token-of-the-test-that-is-long-enough';
 

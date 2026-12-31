@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { Run } from '#contract/worker.js';
+import type { Run } from '#shared/worker.js';
 import { one } from '#core/db.js';
 
 const KEEP = 100;

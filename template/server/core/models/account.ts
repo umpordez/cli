@@ -1,9 +1,7 @@
 import type { Knex } from 'knex';
 import { normalizeEmail } from './auth.js';
 import BaseModel from './base-model.js';
-import {
-    pageOf, paginate, totalOf, type PageOptions, type PaginatedResult
-} from './pages.js';
+import { pageOf, paginate, totalOf, type PageOptions } from './pages.js';
 import type {
     AccountRow,
     CountRow,
@@ -12,21 +10,16 @@ import type {
 } from './rows.js';
 import logger from '#core/logger.js';
 import { NotFoundError, ForbiddenError, ConflictError } from '#core/errors.js';
+import type { ListedAccount, Member } from '#shared/account.js';
+import type { Page } from '#shared/page.js';
+import type { Role } from '#shared/role.js';
 
 interface DayCount {
     date: Date;
     count: number;
 }
 
-interface Member {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-    utc_created_on: string;
-}
-
-function demandOwnerFor(actorRole: string, ...roles: string[]): void {
+function demandOwnerFor(actorRole: Role, ...roles: Role[]): void {
     if (roles.includes('owner') && !['owner', 'admin'].includes(actorRole)) {
         throw new ForbiddenError('memberOwnerOnly');
     }
@@ -67,12 +60,7 @@ class AccountModel extends BaseModel {
         return member;
     }
 
-    async list(options: PageOptions = {}): Promise<PaginatedResult<{
-        id: string;
-        name: string;
-        status: string;
-        utc_created_on: string;
-    }>> {
+    async list(options: PageOptions = {}): Promise<Page<ListedAccount>> {
         const asked = pageOf(options);
         const { search } = asked;
 
@@ -136,7 +124,7 @@ class AccountModel extends BaseModel {
         return this.findById(id);
     }
 
-    async delete(id: string, userId: string, userRole: string) {
+    async delete(id: string, userId: string, userRole: Role) {
         if (userRole !== 'owner' && userRole !== 'admin') {
             throw new ForbiddenError('accountDeleteOwnerOnly');
         }
@@ -152,7 +140,7 @@ class AccountModel extends BaseModel {
     async listMembers(
         accountId: string,
         options: PageOptions = {}
-    ): Promise<PaginatedResult<Member>> {
+    ): Promise<Page<Member>> {
         await this.findById(accountId);
 
         const asked = pageOf(options);
@@ -189,8 +177,8 @@ class AccountModel extends BaseModel {
 
     async addMember(
         accountId: string,
-        data: { email: string; role: string; name?: string | undefined },
-        actor: { name: string; role: string }
+        data: { email: string; role: Role; name?: string | undefined },
+        actor: { name: string; role: Role }
     ) {
         demandOwnerFor(actor.role, data.role);
         const account = await this.findById(accountId);
@@ -249,8 +237,8 @@ class AccountModel extends BaseModel {
     async updateMemberRole(
         accountId: string,
         userId: string,
-        role: string,
-        actorRole: string
+        role: Role,
+        actorRole: Role
     ) {
         const member = await this.findMembership(accountId, userId);
         demandOwnerFor(actorRole, role, member.role);

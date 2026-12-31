@@ -1,8 +1,8 @@
 import type { Knex } from 'knex';
 import { z } from 'zod';
-import { STATUSES } from '#contract/items.js';
+import { STATUSES } from '#shared/items.js';
 import { ItemModel } from '#core/models/items.js';
-import { itemInput, itemStatus } from '#shared/schemas.js';
+import { itemInput, itemStatus } from '#apps-shared/schemas.js';
 import { tool, type Tool } from './runtime/tool.js';
 
 const itemOutput = itemInput.extend({ id: z.string() });

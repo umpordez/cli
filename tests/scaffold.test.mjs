@@ -748,7 +748,7 @@ const LOCAL_WEB_PIECES = {
             'server/apps/mcp/tools.ts', 'server/apps/mcp/tunnel.ts',
             'tests/mcp.test.ts', 'tests/tunnel.test.ts'
         ],
-        changes: ['eslint.config.js', 'package.json', 'tsconfig.json'],
+        changes: ['eslint.config.js', 'package.json'],
         env: 'server/apps/mcp/env.ts',
         port: { key: 'mcp-port', name: 'MEU_APP_MCP_PORT', after: 2 }
     }
@@ -834,7 +834,7 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
                 assert.deepEqual(changed.sort(), [
                     '.env.sample', 'AGENTS.md', 'README.md',
                     ...its.changes,
-                    'server/extras.ts', 'web/src/i18n/extras.ts',
+                    'server/apps/extras.ts', 'web/src/i18n/extras.ts',
                     'web/src/pages/extras.ts'
                 ].sort());
                 const text = rel =>
@@ -889,7 +889,7 @@ describe('local-web worker and mcp', () => {
                 both[rel] !== worker[rel] && both[rel] !== mcp[rel]);
             assert.deepEqual(own.sort(), [
                 '.env.sample', 'AGENTS.md', 'README.md',
-                'server/extras.ts', 'web/src/i18n/extras.ts',
+                'server/apps/extras.ts', 'web/src/i18n/extras.ts',
                 'web/src/pages/extras.ts'
             ]);
             for (const rel of own.filter(rel => rel.endsWith('.ts'))) {
@@ -992,6 +992,66 @@ describe('update', () => {
                 snapshot(p.dir)[`${models}/base-model.ts`],
                 fresh[`${models}/base-model.ts`]
             );
+        });
+
+    it('imports of a project from before take the new names, once',
+        async () => {
+            const p = await scaffold('local-web', 'old-imports');
+            const manifest = p.manifest();
+            for (const [now, before] of [
+                ['server/core/dirname.ts', 'server/dirname.ts'],
+                ['server/apps/extra.ts', 'server/extra.ts'],
+                ['server/apps/extras.ts', 'server/extras.ts']
+            ]) {
+                p.write(before, p.read(now));
+                fs.rmSync(p.at(now));
+                manifest.files[before] = manifest.files[now];
+                delete manifest.files[now];
+            }
+            p.write('.umpordez/manifest.json', JSON.stringify(manifest));
+            p.write('server/extras.ts', [
+                "import type { Extra } from './extra.js';",
+                "import { mine } from './apps/mine/extra.js';"
+            ].join('\n'));
+            const config = p.json('package.json');
+            config.imports = {
+                '#root/*': './dist/server/*',
+                '#shared/*': './dist/server/apps/shared/*',
+                '#contract/*': './dist/shared/*',
+                '#mine/*': './dist/mine/*'
+            };
+            p.write('package.json', JSON.stringify(config));
+            p.write('server/core/mine.ts', [
+                "import root from '#root/dirname.js';",
+                "import { EXTRAS } from '#root/extras.js';",
+                "import { ask } from '#root/console/ask.js';",
+                "import { http } from '#shared/http.js';",
+                "import { app } from '#api/app.js';",
+                "import type { Item } from '#contract/items.js';",
+                "import db from './db.js';"
+            ].join('\n'));
+
+            const updated = [
+                "import root from '#core/dirname.js';",
+                "import { EXTRAS } from '#apps/extras.js';",
+                "import { ask } from '#console/ask.js';",
+                "import { http } from '#apps-shared/http.js';",
+                "import { app } from '#apps/api/app.js';",
+                "import type { Item } from '#shared/items.js';",
+                "import db from './db.js';"
+            ].join('\n');
+            for (const round of ['first', 'second']) {
+                await updateProject(p.dir, { keepEdited: true });
+                assert.equal(p.read('server/core/mine.ts'), updated, round);
+            }
+            assert.equal(p.read('server/apps/extras.ts'), [
+                "import type { Extra } from './extra.js';",
+                "import { mine } from './mine/extra.js';"
+            ].join('\n'));
+            const { imports } = p.json('package.json');
+            assert.equal(imports['#mine/*'], './dist/mine/*');
+            assert.equal(imports['#shared/*'], './dist/shared/*');
+            assert.ok(!('#root/*' in imports) && !('#contract/*' in imports));
         });
 
     it('a file that left stays when a file of the project imports it',
@@ -1712,14 +1772,14 @@ describe('import bans', () => {
     it('server: core knows no HTTP, a route has no knex', async () => {
         const p = await scaffold('web', 'server-imports');
         for (const { rel, spec } of importsOf(p, 'server/core')) {
-            assert.doesNotMatch(spec, /^#(api|shared)\/|apps\//, rel);
+            assert.doesNotMatch(spec, /^#apps-shared\/|apps\//, rel);
         }
         const apps = importsOf(p, 'server/apps');
         assert.ok(apps.length);
         for (const { rel, spec } of apps) {
             assert.notEqual(spec, 'knex', rel);
             assert.ok(
-                !/site-api/.test(rel) || !/^#api\/|apps\/api\//.test(spec),
+                !/site-api/.test(rel) || !/apps\/api\//.test(spec),
                 `${rel}: ${spec}`
             );
         }
@@ -1800,26 +1860,27 @@ describe('import bans', () => {
             ['core/x.ts', '/home/me/app/ui/admin/src/app', /package/],
             ['core/x.ts', '/ui/site/app', /package/],
             ['core/models/x.ts', '../../core/db.js', /alias/],
-            ['core/x.ts', '#api/create-app.js', /HTTP/],
+            ['core/x.ts', '#apps/api/create-app.js', /HTTP/],
             ['core/x.ts', '../apps/shared/http.js', /HTTP/],
+            ['core/x.ts', '#apps-shared/http.js', /HTTP/],
+            ['apps/api/routes/x.ts', '#apps/shared/http.js', /alias/],
             ['apps/api/routes/x.ts',
-                '#root/apps/site-api/create-app.js', /public API/],
+                '#apps/site-api/create-app.js', /public API/],
             ['apps/api/routes/x.ts', 'knex', /knex/],
-            ['apps/site-api/x.ts', '#api/create-app.js', /main API/],
-            ['apps/shared/x.ts', '#api/create-app.js', /main API/],
+            ['apps/site-api/x.ts', '#apps/api/create-app.js', /main API/],
+            ['apps/shared/x.ts', '#apps/api/create-app.js', /main API/],
             ['apps/api/routes/x.ts', '#core/db.js'],
             ['core/models/x.ts', 'knex']
         ],
         'web server mcp': [
-            ['apps/api/routes/x.ts', '#root/apps/mcp/registry.js',
+            ['apps/api/routes/x.ts', '#apps/mcp/registry.js',
                 /MCP server/],
-            ['apps/api/routes/x.ts', '#mcp/registry.js', /MCP server/],
             ['apps/mcp/runtime/x.ts', '#core/context.js', /every project/],
-            ['apps/site-api/x.ts', '#root/apps/mcp/registry.js',
+            ['apps/site-api/x.ts', '#apps/mcp/registry.js',
                 /MCP server/],
             ['apps/shared/x.ts', '../mcp/registry.js', /MCP server/],
-            ['apps/mcp/x.ts', '#api/create-app.js', /main API/],
-            ['apps/mcp/x.ts', '#root/apps/site-api/create-app.js',
+            ['apps/mcp/x.ts', '#apps/api/create-app.js', /main API/],
+            ['apps/mcp/x.ts', '#apps/site-api/create-app.js',
                 /public API/],
             ['apps/mcp/tools/x.ts', 'knex', /knex/],
             ['apps/mcp/tools/x.ts', '#core/context.js'],
@@ -1830,21 +1891,21 @@ describe('import bans', () => {
             ['core/x.ts', '../apps/mcp/registry.js', /HTTP/],
             ['tests/mcp/x.test.ts', '../../core/notes.js', /alias/],
             ['apps/mcp/tools/x.ts', '../registry.js', /never the reverse/],
-            ['apps/mcp/tools/x.ts', '#mcp/config.js', /never the reverse/],
+            ['apps/mcp/tools/x.ts', '#apps/mcp/config.js', /never the reverse/],
             ['apps/mcp/prompts/x.ts', '../app.js', /never the reverse/],
             ['apps/mcp/runtime/x.ts', '../config.js', /every project/],
             ['apps/mcp/runtime/x.ts', '#core/notes.js', /every project/],
             ['apps/mcp/runtime/tunnel/x.ts', '../registry.js',
                 /every project/],
-            ['apps/mcp/runtime/x.ts', '#root/dirname.js', /every project/],
-            ['apps/mcp/runtime/x.ts', '#root/console/ask.js'],
+            ['apps/mcp/runtime/x.ts', '#core/dirname.js', /every project/],
+            ['apps/mcp/runtime/x.ts', '#console/ask.js'],
             ['apps/mcp/runtime/x.ts', '#core/logger.js'],
             ['apps/mcp/runtime/x.ts', './server.js'],
             ['apps/mcp/runtime/tunnel/x.ts', '../http.js'],
             ['apps/mcp/tools/x.ts', './kit.js'],
             ['apps/mcp/tools/kit.ts', '#core/notes.js'],
             ['apps/mcp/registry.ts', './tools/x.js'],
-            ['tests/mcp/x.test.ts', '#mcp/registry.js']
+            ['tests/mcp/x.test.ts', '#apps/mcp/registry.js']
         ],
         'local-web ': [
             ['server/x.ts', '../web/src/main', /UI/],
@@ -1854,17 +1915,21 @@ describe('import bans', () => {
             ['web/src/pages/x.tsx', '../../../shared/items', /alias/],
             ['web/src/pages/x.tsx', '../../lib/utils', /alias/],
             ['shared/x.ts', '../server/errors.js', /neither/],
-            ['server/core/models/x.ts', '#contract/items.js'],
+            ['shared/x.ts', 'zod', /no package/],
+            ['shared/x.ts', './errors.js'],
+            ['server/apps/api/x.ts', '#apps/shared/http.js', /alias/],
+            ['server/apps/api/x.ts', '#apps/extras.js'],
+            ['server/core/models/x.ts', '#shared/items.js'],
             ['server/core/models/x.ts', '../../../shared/items.js', /alias/],
-            ['server/core/x.ts', '#api/app.js', /HTTP/],
+            ['server/core/x.ts', '#apps/api/app.js', /HTTP/],
             ['server/core/x.ts', '../apps/shared/http.js', /HTTP/],
-            ['server/apps/shared/x.ts', '#api/app.js', /Another app/],
-            ['server/apps/api/routes/x.ts', '#mcp/tools.js', /Another app/],
-            ['server/apps/mcp/x.ts', '#api/routes/items.js', /Another app/],
+            ['server/apps/shared/x.ts', '#apps/api/app.js', /Another app/],
+            ['server/apps/api/routes/x.ts', '#apps/mcp/tools.js', /Another app/],
+            ['server/apps/mcp/x.ts', '#apps/api/routes/items.js', /Another app/],
             ['server/apps/mcp/x.ts', '../worker/client.js', /Another app/],
             ['server/apps/mcp/runtime/x.ts', '#core/db.js', /every project/],
-            ['server/apps/mcp/x.ts', '#shared/schemas.js'],
-            ['server/extras.ts', './apps/mcp/extra.js'],
+            ['server/apps/mcp/x.ts', '#apps-shared/schemas.js'],
+            ['server/apps/extras.ts', './mcp/extra.js'],
             ['web/src/pages/x.tsx', '@shared/items']
         ]
     };

@@ -8,18 +8,18 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import express from 'express';
 import multer from 'multer';
 import request from 'supertest';
-import createApp from '#api/create-app.js';
-import createSiteApp from '#root/apps/site-api/create-app.js';
+import createApp from '#apps/api/create-app.js';
+import createSiteApp from '#apps/site-api/create-app.js';
 import Context from '#core/context.js';
 import { db } from '#core/db.js';
 import { AppError } from '#core/errors.js';
 import { loadConfig } from '#core/config.js';
 import { REDACTED } from '#core/redact.js';
-import contextMiddleware from '#shared/middlewares/context.js';
-import errorHandler from '#shared/middlewares/error-handler.js';
-import requestLogger from '#shared/middlewares/request-logger.js';
+import contextMiddleware from '#apps-shared/middlewares/context.js';
+import errorHandler from '#apps-shared/middlewares/error-handler.js';
+import requestLogger from '#apps-shared/middlewares/request-logger.js';
 import { DEFAULT_LOCALE, LOCALES, translator }
-    from '#root/i18n/index.js';
+    from '#i18n/index.js';
 import { createUser, deleteAfterTests, PASSWORD, testEmail }
     from '#tests/helpers.js';
 

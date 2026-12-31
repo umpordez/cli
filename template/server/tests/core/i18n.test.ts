@@ -6,11 +6,11 @@ import express from 'express';
 import { z } from 'zod';
 import { renderEmail } from '#core/email.js';
 import { ConflictError } from '#core/errors.js';
-import { DEFAULT_LOCALE, LOCALES, translator } from '#root/i18n/index.js';
-import contextMiddleware from '#shared/middlewares/context.js';
-import errorHandler from '#shared/middlewares/error-handler.js';
-import { emailField } from '#shared/schemas.js';
-import { buildHandler } from '#shared/utils.js';
+import { DEFAULT_LOCALE, LOCALES, translator } from '#i18n/index.js';
+import contextMiddleware from '#apps-shared/middlewares/context.js';
+import errorHandler from '#apps-shared/middlewares/error-handler.js';
+import { emailField } from '#apps-shared/schemas.js';
+import { buildHandler } from '#apps-shared/utils.js';
 
 describe('[i18n] errors', () => {
     let server: Server;

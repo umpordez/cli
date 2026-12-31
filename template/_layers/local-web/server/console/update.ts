@@ -5,7 +5,7 @@ import { fileFor, writeFileFor } from '#core/config.js';
 import { env } from '#core/env.js';
 import logger from '#core/logger.js';
 import { PACKAGE, VERSION } from '#core/package.js';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 const REGISTRY = `https://registry.npmjs.org/${PACKAGE}/latest`;
 const EVERY = 24 * 60 * 60 * 1000;

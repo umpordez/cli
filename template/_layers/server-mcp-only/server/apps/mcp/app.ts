@@ -8,7 +8,7 @@ import logger from '#core/logger.js';
 import { logOutgoing } from '#core/outgoing-log.js';
 import { PACKAGE, VERSION } from '#core/package.js';
 import { stateDir } from '#core/state-dir.js';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 import { PORT_ENV, readConfig, type Config } from './config.js';
 import { makeParts, NAME } from './registry.js';
 import { listen, makeHttpServer } from './runtime/http.js';

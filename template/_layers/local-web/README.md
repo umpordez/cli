@@ -218,7 +218,7 @@ server/console/           the command line: ask.ts (questions), style.ts
                           (colors), doctor, status, installing
                           PostgreSQL, the npm notice
 server/launch.ts          starts the apps of the project side by side
-server/extras.ts          the pieces `umpordez add` brought, if any
+server/apps/extras.ts     the pieces `umpordez add` brought, if any
 shared/<name>.ts          types and constants of both sides
 migrations/NNNN-x.sql     run once each, in name order, on start
 web/src/app.tsx           header and the list of pages

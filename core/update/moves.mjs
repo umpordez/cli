@@ -41,6 +41,7 @@ const MOVED = {
     ...SCRIPTS_RENAMED,
     [BASE_MODEL_WAS]: 'server/core/models/base-model.ts',
     'server/core/request-log.ts': 'server/core/base-request-logger.ts',
+    'server/dirname.ts': 'server/core/dirname.ts',
     [`${MCP}/runtime/tunnel/access.ts`]: `${MCP}/runtime/tunnel/grants.ts`,
     [`${MCP}/runtime/tunnel/door.ts`]: `${MCP}/runtime/tunnel/oauth.ts`,
     [`${MCP}/middlewares/mcp-token.ts`]:
@@ -92,6 +93,8 @@ const LOCAL_WEB_MOVED = {
     ...Object.fromEntries([
         'config', 'db', 'env', 'errors', 'models/items', 'models/worker-runs'
     ].map(name => [`server/${name}.ts`, `server/core/${name}.ts`])),
+    'server/extra.ts': 'server/apps/extra.ts',
+    'server/extras.ts': 'server/apps/extras.ts',
     'server/tools.ts': 'server/apps/mcp/tools.ts',
     'server/mcp/http.ts': 'server/apps/mcp/health.ts',
     'server/apps/mcp/http.ts': 'server/apps/mcp/health.ts',

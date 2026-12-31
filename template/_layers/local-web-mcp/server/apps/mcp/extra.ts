@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { statusLine } from '#root/console/status.js';
-import { count } from '#root/console/format.js';
-import { bold } from '#root/console/style.js';
-import type { Extra } from '#root/extra.js';
-import dirname from '#root/dirname.js';
+import { statusLine } from '#console/status.js';
+import { count } from '#console/format.js';
+import { bold } from '#console/style.js';
+import type { Extra } from '#apps/extra.js';
+import dirname from '#core/dirname.js';
 import { makeTools } from './tools.js';
 import { startMcp } from './app.js';
 import { mcpEnv, PORT_ENV } from './env.js';

@@ -412,7 +412,7 @@ describe('one mcp', () => {
                 assert.ok(
                     RUNTIME.includes(path.posix.join(
                         path.posix.dirname(name), spec
-                    ).replace(/\.js$/, '.ts')) || /^(node:|zod$|#core\/(logger|base-(request-)?logger)\.js$|#root\/console\/(ask|style)\.js$)/.test(spec)
+                    ).replace(/\.js$/, '.ts')) || /^(node:|zod$|#core\/(logger|base-(request-)?logger)\.js$|#console\/(ask|style)\.js$)/.test(spec)
                     || spec.startsWith(SDK),
                     `${name}: ${spec}`
                 );

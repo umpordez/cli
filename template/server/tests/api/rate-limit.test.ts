@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import createApp from '#api/create-app.js';
-import createSiteApp from '#root/apps/site-api/create-app.js';
-import { DEFAULT_LOCALE, translator } from '#root/i18n/index.js';
+import createApp from '#apps/api/create-app.js';
+import createSiteApp from '#apps/site-api/create-app.js';
+import { DEFAULT_LOCALE, translator } from '#i18n/index.js';
 import { createUser, PASSWORD, testEmail } from '#tests/helpers.js';
 
 const app = createApp();

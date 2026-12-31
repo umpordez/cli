@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import createApp from '#api/create-app.js';
+import createApp from '#apps/api/create-app.js';
 import { newPerson, type Person } from '#tests/helpers.js';
 
 const app = createApp();

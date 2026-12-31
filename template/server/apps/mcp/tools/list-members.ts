@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageQuery, uuidField } from '#shared/schemas.js';
+import { pageQuery, uuidField } from '#apps-shared/schemas.js';
 import { demandAccount, userTool } from './kit.js';
 
 export const listMembers = userTool({

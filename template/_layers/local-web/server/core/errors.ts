@@ -1,4 +1,4 @@
-import type { ErrorCode } from '#contract/errors.js';
+import type { ErrorCode } from '#shared/errors.js';
 
 export class HttpError extends Error {
     constructor(

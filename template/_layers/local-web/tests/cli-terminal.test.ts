@@ -5,13 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
     checkLines, NODE, nodeCheck, whereIs
-} from '#root/console/checks.js';
-import { statusLines, type Status } from '#root/console/status.js';
-import { closest } from '#root/console/closest.js';
-import { ago } from '#root/console/format.js';
-import { hasColor } from '#root/console/style.js';
-import { isNewer } from '#root/console/update.js';
-import dirname from '#root/dirname.js';
+} from '#console/checks.js';
+import { statusLines, type Status } from '#console/status.js';
+import { closest } from '#console/closest.js';
+import { ago } from '#console/format.js';
+import { hasColor } from '#console/style.js';
+import { isNewer } from '#console/update.js';
+import dirname from '#core/dirname.js';
 
 const STATUS: Status = {
     items: { todo: 0, doing: 0, done: 0 }, changed: null, up: false

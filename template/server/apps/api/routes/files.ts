@@ -2,11 +2,11 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
 import demandAccountAccessMiddleware
-    from '#shared/middlewares/demand-account-access.js';
-import { accountOf, buildHandler } from '#shared/utils.js';
+    from '#apps-shared/middlewares/demand-account-access.js';
+import { accountOf, buildHandler } from '#apps-shared/utils.js';
 import {
     createS3Upload,
     DOCUMENTS,
@@ -20,7 +20,7 @@ import {
     NotFoundError,
     ValidationError
 } from '#core/errors.js';
-import type { ErrorKey } from '#root/i18n/index.js';
+import type { ErrorKey } from '#i18n/index.js';
 
 const router = express.Router({ mergeParams: true });
 

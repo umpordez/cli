@@ -25,6 +25,8 @@ import {
     UnauthorizedError,
     NotFoundError
 } from '#core/errors.js';
+import type { Account } from '#shared/account.js';
+import type { User } from '#shared/user.js';
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -59,14 +61,6 @@ export function normalizeEmail(email: string): string {
     return email.toLowerCase().trim();
 }
 
-export interface User {
-    id: string;
-    email: string;
-    name: string;
-    role: string;
-    utc_created_on: string;
-}
-
 export interface LoginResult {
     user: User;
     token: string;
@@ -74,7 +68,7 @@ export interface LoginResult {
 
 export interface SignupResult {
     user: User;
-    account: { id: string; name: string; status: string };
+    account: Account;
     token: string;
 }
 

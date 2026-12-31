@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { Run, RunResult } from '#contract/worker.js';
+import type { Run, RunResult } from '#shared/worker.js';
 import logger, { withLogId } from '#core/logger.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { EVERY, runTask } from './task.js';

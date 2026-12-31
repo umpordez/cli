@@ -3,7 +3,7 @@ import Context from '#core/context.js';
 import {
     matchLocale,
     type Locale
-} from '#root/i18n/index.js';
+} from '#i18n/index.js';
 
 export type CreateContext = (locale: Locale) => Context;
 

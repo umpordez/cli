@@ -8,7 +8,7 @@ import App from '@/app';
 import { ConfirmProvider } from '@/hooks/use-confirm';
 import i18n from '@/i18n';
 import { queryClient } from '@/lib/query-client';
-import type { Role } from '@/lib/types';
+import type { Role } from '@shared/role';
 import { router } from '@/router';
 import { keepAddressUntilReload } from './browser';
 import { FakeApi } from './fake-api';

@@ -1,9 +1,9 @@
 import type { Knex } from 'knex';
-import type { Run } from '#contract/worker.js';
-import type { Check } from '#root/console/checks.js';
-import { statusLine } from '#root/console/status.js';
-import { ago, count } from '#root/console/format.js';
-import type { Extra } from '#root/extra.js';
+import type { Run } from '#shared/worker.js';
+import type { Check } from '#console/checks.js';
+import { statusLine } from '#console/status.js';
+import { ago, count } from '#console/format.js';
+import type { Extra } from '#apps/extra.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { startWorker } from './app.js';
 import { Worker } from './client.js';

@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { loadConfig } from '#core/config.js';
-import { buildApp, type AppOptions } from '#shared/http.js';
+import { buildApp, type AppOptions } from '#apps-shared/http.js';
 //: if sync
 import { HEALTH_SYNC_PATH } from './routes/health.js';
 //: end

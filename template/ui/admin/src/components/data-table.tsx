@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PagedSearch } from '@/hooks/use-paged-search';
-import type { Page } from '@/lib/types';
+import type { Page } from '@shared/page';
 import { cn } from '@/lib/utils';
 
 export interface Column<T> {

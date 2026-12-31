@@ -20,8 +20,8 @@ import { updateNotice } from './server/console/update.js';
 import { connectionTo, openDatabase } from './server/core/db.js';
 import { env } from './server/core/env.js';
 import logger from './server/core/logger.js';
-import type { Extra, Opened } from './server/extra.js';
-import { EXTRAS } from './server/extras.js';
+import type { Extra, Opened } from './server/apps/extra.js';
+import { EXTRAS } from './server/apps/extras.js';
 import { Launcher, type App } from './server/launch.js';
 import { DESCRIPTION, VERSION } from './server/core/package.js';
 

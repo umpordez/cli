@@ -2,9 +2,9 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { buildHandler, signedIn } from '#shared/utils.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
+import { buildHandler, signedIn } from '#apps-shared/utils.js';
 import { ValidationError, ForbiddenError } from '#core/errors.js';
 import {
     verifyAppleTransaction,

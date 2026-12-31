@@ -8,8 +8,8 @@
     ],
     "type": "module",
     "imports": {
-        "#root/*": "./dist/*",
-        "#mcp/*": "./dist/apps/mcp/*",
+        "#apps/*": "./dist/apps/*",
+        "#console/*": "./dist/console/*",
         "#core/*": "./dist/core/*",
         "#tests/*": "./dist/tests/*"
     },

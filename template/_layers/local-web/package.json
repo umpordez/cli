@@ -9,11 +9,11 @@
     ],
     "type": "module",
     "imports": {
-        "#root/*": "./dist/server/*",
         "#core/*": "./dist/server/core/*",
-        "#shared/*": "./dist/server/apps/shared/*",
-        "#api/*": "./dist/server/apps/api/*",
-        "#contract/*": "./dist/shared/*"
+        "#apps/*": "./dist/server/apps/*",
+        "#apps-shared/*": "./dist/server/apps/shared/*",
+        "#console/*": "./dist/server/console/*",
+        "#shared/*": "./dist/shared/*"
     },
     "bin": {
         "{{PROJECT_SLUG}}": "bin/{{PROJECT_SLUG}}.cjs"

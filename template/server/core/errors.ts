@@ -1,4 +1,4 @@
-import type { ErrorKey } from '#root/i18n/index.js';
+import type { ErrorKey } from '#i18n/index.js';
 
 export class AppError extends Error {
     statusCode: number;

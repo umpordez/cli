@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { readConfig } from '#mcp/config.js';
-import { listen, makeHttpServer } from '#mcp/runtime/http.js';
+import { readConfig } from '#apps/mcp/config.js';
+import { listen, makeHttpServer } from '#apps/mcp/runtime/http.js';
 import logger from '#core/logger.js';
-import { makeParts, NAME } from '#mcp/registry.js';
+import { makeParts, NAME } from '#apps/mcp/registry.js';
 import { PACKAGE } from '#core/package.js';
-import { makeServer } from '#mcp/runtime/server.js';
+import { makeServer } from '#apps/mcp/runtime/server.js';
 
 const TOKEN = 'a-token-of-the-test-that-is-long-enough';
 const SITE = 'https://app.example.com';

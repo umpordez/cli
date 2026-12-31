@@ -1,9 +1,12 @@
+import type { AccountStatus } from '#shared/account.js';
+import type { Role } from '#shared/role.js';
+
 export interface UserRow {
     id: string;
     email: string;
     password_hash: string | null;
     name: string;
-    role: string;
+    role: Role;
     avatar_key: string | null;
     avatar_url: string | null;
     provider: string | null;
@@ -20,7 +23,7 @@ export interface UserRow {
 export interface AccountRow {
     id: string;
     name: string;
-    status: string;
+    status: AccountStatus;
     settings: Record<string, unknown> | string | null;
     utc_created_on: string;
 }
@@ -29,7 +32,7 @@ export interface MembershipRow {
     id: string;
     user_id: string;
     account_id: string;
-    role: string;
+    role: Role;
     utc_created_on: string;
 }
 

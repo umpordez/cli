@@ -11,21 +11,21 @@ import {
     Client, StreamableHTTPClientTransport
 } from '@modelcontextprotocol/client';
 import { z } from 'zod';
-import { listen } from '#mcp/runtime/http.js';
-import { onlyReads, type Parts } from '#mcp/runtime/server.js';
-import { tool } from '#mcp/runtime/tool.js';
-import { wayFrom } from '#mcp/runtime/tunnel/command.js';
-import { Grants } from '#mcp/runtime/tunnel/grants.js';
+import { listen } from '#apps/mcp/runtime/http.js';
+import { onlyReads, type Parts } from '#apps/mcp/runtime/server.js';
+import { tool } from '#apps/mcp/runtime/tool.js';
+import { wayFrom } from '#apps/mcp/runtime/tunnel/command.js';
+import { Grants } from '#apps/mcp/runtime/tunnel/grants.js';
 import {
     limitOf, openTunnel, tunnelIn, TunnelRefused
-} from '#mcp/runtime/tunnel/openai.js';
-import { makeShareServer } from '#mcp/runtime/tunnel/share.js';
+} from '#apps/mcp/runtime/tunnel/openai.js';
+import { makeShareServer } from '#apps/mcp/runtime/tunnel/share.js';
 import {
     addressIn, relayArgs, RELAYS, serverArgs
-} from '#mcp/runtime/tunnel/ssh.js';
+} from '#apps/mcp/runtime/tunnel/ssh.js';
 import {
     appsFile, forgetWay, readWay, saveWay
-} from '#mcp/runtime/tunnel/way.js';
+} from '#apps/mcp/runtime/tunnel/way.js';
 
 const ADDRESS = 'https://mcp.example.com';
 const BACK = 'https://chatgpt.com/connector_platform_oauth_redirect';

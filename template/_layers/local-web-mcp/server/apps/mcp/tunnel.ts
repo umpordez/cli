@@ -1,7 +1,7 @@
 import { fileFor } from '#core/config.js';
-import { whereIs } from '#root/console/checks.js';
+import { whereIs } from '#console/checks.js';
 import { isUpToDate } from '#core/db.js';
-import type { Extra } from '#root/extra.js';
+import type { Extra } from '#apps/extra.js';
 import { makeTools } from './tools.js';
 import { mcpEnv, PORT_ENV } from './env.js';
 import { makeParts } from './registry.js';

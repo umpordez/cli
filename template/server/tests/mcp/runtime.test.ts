@@ -5,11 +5,11 @@ import {
 } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { explain } from '#mcp/runtime/errors.js';
-import { listen, makeHttpServer } from '#mcp/runtime/http.js';
-import { makeServer } from '#mcp/runtime/server.js';
-import { bearerOf, isSameToken } from '#mcp/runtime/token.js';
-import { tool, type Tool } from '#mcp/runtime/tool.js';
+import { explain } from '#apps/mcp/runtime/errors.js';
+import { listen, makeHttpServer } from '#apps/mcp/runtime/http.js';
+import { makeServer } from '#apps/mcp/runtime/server.js';
+import { bearerOf, isSameToken } from '#apps/mcp/runtime/token.js';
+import { tool, type Tool } from '#apps/mcp/runtime/tool.js';
 
 async function using(t: TestContext, one: Tool): Promise<Client> {
     const { fetch: serve } = createMcpHandler(() => makeServer({

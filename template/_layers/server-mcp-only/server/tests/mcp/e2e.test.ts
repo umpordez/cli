@@ -7,12 +7,12 @@ import {
     Client, StreamableHTTPClientTransport
 } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { readConfig } from '#mcp/config.js';
-import { listen, makeHttpServer } from '#mcp/runtime/http.js';
-import { makeParts, NAME } from '#mcp/registry.js';
+import { readConfig } from '#apps/mcp/config.js';
+import { listen, makeHttpServer } from '#apps/mcp/runtime/http.js';
+import { makeParts, NAME } from '#apps/mcp/registry.js';
 import { VERSION } from '#core/package.js';
-import dirname from '#root/dirname.js';
-import { makeServer } from '#mcp/runtime/server.js';
+import dirname from '#core/dirname.js';
+import { makeServer } from '#apps/mcp/runtime/server.js';
 
 const TOKEN = 'a-token-of-the-test-that-is-long-enough';
 

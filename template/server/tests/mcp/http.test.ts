@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import createApp from '#root/apps/mcp/create-app.js';
-import createApi from '#api/create-app.js';
+import createApp from '#apps/mcp/create-app.js';
+import createApi from '#apps/api/create-app.js';
 import { loadConfig } from '#core/config.js';
 import Context from '#core/context.js';
 import { db } from '#core/db.js';
 import { createUser, PASSWORD } from '#tests/helpers.js';
-import { callName, oneLine } from '#root/apps/mcp/runtime/call-name.js';
+import { callName, oneLine } from '#apps/mcp/runtime/call-name.js';
 import { makeToken } from './helpers.js';
 
 const app = createApp();

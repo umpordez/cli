@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { PACKAGE } from '#core/package.js';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 import { oauthAuth, tokenAuth } from './auth.js';
 import { LOOPBACK, type Access } from './runtime/http.js';
 

@@ -2,10 +2,10 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { LARGE_BODY_LIMIT } from '#shared/http.js';
-import { buildHandler, signedIn } from '#shared/utils.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
+import { LARGE_BODY_LIMIT } from '#apps-shared/http.js';
+import { buildHandler, signedIn } from '#apps-shared/utils.js';
 import logger from '#core/logger.js';
 
 export const HEALTH_SYNC_PATH = '/api/health/sync';

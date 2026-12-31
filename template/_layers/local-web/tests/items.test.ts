@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Knex } from 'knex';
-import { makeApi } from '#api/app.js';
+import { makeApi } from '#apps/api/app.js';
 import { openDatabase } from '#core/db.js';
 
 const DATABASE = process.env.TEST_DATABASE_URL

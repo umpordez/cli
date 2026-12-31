@@ -2,25 +2,25 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
 import {
     forgotPasswordLimit,
     loginLimit,
     resetPasswordLimit,
     signupLimit,
     tokenLimit
-} from '#shared/middlewares/rate-limit.js';
+} from '#apps-shared/middlewares/rate-limit.js';
 import {
     emailField,
     nameField,
     passwordField,
     tokenParam,
     uuidField
-} from '#shared/schemas.js';
-import { buildHandler, signedIn } from '#shared/utils.js';
+} from '#apps-shared/schemas.js';
+import { buildHandler, signedIn } from '#apps-shared/utils.js';
 import { ForbiddenError, UnauthorizedError } from '#core/errors.js';
-import type { ErrorKey } from '#root/i18n/index.js';
+import type { ErrorKey } from '#i18n/index.js';
 import {
     answerSession,
     answerSignIn,

@@ -20,7 +20,7 @@ import {
     translator,
     type Locale,
     type Translate
-} from '#root/i18n/index.js';
+} from '#i18n/index.js';
 
 class Context {
     locale: Locale;

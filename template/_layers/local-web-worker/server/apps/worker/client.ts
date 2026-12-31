@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { z } from 'zod';
-import type { WorkerState } from '#contract/worker.js';
+import type { WorkerState } from '#shared/worker.js';
 import { HttpError } from '#core/errors.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { PORT_ENV } from './env.js';

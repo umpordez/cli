@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Field } from '@/components/field';
 import fetchApi from '@/lib/fetch-api';
 import { returnTo } from '@/lib/return-to';
-import type { Role } from '@/lib/types';
+import type { Role } from '@shared/role';
 import { AuthPage, TextLink } from './auth-page';
 
 export default function LoginPage() {

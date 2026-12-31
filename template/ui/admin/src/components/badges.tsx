@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import type { Role, Status } from '@/lib/types';
+import type { AccountStatus } from '@shared/account';
+import type { Role } from '@shared/role';
 import { cn } from '@/lib/utils';
 
 const GREEN = 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300';
@@ -13,11 +14,11 @@ const ROLE_COLORS: Record<Role, string> = {
     admin: PURPLE, owner: AMBER, manager: BLUE, user: GRAY
 };
 
-const STATUS_COLORS: Record<Status, string> = {
+const STATUS_COLORS: Record<AccountStatus, string> = {
     active: GREEN, inactive: GRAY, suspended: RED
 };
 
-const DOT_COLORS: Record<Status, string> = {
+const DOT_COLORS: Record<AccountStatus, string> = {
     active: 'bg-green-500', inactive: 'bg-gray-400', suspended: 'bg-red-500'
 };
 
@@ -32,7 +33,7 @@ export function RoleBadge({ role }: { role: Role }) {
     );
 }
 
-export function StatusBadge({ status }: { status: Status }) {
+export function StatusBadge({ status }: { status: AccountStatus }) {
     const { t } = useTranslation();
     return (
         <span className={cn(PILL, STATUS_COLORS[status])}>
@@ -41,7 +42,7 @@ export function StatusBadge({ status }: { status: Status }) {
     );
 }
 
-export function StatusDot({ status }: { status: Status }) {
+export function StatusDot({ status }: { status: AccountStatus }) {
     const { t } = useTranslation();
     return (
         <span

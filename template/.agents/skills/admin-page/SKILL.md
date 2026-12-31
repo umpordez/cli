@@ -23,8 +23,9 @@ create, edit, remove and roles, and
   `useState`. After a write: `invalidate(queryKeys.members.all)`.
 - A failed mutation already shows a toast: handle only `onSuccess`, and
   put `fieldErrors()` in the fields.
-- The types of the API are declared here, in `ui/admin/src/lib/types.ts`
-  or in the hook that reads them. Never import them from the server.
+- What the API answers has its type in `shared/`, which the server uses
+  too: `import type { Member } from '@shared/account'`. What only one
+  hook reads stays in the hook. Never import from the server.
 - No `useEffect` to compute a value or to answer a click: compute it
   while rendering, or do it in the handler.
 

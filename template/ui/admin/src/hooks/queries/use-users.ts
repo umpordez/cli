@@ -6,16 +6,9 @@ import {
 import fetchApi from '@/lib/fetch-api';
 import { invalidate } from '@/lib/query-client';
 import { queryKeys, type PaginationFilters } from '@/lib/query-keys';
-import type { Page, Role } from '@/lib/types';
-
-export interface User {
-    id: string;
-    name: string;
-    email: string;
-    role: Role;
-    utc_created_on: string;
-    accounts: { id: string; name: string; role: Role }[];
-}
+import type { Page } from '@shared/page';
+import type { Role } from '@shared/role';
+import type { UserWithAccounts } from '@shared/user';
 
 export interface SaveUserData {
     id?: string | undefined;
@@ -34,7 +27,7 @@ export function useUsers(filters: PaginationFilters) {
     return useQuery({
         queryKey: queryKeys.users.list(filters),
         placeholderData: keepPreviousData,
-        queryFn: () => fetchApi<Page<User>>('admin/users', filters)
+        queryFn: () => fetchApi<Page<UserWithAccounts>>('admin/users', filters)
     });
 }
 

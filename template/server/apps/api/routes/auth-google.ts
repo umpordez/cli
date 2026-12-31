@@ -2,8 +2,8 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { tokenLimit } from '#shared/middlewares/rate-limit.js';
-import { buildHandler } from '#shared/utils.js';
+import { tokenLimit } from '#apps-shared/middlewares/rate-limit.js';
+import { buildHandler } from '#apps-shared/utils.js';
 import { ForbiddenError, ValidationError } from '#core/errors.js';
 import {
     exchangeGoogleCode,

@@ -2,18 +2,18 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
 import demandAdminUserMiddleware
-    from '#shared/middlewares/demand-admin-user.js';
+    from '#apps-shared/middlewares/demand-admin-user.js';
 import {
     emailField,
     nameField,
     pageQuery,
     passwordField,
     uuidParam
-} from '#shared/schemas.js';
-import { buildHandler, signedIn } from '#shared/utils.js';
+} from '#apps-shared/schemas.js';
+import { buildHandler, signedIn } from '#apps-shared/utils.js';
 
 const router = express.Router();
 

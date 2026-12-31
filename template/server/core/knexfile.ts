@@ -1,6 +1,6 @@
 import './env.js';
 import path from 'node:path';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 const config = {
     client: 'pg',

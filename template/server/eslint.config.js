@@ -8,18 +8,18 @@ const OTHER_PACKAGES = {
 };
 
 const CLIMBS = {
-    regex: "^(\\.\\./){2,}",
-    message: "Import with an alias: '#core/…', '#shared/…', "
-        + "'#api/…', '#root/…'."
+    regex: "^(\\.\\./){2,}|^#apps/shared/",
+    message: "Import with an alias: '#core/…', '#apps/…', "
+        + "'#apps-shared/…' for apps/shared/, '#console/…', '#i18n/…'."
 };
 
 const from = (group, message) => ({ group, message });
 const HTTP = from(
-    ["\\#api/**", "\\#shared/**", "**/apps/**"],
+    ["\\#apps/**", "\\#apps-shared/**", "**/apps/**"],
     "core/ does not know HTTP: apps/ imports core/, never the reverse."
 );
 const MAIN_API = from(
-    ["\\#api/**", "**/apps/api/**"],
+    ["\\#apps/api/**", "**/apps/api/**"],
     "The main API: what both APIs need lives in apps/shared/."
 );
 const SITE_API = from(
@@ -29,13 +29,13 @@ const SITE_API = from(
 
 //: if mcpServer
 const MCP_APP = from(
-    ["\\#mcp/**", "**/mcp/**"],
+    ["\\#apps/mcp/**", "**/mcp/**"],
     "The MCP server: what the APIs need too lives in apps/shared/ "
         + "or in core/."
 );
 const MCP_RUNTIME = {
     regex: "^#(?!core/(logger|base-(request-)?logger)\\.js$"
-        + "|root/console/(ask|style)\\.js$)"
+        + "|console/(ask|style)\\.js$)"
         + "|^\\.\\./(?!(server|http|tool|token|errors|call-name)\\.js$)",
     message: "apps/mcp/runtime/ is the same in every project: it imports "
         + "its own files, the log of core/, ask and style of "

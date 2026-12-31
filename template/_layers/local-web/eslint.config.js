@@ -17,22 +17,24 @@ const CLIMBS = {
 };
 
 const SERVER_CLIMBS = {
-    regex: '^(\\.\\./){2,}',
-    message: "Import with an alias: '#core/…', '#shared/…' is "
-        + "server/apps/shared/, '#contract/…' is shared/."
+    regex: '^(\\.\\./){2,}|^#apps/shared/',
+    message: "Import with an alias: '#core/…', '#apps/…', "
+        + "'#apps-shared/…' for apps/shared/, '#console/…', '#shared/…'."
 };
 const HTTP = {
-    regex: '^#(?!core/|contract/|root/dirname\\.js$)|(^|/)apps/',
+    regex: '^#(?!core/|shared/)|(^|/)apps/',
     message: 'core/ does not know HTTP: apps/ imports core/, never the '
         + 'reverse.'
 };
-const APPS = fs.readdirSync(`${import.meta.dirname}/server/apps`)
-    .filter(name => name !== 'shared');
+const APPS = fs.readdirSync(
+    `${import.meta.dirname}/server/apps`, { withFileTypes: true }
+).filter(entry => entry.isDirectory() && entry.name !== 'shared')
+    .map(({ name }) => name);
 
 function otherApps(own) {
     const others = APPS.filter(name => name !== own);
     return {
-        regex: `^#(${others.join('|')})/|(^|/)apps/(${others.join('|')})/`
+        regex: `(^#|^|/)apps/(${others.join('|')})/`
             + `|^\\.\\./(${others.join('|')})/`,
         message: 'Another app: what two of them need lives in apps/shared/ '
             + 'or in core/.'
@@ -42,7 +44,7 @@ function otherApps(own) {
 //: if mcp
 const MCP_RUNTIME = {
     regex: '^#(?!core/(logger|base-(request-)?logger)\\.js$'
-        + '|root/console/(ask|style)\\.js$)'
+        + '|console/(ask|style)\\.js$)'
         + '|^\\.\\./(?!(server|http|tool|token|errors|call-name)\\.js$)',
     message: 'apps/mcp/runtime/ is the same in every project: it imports '
         + 'its own files, the log of core/, ask and style of '
@@ -270,7 +272,10 @@ export default [
     },
     {
         files: ['shared/**/*.ts'],
-        rules: side('server|web', 'shared/ imports neither side.')
+        rules: side('server|web', 'shared/ imports neither side.', {
+            regex: '^[^.]',
+            message: 'shared/ imports no package: the UI would carry it too.'
+        })
     },
     {
         files: ['web/src/components/ui/**/*.{ts,tsx}'],

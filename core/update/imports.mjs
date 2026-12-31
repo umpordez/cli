@@ -5,6 +5,11 @@ const CODE = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 const NOT_OURS = ['node_modules', 'build', 'dist', 'ios', 'android', '.git'];
 const SPECIFIER = /(?:from|import|require\()\s*['"]([^'"]+)['"]/g;
 
+const FOLDER_OF_ALIAS = {
+    '#root': [], '@': [], '#apps-shared': ['apps', 'shared']
+};
+
+const topOf = rel => rel.split('/')[0];
 const isCode = rel => CODE.includes(path.extname(rel));
 
 function withoutExtension(rel) {
@@ -15,7 +20,7 @@ function withoutExtension(rel) {
     return bare.endsWith('/index') ? bare.slice(0, -'/index'.length) : bare;
 }
 
-function codeIn(projectDir, dir = '') {
+export function codeIn(projectDir, dir = '') {
     return fs.readdirSync(path.join(projectDir, dir), { withFileTypes: true })
         .flatMap(entry => {
             const rel = path.posix.join(dir, entry.name);
@@ -66,11 +71,10 @@ export class ProjectImports {
                 )) === wanted;
             }
             const [alias, ...rest] = withoutExtension(specifier).split('/');
-            const folder = { '#root': [], '@': [] }[alias]
-                ?? [alias.slice(1)];
+            const folder = FOLDER_OF_ALIAS[alias] ?? [alias.slice(1)];
             return ['#', '@'].includes(alias[0]) && rest.length > 0
                 && `/${wanted}`.endsWith(`/${[...folder, ...rest].join('/')}`)
-                && wanted.split('/')[0] === rel.split('/')[0];
+                && [topOf(rel), 'shared'].includes(topOf(wanted));
         });
     }
 }

@@ -18,13 +18,13 @@ import {
 import {
     useDeleteUser,
     useSaveUser,
-    useUsers,
-    type User
+    useUsers
 } from '@/hooks/queries/use-users';
 import { useConfirm } from '@/hooks/use-confirm';
 import { usePagedSearch } from '@/hooks/use-paged-search';
 import { fieldErrors } from '@/lib/fetch-api';
-import type { Role } from '@/lib/types';
+import type { Role } from '@shared/role';
+import type { UserWithAccounts } from '@shared/user';
 import { formatDate } from '@/lib/utils';
 
 const ROLES = ['user', 'admin'] as const;
@@ -36,11 +36,11 @@ export default function AdminUsersPage() {
     const paging = usePagedSearch();
     const { data, error, refetch } = useUsers(paging.filters);
     const remove = useDeleteUser();
-    const [editing, setEditing] = useState<User | 'new' | null>(null);
+    const [editing, setEditing] = useState<UserWithAccounts | 'new' | null>(null);
 
     const count = t('users.count', { count: data?.total ?? 0 });
 
-    async function handleDelete({ id, name }: User) {
+    async function handleDelete({ id, name }: UserWithAccounts) {
         const ok = await confirm({
             title: t('users.deleteTitle'),
             description: t('users.deleteBody', { name }),
@@ -145,7 +145,7 @@ export default function AdminUsersPage() {
     );
 }
 
-function UserAccounts({ accounts }: { accounts: User['accounts'] }) {
+function UserAccounts({ accounts }: { accounts: UserWithAccounts['accounts'] }) {
     const { t } = useTranslation();
 
     if (!accounts.length) {
@@ -177,7 +177,7 @@ function UserAccounts({ accounts }: { accounts: User['accounts'] }) {
 }
 
 function UserForm({ user, onClose }: {
-    user: User | null;
+    user: UserWithAccounts | null;
     onClose: () => void;
 }) {
     const { t } = useTranslation();

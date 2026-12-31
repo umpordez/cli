@@ -6,17 +6,14 @@ import {
 import fetchApi from '@/lib/fetch-api';
 import { invalidate } from '@/lib/query-client';
 import { queryKeys, type PaginationFilters } from '@/lib/query-keys';
-import type { Account, Page } from '@/lib/types';
-
-export interface AccountRow extends Account {
-    utc_created_on: string;
-}
+import type { ListedAccount } from '@shared/account';
+import type { Page } from '@shared/page';
 
 export function useAccounts(filters: PaginationFilters) {
     return useQuery({
         queryKey: queryKeys.accounts.list(filters),
         placeholderData: keepPreviousData,
-        queryFn: () => fetchApi<Page<AccountRow>>('admin/accounts', filters)
+        queryFn: () => fetchApi<Page<ListedAccount>>('admin/accounts', filters)
     });
 }
 

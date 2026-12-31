@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { TestContext } from 'node:test';
 import { NoteStore } from '#core/notes.js';
-import type { Tool } from '#mcp/runtime/tool.js';
+import type { Tool } from '#apps/mcp/runtime/tool.js';
 
 export async function call(tool: Tool, input: object): Promise<unknown> {
     return tool.run(tool.input.parse(input), new AbortController().signal);

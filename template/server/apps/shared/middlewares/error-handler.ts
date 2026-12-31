@@ -3,7 +3,7 @@ import { ZodError } from 'zod';
 import { AppError, ValidationError } from '#core/errors.js';
 import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
-import type { ErrorKey } from '#root/i18n/index.js';
+import type { ErrorKey } from '#i18n/index.js';
 
 const UNREADABLE = [
     'charset.unsupported', 'encoding.unsupported',

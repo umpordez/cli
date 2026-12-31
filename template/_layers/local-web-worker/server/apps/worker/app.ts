@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { Express } from 'express';
 import type { Knex } from 'knex';
-import { handleError, listen, makeApp, notFound } from '#shared/http.js';
+import { handleError, listen, makeApp, notFound } from '#apps-shared/http.js';
 import logger from '#core/logger.js';
 import { logOutgoing } from '#core/outgoing-log.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';

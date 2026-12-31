@@ -10,12 +10,12 @@ import {
 } from '@modelcontextprotocol/client';
 import pg from 'pg';
 import { connectionTo, openDatabase } from '#core/db.js';
-import { makeParts } from '#mcp/registry.js';
-import { listen } from '#mcp/runtime/http.js';
-import { Grants } from '#mcp/runtime/tunnel/grants.js';
-import { makeShareServer } from '#mcp/runtime/tunnel/share.js';
-import dirname from '#root/dirname.js';
-import { makeTools } from '#mcp/tools.js';
+import { makeParts } from '#apps/mcp/registry.js';
+import { listen } from '#apps/mcp/runtime/http.js';
+import { Grants } from '#apps/mcp/runtime/tunnel/grants.js';
+import { makeShareServer } from '#apps/mcp/runtime/tunnel/share.js';
+import dirname from '#core/dirname.js';
+import { makeTools } from '#apps/mcp/tools.js';
 
 const DATABASE = `${process.env.TEST_DATABASE_URL
     ?? 'postgres://localhost/{{DB_NAME}}_test'}_tunnel`;

@@ -1,6 +1,6 @@
 import type { Router } from 'express';
 import type { Knex } from 'knex';
-import type { Check } from './console/checks.js';
+import type { Check } from '#console/checks.js';
 
 export interface Opened {
     db: Knex;

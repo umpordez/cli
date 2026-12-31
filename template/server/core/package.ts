@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 export const {
     name: PACKAGE,

@@ -21,13 +21,13 @@ import { Switch } from '@/components/ui/switch';
 import {
     useCreateMcpToken,
     useMcpTokens,
-    useRevokeMcpToken,
-    type McpToken
+    useRevokeMcpToken
 } from '@/hooks/queries/use-mcp-tokens';
 import { useConfirm } from '@/hooks/use-confirm';
 import { MCP_URL } from '@/lib/config';
 import { fieldErrors } from '@/lib/fetch-api';
 import { formatAgo, formatDate } from '@/lib/utils';
+import type { McpToken } from '@shared/mcp-token';
 
 const LIFETIMES = { '30': 30, '90': 90, '365': 365 } as const;
 

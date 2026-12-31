@@ -38,7 +38,7 @@ it at the same path, with the SDK in the version of the
 `package.json` of `server-mcp-only`. So it imports only its own files,
 packages, `#core/logger.js`, the two `#core/base-*logger.js` of the
 log, and what asks and
-paints in the terminal (`#root/console/ask.js` and `style.js`,
+paints in the terminal (`#console/ask.js` and `style.js`,
 `SHARED_CONSOLE`), takes no placeholder, and passes the lint configs. A
 change there needs the tests of three generated projects (`--preset
 mcp`, `web --mcp` and `local-web --mcp`). In production both forms are

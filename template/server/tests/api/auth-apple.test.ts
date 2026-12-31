@@ -2,7 +2,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import request from 'supertest';
-import createApp from '#api/create-app.js';
+import createApp from '#apps/api/create-app.js';
 import Context from '#core/context.js';
 import { deleteAfterTests, testEmail } from '#tests/helpers.js';
 import { IdentityProvider } from '#tests/identity-provider.js';

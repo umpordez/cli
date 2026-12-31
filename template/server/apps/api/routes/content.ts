@@ -2,15 +2,15 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
 import demandAdminUserMiddleware
-    from '#shared/middlewares/demand-admin-user.js';
-import { buildHandler } from '#shared/utils.js';
+    from '#apps-shared/middlewares/demand-admin-user.js';
+import { buildHandler } from '#apps-shared/utils.js';
 import { NotFoundError } from '#core/errors.js';
 import { generateSignedUrl, headS3Object } from '#core/s3.js';
 import { getContentCatalog, reloadContent } from '#core/content.js';
-import type { ErrorKey } from '#root/i18n/index.js';
+import type { ErrorKey } from '#i18n/index.js';
 
 const router = express.Router();
 

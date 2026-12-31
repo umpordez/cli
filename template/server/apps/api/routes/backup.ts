@@ -1,10 +1,10 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import trySetUserByTokenMiddleware
-    from '#shared/middlewares/try-set-user-by-token.js';
-import demandUserMiddleware from '#shared/middlewares/demand-user.js';
-import { userLimiter } from '#shared/middlewares/rate-limit.js';
-import { buildHandler, signedIn } from '#shared/utils.js';
+    from '#apps-shared/middlewares/try-set-user-by-token.js';
+import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
+import { userLimiter } from '#apps-shared/middlewares/rate-limit.js';
+import { buildHandler, signedIn } from '#apps-shared/utils.js';
 import {
     generateSignedUrl,
     deleteFromS3,

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import knex, { type Knex } from 'knex';
 import pg from 'pg';
-import dirname from '#root/dirname.js';
+import dirname from '#core/dirname.js';
 
 const MIGRATIONS = path.join(dirname, 'migrations');
 const MIGRATING = '{{PROJECT_SLUG}}:migrations';

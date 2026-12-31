@@ -8,8 +8,8 @@ import {
     translator,
     type Locale,
     type Messages
-} from '#root/i18n/index.js';
-import dirname from '#root/dirname.js';
+} from '#i18n/index.js';
+import dirname from '#core/dirname.js';
 
 let _transporter: Mail | null = null;
 

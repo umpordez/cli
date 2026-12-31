@@ -78,6 +78,8 @@ import each other.
 |---|---|
 | `server/` | Express + PostgreSQL: two APIs over one `core/`. Login, accounts with roles, uploads, emails <!-- if server --> |
 | `server/apps/mcp/` | MCP server: what AI apps can do here, as the person who connected them: [MCP server](#mcp-server) <!-- if mcpServer server --> |
+| `shared/` | Types of what the API answers, for the server <!-- if server !admin --> |
+| `shared/` | Types of what the API answers, for the server and the admin <!-- if server admin --> |
 | `ui/admin/` | React webapp: dashboard, users, accounts, members, profile <!-- if admin --> |
 | `ui/site/` | Public site, rendered on the server, SEO ready <!-- if site --> |
 | `server/` | MCP server, `apps/mcp/` over `core/`: tools, a resource and a prompt for AI apps, over stdio and HTTP: [MCP server](#mcp-server) <!-- if mcpServer !server --> |

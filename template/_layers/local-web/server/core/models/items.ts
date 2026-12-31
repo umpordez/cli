@@ -7,7 +7,7 @@ import {
     type ItemInput,
     type ItemPage,
     type Status
-} from '#contract/items.js';
+} from '#shared/items.js';
 import { one } from '#core/db.js';
 import { HttpError } from '#core/errors.js';
 

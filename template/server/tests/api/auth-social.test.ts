@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import createApp from '#api/create-app.js';
+import createApp from '#apps/api/create-app.js';
 import Context from '#core/context.js';
 import { db } from '#core/db.js';
 import { createUser, PASSWORD } from '#tests/helpers.js';

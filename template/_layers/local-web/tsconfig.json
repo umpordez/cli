@@ -18,11 +18,11 @@
         "esModuleInterop": true,
         "skipLibCheck": true,
         "paths": {
-            "#root/*": ["./server/*"],
             "#core/*": ["./server/core/*"],
-            "#shared/*": ["./server/apps/shared/*"],
-            "#api/*": ["./server/apps/api/*"],
-            "#contract/*": ["./shared/*"]
+            "#apps/*": ["./server/apps/*"],
+            "#apps-shared/*": ["./server/apps/shared/*"],
+            "#console/*": ["./server/console/*"],
+            "#shared/*": ["./shared/*"]
         }
     },
     "include": ["cli.ts", "server", "shared"]

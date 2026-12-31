@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { call } from './helpers.js';
-import { countWords } from '#mcp/tools/count-words.js';
+import { countWords } from '#apps/mcp/tools/count-words.js';
 
 test('count_words: words, characters, lines and minutes', async () => {
     assert.deepEqual(

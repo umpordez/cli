@@ -2,7 +2,7 @@ import { after, before, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { handleError, listen, makeApp } from '#shared/http.js';
+import { handleError, listen, makeApp } from '#apps-shared/http.js';
 
 let server: http.Server;
 let port: number;

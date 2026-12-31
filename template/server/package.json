@@ -3,10 +3,11 @@
     "version": "1.0.0",
     "type": "module",
     "imports": {
-        "#root/*": "./*",
-        "#api/*": "./apps/api/*",
-        "#shared/*": "./apps/shared/*",
         "#core/*": "./core/*",
+        "#apps/*": "./apps/*",
+        "#apps-shared/*": "./apps/shared/*",
+        "#console/*": "./console/*",
+        "#i18n/*": "./i18n/*",
         "#tests/*": "./tests/*"
     },
     "scripts": {
@@ -19,7 +20,7 @@
         "migrate:status": "tsx node_modules/knex/bin/cli.js migrate:status --knexfile ./core/knexfile.ts",
         "console": "NODE_OPTIONS='--disable-warning=ExperimentalWarning' tsx console/index.ts",
         "test": "node --import tsx --test \"tests/**/*.test.ts\"",
-        "lint": "eslint \"**/*.{ts,tsx}\"",
+        "lint": "tsc -p ../shared && eslint \"**/*.{ts,tsx}\"",
         "lint:fix": "eslint \"**/*.{ts,tsx}\" --fix"
     },
     "dependencies": {

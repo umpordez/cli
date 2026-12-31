@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Knex } from 'knex';
 import { z } from 'zod';
 import { ItemModel } from '#core/models/items.js';
-import { itemInput, itemStatus } from '#shared/schemas.js';
+import { itemInput, itemStatus } from '#apps-shared/schemas.js';
 
 const params = z.object({ id: z.uuid() });
 

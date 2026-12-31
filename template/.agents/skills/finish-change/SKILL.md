@@ -22,7 +22,7 @@ A change is often in two places. Did the second one move too?
 | Changed | Also |
 |---|---|
 | A route | Its row in the API table of `README.md`, its test |
-| What a route answers | The types in `ui/admin/src/lib/types.ts` or in the hook that reads it <!-- if admin --> |
+| What a route answers | Its type in `shared/`, or in the hook that reads it <!-- if admin --> |
 | What a route answers | `src/services/api.ts` of the app. Versions already installed still call it: add fields, do not rename or remove them <!-- if server fullApp --> |
 | A text | The same key in every language: {{LOCALE_LIST}} <!-- if !mcpOnly --> |
 | A variable of `.env` | `.env.sample`, and the schema that reads it |

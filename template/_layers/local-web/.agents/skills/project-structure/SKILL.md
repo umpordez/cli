@@ -22,7 +22,7 @@ description: Where a file lives, what it is called and what it may import. Use b
 |---|---|
 | `*.test.ts` | runs in `node:test`, never ships |
 | `migrations/` | ran somewhere already: never edited, only added |
-| `server/` | imports with `#core/`, `#shared/` (`server/apps/shared/`), `#api/`, `#root/` (`server/`) and `#contract/` (`shared/`), ending in `.js`, never `../../` |
+| `server/` | imports with `#core/`, `#apps/`, `#apps-shared/` (`server/apps/shared/`), `#console/` and `#shared/` (`shared/`), ending in `.js`, never `../../` |
 | `server/core/` | never imports `server/apps/` |
 | `server/apps/<name>/` | never imports another app: what two need lives in `server/apps/shared/` or in `server/core/` |
 | `server/core/models/` | the only place with queries |

@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { RunResult } from '#contract/worker.js';
+import type { RunResult } from '#shared/worker.js';
 import { one } from '#core/db.js';
 
 export const EVERY = 5 * 60 * 1000;

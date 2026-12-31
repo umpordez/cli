@@ -1,12 +1,7 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
 import fetchApi from '@/lib/fetch-api';
 import { queryKeys } from '@/lib/query-keys';
-import type { Account, Role } from '@/lib/types';
-
-export interface UserAccount {
-    account: Account;
-    role: Role;
-}
+import type { UserAccount } from '@shared/account';
 
 export function useUserAccounts() {
     return useQuery({

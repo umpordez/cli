@@ -1,4 +1,4 @@
-import type { ErrorCode } from '#contract/errors.js';
+import type { ErrorCode } from '#shared/errors.js';
 import { HttpError } from '#core/errors.js';
 import { explain as explainTool } from './runtime/errors.js';
 

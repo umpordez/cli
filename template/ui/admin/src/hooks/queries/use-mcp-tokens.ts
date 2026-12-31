@@ -2,15 +2,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import fetchApi from '@/lib/fetch-api';
 import { invalidate } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
-
-export interface McpToken {
-    id: string;
-    name: string;
-    can_write: boolean;
-    expires_at: string;
-    utc_last_used_on: string | null;
-    utc_created_on: string;
-}
+import type { McpToken } from '@shared/mcp-token';
 
 export interface CreateMcpTokenData {
     name: string;

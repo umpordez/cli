@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import fetchApi from '@/lib/fetch-api';
 import { queryKeys } from '@/lib/query-keys';
-import type { AccountRow } from './use-accounts';
+import type { ListedAccount } from '@shared/account';
 
 const STALE_TIME = 1000 * 60 * 2;
 
@@ -18,7 +18,7 @@ export interface AdminDashboardData {
         email: string;
         utc_created_on: string;
     }[];
-    recentAccounts: AccountRow[];
+    recentAccounts: ListedAccount[];
     usersByDay: ChartDataPoint[];
 }
 

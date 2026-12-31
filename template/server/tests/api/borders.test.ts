@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import createApp from '#api/create-app.js';
-import createSiteApp from '#root/apps/site-api/create-app.js';
+import createApp from '#apps/api/create-app.js';
+import createSiteApp from '#apps/site-api/create-app.js';
 import { loadConfig } from '#core/config.js';
 import { createUser, PASSWORD } from '#tests/helpers.js';
 

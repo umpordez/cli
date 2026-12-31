@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { call, folderWith, notesIn, notesWith } from './helpers.js';
-import { findNotes } from '#mcp/tools/find-notes.js';
+import { findNotes } from '#apps/mcp/tools/find-notes.js';
 
 test('find_notes: lists by id, and keeps what the search names', async t => {
     const tool = findNotes(notesWith(t, {

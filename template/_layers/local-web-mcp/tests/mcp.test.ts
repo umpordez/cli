@@ -10,13 +10,13 @@ import knex from 'knex';
 import { z } from 'zod';
 import { openDatabase } from '#core/db.js';
 import { HttpError } from '#core/errors.js';
-import { makeMcp, makeMcpHttp } from '#mcp/app.js';
-import { isMcpUp } from '#mcp/health.js';
-import { listen } from '#mcp/runtime/http.js';
-import { tool, type Tool } from '#mcp/runtime/tool.js';
+import { makeMcp, makeMcpHttp } from '#apps/mcp/app.js';
+import { isMcpUp } from '#apps/mcp/health.js';
+import { listen } from '#apps/mcp/runtime/http.js';
+import { tool, type Tool } from '#apps/mcp/runtime/tool.js';
 import { VERSION } from '#core/package.js';
-import dirname from '#root/dirname.js';
-import { makeTools } from '#mcp/tools.js';
+import dirname from '#core/dirname.js';
+import { makeTools } from '#apps/mcp/tools.js';
 import { LOCALES, resources } from '../web/src/i18n/locales/index.js';
 
 const DATABASE = `${process.env.TEST_DATABASE_URL

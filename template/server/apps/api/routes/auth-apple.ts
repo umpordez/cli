@@ -1,8 +1,8 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
-import { tokenLimit } from '#shared/middlewares/rate-limit.js';
-import { buildHandler } from '#shared/utils.js';
+import { tokenLimit } from '#apps-shared/middlewares/rate-limit.js';
+import { buildHandler } from '#apps-shared/utils.js';
 import { verifyAppleIdToken } from '#core/apple-sign-in.js';
 import { ForbiddenError, ValidationError } from '#core/errors.js';
 import logger from '#core/logger.js';

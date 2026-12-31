@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { STATUSES } from '#contract/items.js';
+import { STATUSES } from '#shared/items.js';
 
 export const itemStatus = z.enum(STATUSES);
 

@@ -2,9 +2,10 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import logger from '#core/logger.js';
-import { hashToken, normalizeEmail, toUser, type User } from './auth.js';
+import { hashToken, normalizeEmail, toUser } from './auth.js';
 import BaseModel from './base-model.js';
 import type { OneTimeCodePurpose, OneTimeCodeRow, UserRow } from './rows.js';
+import type { User } from '#shared/user.js';
 
 const STATE_AUDIENCE = 'oauth-state';
 const STATE_TTL_SECONDS = 10 * 60;

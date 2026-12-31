@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/components/field';
-import type { Role } from '@/lib/types';
+import type { Role } from '@shared/role';
 
 export function RoleField<R extends Role>({ roles, ...props }: {
     label: ReactNode;
