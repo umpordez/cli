@@ -148,7 +148,8 @@ function nginxTest(file, certs, work) {
     fs.mkdirSync(work, { recursive: true });
     const site = path.join(work, 'site.conf');
     fs.writeFileSync(site, fs.readFileSync(file, 'utf8')
-        .replaceAll('/etc/letsencrypt', certs));
+        .replaceAll('/etc/letsencrypt', certs)
+        .replace(/^(\s*listen .*?)(80|443)\b/gm, '$18$2'));
     const main = path.join(work, 'nginx.conf');
     const temporary = ['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi']
         .map(kind => `${kind}_temp_path ${work}/${kind};`).join(' ');
@@ -250,8 +251,10 @@ describe('deploy kit', () => {
                 assert.doesNotMatch(Object.keys(env).join(' '),
                     /SECRET|PASSWORD|KEY|TOKEN/, rel);
                 if (available('systemd-analyze')) {
-                    execFileSync('systemd-analyze',
-                        ['verify', path.join(p.dir, rel)]);
+                    const unit = path.join(p.dir, path.basename(rel));
+                    fs.writeFileSync(unit, p.read(rel)
+                        .replace('/usr/bin/node', process.execPath));
+                    execFileSync('systemd-analyze', ['verify', unit]);
                 }
             }
             const rotate = p.read('misc/logrotate.conf');
@@ -349,7 +352,8 @@ describe('deploy kit', () => {
                 path.join(work, name)
             );
             assert.notEqual(run('nginx.conf', 'early').status, 0);
-            assert.equal(run('nginx-http.conf', 'http').status, 0);
+            const first = run('nginx-http.conf', 'http');
+            assert.equal(first.status, 0, first.stderr);
             fakeCertificate(certs, DOMAIN);
             const result = run('nginx.conf', 'full');
             assert.equal(result.status, 0, result.stderr);
