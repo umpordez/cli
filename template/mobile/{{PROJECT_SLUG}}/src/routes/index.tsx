@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
     NavigationContainer,
     DefaultTheme,
@@ -294,8 +294,6 @@ let _lastAutoBackupAt = 0;
 
 function useAutoBackup() {
     const { user, ensureFreshToken, bumpDataVersion } = useAuth();
-    const bumpRef = useRef(bumpDataVersion);
-    bumpRef.current = bumpDataVersion;
     const hasBackup = !!user && isBackupFor(user);
 
     const tryBackup = useCallback(async () => {
@@ -312,7 +310,7 @@ function useAutoBackup() {
             if (t) {
                 const { restored } = await backupToCloud(t);
                 if (restored) {
-                    bumpRef.current();
+                    bumpDataVersion();
                 }
             }
         } catch (err) {
@@ -321,7 +319,7 @@ function useAutoBackup() {
                 (err as Error).message
             );
         }
-    }, [hasBackup, ensureFreshToken]);
+    }, [hasBackup, ensureFreshToken, bumpDataVersion]);
 
     useEffect(() => {
         void tryBackup();
@@ -360,29 +358,7 @@ export default function Routes() {
         );
     }
 
-    const navTheme = isDark
-        ? {
-            ...DarkTheme,
-            colors: {
-                ...DarkTheme.colors,
-                background: colors.bg,
-                card: colors.card,
-                primary: colors.primary,
-                text: colors.text,
-                border: colors.border
-            }
-        }
-        : {
-            ...DefaultTheme,
-            colors: {
-                ...DefaultTheme.colors,
-                background: colors.bg,
-                card: colors.card,
-                primary: colors.primary,
-                text: colors.text,
-                border: colors.border
-            }
-        };
+    const base = isDark ? DarkTheme : DefaultTheme;
 
     return (
         <>
@@ -393,7 +369,17 @@ export default function Routes() {
                     hideSplash();
                     flushPendingTarget();
                 }}
-                theme={navTheme}
+                theme={{
+                    ...base,
+                    colors: {
+                        ...base.colors,
+                        background: colors.bg,
+                        card: colors.card,
+                        primary: colors.primary,
+                        text: colors.text,
+                        border: colors.border
+                    }
+                }}
             >
                 {hasCompletedOnboarding ? <AppStack /> : <OnboardingStack />}
             </NavigationContainer>

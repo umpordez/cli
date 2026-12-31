@@ -1,43 +1,11 @@
-import { NativeModules, Platform } from 'react-native';
+import { NativeModules } from 'react-native';
 
-interface NativeNotificationsModule {
-    requestPermission: () => Promise<'granted' | 'denied' | 'undetermined'>;
-    getStatus: () => Promise<'granted' | 'denied' | 'undetermined'>;
-    schedule: (args: {
-        id: string;
-        title: string;
-        body: string;
-        fireAt: number;
-        data?: Record<string, string>;
-    }) => Promise<unknown>;
-    cancel: (id: string) => Promise<unknown>;
-    cancelAll: () => Promise<unknown>;
-    consumePending: () => Promise<{
-        title: string;
-        body: string;
-        data: Record<string, string>;
-    } | null>;
-}
+type PermissionStatus = 'granted' | 'denied' | 'undetermined';
 
-const Native = NativeModules.AppNotifications as
-    NativeNotificationsModule | undefined;
-
-export async function requestNotificationPermission(): Promise<
-    'granted' | 'denied' | 'undetermined'
-> {
-    if (!Native) {
-        return 'undetermined';
-    }
-    return Native.requestPermission();
-}
-
-export async function getNotificationStatus(): Promise<
-    'granted' | 'denied' | 'undetermined'
-> {
-    if (!Native) {
-        return 'undetermined';
-    }
-    return Native.getStatus();
+interface NotificationContent {
+    title: string;
+    body: string;
+    data: Record<string, string>;
 }
 
 export interface ScheduledNotification {
@@ -48,42 +16,42 @@ export interface ScheduledNotification {
     data?: Record<string, string>;
 }
 
+interface NativeNotificationsModule {
+    requestPermission: () => Promise<PermissionStatus>;
+    getStatus: () => Promise<PermissionStatus>;
+    schedule: (notification: ScheduledNotification) => Promise<unknown>;
+    cancel: (id: string) => Promise<unknown>;
+    cancelAll: () => Promise<unknown>;
+    consumePending: () => Promise<NotificationContent | null>;
+}
+
+const Native = NativeModules.AppNotifications as
+    NativeNotificationsModule | undefined;
+
+export async function requestNotificationPermission(
+): Promise<PermissionStatus> {
+    return await Native?.requestPermission() ?? 'undetermined';
+}
+
+export async function getNotificationStatus(): Promise<PermissionStatus> {
+    return await Native?.getStatus() ?? 'undetermined';
+}
+
 export async function scheduleNotification(
-    n: ScheduledNotification
+    notification: ScheduledNotification
 ): Promise<void> {
-    if (!Native) {
-        return;
-    }
-    await Native.schedule(n);
+    await Native?.schedule(notification);
 }
 
 export async function cancelNotification(id: string): Promise<void> {
-    if (!Native) {
-        return;
-    }
-    await Native.cancel(id);
+    await Native?.cancel(id);
 }
 
 export async function cancelAllNotifications(): Promise<void> {
-    if (!Native) {
-        return;
-    }
-    await Native.cancelAll();
+    await Native?.cancelAll();
 }
 
-export async function consumePendingNotification(): Promise<{
-    title: string;
-    body: string;
-    data: Record<string, string>;
-} | null> {
-    if (!Native) {
-        return null;
-    }
-    return Native.consumePending();
+export async function consumePendingNotification(
+): Promise<NotificationContent | null> {
+    return await Native?.consumePending() ?? null;
 }
-
-export const NotificationsAvailable = Platform.select({
-    ios: true,
-    android: true,
-    default: false
-});

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fetchApi } from '../fetch-api';
 import { getDb } from '../db';
+import { getPref, writePref } from '../db/prefs';
 
 const VERSION_PREF_KEY = '@{{PROJECT_SLUG}}:content_version';
 
@@ -17,48 +18,14 @@ const catalogResponse = versionResponse.extend({
     items: z.array(catalogItem)
 });
 
-let _firstSyncSettled = false;
-let _firstSyncPromise: Promise<void> | null = null;
-let _resolveFirstSync: (() => void) | null = null;
+let markFirstSyncSettled: () => void;
 
-function markFirstSyncSettled() {
-    if (_firstSyncSettled) {
-        return;
-    }
-    _firstSyncSettled = true;
-    _resolveFirstSync?.();
-}
+const firstSync = new Promise<void>(resolve => {
+    markFirstSyncSettled = resolve;
+});
 
 export function ensureContentReady(): Promise<void> {
-    if (_firstSyncSettled) {
-        return Promise.resolve();
-    }
-    if (!_firstSyncPromise) {
-        _firstSyncPromise = new Promise(resolve => {
-            _resolveFirstSync = resolve;
-        });
-    }
-    return _firstSyncPromise;
-}
-
-async function getLocalVersion(): Promise<string | null> {
-    const db = await getDb();
-    const row = await db.getFirstAsync<{ value: string | null }>(
-        'SELECT value FROM prefs WHERE key = ?',
-        [VERSION_PREF_KEY]
-    );
-    return row?.value ?? null;
-}
-
-async function setLocalVersion(version: string): Promise<void> {
-    const db = await getDb();
-    await db.runAsync(
-        'INSERT INTO prefs (key, value) VALUES (?, ?) '
-        + 'ON CONFLICT(key) DO UPDATE SET '
-        + 'value = excluded.value, '
-        + "updated_at = datetime('now', 'localtime')",
-        [VERSION_PREF_KEY, version]
-    );
+    return firstSync;
 }
 
 async function applyCatalog(items: CatalogItem[]): Promise<void> {
@@ -90,9 +57,8 @@ export async function syncAllContent(): Promise<{
             throw new Error('Version probe failed');
         }
 
-        const localVersion = await getLocalVersion();
+        const localVersion = await getPref(VERSION_PREF_KEY);
         if (localVersion === versionRes.version) {
-            markFirstSyncSettled();
             return { changed: false, version: versionRes.version };
         }
 
@@ -106,15 +72,15 @@ export async function syncAllContent(): Promise<{
         }
 
         await applyCatalog(catalog.items);
-        await setLocalVersion(catalog.version);
-        markFirstSyncSettled();
+        await writePref(VERSION_PREF_KEY, catalog.version);
         return { changed: true, version: catalog.version };
     } catch (err) {
-        markFirstSyncSettled();
         console.warn(
             '[contentSync] sync failed:',
             (err as Error).message
         );
         throw err;
+    } finally {
+        markFirstSyncSettled();
     }
 }

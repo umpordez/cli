@@ -30,30 +30,27 @@ export default function Card({
         overflow: 'hidden'
     };
 
-    let body: ReactNode;
-    if (variant === 'hero') {
-        body = (
-            <LinearGradient
-                colors={colors.gradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[base, style]}
-            >
-                {children}
-            </LinearGradient>
-        );
-    } else {
-        const looks: Record<typeof variant, ViewStyle> = {
-            soft: { backgroundColor: colors.cardAlt },
-            outline: { borderWidth: 1.5, borderColor: colors.border },
-            default: {
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.border
-            }
-        };
-        body = <View style={[base, looks[variant], style]}>{children}</View>;
-    }
+    const looks = {
+        soft: { backgroundColor: colors.cardAlt },
+        outline: { borderWidth: 1.5, borderColor: colors.border },
+        default: {
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border
+        }
+    };
+    const body = variant === 'hero' ? (
+        <LinearGradient
+            colors={colors.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[base, style]}
+        >
+            {children}
+        </LinearGradient>
+    ) : (
+        <View style={[base, looks[variant], style]}>{children}</View>
+    );
 
     if (!onPress) {
         return body;

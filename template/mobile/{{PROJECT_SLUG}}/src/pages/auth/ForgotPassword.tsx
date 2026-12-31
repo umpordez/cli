@@ -11,10 +11,10 @@ import {
     StatusBar
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
 import { ChevronLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { showToast } from '@/components/ToastConfig';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { AuthStackParamList } from '@/routes/types';
@@ -28,10 +28,10 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     const { forgotPassword } = useAuth();
     const { colors, isDark } = useTheme();
     const { t } = useTranslation();
-    const [email,   setEmail]   = useState<string>('');
+    const [email, setEmail] = useState<string>('');
     const [loading, setLoading] = useState<boolean>(false);
-    const [sent,    setSent]    = useState<boolean>(false);
-    const [error,   setError]   = useState<string>('');
+    const [sent, setSent] = useState<boolean>(false);
+    const [error, setError] = useState<string>('');
 
     async function handleSubmit() {
         if (!email) {
@@ -44,21 +44,15 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
         setLoading(false);
         if (!result.success) {
             setError(result.error);
-            Toast.show({
-                type: 'error',
-                text1: t('auth.forgot.errorTitle'),
-                text2: result.error,
-                position: 'top'
-            });
+            showToast('error', t('auth.forgot.errorTitle'), result.error);
             return;
         }
         setSent(true);
-        Toast.show({
-            type: 'success',
-            text1: t('auth.forgot.successTitle'),
-            text2: t('auth.forgot.successBody'),
-            position: 'top'
-        });
+        showToast(
+            'success',
+            t('auth.forgot.successTitle'),
+            t('auth.forgot.successBody')
+        );
     }
 
     return (

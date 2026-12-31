@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import Toast from 'react-native-toast-message';
+import { showToast } from '@/components/ToastConfig';
 import { useAuth } from '@/contexts/AuthContext';
 import {
     SignInRefused,
@@ -15,12 +15,7 @@ export function useSocialSignIn(onDone: () => void) {
 
     function showError(message: string) {
         setError(message);
-        Toast.show({
-            type: 'error',
-            text1: t('auth.landing.signInFailed'),
-            text2: message,
-            position: 'top'
-        });
+        showToast('error', t('auth.landing.signInFailed'), message);
     }
 
     async function start(provider: BaseSignIn) {
@@ -39,12 +34,7 @@ export function useSocialSignIn(onDone: () => void) {
                 showError(result.error);
                 return;
             }
-            Toast.show({
-                type: 'success',
-                text1: t('auth.landing.success'),
-                position: 'top',
-                visibilityTime: 2000
-            });
+            showToast('success', t('auth.landing.success'));
             onDone();
         } catch (err) {
             console.warn(`[auth] ${provider.name} error:`, err);

@@ -6,45 +6,46 @@ import type { Skin, ThemeMode } from '../theme/colors';
 import { SKINS } from '../theme/colors';
 import { Card, PickerSheet, Row, Segmented } from './ui';
 
+function Swatch({ skin }: { skin: Skin }) {
+    const { isDark } = useTheme();
+    const { primary, card, accent } = isDark ? skin.dark : skin.light;
+    return (
+        <View
+            style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: primary
+            }}
+        >
+            <View
+                style={{
+                    position: 'absolute',
+                    right: 3,
+                    bottom: 3,
+                    width: 12,
+                    height: 12,
+                    borderRadius: 6,
+                    borderWidth: 1.5,
+                    borderColor: card,
+                    backgroundColor: accent
+                }}
+            />
+        </View>
+    );
+}
+
 const MODES: ThemeMode[] = ['light', 'dark', 'system'];
 
 export default function ThemePicker() {
     const { t } = useTranslation();
-    const { isDark, mode, setMode, skin, setSkin } = useTheme();
+    const { mode, setMode, skin, setSkin } = useTheme();
     const [skinsOpen, setSkinsOpen] = useState<boolean>(false);
-
-    function swatch(s: Skin) {
-        const p = isDark ? s.dark : s.light;
-        return (
-            <View
-                style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    backgroundColor: p.primary
-                }}
-            >
-                <View
-                    style={{
-                        position: 'absolute',
-                        right: 3,
-                        bottom: 3,
-                        width: 12,
-                        height: 12,
-                        borderRadius: 6,
-                        borderWidth: 1.5,
-                        borderColor: p.card,
-                        backgroundColor: p.accent
-                    }}
-                />
-            </View>
-        );
-    }
 
     return (
         <Card style={{ gap: 12 }}>
             <Row
-                left={swatch(skin)}
+                left={<Swatch skin={skin} />}
                 title={t(`skins.${skin.id}`)}
                 subtitle={t('theme.skin')}
                 onPress={() => setSkinsOpen(true)}
@@ -69,7 +70,7 @@ export default function ThemePicker() {
                 options={SKINS.map(s => ({
                     value: s.id,
                     label: t(`skins.${s.id}`),
-                    left: swatch(s)
+                    left: <Swatch skin={s} />
                 }))}
             />
         </Card>

@@ -11,10 +11,10 @@ import {
     StatusBar
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
 import { ChevronLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { showToast } from '@/components/ToastConfig';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { AuthStackParamList } from '@/routes/types';
@@ -25,10 +25,10 @@ export default function LoginScreen({ navigation }: Props) {
     const { signIn } = useAuth();
     const { colors, isDark } = useTheme();
     const { t } = useTranslation();
-    const [email,    setEmail]    = useState<string>('');
+    const [email, setEmail] = useState<string>('');
     const [password, setPassword] = useState<string>('');
-    const [loading,  setLoading]  = useState<boolean>(false);
-    const [error,    setError]    = useState<string>('');
+    const [loading, setLoading] = useState<boolean>(false);
+    const [error, setError] = useState<string>('');
 
     async function handleLogin() {
         if (!email || !password) {
@@ -41,20 +41,10 @@ export default function LoginScreen({ navigation }: Props) {
         setLoading(false);
         if (!result.success) {
             setError(result.error);
-            Toast.show({
-                type: 'error',
-                text1: t('auth.login.failedTitle'),
-                text2: result.error,
-                position: 'top'
-            });
+            showToast('error', t('auth.login.failedTitle'), result.error);
             return;
         }
-        Toast.show({
-            type: 'success',
-            text1: t('auth.login.success'),
-            position: 'top',
-            visibilityTime: 2000
-        });
+        showToast('success', t('auth.login.success'));
         navigation.getParent()?.goBack();
     }
 

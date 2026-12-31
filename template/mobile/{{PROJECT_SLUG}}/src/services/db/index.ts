@@ -1,10 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import {
-    MIGRATIONS,
-    USER_TABLES,
-    SHARED_TABLES,
-    type Migration
-} from './migrations';
+import { MIGRATIONS, USER_TABLES } from './migrations';
 
 const DB_FILENAME = '{{PROJECT_SLUG}}.db';
 
@@ -25,9 +20,8 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     return _db;
 }
 
-async function runMigrations(
-    db: SQLite.SQLiteDatabase
-): Promise<void> {
+async function runMigrations(): Promise<void> {
+    const db = await getDb();
     await db.execAsync(`
         CREATE TABLE IF NOT EXISTS schema_migrations (
             version     INTEGER PRIMARY KEY,
@@ -55,12 +49,7 @@ async function runMigrations(
 }
 
 export function initDb(): Promise<void> {
-    if (!_initPromise) {
-        _initPromise = (async () => {
-            const db = await getDb();
-            await runMigrations(db);
-        })();
-    }
+    _initPromise ??= runMigrations();
     return _initPromise;
 }
 
@@ -79,25 +68,6 @@ export async function clearUserData(): Promise<void> {
     }
 }
 
-export async function clearAllData(): Promise<void> {
-    try {
-        const db = await getDb();
-        const all = [...USER_TABLES, ...SHARED_TABLES];
-        const drops = all
-            .map(t => `DROP TABLE IF EXISTS ${t};`)
-            .join('\n');
-        await db.execAsync(drops);
-    } catch (err) {
-        console.warn('[db] clearAllData error:', err);
-    } finally {
-        _db = null;
-        _initPromise = null;
-    }
-}
-
-export function demandSigned(): boolean {
+export function isDbSigned(): boolean {
     return _signed;
 }
-
-export { MIGRATIONS, USER_TABLES, SHARED_TABLES };
-export type { Migration };

@@ -31,6 +31,14 @@ function bodyOf(text: string): unknown {
     }
 }
 
+function errorOf(status: number, payload: unknown): ApiError {
+    const { data } = failure.safeParse(payload);
+    return Object.assign(
+        new Error(data?.message ?? i18n.t('errors.generic')),
+        { status, payload }
+    );
+}
+
 export async function fetchApi<T>(
     path: string,
     schema: z.ZodType<T>,
@@ -50,16 +58,10 @@ export async function fetchApi<T>(
         ...(headers as Record<string, string> | undefined)
     };
 
-    let finalBody: BodyInit | undefined;
-    if (body !== undefined) {
-        if (body instanceof FormData) {
-            finalBody = body;
-        } else {
-            finalHeaders['Content-Type'] = 'application/json';
-            finalBody = JSON.stringify(body);
-        }
+    const isJson = body !== undefined && !(body instanceof FormData);
+    if (isJson) {
+        finalHeaders['Content-Type'] = 'application/json';
     }
-
     if (token) {
         finalHeaders.Authorization = `Bearer ${token}`;
     }
@@ -69,7 +71,9 @@ export async function fetchApi<T>(
         response = await fetch(url, {
             ...rest,
             headers: finalHeaders,
-            ...finalBody !== undefined && { body: finalBody },
+            ...body !== undefined && {
+                body: isJson ? JSON.stringify(body) : body as FormData
+            },
             signal: controller.signal
         });
     } finally {
@@ -79,15 +83,7 @@ export async function fetchApi<T>(
     const payload = bodyOf(await response.text());
 
     if (!response.ok) {
-        const said = failure.safeParse(payload);
-        const err: ApiError = new Error(
-            said.success
-                ? said.data.message
-                : i18n.t('errors.generic')
-        );
-        err.status = response.status;
-        err.payload = payload;
-        throw err;
+        throw errorOf(response.status, payload);
     }
 
     return schema.parse(payload);

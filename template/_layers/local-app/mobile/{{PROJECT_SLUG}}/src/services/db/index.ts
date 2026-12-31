@@ -29,9 +29,7 @@ async function runMigrations(db: SQLite.SQLiteDatabase): Promise<void> {
 }
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
-    if (!_db) {
-        _db = openDb();
-    }
+    _db ??= openDb();
     return _db;
 }
 

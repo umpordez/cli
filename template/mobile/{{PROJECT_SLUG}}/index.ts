@@ -31,7 +31,7 @@ try {
         ? `${err.message}\n\n${err.stack ?? ''}`
         : String(err);
     App = function BootError() {
-        SplashScreen.hideAsync().catch(() => {  });
+        SplashScreen.hideAsync().catch(console.error);
         return createElement(
             ScrollView,
             {

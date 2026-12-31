@@ -35,7 +35,8 @@ Paths below are inside `mobile/{{PROJECT_SLUG}}/`.
   `src/services/db/migrations.test.ts`.
 - Code under test stays pure: no React and no Expo in it. Put the rule
   in a file of its own, as `src/services/review-prompt-plan.ts`.
-- `demandSigned()` drops a write, in silence, for whoever has no login. <!-- if fullApp -->
+- A write checks `isDbSigned()` first, as `setPref()` does: without a <!-- if fullApp -->
+  login it is dropped, in silence. <!-- if fullApp -->
   Use it only in data that belongs to an account. What people make <!-- if fullApp -->
   before signing in is written as in `src/services/items.ts`. <!-- if fullApp -->
 - Never require a login to enter the app. <!-- if fullApp -->

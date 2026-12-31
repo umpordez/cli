@@ -30,9 +30,7 @@ export default function AnimatedSplash({ onDone }: Props) {
     const exitSc = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
-        const fallback = setTimeout(() => {
-            onDone?.();
-        }, 4000);
+        const fallback = setTimeout(() => onDone?.(), 4000);
 
         Animated.sequence([
             Animated.parallel([
@@ -109,9 +107,7 @@ export default function AnimatedSplash({ onDone }: Props) {
             ])
         ]).start(() => {
             clearTimeout(fallback);
-            if (onDone) {
-                onDone();
-            }
+            onDone?.();
         });
 
         return () => clearTimeout(fallback);

@@ -1,4 +1,4 @@
-import { demandSigned, getDb, initDb } from '../db';
+import { isDbSigned, getDb, initDb } from '../db';
 import { mergeTables, readTables, type Tables } from './tables';
 
 const BACKUP_VERSION = 1;
@@ -20,7 +20,7 @@ export async function exportUserTables(): Promise<BackupPayload> {
 export async function importUserTables(
     backup: BackupPayload
 ): Promise<void> {
-    if (!demandSigned()) {
+    if (!isDbSigned()) {
         throw new Error('Signed out before the backup was restored');
     }
     await initDb();
