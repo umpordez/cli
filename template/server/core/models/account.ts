@@ -1,18 +1,22 @@
+import type { Knex } from 'knex';
+import { normalizeEmail } from './auth.js';
 import BaseModel from './base-model.js';
+import {
+    pageOf, paginate, totalOf, type PageOptions, type PaginatedResult
+} from './pages.js';
 import type {
     AccountRow,
     CountRow,
     MembershipRow,
     UserRow
 } from './rows.js';
-import {
-    pageOf,
-    totalOf,
-    type PageOptions,
-    type PaginatedResult
-} from './user.js';
 import logger from '#core/logger.js';
 import { NotFoundError, ForbiddenError, ConflictError } from '#core/errors.js';
+
+interface DayCount {
+    date: Date;
+    count: number;
+}
 
 interface Member {
     id: string;
@@ -47,13 +51,30 @@ class AccountModel extends BaseModel {
         return this.knex<MembershipRow>('user_in_accounts');
     }
 
+    private membership(accountId: string, userId: string) {
+        return this.memberships()
+            .where({ user_id: userId, account_id: accountId });
+    }
+
+    private async findMembership(
+        accountId: string,
+        userId: string
+    ): Promise<MembershipRow> {
+        const member = await this.membership(accountId, userId).first();
+        if (!member) {
+            throw new NotFoundError('memberNotFound');
+        }
+        return member;
+    }
+
     async list(options: PageOptions = {}): Promise<PaginatedResult<{
         id: string;
         name: string;
         status: string;
         utc_created_on: string;
     }>> {
-        const { page, limit, offset, search } = pageOf(options);
+        const asked = pageOf(options);
+        const { search } = asked;
 
         const baseQuery = this.accounts().where(matching => {
             if (search) {
@@ -68,16 +89,10 @@ class AccountModel extends BaseModel {
         const rows = await baseQuery.clone()
             .select('id', 'name', 'status', 'utc_created_on')
             .orderBy('utc_created_on', 'desc')
-            .limit(limit)
-            .offset(offset);
+            .limit(asked.limit)
+            .offset(asked.offset);
 
-        return {
-            rows,
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
-        };
+        return paginate(rows, total, asked);
     }
 
     async findById(id: string) {
@@ -140,7 +155,8 @@ class AccountModel extends BaseModel {
     ): Promise<PaginatedResult<Member>> {
         await this.findById(accountId);
 
-        const { page, limit, offset, search } = pageOf(options);
+        const asked = pageOf(options);
+        const { search } = asked;
 
         const baseQuery = this.knex('user_in_accounts as ua')
             .join('users as u', 'u.id', 'ua.user_id')
@@ -165,16 +181,10 @@ class AccountModel extends BaseModel {
                 'ua.utc_created_on'
             )
             .orderBy('ua.utc_created_on', 'asc')
-            .limit(limit)
-            .offset(offset);
+            .limit(asked.limit)
+            .offset(asked.offset);
 
-        return {
-            rows,
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
-        };
+        return paginate(rows, total, asked);
     }
 
     async addMember(
@@ -185,7 +195,7 @@ class AccountModel extends BaseModel {
         demandOwnerFor(actor.role, data.role);
         const account = await this.findById(accountId);
 
-        const email = data.email.toLowerCase().trim();
+        const email = normalizeEmail(data.email);
         const existing = await this.knex<UserRow>('users')
             .select('id', 'name', 'email')
             .where({ email })
@@ -199,11 +209,7 @@ class AccountModel extends BaseModel {
             skipAccountCreation: true
         });
 
-        const membership = await this.memberships()
-            .where({ user_id: user.id, account_id: accountId })
-            .first();
-
-        if (membership) {
+        if (await this.membership(accountId, user.id).first()) {
             throw new ConflictError('memberExists');
         }
 
@@ -234,33 +240,27 @@ class AccountModel extends BaseModel {
         };
     }
 
+    private async countOwners(accountId: string): Promise<number> {
+        return totalOf(await this.memberships()
+            .where({ account_id: accountId, role: 'owner' })
+            .count<CountRow[]>('id as count'));
+    }
+
     async updateMemberRole(
         accountId: string,
         userId: string,
         role: string,
         actorRole: string
     ) {
-        const member = await this.memberships()
-            .where({ user_id: userId, account_id: accountId })
-            .first();
-
-        if (!member) {
-            throw new NotFoundError('memberNotFound');
-        }
+        const member = await this.findMembership(accountId, userId);
         demandOwnerFor(actorRole, role, member.role);
 
-        if (member.role === 'owner' && role !== 'owner') {
-            const owners = totalOf(await this.memberships()
-                .where({ account_id: accountId, role: 'owner' })
-                .count<CountRow[]>('id as count'));
-            if (owners < 2) {
-                throw new ForbiddenError('memberLastOwner');
-            }
+        const leavesOwner = member.role === 'owner' && role !== 'owner';
+        if (leavesOwner && await this.countOwners(accountId) < 2) {
+            throw new ForbiddenError('memberLastOwner');
         }
 
-        await this.memberships()
-            .where({ user_id: userId, account_id: accountId })
-            .update({ role });
+        await this.membership(accountId, userId).update({ role });
 
         logger.info(
             `{account} updated member role user_id=${userId}`
@@ -269,21 +269,13 @@ class AccountModel extends BaseModel {
     }
 
     async removeMember(accountId: string, userId: string) {
-        const member = await this.memberships()
-            .where({ user_id: userId, account_id: accountId })
-            .first();
-
-        if (!member) {
-            throw new NotFoundError('memberNotFound');
-        }
+        const member = await this.findMembership(accountId, userId);
 
         if (member.role === 'owner') {
             throw new ForbiddenError('memberIsOwner');
         }
 
-        await this.memberships()
-            .where({ user_id: userId, account_id: accountId })
-            .delete();
+        await this.membership(accountId, userId).delete();
 
         logger.info(
             `{account} removed member user_id=${userId}`
@@ -291,33 +283,33 @@ class AccountModel extends BaseModel {
         );
     }
 
-    async getAccountDashboard(accountId: string) {
-        const members = totalOf(await this.memberships()
-            .where({ account_id: accountId })
-            .count<CountRow[]>('user_id as count'));
-
-        const membersByDay = await this.knex.raw<{
-            rows: { date: Date; count: number }[];
-        }>(`
+    private async countByDay(created: Knex.QueryBuilder): Promise<DayCount[]> {
+        const { rows } = await this.knex.raw<{ rows: DayCount[] }>(`
             SELECT
                 d::date as date,
-                COUNT(ua.user_id)::int as count
+                COUNT(created.utc_created_on)::int as count
             FROM generate_series(
                 CURRENT_DATE - INTERVAL '13 days',
                 CURRENT_DATE,
                 '1 day'
             ) d
-            LEFT JOIN user_in_accounts ua
-                ON ua.utc_created_on::date = d::date
-                AND ua.account_id = ?
+            LEFT JOIN ? created ON created.utc_created_on::date = d::date
             GROUP BY d::date
             ORDER BY d::date ASC
-        `, [accountId]);
+        `, [created.select('utc_created_on')]);
+        return rows;
+    }
 
-        return {
-            stats: { members },
-            membersByDay: membersByDay.rows
-        };
+    async getAccountDashboard(accountId: string) {
+        const members = totalOf(await this.memberships()
+            .where({ account_id: accountId })
+            .count<CountRow[]>('user_id as count'));
+
+        const membersByDay = await this.countByDay(
+            this.memberships().where({ account_id: accountId })
+        );
+
+        return { stats: { members }, membersByDay };
     }
 
     async getDashboardStats() {
@@ -338,27 +330,13 @@ class AccountModel extends BaseModel {
             .orderBy('utc_created_on', 'desc')
             .limit(5);
 
-        const usersByDay = await this.knex.raw<{
-            rows: { date: Date; count: number }[];
-        }>(`
-            SELECT
-                d::date as date,
-                COUNT(u.id)::int as count
-            FROM generate_series(
-                CURRENT_DATE - INTERVAL '13 days',
-                CURRENT_DATE,
-                '1 day'
-            ) d
-            LEFT JOIN users u ON u.utc_created_on::date = d::date
-            GROUP BY d::date
-            ORDER BY d::date ASC
-        `);
+        const usersByDay = await this.countByDay(this.knex('users'));
 
         return {
             stats: { users, accounts },
             recentUsers,
             recentAccounts,
-            usersByDay: usersByDay.rows
+            usersByDay
         };
     }
 }

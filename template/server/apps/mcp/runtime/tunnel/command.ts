@@ -296,10 +296,10 @@ class AddressTunnel {
         if (address !== this.share.address) {
             return;
         }
-        console.log(problem === undefined
-            ? `  ${mark('ok')} It answers from outside.`
-            : `  ${mark('warn')} ${address} does not get here: ${problem}. `
-                + `See if it goes to 127.0.0.1:${this.port}.`);
+        console.log(problem
+            ? `  ${mark('warn')} ${address} does not get here: ${problem}. `
+                + `See if it goes to 127.0.0.1:${this.port}.`
+            : `  ${mark('ok')} It answers from outside.`);
     }
 }
 

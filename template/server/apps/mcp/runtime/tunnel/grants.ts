@@ -143,10 +143,10 @@ export class Grants {
 
     approve(typed: string, asked: {
         client: string; redirect: string; challenge: string; write: boolean;
-    }): string | undefined {
+    }): string | null {
         if (!isSameToken(cleanCode(typed), cleanCode(this.code))) {
             logger.warn('{tunnel} someone typed a wrong code');
-            return undefined;
+            return null;
         }
         const { name } = this.clientOf(asked.client);
         const code = newToken();

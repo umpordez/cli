@@ -4,6 +4,23 @@ import logger from '#core/logger.js';
 import { PASSWORD_MIN } from '#core/passwords.js';
 import type { UserRow } from '#core/models/rows.js';
 import { sendEmail, isEmailConfigured } from '#core/email.js';
+import { normalizeEmail } from '#core/models/auth.js';
+import type { Locale } from '#root/i18n/index.js';
+
+async function welcome(
+    email: string, name: string, locale: Locale
+): Promise<void> {
+    if (!isEmailConfigured()) {
+        logger.warn('Email not configured, skipping welcome email');
+        return;
+    }
+    try {
+        await sendEmail(email, 'accountWelcome', { user: { name } }, locale);
+        logger.info('Welcome email sent', { email });
+    } catch (err) {
+        logger.error('Failed to send welcome email', err);
+    }
+}
 
 const task: ConsoleTask = {
     name: 'seed-admin',
@@ -31,7 +48,7 @@ const task: ConsoleTask = {
         const name = typeof args.name === 'string' ? args.name : 'Admin';
 
         const existing = await context.auth.knex<UserRow>('users')
-            .where({ email: email.toLowerCase().trim() })
+            .where({ email: normalizeEmail(email) })
             .first('id');
         if (existing && given) {
             await context.user.adminUpdate(existing.id, { password });
@@ -62,23 +79,7 @@ const task: ConsoleTask = {
                 + 'login.\n'
             );
         }
-
-        if (isEmailConfigured()) {
-            try {
-                await sendEmail(email, 'accountWelcome', {
-                    user: { name }
-                }, context.locale);
-                logger.info('Welcome email sent', { email });
-            } catch (error) {
-                logger.error('Failed to send welcome email', {
-                    error: error instanceof Error
-                        ? error.message
-                        : String(error)
-                });
-            }
-        } else {
-            logger.warn('Email not configured, skipping welcome email');
-        }
+        await welcome(email, name, context.locale);
     }
 };
 

@@ -93,11 +93,11 @@ function buildUpload(options: S3UploadOptions): Multer {
         }),
         limits: { fileSize: maxFileSize, files: 1 },
         fileFilter: (_req, file, cb) => {
-            if (Object.hasOwn(extensions, file.mimetype)) {
-                cb(null, true);
-            } else {
+            if (!Object.hasOwn(extensions, file.mimetype)) {
                 cb(new ValidationError('fileTypeNotAllowed'));
+                return;
             }
+            cb(null, true);
         }
     });
 }
@@ -155,12 +155,7 @@ export async function downloadFromS3(key: string): Promise<Buffer> {
         throw new Error('File not found in S3');
     }
 
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
-        chunks.push(chunk);
-    }
-
-    return Buffer.concat(chunks);
+    return Buffer.from(await response.Body.transformToByteArray());
 }
 
 export async function headS3Object(key: string): Promise<{

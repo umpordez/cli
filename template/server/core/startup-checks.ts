@@ -26,13 +26,14 @@ export async function checkSeedAdminPassword(): Promise<void> {
         logger.error('{startup} could not check the admin password', err);
         return;
     }
-    if (isKnown) {
-        logger.error(
-            `{startup} ${SEED_ADMIN_EMAIL} has a password everyone `
-            + 'knows, so the server will not run. Give it a new one: '
-            + 'ADMIN_PASSWORD=… npm run console -- --task=seed-admin '
-            + `--email=${SEED_ADMIN_EMAIL}`
-        );
-        process.exit(1);
+    if (!isKnown) {
+        return;
     }
+    logger.error(
+        `{startup} ${SEED_ADMIN_EMAIL} has a password everyone `
+        + 'knows, so the server will not run. Give it a new one: '
+        + 'ADMIN_PASSWORD=… npm run console -- --task=seed-admin '
+        + `--email=${SEED_ADMIN_EMAIL}`
+    );
+    process.exit(1);
 }

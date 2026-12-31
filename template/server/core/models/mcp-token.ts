@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import BaseModel from './base-model.js';
-import type { User } from './auth.js';
+import { hashToken, type User } from './auth.js';
 import type { McpTokenRow, UserRow } from './rows.js';
 import { SUMMARY } from './user.js';
 import { NotFoundError } from '#core/errors.js';
@@ -26,10 +26,6 @@ const SHOWN = [
     'id', 'name', 'can_write', 'expires_at',
     'utc_last_used_on', 'utc_created_on'
 ] as const;
-
-function hashToken(token: string): string {
-    return crypto.createHash('sha256').update(token).digest('hex');
-}
 
 class McpTokenModel extends BaseModel {
     private tokens() {

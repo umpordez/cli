@@ -5,7 +5,6 @@ import trySetUserByTokenMiddleware
     from '#shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#shared/middlewares/demand-user.js';
 import {
-    changePasswordLimit,
     forgotPasswordLimit,
     loginLimit,
     resetPasswordLimit,
@@ -20,17 +19,7 @@ import {
     uuidField
 } from '#shared/schemas.js';
 import { buildHandler, signedIn } from '#shared/utils.js';
-import {
-    ForbiddenError,
-    UnauthorizedError,
-    ValidationError
-} from '#core/errors.js';
-import {
-    createS3Upload,
-    deleteFromS3,
-    IMAGES
-} from '#core/s3.js';
-import logger from '#core/logger.js';
+import { ForbiddenError, UnauthorizedError } from '#core/errors.js';
 import type { ErrorKey } from '#root/i18n/index.js';
 import {
     answerSession,
@@ -66,29 +55,10 @@ const resetPasswordSchema = z.object({
     password: passwordField
 });
 
-const updateProfileSchema = z.object({
-    name: nameField,
-    email: emailField,
-    current_password: z.string().optional()
-});
-
-const changePasswordSchema = z.object({
-    current_password: z.string()
-        .min(1, 'passwordRequired' satisfies ErrorKey),
-    new_password: passwordField,
-    refreshToken: z.string().optional()
-});
-
 const refreshSchema = z.object({
     refreshToken: z.string()
         .min(10, 'refreshTokenInvalid' satisfies ErrorKey)
         .optional()
-});
-
-const avatarUpload = createS3Upload({
-    folder: req => `avatars/${signedIn(req).id}`,
-    extensions: IMAGES,
-    maxFileSize: 2 * 1024 * 1024
 });
 
 async function handleLogin(req: Request, res: Response): Promise<void> {
@@ -209,81 +179,6 @@ async function handleAuth(req: Request, res: Response): Promise<void> {
     });
 }
 
-async function handleGetAccounts(req: Request, res: Response): Promise<void> {
-    const accounts = await req.context.user.getAccounts(signedIn(req).id);
-    res.json({ ok: true, accounts });
-}
-
-async function handleUpdateProfile(req: Request, res: Response): Promise<void> {
-    const { name, email, current_password } =
-        updateProfileSchema.parse(req.body);
-    const user = await req.context.user.updateProfile(
-        signedIn(req).id,
-        { name, email, currentPassword: current_password }
-    );
-    res.json({ ok: true, user: await userWithAvatar(user) });
-}
-
-async function handleChangePassword(
-    req: Request,
-    res: Response
-): Promise<void> {
-    const { current_password, new_password, refreshToken } =
-        changePasswordSchema.parse(req.body);
-    const { id } = signedIn(req);
-    await req.context.auth.changePassword(
-        id,
-        current_password,
-        new_password,
-        refreshTokenOf(req, refreshToken)
-    );
-
-    const token = req.context.auth.generateToken(id);
-    res.json({
-        ok: true,
-        message: req.context.t('messages.passwordChanged'),
-        ...answerSession(req, res, { token })
-    });
-}
-
-async function handleUploadAvatar(req: Request, res: Response): Promise<void> {
-    const file = req.file as Express.MulterS3.File | undefined;
-
-    if (!file) {
-        throw new ValidationError('fileMissing');
-    }
-
-    const currentUser = await req.context.user.findById(signedIn(req).id);
-    if (currentUser.avatar_key) {
-        try {
-            await deleteFromS3(currentUser.avatar_key);
-        } catch (err) {
-            logger.error('{auth} failed to delete old avatar', err);
-        }
-    }
-
-    const user = await req.context.user.updateAvatar(
-        signedIn(req).id,
-        file.key
-    );
-    res.json({ ok: true, user: await userWithAvatar(user) });
-}
-
-async function handleDeleteAvatar(req: Request, res: Response): Promise<void> {
-    const currentUser = await req.context.user.findById(signedIn(req).id);
-
-    if (currentUser.avatar_key) {
-        try {
-            await deleteFromS3(currentUser.avatar_key);
-        } catch (err) {
-            logger.error('{auth} failed to delete avatar', err);
-        }
-    }
-
-    const user = await req.context.user.updateAvatar(signedIn(req).id, null);
-    res.json({ ok: true, user: await userWithAvatar(user) });
-}
-
 router.post('/login', loginLimit, buildHandler(handleLogin));
 router.post('/signup', signupLimit, buildHandler(handleSignup));
 router.post('/logout', buildHandler(handleLogout));
@@ -316,39 +211,6 @@ router.get(
     demandUserMiddleware,
     buildHandler(handleAuth)
 );
-router.get(
-    '/user/accounts',
-    trySetUserByTokenMiddleware,
-    demandUserMiddleware,
-    buildHandler(handleGetAccounts)
-);
-router.post(
-    '/user/update-profile',
-    trySetUserByTokenMiddleware,
-    demandUserMiddleware,
-    buildHandler(handleUpdateProfile)
-);
-router.post(
-    '/user/change-password',
-    trySetUserByTokenMiddleware,
-    demandUserMiddleware,
-    changePasswordLimit,
-    buildHandler(handleChangePassword)
-);
-router.post(
-    '/user/avatar',
-    trySetUserByTokenMiddleware,
-    demandUserMiddleware,
-    avatarUpload.single('avatar'),
-    buildHandler(handleUploadAvatar)
-);
-router.delete(
-    '/user/avatar',
-    trySetUserByTokenMiddleware,
-    demandUserMiddleware,
-    buildHandler(handleDeleteAvatar)
-);
-
 export default function makeEndpoint(app: Express): void {
     app.use('/api', router);
 }

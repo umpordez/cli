@@ -55,7 +55,7 @@ export function hashToken(token: string): string {
     return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-export function normalize(email: string): string {
+export function normalizeEmail(email: string): string {
     return email.toLowerCase().trim();
 }
 
@@ -95,8 +95,23 @@ export function toUser(row: User): User {
 }
 
 class AuthModel extends BaseModel {
+    private users() {
+        return this.knex<UserRow>('users');
+    }
+
+    private refreshTokens() {
+        return this.knex<RefreshTokenRow>('refresh_tokens');
+    }
+
     private emailTokens() {
         return this.knex<EmailTokenRow>('password_reset_tokens');
+    }
+
+    private usableToken(token: string, purposes: EmailTokenPurpose[]) {
+        return this.emailTokens()
+            .where({ token_hash: hashToken(token), used: false })
+            .whereIn('purpose', purposes)
+            .where('expires_at', '>', new Date());
     }
 
     generateToken(userId: string): string {
@@ -112,7 +127,7 @@ class AuthModel extends BaseModel {
         userAgent?: string | null
     ): Promise<string> {
         const token = crypto.randomBytes(48).toString('hex');
-        await this.knex<RefreshTokenRow>('refresh_tokens').insert({
+        await this.refreshTokens().insert({
             user_id: userId,
             token_hash: hashToken(token),
             expires_at: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
@@ -122,7 +137,7 @@ class AuthModel extends BaseModel {
     }
 
     async rotateRefreshToken(refreshToken: string): Promise<Session> {
-        const [row] = await this.knex<RefreshTokenRow>('refresh_tokens')
+        const [row] = await this.refreshTokens()
             .where({ token_hash: hashToken(refreshToken) })
             .del()
             .returning('*');
@@ -134,7 +149,7 @@ class AuthModel extends BaseModel {
             throw new UnauthorizedError('refreshTokenExpired');
         }
 
-        const user = await this.knex<UserRow>('users')
+        const user = await this.users()
             .select('id', 'email', 'name', 'role', 'utc_created_on')
             .where({ id: row.user_id })
             .first();
@@ -153,7 +168,7 @@ class AuthModel extends BaseModel {
     }
 
     async revokeRefreshToken(refreshToken: string): Promise<void> {
-        await this.knex<RefreshTokenRow>('refresh_tokens')
+        await this.refreshTokens()
             .where({ token_hash: hashToken(refreshToken) })
             .del();
     }
@@ -162,7 +177,7 @@ class AuthModel extends BaseModel {
         userId: string,
         keepRefreshToken?: string
     ): Promise<void> {
-        await this.knex<RefreshTokenRow>('refresh_tokens')
+        await this.refreshTokens()
             .where({ user_id: userId })
             .whereNot({
                 token_hash: keepRefreshToken ? hashToken(keepRefreshToken) : ''
@@ -170,7 +185,7 @@ class AuthModel extends BaseModel {
             .del();
 
         const revokedOn = new Date(Math.floor(Date.now() / 1000) * 1000);
-        await this.knex<UserRow>('users')
+        await this.users()
             .where({ id: userId })
             .update({ utc_sessions_revoked_on: revokedOn });
     }
@@ -184,9 +199,9 @@ class AuthModel extends BaseModel {
     }
 
     async hasPassword(email: string, password: string): Promise<boolean> {
-        const user = await this.knex<UserRow>('users')
+        const user = await this.users()
             .select('password_hash')
-            .where({ email: normalize(email) })
+            .where({ email: normalizeEmail(email) })
             .first();
 
         return passwordMatches(password, user?.password_hash);
@@ -197,8 +212,8 @@ class AuthModel extends BaseModel {
             throw new ValidationError('credentialsRequired');
         }
 
-        const user = await this.knex<UserRow>('users')
-            .where({ email: normalize(email) })
+        const user = await this.users()
+            .where({ email: normalizeEmail(email) })
             .first();
 
         const isValid = await passwordMatches(password, user?.password_hash);
@@ -302,9 +317,9 @@ class AuthModel extends BaseModel {
             throw new ValidationError('emailRequired');
         }
 
-        const user = await this.knex<UserRow>('users')
+        const user = await this.users()
             .select('id', 'email', 'name')
-            .where({ email: normalize(email) })
+            .where({ email: normalizeEmail(email) })
             .first();
 
         if (!user) {
@@ -319,10 +334,7 @@ class AuthModel extends BaseModel {
         token: string,
         purposes: EmailTokenPurpose[]
     ): Promise<string | null> {
-        const [used] = await this.knex<EmailTokenRow>('password_reset_tokens')
-            .where({ token_hash: hashToken(token), used: false })
-            .whereIn('purpose', purposes)
-            .where('expires_at', '>', new Date())
+        const [used] = await this.usableToken(token, purposes)
             .update({ used: true })
             .returning('user_id');
 
@@ -330,14 +342,7 @@ class AuthModel extends BaseModel {
     }
 
     async validateResetToken(token: string): Promise<boolean> {
-        const resetToken = await this
-            .knex<EmailTokenRow>('password_reset_tokens')
-            .where({ token_hash: hashToken(token), used: false })
-            .whereIn('purpose', SETS_A_PASSWORD)
-            .where('expires_at', '>', new Date())
-            .first();
-
-        return !!resetToken;
+        return !!await this.usableToken(token, SETS_A_PASSWORD).first();
     }
 
     async resetPassword(token: string, password: string): Promise<void> {
@@ -350,7 +355,7 @@ class AuthModel extends BaseModel {
             throw new NotFoundError('resetTokenInvalid');
         }
 
-        await this.knex<UserRow>('users')
+        await this.users()
             .where({ id: userId })
             .update({
                 password_hash: await hashPassword(password),
@@ -370,7 +375,7 @@ class AuthModel extends BaseModel {
             throw new NotFoundError('resetTokenInvalid');
         }
 
-        await this.knex<UserRow>('users')
+        await this.users()
             .where({ id: userId })
             .update({ utc_email_verified_on: new Date() });
 
@@ -378,7 +383,7 @@ class AuthModel extends BaseModel {
     }
 
     async demandPassword(userId: string, password: string): Promise<void> {
-        const user = await this.knex<UserRow>('users')
+        const user = await this.users()
             .select('password_hash')
             .where({ id: userId })
             .first();
@@ -403,7 +408,7 @@ class AuthModel extends BaseModel {
 
         await this.demandPassword(userId, currentPassword);
 
-        await this.knex<UserRow>('users')
+        await this.users()
             .where({ id: userId })
             .update({ password_hash: await hashPassword(newPassword) });
 
@@ -426,7 +431,7 @@ class AuthModel extends BaseModel {
             return null;
         }
 
-        const row = await this.knex<UserRow>('users')
+        const row = await this.users()
             .select(
                 'id', 'email', 'name', 'role', 'utc_created_on',
                 'utc_sessions_revoked_on'

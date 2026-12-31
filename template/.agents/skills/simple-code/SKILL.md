@@ -27,7 +27,7 @@ here. New code comes last.
 | An error, a transaction, a password, a file in S3, an email | `server/core/` <!-- if server --> |
 | A field of a body, an id in the path, pages and search | `server/apps/shared/schemas.ts` <!-- if server --> |
 | Who is signed in, which account, which role, a rate limit | `server/apps/shared/utils.ts`, `server/apps/shared/middlewares/` <!-- if server --> |
-| A list with search and pages in SQL | `pageOf()` and `totalOf()` in `server/core/models/user.ts` <!-- if server --> |
+| A list with search and pages in SQL | `pageOf()`, `totalOf()` and `paginate()` in `server/core/models/pages.ts` <!-- if server --> |
 | The log, the `.env`, the data the tools read | `server/core/` <!-- if mcpServer !server --> |
 | A page title, a table, a field, an empty or failed state | `ui/admin/src/components/` <!-- if admin --> |
 | A date, a number, money | `ui/admin/src/lib/utils.ts` <!-- if admin --> |

@@ -29,34 +29,25 @@ const validateSchema = z.discriminatedUnion('platform', [
     })
 ]);
 
+type Purchase = z.infer<typeof validateSchema>;
+
+async function verifyPurchase(purchase: Purchase) {
+    try {
+        return purchase.platform === 'ios'
+            ? await verifyAppleTransaction(purchase)
+            : await verifyGooglePurchase(purchase);
+    } catch (err) {
+        logger.error('{iap} verification error', err);
+        throw new ForbiddenError('purchaseNotVerified');
+    }
+}
+
 async function handleValidate(
     req: Request,
     res: Response
 ): Promise<void> {
     const body = validateSchema.parse(req.body);
-
-    let verified: {
-        active: boolean;
-        until: Date | null;
-        externalId: string;
-    };
-
-    try {
-        if (body.platform === 'ios') {
-            verified = await verifyAppleTransaction({
-                originalTransactionId: body.originalTransactionId,
-                transactionId: body.transactionId
-            });
-        } else {
-            verified = await verifyGooglePurchase({
-                purchaseToken: body.purchaseToken,
-                productId: body.productId
-            });
-        }
-    } catch (err) {
-        logger.error('{iap} verification error', err);
-        throw new ForbiddenError('purchaseNotVerified');
-    }
+    const verified = await verifyPurchase(body);
 
     if (!verified.active) {
         throw new ValidationError('purchaseInactive');

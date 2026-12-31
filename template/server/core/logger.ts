@@ -32,12 +32,7 @@ function start(level: string, color: string): string {
         + (id ? `r=${id} ` : '');
 }
 
-type LoggerData =
-    | Record<string, unknown>
-    | Error
-    | unknown;
-
-function fmt(data?: LoggerData): string {
+function fmt(data?: unknown): string {
     if (data === undefined || data === null) {
         return '';
     }
@@ -53,21 +48,21 @@ function fmt(data?: LoggerData): string {
 }
 
 const logger = {
-    info(message: string, data?: LoggerData): void {
+    info(message: string, data?: unknown): void {
         console.log(
             start('{info}', colors.green)
             + `${message}${fmt(data)}`
         );
     },
 
-    warn(message: string, data?: LoggerData): void {
+    warn(message: string, data?: unknown): void {
         console.warn(
             start('{warn}', colors.yellow)
             + `${message}${fmt(data)}`
         );
     },
 
-    error(message: string | Error, data?: LoggerData): void {
+    error(message: string | Error, data?: unknown): void {
         if (message instanceof Error) {
             console.error(
                 start('!error!', colors.red)
@@ -84,13 +79,14 @@ const logger = {
         );
     },
 
-    debug(message: string, data?: LoggerData): void {
-        if (process.env.DEBUG) {
-            console.debug(
-                start('{debug}', colors.cyan)
-                + `${message}${fmt(data)}`
-            );
+    debug(message: string, data?: unknown): void {
+        if (!process.env.DEBUG) {
+            return;
         }
+        console.debug(
+            start('{debug}', colors.cyan)
+            + `${message}${fmt(data)}`
+        );
     }
 };
 

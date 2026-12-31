@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import logger from '#core/logger.js';
-import { hashToken, normalize, toUser, type User } from './auth.js';
+import { hashToken, normalizeEmail, toUser, type User } from './auth.js';
 import BaseModel from './base-model.js';
 import type { OneTimeCodePurpose, OneTimeCodeRow, UserRow } from './rows.js';
 
@@ -77,7 +77,7 @@ class OAuthModel extends BaseModel {
     }
 
     async findOrCreateUser(profile: OAuthProfile): Promise<User> {
-        const email = normalize(profile.email);
+        const email = normalizeEmail(profile.email);
 
         const byProvider = await this.users()
             .where({

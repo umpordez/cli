@@ -1,7 +1,13 @@
 //: if mcpServer server
-import type { User } from './auth.js';
+import { normalizeEmail, type User } from './auth.js';
+//: end
+//: if !mcpServer server
+import { normalizeEmail } from './auth.js';
 //: end
 import BaseModel from './base-model.js';
+import {
+    pageOf, paginate, totalOf, type PageOptions, type PaginatedResult
+} from './pages.js';
 import type {
     AccountRow,
     CountRow,
@@ -46,35 +52,6 @@ export interface UserWithAccounts {
     role: string;
     utc_created_on: string;
     accounts: { id: string; name: string; role: string }[];
-}
-
-export interface PaginatedResult<T> {
-    rows: T[];
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-}
-
-export interface PageOptions {
-    page?: number | undefined;
-    limit?: number | undefined;
-    search?: string | undefined;
-}
-
-export function pageOf(options: PageOptions) {
-    const page = Math.max(1, options.page || 1);
-    const limit = Math.min(100, Math.max(1, options.limit || 20));
-    return {
-        page,
-        limit,
-        offset: (page - 1) * limit,
-        search: options.search?.trim()
-    };
-}
-
-export function totalOf(rows: CountRow[]): number {
-    return parseInt(String(rows[0]?.count ?? 0), 10);
 }
 
 interface AccountLink {
@@ -122,7 +99,7 @@ class UserModel extends BaseModel {
     }
 
     async create(data: CreateUserData) {
-        const email = data.email.toLowerCase().trim();
+        const email = normalizeEmail(data.email);
         await this.demandFreeEmail(email);
 
         const [user] = await this.users()
@@ -190,7 +167,7 @@ class UserModel extends BaseModel {
     async findByEmail(email: string): Promise<User> {
         const user = await this.users()
             .select(...SUMMARY)
-            .where({ email: email.toLowerCase().trim() })
+            .where({ email: normalizeEmail(email) })
             .first();
 
         if (!user) {
@@ -213,7 +190,8 @@ class UserModel extends BaseModel {
     async list(
         options: PageOptions = {}
     ): Promise<PaginatedResult<UserWithAccounts>> {
-        const { page, limit, offset, search } = pageOf(options);
+        const asked = pageOf(options);
+        const { search } = asked;
 
         const baseQuery = this.users().where(matching => {
             if (search) {
@@ -229,8 +207,8 @@ class UserModel extends BaseModel {
         const users = await baseQuery.clone()
             .select(...SUMMARY)
             .orderBy('utc_created_on', 'desc')
-            .limit(limit)
-            .offset(offset);
+            .limit(asked.limit)
+            .offset(asked.offset);
 
         const accountLinks = await this.knex('user_in_accounts as ua')
             .join('accounts as a', 'a.id', 'ua.account_id')
@@ -244,13 +222,7 @@ class UserModel extends BaseModel {
                 .map(({ id, name, role }) => ({ id, name, role }))
         }));
 
-        return {
-            rows,
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
-        };
+        return paginate(rows, total, asked);
     }
 
     async adminUpdate(
@@ -272,7 +244,7 @@ class UserModel extends BaseModel {
             updateData.role = data.role;
         }
 
-        const email = data.email?.toLowerCase().trim();
+        const email = data.email && normalizeEmail(data.email);
         if (email && email !== current.email) {
             await this.demandFreeEmail(email, id);
             updateData.email = email;
@@ -331,9 +303,9 @@ class UserModel extends BaseModel {
             updateData.name = data.name;
         }
 
-        const email = data.email?.toLowerCase().trim();
+        const email = data.email && normalizeEmail(data.email);
         const changesEmail = !!email && email !== current.email;
-        if (email && changesEmail) {
+        if (changesEmail) {
             if (!data.currentPassword) {
                 throw new ValidationError('passwordRequired');
             }

@@ -23,7 +23,7 @@ interface BuildOptions extends AppOptions {
     largeBodies?: string[];
 }
 
-export const BODY_LIMIT = '100kb';
+const BODY_LIMIT = '100kb';
 //: if sync
 export const LARGE_BODY_LIMIT = '1mb';
 //: end

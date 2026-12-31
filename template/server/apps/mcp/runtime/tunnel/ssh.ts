@@ -119,7 +119,7 @@ export class SshTunnel {
     }
 }
 
-export async function arrives(address: string): Promise<string | undefined> {
+export async function arrives(address: string): Promise<string | null> {
     let why = '';
     for (let tries = 0; tries < TRIES; tries++) {
         await sleep(PAUSE);
@@ -130,7 +130,7 @@ export async function arrives(address: string): Promise<string | undefined> {
             );
             const { resource } = metadata.parse(await response.json());
             if (resource === `${address}/mcp`) {
-                return undefined;
+                return null;
             }
             why = 'another server answered';
         } catch (err) {

@@ -39,7 +39,7 @@ function emailLimiter(
     });
 }
 
-export const failuresOnly = { skipSuccessfulRequests: true };
+const failuresOnly = { skipSuccessfulRequests: true };
 
 export const loginLimit = [
     limiter(20, MINUTE, failuresOnly),

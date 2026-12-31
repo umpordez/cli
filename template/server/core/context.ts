@@ -1,3 +1,4 @@
+import type { Knex } from 'knex';
 import AuthModel from './models/auth.js';
 import UserModel from './models/user.js';
 import AccountModel from './models/account.js';
@@ -55,27 +56,22 @@ class Context {
         //: end
     }
 
+    private useKnex(knex: Knex): void {
+        for (const model of Object.values(this)) {
+            if (model instanceof BaseModel) {
+                model.knex = knex;
+            }
+        }
+    }
+
     async knexTransaction(fn: () => Promise<void>): Promise<void> {
-        const { knex } = db;
-
         try {
-            await knex.transaction(async (trx) => {
-                for (const key in this) {
-                    const model: unknown = this[key];
-                    if (model instanceof BaseModel) {
-                        model.knex = trx;
-                    }
-                }
-
+            await db.knex.transaction(async trx => {
+                this.useKnex(trx);
                 await fn();
             });
         } finally {
-            for (const key in this) {
-                const model: unknown = this[key];
-                if (model instanceof BaseModel) {
-                    model.knex = knex;
-                }
-            }
+            this.useKnex(db.knex);
         }
     }
 

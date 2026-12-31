@@ -78,7 +78,7 @@ export function limitOf(timeout: string | null | undefined): number {
         : Math.min(Number(amount) * (UNITS[unit] ?? 1), CALL_LIMIT);
 }
 
-function waitFor(tries: number, response?: Response): number {
+function waitFor(tries: number, response: Response | null): number {
     const asked = Number(response?.headers.get('Retry-After')) * 1000 || 0;
     const wait = FIRST_WAIT * 2 ** Math.min(tries, 6);
     return Math.min(
@@ -135,7 +135,7 @@ class McpAnswers {
 
     async answerTo(
         one: Command, signal: AbortSignal
-    ): Promise<Answer | undefined> {
+    ): Promise<Answer | null> {
         const { command_type: type, jsonrpc } = one;
         if (type === 'session_termination') {
             return {
@@ -144,7 +144,7 @@ class McpAnswers {
         }
         if (type !== 'jsonrpc' || !jsonrpc) {
             logger.error(`{tunnel} an unknown command came: ${type}`);
-            return undefined;
+            return null;
         }
         const response = await this.mcpServer.fetch(requestFor(one, signal));
         const text = await response.text();
@@ -298,7 +298,7 @@ class TunnelListener {
             logger.error('{tunnel} the tunnel dropped, trying again: '
                 + errorText(err));
         }
-        const response = err instanceof PollFailed ? err.response : undefined;
+        const response = err instanceof PollFailed ? err.response : null;
         await sleep(waitFor(this.failedPolls++, response), undefined, {
             signal: this.stopSignal
         }).catch(() => {});
@@ -334,27 +334,25 @@ class TunnelListener {
         const given = await this.answerOrFail(one, until);
         if (until.aborted || !given) {
             callLog.logClosed();
-        } else {
-            callLog.logStatus(given.resp_code);
+            until.throwIfAborted();
+            return;
         }
-        until.throwIfAborted();
-        if (given) {
-            await this.deliverAnswer(one, given, until);
-        }
+        callLog.logStatus(given.resp_code);
+        await this.deliverAnswer(one, given, until);
     }
 
     private async answerOrFail(
         one: Command, until: AbortSignal
-    ): Promise<Answer | undefined> {
+    ): Promise<Answer | null> {
         try {
             return await this.answers.answerTo(one, until);
         } catch (err) {
             if (until.aborted) {
-                return undefined;
+                return null;
             }
             logger.error(`{tunnel} a call failed: ${errorText(err)}`);
             const asked = one.jsonrpc?.id;
-            return asked === undefined ? undefined : failed(asked);
+            return asked === undefined ? null : failed(asked);
         }
     }
 
@@ -366,7 +364,7 @@ class TunnelListener {
                 signal.throwIfAborted();
                 logger.error('{tunnel} the answer did not go: '
                     + errorText(err));
-                return undefined;
+                return null;
             });
         await response?.body?.cancel();
         if (!response || TRY_AGAIN.includes(response.status)) {
