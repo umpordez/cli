@@ -33,35 +33,3 @@ export async function deletePref(key: string): Promise<void> {
     const db = await getDb();
     await db.runAsync('DELETE FROM prefs WHERE key = ?', [key]);
 }
-
-export interface ActivityEntry {
-    id: number;
-    kind: string;
-    payload: string | null;
-    created_at: string;
-}
-
-export async function logActivity(
-    kind: string,
-    payload: object | null = null
-): Promise<void> {
-    if (!demandSigned()) {
-        return;
-    }
-    const db = await getDb();
-    await db.runAsync(
-        'INSERT INTO activity_log (kind, payload) VALUES (?, ?)',
-        [kind, payload ? JSON.stringify(payload) : null]
-    );
-}
-
-export async function getRecentActivity(
-    limit = 50
-): Promise<ActivityEntry[]> {
-    const db = await getDb();
-    return db.getAllAsync<ActivityEntry>(
-        'SELECT id, kind, payload, created_at FROM activity_log '
-        + 'ORDER BY id DESC LIMIT ?',
-        [limit]
-    );
-}

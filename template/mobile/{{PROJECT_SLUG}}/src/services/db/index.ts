@@ -16,10 +16,6 @@ export function setDbSigned(value: boolean): void {
     _signed = value;
 }
 
-export function isDbSigned(): boolean {
-    return _signed;
-}
-
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     if (_db) {
         return _db;

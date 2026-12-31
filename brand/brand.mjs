@@ -32,10 +32,6 @@ export function initialsOf(name) {
     return words.slice(0, 2).map(word => word[0]).join('').toUpperCase();
 }
 
-export function brandBackground(details) {
-    return FLAT[details.brandStyle](brandPalette(details.primaryColor));
-}
-
 const dataUri = (type, buffer) =>
     `data:${type};base64,${buffer.toString('base64')}`;
 

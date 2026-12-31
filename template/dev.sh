@@ -1,92 +1,49 @@
 #!/bin/bash
 
 set -e
+cd "$(dirname "$0")"
 
-START_MOBILE=1
-for arg in "$@"; do
-    case "$arg" in
-        --no-mobile) START_MOBILE=0 ;;
-        --mobile) START_MOBILE=1 ;;
-    esac
-done
+MOBILE_DIR="mobile/{{PROJECT_SLUG}}"
+if [ "$1" = "--no-mobile" ]; then
+    MOBILE_DIR=""
+fi
 
 #: if !mcpServer
-if [ ! -d server ] && [ ! -d ui ] && [ "$START_MOBILE" = "1" ]; then
-    cd "mobile/{{PROJECT_SLUG}}"
+if [ ! -d server ] && [ ! -d ui ] && [ -d "$MOBILE_DIR" ]; then
+    cd "$MOBILE_DIR"
     exec npm run start
 fi
 #: end
 
-echo "Starting services"
-echo "================="
-echo ""
-
-trap 'kill $(jobs -p) 2>/dev/null' EXIT
-
 if [ -d server ] && [ ! -f server/.env ]; then
-    echo "Warning: server/.env not found"
-    echo "Run ./install.sh first"
+    echo "server/.env not found: run ./install.sh first" >&2
     exit 1
 fi
 
-#: if server
-if [ -d server ]; then
-    echo "  Admin API   (port {{API_PORT}})"
-    (cd server && npm run dev) &
+trap 'kill $(jobs -p) 2>/dev/null' EXIT
 
-    echo "  Site API    (port {{SITE_API_PORT}})"
-    (cd server && npm run dev:site-api) &
-fi
+start() {
+    local name="$1" address="$2" folder="$3" script="$4"
+    if [ ! -d "$folder" ]; then
+        return
+    fi
+    printf '  %-12s %s\n' "$name" "$address"
+    (cd "$folder" && npm run "$script") &
+}
+
+echo "Starting, Ctrl+C stops everything:"
+echo ""
+#: if server
+start "Admin API" http://localhost:{{API_PORT}} server dev
+start "Site API" http://localhost:{{SITE_API_PORT}} server dev:site-api
 #: end
 #: if mcpServer
-if [ -d server ]; then
-    echo "  MCP server  (port {{MCP_PORT}})"
-    (cd server && npm run dev:mcp) &
-fi
+start "MCP server" http://127.0.0.1:{{MCP_PORT}}/mcp server dev:mcp
 #: end
-
-if [ -d ui/admin ]; then
-    echo "  Admin Panel (port {{ADMIN_UI_PORT}})"
-    (cd ui/admin && npm run dev) &
-fi
-
-if [ -d ui/site ]; then
-    echo "  Site        (port {{SITE_PORT}})"
-    (cd ui/site && npm run dev) &
-fi
-
-if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
-    echo "  Mobile      (Expo Metro)"
-    (cd "mobile/{{PROJECT_SLUG}}" && npm run start) &
-fi
-
-echo ""
-echo "Press Ctrl+C to stop all services"
-echo ""
-
-#: if server
-if [ -d server ]; then
-    echo "  Admin API:    http://localhost:{{API_PORT}}"
-    echo "  Site API:     http://localhost:{{SITE_API_PORT}}"
-fi
-#: end
-#: if mcpServer
-if [ -d server ]; then
-    echo "  MCP server:   http://127.0.0.1:{{MCP_PORT}}/mcp"
-fi
-#: end
-if [ -d ui/admin ]; then
-    echo "  Admin Panel:  http://localhost:{{ADMIN_UI_PORT}}"
-fi
-if [ -d ui/site ]; then
-    echo "  Site:         http://localhost:{{SITE_PORT}}"
-fi
-if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" = "1" ]; then
-    echo "  Mobile:       Expo Metro UI in this terminal"
-fi
-if [ -d "mobile/{{PROJECT_SLUG}}" ] && [ "$START_MOBILE" != "1" ]; then
-    echo ""
-    echo "  (Mobile skipped: drop --no-mobile to include it.)"
+start "Admin panel" http://localhost:{{ADMIN_UI_PORT}} ui/admin dev
+start "Site" http://localhost:{{SITE_PORT}} ui/site dev
+if [ -n "$MOBILE_DIR" ]; then
+    start "Mobile" "Expo Metro, in this terminal" "$MOBILE_DIR" start
 fi
 echo ""
 

@@ -1,126 +1,84 @@
 #!/bin/bash
 
 set -e
+cd "$(dirname "$0")"
 
-WITH_NATIVE=0
-for arg in "$@"; do
-    case "$arg" in
-        --native) WITH_NATIVE=1 ;;
-    esac
-done
+MOBILE_DIR="mobile/{{PROJECT_SLUG}}"
 
-echo "Installing Dependencies"
-echo "======================="
-echo ""
-
-if [ -d server ]; then
-    echo "Installing server dependencies..."
-    (cd server && npm install)
-#: if mcpServer !server
-    (cd server && npm run build)
-#: end
-    echo "Server dependencies installed"
-    echo ""
-fi
-
-if [ -d ui/admin ]; then
-    echo "Installing admin UI dependencies..."
-    (cd ui/admin && npm install)
-    echo "Admin UI dependencies installed"
-    echo ""
-fi
-
-if [ -d ui/site ]; then
-    echo "Installing site UI dependencies..."
-    (cd ui/site && npm install)
-    echo "Site UI dependencies installed"
-    echo ""
-fi
-
-if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
-    echo "Installing mobile dependencies..."
-    (cd "mobile/{{PROJECT_SLUG}}" && npm install)
-    echo "Mobile dependencies installed"
-    echo ""
-
-    if [ "$WITH_NATIVE" = "1" ]; then
-        echo "Generating native iOS / Android projects (expo prebuild)..."
-        (cd "mobile/{{PROJECT_SLUG}}" && npm run prebuild)
-
-        if [[ "$(uname)" == "Darwin" ]]; then
-            if [ -d "mobile/{{PROJECT_SLUG}}/ios" ]; then
-                ./scripts/app/clean-appledouble.sh "mobile/{{PROJECT_SLUG}}"
-                echo "Installing iOS pods..."
-                (cd "mobile/{{PROJECT_SLUG}}/ios" && pod install)
-            fi
-        fi
-
-        if [ -f scripts/app/install-native.sh ]; then
-            echo "Copying custom native modules + printing manual patches..."
-            ./scripts/app/install-native.sh
-        fi
-        echo ""
+install_in() {
+    if [ -d "$1" ]; then
+        echo "==> $1: dependencies"
+        (cd "$1" && npm install)
     fi
-fi
+}
 
-echo "Setting up environment files..."
-echo ""
+copy_env() {
+    if [ -d "$1" ] && [ ! -f "$1/.env" ]; then
+        cp "$1/.env.sample" "$1/.env"
+        echo "==> $1/.env created"
+    fi
+}
 
 #: if server
-if [ -d server ] && [ ! -f server/.env ]; then
-    (
-        umask 077
-        sed "s|^JWT_TOKEN_SECRET=.*|JWT_TOKEN_SECRET=$(openssl rand -hex 32)|" \
-            server/.env.sample > server/.env
-    )
-    echo "Created server/.env, with a JWT_TOKEN_SECRET of its own"
-elif [ -d server ]; then
-    echo "server/.env already exists"
-fi
+copy_server_env() {
+    if [ -d server ] && [ ! -f server/.env ]; then
+        (
+            umask 077
+            sed "s|^JWT_TOKEN_SECRET=.*|JWT_TOKEN_SECRET=$(openssl rand -hex 32)|" \
+                server/.env.sample > server/.env
+        )
+        echo "==> server/.env created, with a JWT_TOKEN_SECRET of its own"
+    fi
+}
+
+#: end
+build_native() {
+    echo "==> $MOBILE_DIR: native iOS and Android projects"
+    (cd "$MOBILE_DIR" && npm run prebuild)
+    if [ "$(uname)" = "Darwin" ] && [ -d "$MOBILE_DIR/ios" ]; then
+        ./scripts/app/clean-appledouble.sh "$MOBILE_DIR"
+        (cd "$MOBILE_DIR/ios" && pod install)
+    fi
+    if [ -f scripts/app/install-native.sh ]; then
+        ./scripts/app/install-native.sh
+    fi
+}
+
+for folder in server ui/admin ui/site "$MOBILE_DIR"; do
+    install_in "$folder"
+done
+#: if server
+copy_server_env
 #: end
 #: if mcpServer !server
-if [ -d server ] && [ ! -f server/.env ]; then
-    cp server/.env.sample server/.env
-    echo "Created server/.env"
-elif [ -d server ]; then
-    echo "server/.env already exists"
+if [ -d server ]; then
+    (cd server && npm run build)
 fi
+copy_env server
 #: end
-
-if [ -d ui/site ] && [ ! -f ui/site/.env ]; then
-    cp ui/site/.env.sample ui/site/.env
-    echo "Created ui/site/.env"
-elif [ -d ui/site ]; then
-    echo "ui/site/.env already exists"
+copy_env ui/site
+if [ "$1" = "--native" ] && [ -d "$MOBILE_DIR" ]; then
+    build_native
 fi
 
 echo ""
-echo "======================="
-echo "Installation Complete!"
-echo ""
-echo "Next steps:"
+echo "Installed. Next:"
 #: if server
 if [ -d server ]; then
     echo "  1. Edit server/.env with your database credentials"
-    echo "  2. ./seed.sh       (create db + migrate + seed admin; prints"
-    echo "                     the admin password once)"
-    echo "  3. ./dev.sh        (start all services)"
+    echo "  2. ./seed.sh    (creates the database and the first admin, and"
+    echo "                  prints the password once)"
+    echo "  3. ./dev.sh     (starts everything)"
 fi
 #: end
 #: if mcpServer !server
 if [ -d server ]; then
-    echo "  MCP server: ./dev.sh serves http://127.0.0.1:{{MCP_PORT}}/mcp,"
-    echo "     and README.md has what to paste in an AI app."
+    echo "  ./dev.sh serves http://127.0.0.1:{{MCP_PORT}}/mcp, and README.md"
+    echo "  has what to paste in an AI app."
 fi
 #: end
-if [ -d "mobile/{{PROJECT_SLUG}}" ]; then
-    echo "  Run the app (first time builds it, needs Xcode / Android Studio):"
-    echo "     cd mobile/{{PROJECT_SLUG}} && npm run ios    (or: npm run android)"
-    echo "  After that, ./dev.sh is enough (starts Metro)."
-    if [ "$WITH_NATIVE" != "1" ]; then
-        echo ""
-        echo "  When you need to build native iOS/Android:"
-        echo "     ./install.sh --native    (prebuild + pod install)"
-    fi
+if [ -d "$MOBILE_DIR" ]; then
+    echo "  The app: cd $MOBILE_DIR && npm run ios    (or: npm run android)"
+    echo "  The first time builds it, with Xcode or Android Studio. After"
+    echo "  that, ./dev.sh is enough. ./install.sh --native only prepares it."
 fi
-echo ""

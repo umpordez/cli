@@ -87,7 +87,7 @@ cd "$APP_DIR"
 
 if grep -qs '^GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=.' "${ENV_FILES[@]}"; then
     echo "==> Extracting Play service account key from .env..."
-    node "$SCRIPT_DIR/extract-play-key.js"
+    node "$SCRIPT_DIR/extract-play-key.mjs"
 fi
 
 if [[ ! -f google-play-key.json ]]; then

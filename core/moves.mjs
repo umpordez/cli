@@ -3,6 +3,7 @@ import path from 'node:path';
 import { cyan } from './colors.mjs';
 import { hasMcpApp, hasMcpServer, isLocalWeb } from './layers.mjs';
 
+const PLAY_KEY = 'scripts/release/extract-play-key.mjs';
 const SCRIPT_FOLDERS = {
     app: [
         'bump-version.sh', 'clean-appledouble.sh', 'db.sh',
@@ -10,9 +11,8 @@ const SCRIPT_FOLDERS = {
     ],
     deploy: ['cert.sh', 'deploy.sh', 'nginx.sh', 'setup.sh'],
     release: [
-        'archive-ios.sh', 'build-android.sh', 'extract-play-key.js',
-        'pre-release.mjs', 'release-android.sh', 'release-preflight.sh',
-        'submit-review.mjs'
+        'archive-ios.sh', 'build-android.sh', 'pre-release.mjs',
+        'release-android.sh', 'release-preflight.sh', 'submit-review.mjs'
     ],
     shots: [
         'frame-shots.mjs', 'gen-mockups.mjs', 'screenshots-capture.sh',
@@ -23,14 +23,22 @@ const SCRIPT_FOLDERS = {
         'store-creatives.mjs', 'store-listing.mjs', 'store-screenshots.mjs'
     ]
 };
-export const SCRIPTS_MOVED = Object.fromEntries(
-    Object.entries(SCRIPT_FOLDERS).flatMap(([folder, names]) =>
-        names.map(name => [`scripts/${name}`, `scripts/${folder}/${name}`]))
-);
+export const SCRIPTS_MOVED = {
+    ...Object.fromEntries(
+        Object.entries(SCRIPT_FOLDERS).flatMap(([folder, names]) =>
+            names.map(name =>
+                [`scripts/${name}`, `scripts/${folder}/${name}`]))
+    ),
+    'scripts/extract-play-key.js': PLAY_KEY
+};
 export const BASE_MODEL_WAS = 'server/core/models/base.ts';
+export const SCRIPTS_RENAMED = {
+    'scripts/release/extract-play-key.js': PLAY_KEY
+};
 const MCP = 'server/apps/mcp';
 const MOVED = {
     ...SCRIPTS_MOVED,
+    ...SCRIPTS_RENAMED,
     [BASE_MODEL_WAS]: 'server/core/models/base-model.ts',
     'server/core/request-log.ts': 'server/core/base-request-logger.ts',
     [`${MCP}/runtime/tunnel/access.ts`]: `${MCP}/runtime/tunnel/grants.ts`,

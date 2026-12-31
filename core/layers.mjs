@@ -304,7 +304,6 @@ export const LAYERS = [
                 for (const dep of [
                     'expo-apple-authentication',
                     'expo-crypto',
-                    'expo-file-system',
                     'expo-secure-store',
                     'expo-web-browser',
                     ...(details.components.server ? [] : ['zod'])

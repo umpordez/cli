@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCRIPTS_MOVED, applyMoves } from '../core/moves.mjs';
+import {
+    SCRIPTS_MOVED, SCRIPTS_RENAMED, applyMoves
+} from '../core/moves.mjs';
 import { writeProjectFile } from '../core/render.mjs';
 import { mobileApps, withoutDefaultApp } from '../core/template-variables.mjs';
 import { kitVersion, readManifest, writeManifest } from '../core/manifest.mjs';
@@ -18,7 +20,7 @@ export const RELEASE_KIT = [
     'github-release.mjs',
     'release/archive-ios.sh',
     'release/build-android.sh',
-    'release/extract-play-key.js',
+    'release/extract-play-key.mjs',
     'release/pre-release.mjs',
     'release/release-android.sh',
     'release/release-preflight.sh',
@@ -115,7 +117,9 @@ function renderKit(details) {
 
 async function writeKit(projectDir, details, recorded, replace) {
     const kit = new Map(renderKit(details));
-    await applyMoves(projectDir, recorded, kit, SCRIPTS_MOVED);
+    await applyMoves(projectDir, recorded, kit, {
+        ...SCRIPTS_MOVED, ...SCRIPTS_RENAMED
+    });
     const hashes = {};
     const kept = [];
     for (const [rel, text] of kit) {

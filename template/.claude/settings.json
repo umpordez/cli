@@ -31,7 +31,6 @@
             "Bash(./scripts/app/run-ios.sh:*)",
             "Bash(./scripts/app/bump-version.sh:*)",
             "Bash(./scripts/app/install-native.sh)",
-            "Bash(./server/knex.sh:*)",
             "Bash(git status)",
             "Bash(git status:*)",
             "Bash(git diff)",

@@ -84,16 +84,6 @@ const withMcp = preset => ({
     components: { ...PRESETS[preset].details.components, mcp: true }
 });
 
-function isSubsequence(lines, of) {
-    let at = 0;
-    for (const line of of) {
-        if (line === lines[at]) {
-            at++;
-        }
-    }
-    return at === lines.length;
-}
-
 describe('mcp kind', () => {
     it('is a server with one app over core/, and no database',
         async () => {
@@ -211,8 +201,8 @@ describe('mcp kind', () => {
             assert.doesNotMatch(readme, /Languages:/);
             assert.match(p.read('AGENTS.md'), /skills\/mcp-tool\/SKILL\.md/);
             assert.doesNotMatch(p.read('AGENTS.md'), /## Languages/);
-            assert.match(p.read('dev.sh'), /cd server && npm run dev:mcp/);
-            assert.match(p.read('install.sh'), /cp server\/\.env\.sample/);
+            assert.match(p.read('dev.sh'), / server dev:mcp$/m);
+            assert.match(p.read('install.sh'), /^copy_env server$/m);
         });
 
     it('no comments in its code, and no markdown of its own',
@@ -333,7 +323,7 @@ describe('add mcp', () => {
             const json = JSON.parse(p.read('server/package.json'));
             assert.match(json.scripts['dev:mcp'], /apps\/mcp\/app\.ts/);
             assert.match(p.read('server/.env.sample'), /^MCP_PORT=5860$/m);
-            assert.match(p.read('dev.sh'), /npm run dev:mcp/);
+            assert.match(p.read('dev.sh'), / server dev:mcp$/m);
             for (const rel of files.filter(rel => /\.[jt]sx?$/.test(rel))) {
                 assert.doesNotMatch(p.read(rel), /\/\/: (if|end)/, rel);
             }

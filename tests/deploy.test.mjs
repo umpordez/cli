@@ -437,8 +437,8 @@ describe('deploy kit', () => {
                 }
 
                 const dev = p.read('dev.sh');
-                assert.match(dev, /cd server && npm run dev:mcp/);
-                assert.equal(/npm run dev:site-api/.test(dev), isApp);
+                assert.match(dev, / server dev:mcp$/m);
+                assert.equal(/ server dev:site-api$/m.test(dev), isApp);
                 assert.equal(
                     /cd server && npm run build/.test(p.read('install.sh')),
                     !isApp
