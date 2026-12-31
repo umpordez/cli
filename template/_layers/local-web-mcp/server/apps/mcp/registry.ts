@@ -4,7 +4,7 @@ import { GUIDE, PROMPTS } from './prompts.js';
 import type { Parts } from './runtime/server.js';
 import type { Tool } from './runtime/tool.js';
 
-export type ExplainDatabase = (err: unknown) => string | undefined;
+export type ExplainDatabase = (err: unknown) => string | null;
 
 export function makeParts(
     tools: Tool[], explainDatabase?: ExplainDatabase

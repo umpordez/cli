@@ -10,7 +10,7 @@ export interface Opened {
 export interface Asked {
     flags: Record<string, boolean>;
     values: Record<string, string | undefined>;
-    explain(err: unknown): string | undefined;
+    explain(err: unknown): string | null;
 }
 
 export interface Extra {

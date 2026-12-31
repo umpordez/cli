@@ -20,6 +20,7 @@ import { updateNotice } from './server/console/update.js';
 import { connectionTo, openDatabase } from './server/core/db.js';
 import { env } from './server/core/env.js';
 import logger from './server/core/logger.js';
+import type { Extra, Opened } from './server/extra.js';
 import { EXTRAS } from './server/extras.js';
 import { Launcher, type App } from './server/launch.js';
 import { DESCRIPTION, VERSION } from './server/core/package.js';
@@ -56,6 +57,8 @@ ${bold('Options')}
   -h, --help
 `;
 
+type Flags = ReturnType<typeof readFlags>['values'];
+
 function readFlags() {
     return parseArgs({
         allowNegative: true,
@@ -76,7 +79,7 @@ function readFlags() {
     });
 }
 
-function reasonOf(err: unknown, port?: string): string | undefined {
+function reasonOf(err: unknown, port?: string): string | null {
     const { code, message } = err as NodeJS.ErrnoException;
     switch (code) {
         case 'EADDRINUSE':
@@ -108,7 +111,7 @@ function reasonOf(err: unknown, port?: string): string | undefined {
             return '{{PROJECT_SLUG}} has not run with this database yet, '
                 + 'or an update is waiting. Run "{{PROJECT_SLUG}}" once.';
         default:
-            return undefined;
+            return null;
     }
 }
 
@@ -118,9 +121,7 @@ function refuse(message: string): never {
     process.exit(BAD_USAGE);
 }
 
-async function connect(
-    given?: string
-): Promise<{ db: Knex; url: string | undefined }> {
+async function connect(given?: string): Promise<Opened> {
     const url = given || readConfig().db;
     try {
         return { db: await openDatabase(url), url };
@@ -161,6 +162,15 @@ async function peek<T>(
     }
 }
 
+function verdictOf(failed: number, warned: number): string {
+    if (failed) {
+        return `  ${bold(`${failed} to fix`)} before {{PROJECT_SLUG}} can run.`;
+    }
+    return warned
+        ? '  It runs. Look at what is marked with "!".'
+        : '  Nothing to fix.';
+}
+
 async function doctor(
     flags: { db?: string; port: string; json: boolean }
 ): Promise<void> {
@@ -173,18 +183,11 @@ async function doctor(
     const failed = checks.filter(({ state }) => state === 'fail').length;
     const warned = checks.filter(({ state }) => state === 'warn').length;
 
-    if (flags.json) {
-        console.log(JSON.stringify({
-            ok: !failed, version: VERSION, checks
-        }, null, 4));
-    } else {
-        const verdict = warned
-            ? '  It runs. Look at what is marked with "!".'
-            : '  Nothing to fix.';
-        console.log(['', ...checkLines(checks), '', failed
-            ? `  ${bold(`${failed} to fix`)} before {{PROJECT_SLUG}} can run.`
-            : verdict, ''].join('\n'));
-    }
+    console.log(flags.json
+        ? JSON.stringify({ ok: !failed, version: VERSION, checks }, null, 4)
+        : [
+            '', ...checkLines(checks), '', verdictOf(failed, warned), ''
+        ].join('\n'));
     process.exitCode = failed ? 1 : 0;
 }
 
@@ -213,15 +216,114 @@ async function setup(given?: string): Promise<void> {
     }]), '', dim('  To open the app: {{PROJECT_SLUG}}'), ''].join('\n'));
 }
 
-async function main(): Promise<void> {
-    let parsed: ReturnType<typeof readFlags>;
+function explain(err: unknown): string | null {
+    const known = unready(err) as { code?: string };
+    const reason = reasonOf(known);
+    return reason && `${known.code}: ${reason}`;
+}
+
+async function runExtra(extra: Extra, flags: Flags): Promise<void> {
+    const url = flags.db || readConfig().db;
+    const given = flags as Record<string, unknown>;
+    const opened = extra.looks
+        ? { db: look(url), url }
+        : await connect(flags.db);
     try {
-        parsed = readFlags();
+        await extra.run(opened, {
+            flags: Object.fromEntries((extra.flags ?? []).map(
+                flag => [flag, !!given[flag]]
+            )),
+            values: Object.fromEntries((extra.values ?? []).map(
+                value => [value, given[value] as string | undefined]
+            )),
+            explain
+        });
+    } catch (err) {
+        throw unready(err);
+    }
+}
+
+function listApps(opened: Opened): App[] {
+    return EXTRAS.flatMap(({ name, blocked }) => blocked
+        ? [{ name, args: [name], blocked: () => blocked(opened) }]
+        : []);
+}
+
+async function launchAll(
+    { url }: Opened, flags: Flags, apps: App[]
+): Promise<never> {
+    const launcher = new Launcher(url ? { [DB_ENV]: url } : {});
+    process.exit(await launcher.launch([
+        'site', '--port', flags.port,
+        ...flags.dev ? ['--dev'] : [],
+        ...flags.open ? [] : ['--no-open']
+    ], apps));
+}
+
+async function openSite(db: Knex, flags: Flags): Promise<void> {
+    const { port } = await startServer({
+        db, port: Number(flags.port), dev: flags.dev
+    });
+    const address = `http://localhost:${port}`;
+    const opening = flags.open ? open(address) : null;
+
+    const notice = flags.dev ? null : updateNotice();
+    console.log([
+        '',
+        `  ${bold('{{PROJECT_SLUG}}')} ${dim(VERSION)}`
+            + `  ${paint('cyan', address)}`,
+        '',
+        ...notice ? [`  ${mark('warn')} ${notice}`, ''] : [],
+        dim('  Ctrl+C to stop'),
+        ''
+    ].join('\n'));
+    await opening;
+}
+
+async function start(flags: Flags, isSiteOnly: boolean): Promise<void> {
+    const opened = await connect(flags.db);
+    const apps = isSiteOnly ? [] : listApps(opened);
+    if (apps.length) {
+        await launchAll(opened, flags, apps);
+    }
+    await openSite(opened.db, flags);
+}
+
+async function run(
+    command: string | undefined, extra: Extra | undefined, flags: Flags
+): Promise<void> {
+    if (extra) {
+        return runExtra(extra, flags);
+    }
+    switch (command) {
+        case 'doctor':
+            return doctor(flags);
+        case 'status':
+            return status(flags);
+        case 'setup':
+            return setup(flags.db);
+        default:
+            return start(flags, command === 'site');
+    }
+}
+
+function parseFlags(): ReturnType<typeof readFlags> {
+    try {
+        return readFlags();
     } catch (err) {
         const [first = ''] = (err as Error).message.split('. ');
-        refuse(first.replace(/\.?$/, '.'));
+        return refuse(first.replace(/\.?$/, '.'));
     }
-    const { values: flags, positionals: [command] } = parsed;
+}
+
+function refuseUnknown(command: string): never {
+    const meant = closest(command, COMMANDS);
+    refuse(`Unknown command "${command}".`
+        + (meant ? ` Did you mean "{{PROJECT_SLUG}} ${meant}"?` : ''));
+}
+
+async function main(): Promise<void> {
+    const { values: flags, positionals: [command] } = parseFlags();
     const extra = EXTRAS.find(({ name }) => name === command);
     if (flags.help || command === 'help') {
         console.log(extra?.help?.() ?? help());
@@ -231,83 +333,12 @@ async function main(): Promise<void> {
         console.log(VERSION);
         return;
     }
-
     if (command && !COMMANDS.includes(command)) {
-        const meant = closest(command, COMMANDS);
-        refuse(`Unknown command "${command}".`
-            + (meant ? ` Did you mean "{{PROJECT_SLUG}} ${meant}"?` : ''));
+        refuseUnknown(command);
     }
 
     try {
-        if (command === 'doctor') {
-            return await doctor(flags);
-        }
-        if (command === 'status') {
-            return await status(flags);
-        }
-        if (command === 'setup') {
-            return await setup(flags.db);
-        }
-
-        if (extra) {
-            const url = flags.db || readConfig().db;
-            const given = flags as Record<string, unknown>;
-            return await extra.run(
-                extra.looks
-                    ? { db: look(url), url }
-                    : await connect(flags.db),
-                {
-                    flags: Object.fromEntries((extra.flags ?? []).map(flag => [
-                        flag, !!given[flag]
-                    ])),
-                    values: Object.fromEntries((extra.values ?? []).map(
-                        value => [value, given[value] as string | undefined]
-                    )),
-                    explain(err) {
-                        const known = unready(err) as { code?: string };
-                        const reason = reasonOf(known);
-                        return reason && `${known.code}: ${reason}`;
-                    }
-                }
-            ).catch((err: unknown) => {
-                throw unready(err);
-            });
-        }
-        const opened = await connect(flags.db);
-
-        const others = command === 'site' ? [] : EXTRAS.flatMap(
-            ({ name, blocked }): App[] => blocked
-                ? [{ name, args: [name], blocked: () => blocked(opened) }]
-                : []
-        );
-        if (others.length) {
-            const launcher = new Launcher(
-                opened.url ? { [DB_ENV]: opened.url } : {}
-            );
-            process.exit(await launcher.launch([
-                'site', '--port', flags.port,
-                ...flags.dev ? ['--dev'] : [],
-                ...flags.open ? [] : ['--no-open']
-            ], others));
-        }
-
-        const { port } = await startServer({
-            db: opened.db, port: Number(flags.port), dev: flags.dev
-        });
-        const address = `http://localhost:${port}`;
-        const opening = flags.open ? open(address) : null;
-
-        const notice = flags.dev ? null : updateNotice();
-        console.log([
-            '',
-            `  ${bold('{{PROJECT_SLUG}}')} ${dim(VERSION)}`
-                + `  ${paint('cyan', address)}`,
-            '',
-            ...notice ? [`  ${mark('warn')} ${notice}`, ''] : [],
-            dim('  Ctrl+C to stop'),
-            ''
-        ].join('\n'));
-        await opening;
+        await run(command, extra, flags);
     } catch (err) {
         if (env.debug) {
             logger.error('{cli}', err);

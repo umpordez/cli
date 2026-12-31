@@ -1,7 +1,8 @@
 import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express, {
-    type ErrorRequestHandler, type Express, type RequestHandler
+    type ErrorRequestHandler, type Express, type NextFunction,
+    type Request, type Response
 } from 'express';
 import { prettifyError, ZodError } from 'zod';
 import { HttpError } from '#core/errors.js';
@@ -12,7 +13,9 @@ import { requestLogger } from './middlewares/request-logger.js';
 const HERE = ['localhost', '127.0.0.1'];
 const READS = ['GET', 'HEAD', 'OPTIONS'];
 
-const onlyHere: RequestHandler = (req, _res, next) => {
+function refuseOutside(
+    req: Request, _res: Response, next: NextFunction
+): void {
     if (!HERE.includes(req.hostname)) {
         throw new HttpError('forbidden', 403);
     }
@@ -23,19 +26,19 @@ const onlyHere: RequestHandler = (req, _res, next) => {
         throw new HttpError('forbidden', 403);
     }
     next();
-};
+}
 
 export function makeApp(name: string): Express {
     const app = express();
     app.use(requestLogger(name));
-    app.use(onlyHere);
+    app.use(refuseOutside);
     app.use(express.json());
     return app;
 }
 
-export const notFound: RequestHandler = () => {
+export function notFound(): never {
     throw new HttpError('notFound', 404);
-};
+}
 
 function toHttpError(err: unknown): HttpError {
     if (err instanceof HttpError) {

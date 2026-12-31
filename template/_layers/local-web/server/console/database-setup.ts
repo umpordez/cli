@@ -242,12 +242,16 @@ async function runFix({ commands, env, optional }: Fix): Promise<void> {
     }
 }
 
-type Tried = { failed: string } | { err: unknown; url: string | undefined };
-
-async function tryFix({ starts, act }: {
+interface Choice {
+    label: string;
+    hint: string;
     starts: boolean;
     act: () => Promise<string | undefined>;
-}): Promise<Tried> {
+}
+
+type Tried = { failed: string } | { err: unknown; url: string | undefined };
+
+async function tryFix({ starts, act }: Choice): Promise<Tried> {
     try {
         const url = await act();
         const waiting = spin('Waiting for it to answer');
@@ -271,22 +275,8 @@ export async function setUpDatabase(
     return fixDatabase(first, saved, saved);
 }
 
-async function fixDatabase(
-    err: unknown, url: string | undefined, saved: string | undefined
-): Promise<string | undefined> {
-    const refused = isRefused(err);
-    console.log(`${mark('warn')} ${refused
-        ? `It is running, but did not let you in: ${(err as Error).message}`
-        : 'It is not answering.'}`);
-
-    const found = await look();
-    const fixes = fixesFor(
-        found, refused, crypto.randomBytes(18).toString('hex')
-    );
-    if (!fixes.length) {
-        console.log(byHand(found));
-    }
-    const picked = await choose('What should I do?', [
+function listChoices(fixes: Fix[], url: string | undefined): Choice[] {
+    return [
         ...fixes.map(fix => ({
             label: fix.label,
             hint: fix.commands.map(one => one.join(' ')).join(' && '),
@@ -310,17 +300,38 @@ async function fixDatabase(
             label: 'Leave', hint: '', starts: false,
             act: async () => process.exit(1)
         }
-    ]);
+    ];
+}
 
-    if (picked.starts) {
-        console.log('');
-        console.log('This runs on your computer:');
-        for (const line of picked.hint.split(' && ')) {
-            console.log(`  ${paint('cyan', `$ ${line}`)}`);
-        }
-        if (!await confirm('Go ahead?')) {
-            return fixDatabase(err, url, saved);
-        }
+function confirmFix({ hint }: Choice): Promise<boolean> {
+    console.log('');
+    console.log('This runs on your computer:');
+    for (const line of hint.split(' && ')) {
+        console.log(`  ${paint('cyan', `$ ${line}`)}`);
+    }
+    return confirm('Go ahead?');
+}
+
+async function fixDatabase(
+    err: unknown, url: string | undefined, saved: string | undefined
+): Promise<string | undefined> {
+    const refused = isRefused(err);
+    console.log(`${mark('warn')} ${refused
+        ? `It is running, but did not let you in: ${(err as Error).message}`
+        : 'It is not answering.'}`);
+
+    const found = await look();
+    const fixes = fixesFor(
+        found, refused, crypto.randomBytes(18).toString('hex')
+    );
+    if (!fixes.length) {
+        console.log(byHand(found));
+    }
+    const picked = await choose(
+        'What should I do?', listChoices(fixes, url)
+    );
+    if (picked.starts && !await confirmFix(picked)) {
+        return fixDatabase(err, url, saved);
     }
 
     const tried = await tryFix(picked);

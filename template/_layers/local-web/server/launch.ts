@@ -71,18 +71,17 @@ export class Launcher {
             if (this.isStopping) {
                 return;
             }
-            if (why) {
-                if (why !== said) {
-                    logger.info(`{${name}} ${why}`);
-                }
-            } else {
+            if (why && why !== said) {
+                logger.info(`{${name}} ${why}`);
+            }
+            said = why;
+            if (!why) {
                 await this.runUntilExit(args);
                 if (this.isStopping) {
                     return;
                 }
                 logger.error(`{${name}} it ended. Starting it again`);
             }
-            said = why;
             await this.waitToRetry();
         }
     }

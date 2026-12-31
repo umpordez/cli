@@ -22,6 +22,17 @@ export function runText(run: Run | null): string {
         : `failed ${ago(run.utc_ended_on)}: ${run.error}`;
 }
 
+async function findLastRun(db: Knex): Promise<Run | null> {
+    try {
+        return await new WorkerRunModel(db).last();
+    } catch (err) {
+        if ((err as { code?: string }).code !== '42P01') {
+            throw err;
+        }
+        return null;
+    }
+}
+
 async function check(db: Knex | null): Promise<Check> {
     const name = 'Worker';
     if (!db) {
@@ -33,15 +44,7 @@ async function check(db: Knex | null): Promise<Check> {
     } catch (err) {
         return { name, state: 'warn', text: (err as Error).message };
     }
-    let run: Run | null;
-    try {
-        run = await new WorkerRunModel(db).last();
-    } catch (err) {
-        if ((err as { code?: string }).code !== '42P01') {
-            throw err;
-        }
-        run = null;
-    }
+    const run = await findLastRun(db);
     const text = `${isUp ? `up on port ${port}` : 'off'}, ${runText(run)}`;
     if (run?.error) {
         return {

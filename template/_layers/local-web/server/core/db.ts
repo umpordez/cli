@@ -46,31 +46,34 @@ export function connectionTo(
     return { connectionString: target.href };
 }
 
+function codeOf(err: unknown): string {
+    return (err as { code?: string }).code ?? '';
+}
+
+async function createDatabase(url: string | undefined, name: string) {
+    const admin = new pg.Client(connectionTo(url, 'postgres'));
+    await admin.connect();
+    try {
+        await admin.query(`CREATE DATABASE ${pg.escapeIdentifier(name)}`);
+    } catch (err) {
+        if (!['42P04', '23505'].includes(codeOf(err))) {
+            throw err;
+        }
+    } finally {
+        await admin.end();
+    }
+    console.log(`Created the database "${name}"`);
+}
+
 async function createIfMissing(url?: string): Promise<void> {
     const client = new pg.Client(connectionTo(url));
     try {
         await client.connect();
     } catch (err) {
-        if ((err as { code?: string }).code !== '3D000') {
+        if (codeOf(err) !== '3D000') {
             throw err;
         }
-        const name = client.database ?? '';
-        const admin = new pg.Client(connectionTo(url, 'postgres'));
-        await admin.connect();
-        try {
-            await admin.query(
-                `CREATE DATABASE ${pg.escapeIdentifier(name)}`
-            );
-        } catch (err) {
-            if (!['42P04', '23505'].includes(
-                (err as { code?: string }).code ?? ''
-            )) {
-                throw err;
-            }
-        } finally {
-            await admin.end();
-        }
-        console.log(`Created the database "${client.database}"`);
+        await createDatabase(url, client.database ?? '');
         return;
     }
     await client.end();

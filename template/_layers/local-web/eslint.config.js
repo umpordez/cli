@@ -28,7 +28,8 @@ const HTTP = {
 };
 const APPS = fs.readdirSync(`${import.meta.dirname}/server/apps`)
     .filter(name => name !== 'shared');
-const otherApps = own => {
+
+function otherApps(own) {
     const others = APPS.filter(name => name !== own);
     return {
         regex: `^#(${others.join('|')})/|(^|/)apps/(${others.join('|')})/`
@@ -36,7 +37,8 @@ const otherApps = own => {
         message: 'Another app: what two of them need lives in apps/shared/ '
             + 'or in core/.'
     };
-};
+}
+
 //: if mcp
 const MCP_RUNTIME = {
     regex: '^#(?!core/(logger|base-(request-)?logger)\\.js$'
