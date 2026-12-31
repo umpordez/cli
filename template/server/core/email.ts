@@ -63,6 +63,8 @@ export async function sendEmail(
     const subject = translator(locale)(`emails.${templateName}.subject`);
     const html = renderEmail(templateName, variables, locale);
 
+    const started = Date.now();
+
     await getTransporter().sendMail({
         from: `"${process.env.EMAIL_NAME}" <${process.env.EMAIL_FROM}>`,
         replyTo: process.env.EMAIL_REPLY_TO,
@@ -71,5 +73,7 @@ export async function sendEmail(
         html
     });
 
-    logger.info('Email sent', { to, subject, template: templateName });
+    logger.info(`{email} ${templateName} sent ${Date.now() - started}ms`, {
+        to, subject
+    });
 }

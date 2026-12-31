@@ -59,6 +59,46 @@ test('tool: an answer out of its shape says in the log which field',
         assert.match(lines.join('\n'), /at size/);
     });
 
+test('log: each call says how it ended, and nothing it was given',
+    async t => {
+        const lines: string[] = [];
+        for (const level of ['log', 'warn', 'error'] as const) {
+            t.mock.method(console, level, (line: string) => lines.push(line));
+        }
+        const client = await using(t, tool({
+            name: 'measure', about: 'Measures', changes: false,
+            input: z.object({ text: z.string().max(10) }),
+            run: async ({ text }) => {
+                if (text === 'broken') {
+                    throw new Error('the disk is full');
+                }
+                return 'fine';
+            }
+        }));
+        const call = (name: string, text: string) =>
+            client.callTool({ name, arguments: { text } }).catch(() => {});
+        await call('measure', 'mine');
+        await call('measure', 'broken');
+        await call('measure', 'much too long');
+        await call('nothing', 'mine');
+        await client.listTools();
+
+        const all = lines.join('\n');
+        assert.match(all, /\{info\} r=\w{8} \{mcp\} tools\/call measure : ok/);
+        assert.match(all, /\{mcp\} tools\/list : ok \d+ms/);
+        assert.equal(all.match(/tools\/call measure : failed/g)?.length, 2);
+        assert.match(all, /measure : failed \d+ms Input validation.* text: /);
+        assert.match(all, /tools\/call nothing : (failed|refused)/);
+        assert.doesNotMatch(all, /mine|much too long/);
+
+        const [cause = '', end = ''] = lines.filter(line =>
+            /measure (: )?failed/.test(line));
+        assert.match(cause, /measure failed.*the disk is full/s);
+        const idOf = (line: string) => / r=(\w+) /.exec(line)?.[1];
+        assert.ok(idOf(cause));
+        assert.equal(idOf(cause), idOf(end));
+    });
+
 test('token: one way to read the header', () => {
     for (const header of ['Bearer abc', 'bearer abc', 'Bearer  abc ']) {
         assert.equal(bearerOf(header), 'abc', header);

@@ -216,6 +216,11 @@ What is already there to use:
   what your code needs to its schema and to `.env.sample`.
 - Logs go through `core/redact.ts`: tokens in URLs and the values
   of keys like `password` come out as `[redacted]`.
+- Every line of one request starts with the same `r=<id>`, and its
+  answer has that id in `X-Request-Id`. A call the server makes over
+  HTTP (`fetch`, or an SDK as the one of S3) is a `{out}` line on its
+  own, by `core/outgoing-log.ts`: the host and the path, how it ended
+  and how long it took.
 - Tests over HTTP: `createApp()` (`apps/api/create-app.ts`) builds
   the app without listening, for supertest. They use the database of
   `.env`; `tests/helpers.ts` creates users and deletes them at the end.
@@ -513,7 +518,8 @@ code and its text; any other is logged, and the model reads `internal`.
 **Limits.** 30 refused tokens a minute per IP, and 300 calls a minute
 per person. A body has up to 100 kB. A page in a browser never gets in:
 a request with an `Origin` is refused. Each call is a line in the log
-with the tool and the id of the person, never what was sent. A batch of
+with the tool, how it ended and how long it took, never what was sent;
+the line of its request, with the same `r=<id>`, says who. A batch of
 messages is refused, and there are no subscriptions.
 
 **AI apps in the browser.** ChatGPT and claude.ai only take OAuth,
@@ -1153,6 +1159,8 @@ process that writes somewhere else needs a `ReadWritePaths=` line.
 
 Logs: `tail -f /apps/{{PROJECT_SLUG}}/log/*.log`, and
 `journalctl -u '{{PROJECT_SLUG}}-*'`.
+To follow one request, `grep` the `r=<id>` of its line: the answer has <!-- if server -->
+it too, in `X-Request-Id`. <!-- if server -->
 
 | It says | What happened, and what to do |
 |---|---|

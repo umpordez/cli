@@ -105,6 +105,23 @@ test('log: a client that leaves before the answer is a line too', async t => {
     );
 });
 
+test('log: every line of a request has the id its answer gives', async t => {
+    const lines: string[] = [];
+    for (const level of ['log', 'warn', 'error'] as const) {
+        t.mock.method(console, level, (line: string) => lines.push(line));
+    }
+    const [one, other] = await Promise.all([1, 2].map(n =>
+        request(app).post('/api/login').send({ email: `not-an-email-${n}` })));
+    await new Promise(resolve => setImmediate(resolve));
+
+    const id = one?.headers['x-request-id'] ?? '';
+    assert.match(id, /^[\da-f]{8}$/);
+    assert.notEqual(id, other?.headers['x-request-id']);
+    const mine = lines.filter(line => line.includes(` r=${id} `));
+    assert.equal(mine.length, 2, lines.join('\n'));
+    assert.match(mine.join('\n'), /\{route\} [\s\S]*\/api\/login : http=400/);
+});
+
 test('auth: signup, login and the signed-in user', async () => {
     const email = testEmail();
     const signup = await request(app).post('/api/signup')

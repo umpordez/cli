@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import logger from '#core/logger.js';
+import logger, { withLogId } from '#core/logger.js';
 import { logCall } from '#core/request-log.js';
 import { callName } from '../call-name.js';
 import { makeServer, type Parts } from '../server.js';
@@ -274,7 +274,7 @@ export async function openTunnel(
                     logger.info('{tunnel} connected again');
                 }
                 tries = 0;
-                commands.forEach(take);
+                commands.forEach(one => withLogId(() => take(one)));
             } catch (err) {
                 if (stop.aborted) {
                     break;

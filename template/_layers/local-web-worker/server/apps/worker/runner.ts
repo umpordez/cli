@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import type { Run, RunResult } from '#contract/worker.js';
-import logger from '#core/logger.js';
+import logger, { withLogId } from '#core/logger.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { EVERY, runTask } from './task.js';
 
@@ -27,7 +27,7 @@ export class Runner {
     }
 
     run(): Promise<Run> {
-        this.current ??= this.once().finally(() => {
+        this.current ??= withLogId(() => this.once()).finally(() => {
             this.current = null;
         });
         return this.current;
@@ -39,7 +39,10 @@ export class Runner {
         let error = '';
         try {
             result = await this.task(this.db);
-            logger.info('{worker} the task ran', result);
+            logger.info(
+                `{worker} the task ran ${Date.now() - started.getTime()}ms`,
+                result
+            );
         } catch (err) {
             logger.error('{worker} the task failed', err);
             error = (err as Error).message;

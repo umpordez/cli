@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REDACTED, redact, redactUrl } from '#core/redact.js';
+import { REDACTED, redact, redactPath, redactUrl } from '#core/redact.js';
 
 test('redactUrl hides one-time tokens in the path', () => {
     assert.equal(
@@ -23,6 +23,20 @@ test('redactUrl hides secret query parameters, keeps the others', () => {
         `/x?refreshToken=${REDACTED}&page=2&password=${REDACTED}`
     );
     assert.equal(redactUrl('/api/users?page=2'), '/api/users?page=2');
+});
+
+test('redactPath hides what looks like a key, keeps names and ids', () => {
+    assert.equal(
+        redactPath('/services/T024/B067/x8Kq2LmP0aZ4rT6vW1yB3nCd'),
+        `/services/T024/B067/${REDACTED}`
+    );
+    assert.equal(
+        redactPath('/bot123456:AAH-x8Kq2LmP0aZ4rT6vW1yB3nCd/sendMessage'),
+        `/${REDACTED}/sendMessage`
+    );
+    const kept = '/accounts/3f2504e0-4f89-41d3-9a0c-0305e82c3301'
+        + '/oauth-authorization-server';
+    assert.equal(redactPath(kept), kept);
 });
 
 test('redact hides sensitive keys at any depth, copies the rest', () => {

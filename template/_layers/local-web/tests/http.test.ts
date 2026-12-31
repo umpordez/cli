@@ -93,7 +93,8 @@ test('each request is a line, also the one that is refused', async t => {
     await send('/thing', { Host: 'evil.example' });
     const [answered = '', refused = ''] = await lines(2);
     assert.match(answered, new RegExp('^log \\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z '
-        + '~ \\{info\\} \\{test\\} GET /thing\\?page=2 : http=200 \\d+ms$'));
+        + '~ \\{info\\} r=\\w{8} \\{test\\} GET /thing\\?page=2 '
+        + ': http=200 \\d+ms$'));
     assert.match(refused, /^warn .* \{test\} GET \/thing : http=403 \d+ms$/);
 });
 

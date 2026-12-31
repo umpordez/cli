@@ -26,8 +26,8 @@ const RUNTIME = [
 const SDK = '@modelcontextprotocol/';
 const EXAMPLES = ['count-words', 'find-notes', 'read-note'];
 const MCP = 'server/apps/mcp';
-const CORE = ['logger.ts', 'redact.ts', 'request-log.ts', 'package.ts',
-    'state-dir.ts'];
+const CORE = ['logger.ts', 'redact.ts', 'request-log.ts', 'outgoing-log.ts',
+    'package.ts', 'state-dir.ts'];
 const CONSOLE = ['ask.ts', 'style.ts'];
 const log = console.log;
 let root;

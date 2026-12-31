@@ -214,7 +214,7 @@ test('tunnel: each request is a line, with nothing of the login', async t => {
     }
     const all = lines.join('\n');
     assert.match(all, new RegExp('^log \\d{4}-[\\dT:.-]+Z ~ \\{\\w+\\} '
-        + '\\{tunnel\\} 127\\.0\\.0\\.1 POST /authorize '
+        + 'r=\\w{8} \\{tunnel\\} 127\\.0\\.0\\.1 POST /authorize '
         + ': http=303 \\d+ms$', 'm'));
     assert.match(all, /POST \/token : http=200 /);
     for (const secret of [
@@ -536,8 +536,8 @@ test('tunnel --via openai: answers each call where it came from',
         assert.equal(hints[0], undefined);
         assert.equal(hints[1], 'hint');
 
-        const calls = lines.filter(line => line.includes(' : '))
-            .map(line => line.replace(/ \S+Z ~ \{\w+\} /, ' ')
+        const calls = lines.filter(line => / \{tunnel\} .* : /.test(line))
+            .map(line => line.replace(/ \S+Z ~ \{\w+\} r=\w+ /, ' ')
                 .replace(/ \d+ms$/, ''))
             .sort();
         assert.deepEqual(calls, [

@@ -1,4 +1,5 @@
-import logger from './logger.js';
+import type { ServerResponse } from 'node:http';
+import logger, { newLogId, withLogId } from './logger.js';
 
 export interface Handled {
     call: string;
@@ -23,4 +24,23 @@ export function logCall(
     } else {
         logger.info(line);
     }
+}
+
+export function logRequest(
+    res: ServerResponse,
+    { nameCall, isRoutine = false }:
+        { nameCall: () => string; isRoutine?: boolean },
+    handle: () => void
+): void {
+    const id = newLogId();
+    const started = Date.now();
+
+    res.setHeader('X-Request-Id', id);
+    res.on('close', () => withLogId(() => logCall({
+        call: nameCall(),
+        started,
+        status: res.writableFinished ? res.statusCode : undefined,
+        isRoutine
+    }), id));
+    withLogId(handle, id);
 }

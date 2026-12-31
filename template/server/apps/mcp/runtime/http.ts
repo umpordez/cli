@@ -6,7 +6,7 @@ import {
     createMcpHandler, type McpServerFactory
 } from '@modelcontextprotocol/server';
 import logger from '#core/logger.js';
-import { logCall } from '#core/request-log.js';
+import { logRequest } from '#core/request-log.js';
 import { oneLine } from './call-name.js';
 import { bearerOf } from './token.js';
 
@@ -167,36 +167,38 @@ async function answer(
 const pathOf = ({ url = '/' }: IncomingMessage): string =>
     URL.parse(url, 'http://here')?.pathname ?? '?';
 
+function answerError(res: ServerResponse, route: string, err: unknown): void {
+    if (res.headersSent) {
+        logger.error(route, err);
+        res.destroy();
+        return;
+    }
+    if (err instanceof Refused) {
+        logger.warn(`${route}: ${err.status} ${err.message}`);
+        send(res, err.status, {
+            ok: false, code: err.code, detail: err.message
+        }, err.headers);
+        return;
+    }
+    logger.error(route, err);
+    send(res, 500, { ok: false, code: 'internal' });
+}
+
 export function makeHttpServer(
     makeServer: McpServerFactory, access: Access
 ): http.Server {
     const { area = 'mcp' } = access;
     const handle = makeHandler(makeServer, access);
     const server = http.createServer((req, res) => {
-        const started = Date.now();
         const path = pathOf(req);
         const route = `{${area}} ${req.socket.remoteAddress} `
             + `${req.method} ${path}`;
-        res.on('close', () => logCall({
-            call: route, started,
-            status: res.writableFinished ? res.statusCode : undefined,
+        logRequest(res, {
+            nameCall: () => route,
             isRoutine: req.method === 'GET' && path === '/health'
-        }));
-        answer(handle, access, req, res).catch((err: unknown) => {
-            if (res.headersSent) {
-                logger.error(route, err);
-                res.destroy();
-                return;
-            }
-            if (err instanceof Refused) {
-                logger.warn(`${route}: ${err.status} ${err.message}`);
-                send(res, err.status, {
-                    ok: false, code: err.code, detail: err.message
-                }, err.headers);
-                return;
-            }
-            logger.error(route, err);
-            send(res, 500, { ok: false, code: 'internal' });
+        }, () => {
+            answer(handle, access, req, res)
+                .catch((err: unknown) => answerError(res, route, err));
         });
     });
     server.requestTimeout = REQUEST_TIMEOUT;

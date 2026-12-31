@@ -1,5 +1,6 @@
 import Context from '#core/context.js';
 import logger from '#core/logger.js';
+import { logOutgoing } from '#core/outgoing-log.js';
 
 export interface ConsoleTaskArgs {
     [key: string]: string | boolean;
@@ -42,6 +43,7 @@ export async function runTask(
 
     const context = new Context();
 
+    logOutgoing();
     logger.info(`Running task: ${task.name}`);
     const start = Date.now();
 

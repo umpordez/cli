@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import util from 'node:util';
 import { redact } from './redact.js';
 
@@ -12,8 +14,20 @@ const colors = {
     reset: (isTTYout || isTTYerr) ? '\x1b[0m' : ''
 };
 
-function ts(): string {
-    return new Date().toISOString();
+const logIds = new AsyncLocalStorage<string>();
+
+export const newLogId = (): string => randomUUID().slice(0, 8);
+
+export function withLogId<T>(
+    run: () => T, id = logIds.getStore() ?? newLogId()
+): T {
+    return logIds.run(id, run);
+}
+
+function start(level: string, color: string): string {
+    const id = logIds.getStore();
+    return `${new Date().toISOString()} ~ ${color}${level}${colors.reset} `
+        + (id ? `r=${id} ` : '');
 }
 
 type LoggerData =
@@ -39,14 +53,14 @@ function fmt(data?: LoggerData): string {
 const logger = {
     info(message: string, data?: LoggerData): void {
         console.log(
-            `${ts()} ~ ${colors.green}{info}${colors.reset} `
+            start('{info}', colors.green)
             + `${message}${fmt(data)}`
         );
     },
 
     warn(message: string, data?: LoggerData): void {
         console.warn(
-            `${ts()} ~ ${colors.yellow}{warn}${colors.reset} `
+            start('{warn}', colors.yellow)
             + `${message}${fmt(data)}`
         );
     },
@@ -54,7 +68,7 @@ const logger = {
     error(message: string | Error, data?: LoggerData): void {
         if (message instanceof Error) {
             console.error(
-                `${ts()} ~ ${colors.red}!error!${colors.reset} `
+                start('!error!', colors.red)
                 + `${message.message}${fmt(data)}`
             );
             if (message.stack) {
@@ -63,7 +77,7 @@ const logger = {
             return;
         }
         console.error(
-            `${ts()} ~ ${colors.red}!error!${colors.reset} `
+            start('!error!', colors.red)
             + `${message}${fmt(data)}`
         );
     },
@@ -71,7 +85,7 @@ const logger = {
     debug(message: string, data?: LoggerData): void {
         if (process.env.DEBUG) {
             console.debug(
-                `${ts()} ~ ${colors.cyan}{debug}${colors.reset} `
+                start('{debug}', colors.cyan)
                 + `${message}${fmt(data)}`
             );
         }

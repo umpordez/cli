@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
-import { logCall } from '#core/request-log.js';
+import { logRequest } from '#core/request-log.js';
 
 export default function requestLogger(
     req: Request,
@@ -10,30 +10,14 @@ export default function requestLogger(
 ): void {
     const { ip, method } = req;
     const url = redactUrl(req.originalUrl);
-    const started = Date.now();
 
-    const userId = req.user?.id;
-    let idsMsg = '';
-    if (userId) {
-        idsMsg = ` u=${userId}`;
+    function nameCall(): string {
+        const userId = req.user?.id;
+        return `{req} [${ip}] ${method} ${url}${userId ? ` u=${userId}` : ''}`;
     }
 
-    if (process.env.DEBUG) {
-        logger.debug(`[${ip}] {${method}} Receiving ${url}${idsMsg}`);
-    }
-
-    res.on('close', () => {
-        const usr = req.user?.id;
-        if (usr && !idsMsg) {
-            idsMsg = ` u=${usr}`;
-        }
-
-        logCall({
-            call: `{req} [${ip}] ${method} ${url}${idsMsg}`,
-            started,
-            status: res.writableFinished ? res.statusCode : undefined
-        });
+    logRequest(res, { nameCall }, () => {
+        logger.debug(`[${ip}] {${method}} Receiving ${url}`);
+        next();
     });
-
-    next();
 }

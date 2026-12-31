@@ -93,8 +93,10 @@ const MCP_PACKAGE = JSON.parse(fs.readFileSync(new URL(
 ), 'utf8'));
 export const SHARED_CORE = [
     'dirname.ts',
-    ...['logger', 'redact', 'request-log', 'package', 'state-dir']
-        .map(name => `core/${name}.ts`)
+    ...[
+        'logger', 'redact', 'request-log', 'outgoing-log', 'package',
+        'state-dir'
+    ].map(name => `core/${name}.ts`)
 ];
 const SHARED_CONSOLE = ['console/ask.ts', 'console/style.ts'];
 const MCP_ONLY_KEEPS = [
@@ -104,6 +106,7 @@ const MCP_ONLY_KEEPS = [
     ...[...SHARED_CORE, ...SHARED_CONSOLE].map(name => `server/${name}`),
     ...MCP_RUNTIME.map(name => `${MCP_RUNTIME_DIR}/${name}`),
     'server/tests/core/redact.test.ts',
+    'server/tests/core/outgoing-log.test.ts',
     'server/tests/mcp/runtime.test.ts',
     'server/tests/mcp/tunnel.test.ts'
 ];

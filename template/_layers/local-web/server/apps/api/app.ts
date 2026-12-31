@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 import { EXTRAS } from '#root/extras.js';
 import { handleError, listen, makeApp, notFound } from '#shared/http.js';
 import { APP } from '#core/config.js';
+import { logOutgoing } from '#core/outgoing-log.js';
 import { VERSION } from '#core/package.js';
 import dirname from '#root/dirname.js';
 import { itemRoutes } from './routes/items.js';
@@ -32,6 +33,7 @@ export async function startServer({ db, port, dev = false }: {
     port: number;
     dev?: boolean;
 }): Promise<{ port: number; server: http.Server }> {
+    logOutgoing();
     const app = makeApi(db);
     const server = http.createServer(app);
 

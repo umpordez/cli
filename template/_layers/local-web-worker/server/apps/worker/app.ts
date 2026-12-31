@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import type { Knex } from 'knex';
 import { handleError, listen, makeApp, notFound } from '#shared/http.js';
 import logger from '#core/logger.js';
+import { logOutgoing } from '#core/outgoing-log.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { NAME, type Health, type Report } from './client.js';
 import { PORT_ENV } from './env.js';
@@ -57,6 +58,7 @@ export async function startWorker({ db, url, port }: {
             + `If it is on another port, set ${PORT_ENV} to it.`);
     }
 
+    logOutgoing();
     const runner = new Runner(db);
     let isLeaving = false;
     async function leave(): Promise<void> {

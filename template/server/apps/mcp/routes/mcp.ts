@@ -2,7 +2,6 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import Context from '#core/context.js';
 import { AppError, ValidationError } from '#core/errors.js';
-import logger from '#core/logger.js';
 import { limiter, userLimiter } from '#shared/middlewares/rate-limit.js';
 import { buildHandler } from '#shared/utils.js';
 import { McpAuth } from '../mcp-auth.js';
@@ -10,7 +9,6 @@ import demandMcpToken from '../middlewares/demand-mcp-token.js';
 import trySetMcpUser from '../middlewares/try-set-mcp-user.js';
 import { makeParts } from '../registry.js';
 import { makeHandler } from '../runtime/http.js';
-import { callName } from '../runtime/call-name.js';
 import { makeServer } from '../runtime/server.js';
 
 const router = express.Router();
@@ -36,7 +34,6 @@ async function handleMcp(req: Request, res: Response): Promise<void> {
     if (!isOneMessage(req.body)) {
         throw new ValidationError('bodyInvalid');
     }
-    logger.info(`{mcp} ${callName(req.body)} u=${req.user?.id}`);
     await handle(req, res, req.body);
 }
 

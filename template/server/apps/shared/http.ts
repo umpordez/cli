@@ -3,6 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import logger from '#core/logger.js';
 import { loadConfig } from '#core/config.js';
+import { logOutgoing } from '#core/outgoing-log.js';
 import contextMiddleware, {
     contextWith,
     type CreateContext
@@ -74,6 +75,7 @@ export function serve(
 ): void {
     process.on('uncaughtException', fatalHandler);
     process.on('unhandledRejection', fatalHandler);
+    logOutgoing();
 
     app.listen({ port, host }, () => {
         logger.info(`${name} server running on port ${port}`);

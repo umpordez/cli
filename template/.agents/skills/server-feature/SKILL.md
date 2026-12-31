@@ -76,6 +76,9 @@ then call the model from a test, then the route.
 
 - Never log a token, a password or a body. A URL goes through
   `redactUrl()`.
+- A call to another service over HTTP is already in the log
+  (`server/core/outgoing-log.ts`). One that is not HTTP, as an email,
+  writes its own line, with how long it took.
 - Passwords with bcrypt, logins in httpOnly cookies, one-time tokens
   saved as a hash.
 - S3 files are private: save the key, send a signed URL. An upload has

@@ -5,6 +5,9 @@ const SENSITIVE_KEY = new RegExp('pass|token|secret|signature'
 
 const SENSITIVE_PARAM = /^code$|pass|token|secret|signature/i;
 
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const LOOKS_SECRET = /^(?=.*\d)[\w.~:%-]{20,}$/;
+
 const MAX_DEPTH = 6;
 
 export function redactUrl(url: string): string {
@@ -22,6 +25,12 @@ export function redactUrl(url: string): string {
     }).join('&');
 
     return `${safePath}?${safeQuery}`;
+}
+
+export function redactPath(path: string): string {
+    return path.split('/').map(part =>
+        LOOKS_SECRET.test(part) && !UUID.test(part) ? REDACTED : part
+    ).join('/');
 }
 
 export function redact<T>(value: T, depth: number = 0): T {

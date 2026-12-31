@@ -3,6 +3,7 @@ import { finished } from 'node:stream/promises';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import logger from '#core/logger.js';
+import { logOutgoing } from '#core/outgoing-log.js';
 import { PORT_ENV } from './env.js';
 import { NAME } from './health.js';
 import { makeParts, type ExplainDatabase } from './registry.js';
@@ -55,6 +56,7 @@ export async function startMcp({ tools, port, explain }: {
     port?: number;
     explain: ExplainDatabase;
 }): Promise<void> {
+    logOutgoing();
     if (port === undefined) {
         await answerStdio(tools, explain);
         return;

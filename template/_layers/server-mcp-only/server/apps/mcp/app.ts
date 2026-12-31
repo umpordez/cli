@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { prettifyError, ZodError } from 'zod';
 import logger from '#core/logger.js';
+import { logOutgoing } from '#core/outgoing-log.js';
 import { PACKAGE, VERSION } from '#core/package.js';
 import { stateDir } from '#core/state-dir.js';
 import dirname from '#root/dirname.js';
@@ -117,6 +118,7 @@ async function main(args: string[]): Promise<void> {
         return;
     }
     const parts = readOnly ? onlyReads(all) : all;
+    logOutgoing();
     if (flags.http) {
         await serveHttp(config, parts);
         return;
