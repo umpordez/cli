@@ -40,24 +40,21 @@ umpordez create --help             # every flag
 
 ## Without Node.js
 
-Each release has an executable, with everything inside:
+Each release has an executable, with everything inside.
 
-| System | File |
-|---|---|
-| Windows | [umpordez-windows-x64.zip](https://github.com/umpordez/cli/releases/latest/download/umpordez-windows-x64.zip) |
-| Mac with an Apple chip | [umpordez-macos-arm64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-macos-arm64.tar.gz) |
-| Mac with an Intel chip | [umpordez-macos-x64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-macos-x64.tar.gz) |
-| Linux, Intel or AMD | [umpordez-linux-x64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-linux-x64.tar.gz) |
-| Linux, ARM | [umpordez-linux-arm64.tar.gz](https://github.com/umpordez/cli/releases/latest/download/umpordez-linux-arm64.tar.gz) |
-
-The executables are not signed, so the system does not know who made
-them. On Windows, "More info" and "Run anyway". On a Mac, get it by the
-terminal, which does not ask:
+On a Mac or Linux, this gets the one for your system:
 
 ```bash
-curl -L https://github.com/umpordez/cli/releases/latest/download/umpordez-macos-arm64.tar.gz | tar xz
+curl -fsSL https://raw.githubusercontent.com/umpordez/cli/main/get.sh | sh
 ./umpordez
 ```
+
+On Windows, get
+[umpordez-windows-x64.zip](https://github.com/umpordez/cli/releases/latest/download/umpordez-windows-x64.zip).
+It is not signed, so Windows asks: "More info" and "Run anyway".
+
+The files of every system are in the
+[latest release](https://github.com/umpordez/cli/releases/latest).
 
 A small Linux may lack one library, and says `libatomic.so.1`:
 `sudo apt install libatomic1`.
