@@ -1,10 +1,12 @@
-import type { RequestHandler } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 const PAGE_ASSETS = [
     'script', 'style', 'image', 'font', 'manifest', 'worker'
 ];
 
-export const requestLogger: RequestHandler = (req, res, next) => {
+export function requestLogger(
+    req: Request, res: Response, next: NextFunction
+): void {
     const { method, originalUrl } = req;
     const started = Date.now();
     const isAsset = method === 'GET'
@@ -25,4 +27,4 @@ export const requestLogger: RequestHandler = (req, res, next) => {
         }
     });
     next();
-};
+}

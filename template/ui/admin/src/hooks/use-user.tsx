@@ -20,7 +20,6 @@ type User = z.infer<typeof userSchema>;
 
 interface UserContextType {
     user: User | null;
-    setUser: (user: User | null) => void;
     loading: boolean;
     loadUser: () => Promise<void>;
     logout: () => Promise<void>;
@@ -72,7 +71,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     }, []);
 
     return (
-        <UserContext.Provider value={{ user, setUser, loading, loadUser, logout }}>
+        <UserContext.Provider value={{ user, loading, loadUser, logout }}>
             {children}
         </UserContext.Provider>
     );

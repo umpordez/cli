@@ -63,20 +63,33 @@ const SIGNED_OUT = ['login', 'signup', 'auth/refresh'];
 
 let refreshing: Promise<boolean> | null = null;
 
+async function askRefresh(): Promise<boolean> {
+    try {
+        const { ok } = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include'
+        });
+        return ok;
+    } catch (err) {
+        console.error(err);
+        return false;
+    }
+}
+
 function refreshSession(): Promise<boolean> {
-    refreshing ??= fetch(`${API_BASE_URL}/api/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include'
-    }).then(
-        response => response.ok,
-        (err: unknown) => {
-            console.error(err);
-            return false;
-        }
-    ).finally(() => {
+    refreshing ??= askRefresh().finally(() => {
         refreshing = null;
     });
     return refreshing;
+}
+
+async function readAnswer(response: Response): Promise<Answer> {
+    try {
+        return await response.json();
+    } catch (err) {
+        console.error(err);
+        return { ok: false };
+    }
 }
 
 async function send(
@@ -107,14 +120,7 @@ async function send(
         throw new ApiError(i18n.t('errors.network'), 0, 'network');
     }
 
-    const data = await response.json().then(
-        (json: Answer) => json,
-        (err: unknown): Answer => {
-            console.error(err);
-            return { ok: false };
-        }
-    );
-    return { response, data };
+    return { response, data: await readAnswer(response) };
 }
 
 export default async function fetchApi<T = { ok: boolean }>(

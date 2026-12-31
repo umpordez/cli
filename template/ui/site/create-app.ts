@@ -2,7 +2,9 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ErrorRequestHandler, Express, RequestHandler } from 'express';
+import type {
+    Express, NextFunction, Request, RequestHandler, Response
+} from 'express';
 import {
     localeMiddleware,
     preferLocale,
@@ -48,10 +50,12 @@ const CONTENT_SECURITY_POLICY = [
     "frame-ancestors 'self'"
 ].join('; ');
 
-const setSecurityPolicy: RequestHandler = (_req, res, next) => {
+function setSecurityPolicy(
+    _req: Request, res: Response, next: NextFunction
+): void {
     res.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
     next();
-};
+}
 
 function envMatching(name: string, format: RegExp): string {
     const value = process.env[name] ?? '';
@@ -105,7 +109,7 @@ const MOVED: Record<string, string> = {
     '/termos': '/terms'
 };
 
-const sendSitemap: RequestHandler = (_req, res) => {
+function sendSitemap(_req: Request, res: Response): void {
     const baseUrl = siteUrl();
 
     const urls = PUBLIC_PATHS.flatMap(page => {
@@ -127,26 +131,28 @@ const sendSitemap: RequestHandler = (_req, res) => {
         + urls.join('')
         + '</urlset>'
     );
-};
+}
 
-const sendRobots: RequestHandler = (_req, res) => {
+function sendRobots(_req: Request, res: Response): void {
     res.type('text/plain').send(
         `User-agent: *\nAllow: /\nSitemap: ${siteUrl()}/sitemap.xml\n`
     );
-};
+}
 
-const sendNotFound: RequestHandler = (_req, res) => {
+function sendNotFound(_req: Request, res: Response): void {
     res.status(404).render('pages/not-found', {
         title: `${res.locals.t('notFound.title')} · {{PROJECT_NAME}}`,
         noindex: true,
         localeOptions: localeOptions('/', res.locals.locale)
     });
-};
+}
 
-const onError: ErrorRequestHandler = (err, req, res, _next) => {
+function answerError(
+    err: unknown, req: Request, res: Response, _next: NextFunction
+): void {
     console.error(`[site] ${req.method} ${req.path} failed`, err);
     res.status(500).type('text/plain').send('Internal Server Error');
-};
+}
 
 export default function createApp(): Express {
     const app = express();
@@ -172,6 +178,6 @@ export default function createApp(): Express {
     app.get('/robots.txt', sendRobots);
 
     app.use(sendNotFound);
-    app.use(onError);
+    app.use(answerError);
     return app;
 }

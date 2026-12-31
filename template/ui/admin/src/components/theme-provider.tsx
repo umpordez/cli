@@ -16,11 +16,7 @@ interface ThemeProviderState {
     setTheme: (theme: Theme) => void;
 }
 
-const ThemeProviderContext = createContext<ThemeProviderState>({
-    theme: 'system',
-    isDark: false,
-    setTheme: () => null
-});
+const ThemeProviderContext = createContext<ThemeProviderState | null>(null);
 
 interface ThemeProviderProps {
     children: ReactNode;
@@ -71,9 +67,9 @@ export function ThemeProvider({
     );
 }
 
-export function useTheme() {
+export function useTheme(): ThemeProviderState {
     const context = useContext(ThemeProviderContext);
-    if (context === undefined) {
+    if (!context) {
         throw new Error('useTheme must be used within a ThemeProvider');
     }
     return context;

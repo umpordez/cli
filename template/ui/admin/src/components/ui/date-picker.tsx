@@ -1,4 +1,4 @@
-import * as React from "react";
+import { useState } from "react";
 import { format, parse, isValid } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 
@@ -13,6 +13,8 @@ import {
     PopoverContent,
     PopoverTrigger
 } from "@/components/ui/popover";
+
+const DAY = "yyyy-MM-dd";
 
 interface DatePickerProps {
     value?: string;
@@ -31,27 +33,15 @@ export function DatePicker({
 }: DatePickerProps) {
     const { t } = useTranslation();
     const locale = useDateLocale();
-    const [open, setOpen] = React.useState(false);
+    const [open, setOpen] = useState(false);
 
-    const selectedDate = React.useMemo(() => {
-        if (!value) {return undefined;}
-        const date = parse(value, "yyyy-MM-dd", new Date());
-        return isValid(date) ? date : undefined;
-    }, [value]);
+    const date = parse(value ?? "", DAY, new Date());
+    const selectedDate = isValid(date) ? date : undefined;
 
-    const displayValue = React.useMemo(() => {
-        if (!selectedDate) {return "";}
-        return format(selectedDate, "P", { locale });
-    }, [selectedDate, locale]);
-
-    const handleSelect = (date: Date | undefined) => {
-        if (date && onChange) {
-            onChange(format(date, "yyyy-MM-dd"));
-        } else if (onChange) {
-            onChange("");
-        }
+    function handleSelect(picked: Date | undefined) {
+        onChange?.(picked ? format(picked, DAY) : "");
         setOpen(false);
-    };
+    }
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -66,7 +56,9 @@ export function DatePicker({
                     disabled={disabled}
                 >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {displayValue || placeholder || t("datePicker.pickDate")}
+                    {selectedDate
+                        ? format(selectedDate, "P", { locale })
+                        : placeholder || t("datePicker.pickDate")}
                 </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">

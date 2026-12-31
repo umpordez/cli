@@ -41,10 +41,10 @@ interface DateRangePickerProps {
     shortcuts?: DateRangeShortcut[];
 }
 
-const getDefaultShortcuts = (
+function defaultShortcuts(
     t: TFunction,
     locale: Locale
-): DateRangeShortcut[] => {
+): DateRangeShortcut[] {
     const today = new Date();
     const yesterday = subDays(today, 1);
     return [
@@ -89,14 +89,23 @@ const getDefaultShortcuts = (
             }
         }
     ];
-};
+}
+
+function rangeText({ from, to }: DateRange, locale: Locale): string {
+    if (!from) {
+        return "";
+    }
+    return to
+        ? `${format(from, "P", { locale })} - ${format(to, "P", { locale })}`
+        : format(from, "PPP", { locale });
+}
 
 export function DateRangePicker({
     value,
     onChange,
     className,
     placeholder,
-    shortcuts: shortcutsProp
+    shortcuts
 }: DateRangePickerProps) {
     const { t } = useTranslation();
     const locale = useDateLocale();
@@ -104,33 +113,18 @@ export function DateRangePicker({
     const [tempRange, setTempRange] = useState<DateRange | undefined>(value);
     const firstMonth = tempRange?.from || value?.from;
 
-    const handleOpenChange = (isOpen: boolean) => {
+    function handleOpenChange(isOpen: boolean) {
         if (isOpen) {
             setTempRange(value);
         }
         setOpen(isOpen);
-    };
+    }
 
-    const handleSelect = (range: DateRange | undefined) => {
+    function applyRange(range: DateRange | undefined) {
         setTempRange(range);
-    };
-
-    const handleShortcut = (range: DateRange) => {
-        setTempRange(range);
-    };
-
-    const handleApply = () => {
-        onChange?.(tempRange);
+        onChange?.(range);
         setOpen(false);
-    };
-
-    const handleClear = () => {
-        setTempRange(undefined);
-        onChange?.(undefined);
-        setOpen(false);
-    };
-
-    const shortcuts = shortcutsProp || getDefaultShortcuts(t, locale);
+    }
 
     return (
         <div className={cn("grid gap-2", className)}>
@@ -145,20 +139,11 @@ export function DateRangePicker({
                         )}
                     >
                         <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                        {value?.from ? (
-                            value.to ? (
-                                <span className="truncate">
-                                    {format(value.from, "P", { locale })} -{" "}
-                                    {format(value.to, "P", { locale })}
-                                </span>
-                            ) : (
-                                <span className="truncate">
-                                    {format(value.from, "PPP", { locale })}
-                                </span>
-                            )
-                        ) : (
-                            <span>{placeholder || t("datePicker.pickRange")}</span>
-                        )}
+                        <span className="truncate">
+                            {(value && rangeText(value, locale))
+                                || placeholder
+                                || t("datePicker.pickRange")}
+                        </span>
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent
@@ -169,13 +154,13 @@ export function DateRangePicker({
                     <div className="flex flex-col max-h-[80vh] overflow-y-auto">
                         <div className="p-3 border-b">
                             <div className="flex flex-wrap gap-1.5">
-                                {shortcuts.map((shortcut) => (
+                                {(shortcuts || defaultShortcuts(t, locale)).map(shortcut => (
                                     <Button
                                         key={shortcut.label}
                                         variant="outline"
                                         size="sm"
                                         className="text-xs h-7 px-2.5"
-                                        onClick={() => handleShortcut(shortcut.range)}
+                                        onClick={() => setTempRange(shortcut.range)}
                                     >
                                         {shortcut.label}
                                     </Button>
@@ -187,7 +172,7 @@ export function DateRangePicker({
                                 mode="range"
                                 {...firstMonth && { defaultMonth: firstMonth }}
                                 selected={tempRange}
-                                onSelect={handleSelect}
+                                onSelect={setTempRange}
                                 numberOfMonths={2}
                                 className="p-2 sm:p-3"
                             />
@@ -195,13 +180,13 @@ export function DateRangePicker({
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={handleClear}
+                                    onClick={() => applyRange(undefined)}
                                 >
                                     {t("datePicker.clear")}
                                 </Button>
                                 <Button
                                     size="sm"
-                                    onClick={handleApply}
+                                    onClick={() => applyRange(tempRange)}
                                     disabled={!tempRange?.from || !tempRange?.to}
                                 >
                                     {t("datePicker.apply")}
