@@ -149,7 +149,8 @@ function nginxTest(file, certs, work) {
     const site = path.join(work, 'site.conf');
     fs.writeFileSync(site, fs.readFileSync(file, 'utf8')
         .replaceAll('/etc/letsencrypt', certs)
-        .replace(/^(\s*listen .*?)(80|443)\b/gm, '$18$2'));
+        .replace(/^(\s*listen .*?)(80|443)\b/gm,
+            (_, before, port) => `${before}${8000 + Number(port)}`));
     const main = path.join(work, 'nginx.conf');
     const temporary = ['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi']
         .map(kind => `${kind}_temp_path ${work}/${kind};`).join(' ');
