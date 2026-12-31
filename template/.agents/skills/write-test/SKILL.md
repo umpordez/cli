@@ -43,6 +43,9 @@ cheap way to write one, check it by hand and say so.
 |---|---|
 | A rule with no database and no network | A file of its own for the rule, and a test that calls it with plain values |
 | A route, and who may call it | `server/tests/api/http.test.ts`, with the people of `server/tests/helpers.ts` <!-- if server --> |
+| A route that reads or writes files | `server/tests/api/storage.test.ts`, over `server/tests/fake-storage.ts` <!-- if server --> |
+| A screen of the admin, and who sees it | `ui/admin/tests/permissions.test.tsx`, over `ui/admin/tests/fake-api.ts` <!-- if admin --> |
+| A page of the site | `ui/site/tests/pages.test.ts`: a page in `PUBLIC_PATHS` also goes in its `PAGES` <!-- if site --> |
 | A tool | `server/tests/mcp/tools.test.ts` <!-- if mcpServer server --> |
 | A tool | `server/tests/mcp/find-notes.test.ts` <!-- if mcpServer !server --> |
 | A rule of the app | `src/services/review-prompt-plan.test.ts` <!-- if mobile --> |

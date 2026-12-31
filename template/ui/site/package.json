@@ -8,6 +8,7 @@
         "build:css:once": "npx @tailwindcss/cli -i ./styles/input.css -o ./public/css/output.css --minify",
         "dev": "concurrently \"npm:build:css\" \"npm:start\"",
         "build": "tsc && npm run build:css:once",
+        "test": "node --import tsx --test \"tests/**/*.test.ts\"",
         "lint": "eslint \"**/*.{ts,tsx}\"",
         "lint:fix": "eslint \"**/*.{ts,tsx}\" --fix"
     },

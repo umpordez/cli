@@ -5,6 +5,7 @@
     "scripts": {
         "dev": "vite",
         "build": "tsc -b && vite build",
+        "test": "node --import tsx --import ./tests/browser.ts --test \"tests/**/*.test.{ts,tsx}\"",
         "lint": "eslint \"**/*.{ts,tsx}\"",
         "lint:fix": "eslint \"**/*.{ts,tsx}\" --fix",
         "preview": "vite preview"
@@ -38,13 +39,18 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
+        "@happy-dom/global-registrator": "^21.0.4",
         "@stylistic/eslint-plugin": "^6.1.0",
         "@tailwindcss/vite": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/react": "^16.3.3",
+        "@types/node": "^26.6.12",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
         "eslint": "^10.17.0",
         "tailwindcss": "^4.3.5",
+        "tsx": "^4.23.16",
         "typescript": "~6.0.3",
         "typescript-eslint": "^8.76.0",
         "vite": "^8.4.4"

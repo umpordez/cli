@@ -287,8 +287,8 @@ describe('deploy kit', () => {
                 assert.match(full,
                     /reset-password\|verify-email\)\/ \{\n\s+access_log off;/);
             }
-            if (p.has('ui/site/app.ts')) {
-                assertHas(p.read('ui/site/app.ts'),
+            if (p.has('ui/site/create-app.ts')) {
+                assertHas(p.read('ui/site/create-app.ts'),
                     'Content-Security-Policy');
                 assertLacks(
                     p.read('ui/site/views/partials/head.ejs'), '<script>'

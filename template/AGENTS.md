@@ -71,8 +71,8 @@ Run in each package you touched:
 | Package | Check |
 |---|---|
 | `server/` | `npx tsc --noEmit && npm run lint && npm test` <!-- if server --> |
-| `ui/admin/` | `npm run lint && npm run build` <!-- if admin --> |
-| `ui/site/` | `npx tsc --noEmit && npm run lint` <!-- if site --> |
+| `ui/admin/` | `npm run lint && npm run build && npm test` <!-- if admin --> |
+| `ui/site/` | `npx tsc --noEmit && npm run lint && npm test` <!-- if site --> |
 | `mobile/{{PROJECT_SLUG}}/` | `npm run typecheck && npm run lint && npm test` <!-- if mobile --> |
 | `server/` | `npm run typecheck && npm run lint && npm test` <!-- if mcpServer !server --> |
 

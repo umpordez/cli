@@ -1600,7 +1600,7 @@ describe('site', () => {
                     p.has(`${SITE}/views/partials/store-buttons.ejs`),
                     name === 'app'
                 );
-                const app = p.read(`${SITE}/app.ts`);
+                const app = p.read(`${SITE}/create-app.ts`);
                 const routes = [...app.matchAll(/app\.get\('([^']+)'/g)]
                     .map(m => m[1]);
                 const views = Object.keys(snapshot(p.dir))

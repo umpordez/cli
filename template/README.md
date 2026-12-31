@@ -369,7 +369,7 @@ list, `pages/admin/users.tsx` has create, edit and delete. The route in
 
 ```bash
 cd ui/admin && npm run dev
-npm run lint && npm run build
+npm run lint && npm run build && npm test
 ```
 
 <!-- end -->
@@ -410,20 +410,20 @@ one picked in the menu stays in a cookie. Each page has one address:
 | `title`, `description`, `noindex` | What a route passes to `res.render` |
 
 **Add a page.** `views/pages/about.ejs`, including the header and
-footer like `home.ejs`; its texts in every language; in `app.ts` the
+footer like `home.ejs`; its texts in every language; in `create-app.ts` the
 route and its path in `PUBLIC_PATHS`, which feeds the sitemap. Link to
 it with `hrefFor('/about')`. Every color comes with its `dark:` pair.
 
 **Before going live.** `/privacy` and `/terms` ship with a starter
 text, not legal advice: review `privacy` and `terms` in every language
-and change `LEGAL_UPDATED_ON` in `app.ts`. `public/img/og.png` is what
-a shared link shows: the name, the description and the color. A
+and change `LEGAL_UPDATED_ON` in `create-app.ts`. `public/img/og.png`
+is what a shared link shows: the name, the description and the color. A
 1200×630 picture of the product does better; save yours over it. The
 logo and the icons are in [Icon and logo](#icon-and-logo).
 
 ```bash
 cd ui/site && npm run dev
-npx tsc --noEmit && npm run lint
+npx tsc --noEmit && npm run lint && npm test
 ```
 
 <!-- end -->
