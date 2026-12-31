@@ -167,28 +167,42 @@ function reasonOf(body) {
     }
 }
 
+function refusalHint(status, key) {
+    return [401, 403].includes(status)
+        ? `\n\nApple refused ${key ? `the key ${key.id}` : 'this login'}: `
+            + 'it may not have the role to send a version (App Manager, '
+            + 'Admin).'
+        : '';
+}
+
+class AppStoreConnect {
+    constructor(ask, key) {
+        this.ask = ask;
+        this.key = key;
+    }
+
+    async call(method, path, data, attempt = 1) {
+        const { isOk, status, body } = await whileWaiting('Apple', () =>
+            this.ask(method, path, data && JSON.stringify({ data })));
+        if (isOk) {
+            return body ? JSON.parse(body) : {};
+        }
+        const canRepeat = method === 'GET' && attempt <= RETRIES
+            && (status === null || status >= 500);
+        if (!canRepeat) {
+            throw new Error(`App Store Connect, ${method} `
+                + `${path.split('?')[0]}: ${status ?? 'no answer'}\n  `
+                + reasonOf(body) + refusalHint(status, this.key));
+        }
+        await sleep(attempt * RETRY_WAIT);
+        return this.call(method, path, data, attempt + 1);
+    }
+}
+
 export async function appleApi() {
     const key = appleKey();
-    const ask = key ? askWithKey(key) : await askWithLogin();
-    return async function call(method, path, data) {
-        const retries = method === 'GET' ? RETRIES : 0;
-        for (let attempt = 1; ; attempt += 1) {
-            const { isOk, status, body } = await whileWaiting('Apple', () =>
-                ask(method, path, data && JSON.stringify({ data })));
-            if (isOk) {
-                return body ? JSON.parse(body) : {};
-            }
-            const canRepeat = status === null || status >= 500;
-            if (!canRepeat || attempt > retries) {
-                const hint = [401, 403].includes(status)
-                    ? `\n\nApple refused ${key ? `the key ${key.id}`
-                        : 'this login'}: it may not have the role to send `
-                        + 'a version (App Manager, Admin).' : '';
-                throw new Error(`App Store Connect, ${method} `
-                    + `${path.split('?')[0]}: ${status ?? 'no answer'}\n  `
-                    + reasonOf(body) + hint);
-            }
-            await sleep(attempt * RETRY_WAIT);
-        }
-    };
+    const store = new AppStoreConnect(
+        key ? askWithKey(key) : await askWithLogin(), key
+    );
+    return (method, path, data) => store.call(method, path, data);
 }

@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 
-import { createHash, createSign } from 'node:crypto';
 import {
     existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { dirname, join, relative } from 'node:path';
+import {
+    changePlay, keyFile, packageName, readPlay
+} from './google.mjs';
 import {
     APP, APP_PATH, PLAY_DETAILS, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG,
-    answerTo, appLocales, count, elapsed, fileSize, imageType, images,
-    language, matchLocale, playLocales, readJson, saveImages, whileWaiting
+    appLocales, count, elapsed, fileSize, has, imageType, images, language,
+    matchLocale, playLocales, readJson, saveImages, valueOf
 } from './lib.mjs';
-
-const args = process.argv.slice(2);
-const has = flag => args.includes(flag);
-const value = flag => has(flag) ? args[args.indexOf(flag) + 1] : undefined;
+import { sendImages } from './play-images.mjs';
+import {
+    sayIfOnPlay, sayIfReady, sendNotes, sendToProduction, startVersion
+} from './play-tracks.mjs';
 
 const HELP = `play-listing: the Google Play listing through the Play Developer
 API, every language in one edit. No fastlane, no dependency: the
@@ -86,9 +87,6 @@ if (has('--help') || has('-h')) {
     process.exit(0);
 }
 
-const NOT_ON_PLAY = 3;
-const IN_PRODUCTION = 4;
-const NOT_FOR_REVIEW = 5;
 const VALUED = [
     '--start', '--notes', '--on-play', '--track', '--ready', '--production',
     '--rollout'
@@ -97,6 +95,7 @@ const FLAGS = [
     '--dry', '--check', '--pull', '--images', '--missing', '--graphic',
     ...VALUED
 ];
+const args = process.argv.slice(2);
 const strange = args.find((arg, i) => !FLAGS.includes(arg)
     && !VALUED.includes(args[i - 1]));
 if (strange) {
@@ -105,17 +104,9 @@ if (strange) {
     process.exit(1);
 }
 
-const API = 'https://androidpublisher.googleapis.com';
 const ICON = join(APP, 'assets', 'icon.png');
 const ICON_SIZE = 512;
-const RETRIES = 3;
-const RETRY_WAIT = 2000;
-const REQUEST_SECONDS = 60;
-const UPLOAD_SECONDS = 240;
-const COMMIT_SECONDS = 180;
-const DROP_SECONDS = 20;
 const PLAY_SHOTS = 8;
-const JSON_BODY = { 'Content-Type': 'application/json' };
 const KINDS = {
     icon: 'icon',
     featureGraphic: 'feature graphic',
@@ -129,13 +120,6 @@ const TEXTS = {
     fullDescription: ['full_description', 4000]
 };
 
-const android = readJson(join(APP, 'eas.json'))
-    .submit?.production?.android ?? {};
-const packageName = android.applicationId
-    ?? readJson(join(APP, 'app.json')).expo.android.package;
-const keyFile = resolve(
-    APP, android.serviceAccountKeyPath ?? './google-play-key.json'
-);
 const here = file => relative(REPO, file);
 
 function graphic(locale) {
@@ -214,222 +198,6 @@ function dry(locales) {
         + 'Play has it.');
 }
 
-const HINTS = [
-    [/has not been used in project|it is disabled|accessNotConfigured/i,
-        'Turn on the "Google Play Android Developer API" in the Google '
-        + 'Cloud project of the service account, wait a few minutes and '
-        + 'run this again.'],
-    [/caller does not have permission|permissionDenied/i,
-        'The service account has no access to this app. Play Console → '
-        + 'Users and permissions → invite the client_email of the key '
-        + 'file, with the permissions of this app to edit the store '
-        + 'presence and manage releases. It can take some hours to '
-        + 'apply.'],
-    [/package not found|applicationNotFound|no application was found/i,
-        `Play has no app with the package ${packageName} yet. Create `
-        + 'the app in the Play Console and upload its first .aab by '
-        + 'hand (Testing → Internal testing): the package exists for '
-        + 'the API only after that upload.'],
-    [/invalid_grant|invalid_client/i,
-        'Google refused the key: it was deleted or replaced, or this '
-        + 'machine\'s clock is wrong. Make a new JSON key for the '
-        + 'service account and save it over the file.']
-];
-
-function explain(what, status, body) {
-    const hint = HINTS.find(([pattern]) => pattern.test(body))?.[1];
-    return `${what}: ${status} ${body.slice(0, 600)}`
-        + (hint ? `\n\n${hint}` : '');
-}
-
-class NoAnswer extends Error {}
-
-class LostCommit extends Error {}
-
-async function request(
-    what, url, options, { seconds = REQUEST_SECONDS, retries = RETRIES } = {}
-) {
-    for (let attempt = 1; ; attempt += 1) {
-        const { isOk, status, body } = await whileWaiting(
-            'Google', () => answerTo(url, options, seconds)
-        );
-        if (isOk) {
-            return body ? JSON.parse(body) : {};
-        }
-        const message = explain(what, status ?? 'no answer,', body);
-        if (status !== null && status < 500) {
-            throw new Error(message);
-        }
-        if (attempt > retries) {
-            throw new NoAnswer(message);
-        }
-        console.log(`  ${what}: ${status ?? body}, trying again `
-            + `(${attempt} of ${retries})`);
-        await sleep(attempt * RETRY_WAIT);
-    }
-}
-
-async function token() {
-    const key = readJson(keyFile);
-    const now = Math.floor(Date.now() / 1000);
-    const base64url = data =>
-        Buffer.from(JSON.stringify(data)).toString('base64url');
-    const claim = `${base64url({ alg: 'RS256', typ: 'JWT' })}.`
-        + base64url({
-            iss: key.client_email,
-            scope: 'https://www.googleapis.com/auth/androidpublisher',
-            aud: key.token_uri,
-            iat: now,
-            exp: now + 600
-        });
-    const signature = createSign('RSA-SHA256').update(claim)
-        .sign(key.private_key, 'base64url');
-    const data = await request('token', key.token_uri, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-            grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-            assertion: `${claim}.${signature}`
-        })
-    });
-    return data.access_token;
-}
-
-async function withEdit(work) {
-    console.log('  signing in to Google');
-    const bearer = { Authorization: `Bearer ${await token()}` };
-    const app = `/androidpublisher/v3/applications/${packageName}`;
-    const api = (method, url, body, headers = {}, limits = {}) =>
-        request(limits.what ?? `${method} ${url.split(packageName)[1]}`, url, {
-            method, body, headers: { ...bearer, ...headers }
-        }, limits);
-    console.log('  opening an edit: nothing changes on Play until it is '
-        + 'saved at the end');
-    const { id } = await api('POST', `${API}${app}/edits`);
-    const edit = `${API}${app}/edits/${id}`;
-    const call = (method, path, body, headers) =>
-        api(method, `${edit}${path}`, body, headers);
-    const upload = (what, path, bytes, type) => api(
-        'POST', `${API}/upload${app}/edits/${id}${path}?uploadType=media`,
-        bytes, { 'Content-Type': type },
-        { what, seconds: UPLOAD_SECONDS, retries: 0 }
-    );
-    const drop = () => api('DELETE', edit, undefined, {}, {
-        seconds: DROP_SECONDS, retries: 0
-    }).catch(err => {
-        console.error(`The edit stays open, unpublished, until Google `
-            + `drops it: ${err.message}`);
-    });
-    try {
-        if (await work(call, upload)) {
-            return await commit(api, edit);
-        }
-    } catch (err) {
-        if (!(err instanceof LostCommit)) {
-            console.error('  stopped: nothing changed on Google Play');
-            await drop();
-        }
-        throw err;
-    }
-    await drop();
-    return false;
-}
-
-async function sendCommit(api, url) {
-    try {
-        await api('POST', url, undefined, {}, {
-            what: 'saving the edit', seconds: COMMIT_SECONDS, retries: 0
-        });
-    } catch (err) {
-        throw err instanceof NoAnswer
-            ? new LostCommit(`${err.message}\n\nGoogle may have saved it or `
-                + 'not: all of it or nothing, never a part. It was not sent '
-                + 'twice. See what Play has with\n  node '
-                + 'scripts/store/play-listing.mjs --check\nand run this again '
-                + 'if '
-                + 'it is not there: that is safe.')
-            : err;
-    }
-}
-
-async function commit(api, edit) {
-    console.log('  saving the edit: Google checks all of it, it can take '
-        + 'a minute');
-    try {
-        await sendCommit(api, `${edit}:commit`);
-        return true;
-    } catch (err) {
-        if (err instanceof LostCommit
-            || !/changesNotSentForReview/.test(err.message)) {
-            throw err;
-        }
-        await sendCommit(api, `${edit}:commit?changesNotSentForReview=true`);
-        console.log('Saved, not sent for review: Play Console → '
-            + 'Publishing overview → send the changes.');
-        return false;
-    }
-}
-
-const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-
-async function countArrived({ call, path }, expected) {
-    const { images: there = [] } = await call('GET', path);
-    if (there.length === expected || there.length === expected + 1) {
-        return there.length;
-    }
-    await call('DELETE', path);
-    return 0;
-}
-
-async function uploadInOrder(set) {
-    const { call, upload, path, files, name } = set;
-    let at = 0;
-    let failures = 0;
-    while (at < files.length) {
-        const { bytes, type } = files[at];
-        const what = `${name} ${at + 1}/${files.length}`;
-        console.log(`  ${what}, ${fileSize(bytes.length)}`);
-        try {
-            await upload(what, path, bytes, type);
-            at += 1;
-        } catch (err) {
-            failures += 1;
-            if (!(err instanceof NoAnswer) || failures > RETRIES) {
-                throw err;
-            }
-            console.log(`  ${err.message}\n  looking at what arrived, to go `
-                + `on from there (${failures} of ${RETRIES})`);
-            await sleep(failures * RETRY_WAIT);
-            at = await countArrived(set, at);
-        }
-    }
-    if (failures) {
-        const { images: there = [] } = await call('GET', path);
-        if (there.length !== files.length) {
-            throw new Error(`${name}: Play has ${there.length} images and `
-                + `${files.length} were sent. Run this again.`);
-        }
-    }
-}
-
-async function sendImages(set) {
-    const { call, path, files, name } = set;
-    const { images: remote = [] } = await call('GET', path);
-    const isSame = remote.length === files.length && files.every(
-        ({ bytes }, i) => sha256(bytes) === remote[i].sha256
-    );
-    if (isSame) {
-        console.log(`  ${name}: ${files.length} already the same on Play, `
-            + 'skipped');
-        return `${files.length} (the same)`;
-    }
-    await call('DELETE', path);
-    await uploadInOrder(set);
-    return remote.length
-        ? `${files.length} (in place of ${remote.length})`
-        : files.length;
-}
-
 function showPlan(locales) {
     const files = locales
         .flatMap(locale => Object.values(listing(locale).images).flat());
@@ -439,45 +207,43 @@ function showPlan(locales) {
         + 'time, and a set that is the same on Play is skipped.');
 }
 
+async function sendListing(edit, locale, icon, video) {
+    const since = Date.now();
+    const { texts, images: files } = listing(locale);
+    console.log(`  ${locale} texts`);
+    await edit.send('PUT', `/listings/${locale}`, {
+        language: locale, ...texts, video
+    });
+    const sent = {};
+    for (const [kind, list] of Object.entries(files)) {
+        sent[kind] = list.length
+            ? await sendImages({
+                edit,
+                path: `/listings/${locale}/${kind}`,
+                name: `${locale} ${KINDS[kind]}`,
+                files: list.map(file => ({
+                    bytes: file === ICON ? icon : readFileSync(file),
+                    type: imageType(file)
+                }))
+            })
+            : 'kept';
+    }
+    console.log(`  ${locale} done in ${elapsed(since)}: `
+        + `texts, ${counts(sent)}`);
+}
+
 async function send(locales) {
     const since = Date.now();
     showPlan(locales);
     const icon = existsSync(ICON) ? await storeIcon() : null;
-    await withEdit(async (call, upload) => {
-        const current = (await call('GET', '/listings')).listings ?? [];
+    await changePlay(async edit => {
+        const { listings = [] } = await edit.get('/listings');
         for (const locale of locales) {
-            const localeSince = Date.now();
-            const { texts, images: files } = listing(locale);
-            console.log(`  ${locale} texts`);
-            await call('PUT', `/listings/${locale}`, JSON.stringify({
-                language: locale,
-                ...texts,
-                video: current.find(l => l.language === locale)?.video
-            }), JSON_BODY);
-
-            const sent = {};
-            for (const [kind, list] of Object.entries(files)) {
-                sent[kind] = list.length
-                    ? await sendImages({
-                        call,
-                        upload,
-                        path: `/listings/${locale}/${kind}`,
-                        name: `${locale} ${KINDS[kind]}`,
-                        files: list.map(file => ({
-                            bytes: file === ICON ? icon : readFileSync(file),
-                            type: imageType(file)
-                        }))
-                    })
-                    : 'kept';
-            }
-            console.log(`  ${locale} done in ${elapsed(localeSince)}: `
-                + `texts, ${counts(sent)}`);
+            const current = listings.find(l => l.language === locale);
+            await sendListing(edit, locale, icon, current?.video);
         }
         console.log('  contact and default language');
-        await call(
-            'PATCH', '/details', JSON.stringify(details(locales)), JSON_BODY
-        );
-        return true;
+        await edit.send('PATCH', '/details', details(locales));
     });
     console.log(`Play listing of ${packageName} sent in `
         + `${elapsed(since)}. To see what Play has: `
@@ -489,56 +255,62 @@ async function sendGraphics(locales) {
     if (missing.length) {
         throw new Error(`No feature graphic here for ${missing.join(', ')}.`);
     }
-    await withEdit(async (call, upload) => {
+    await changePlay(async edit => {
         for (const locale of locales) {
             const [file] = graphic(locale);
             await sendImages({
-                call,
-                upload,
+                edit,
                 path: `/listings/${locale}/featureGraphic`,
                 name: `${locale} ${KINDS.featureGraphic}`,
-                files: [{
-                    bytes: readFileSync(file),
-                    type: imageType(file)
-                }]
+                files: [{ bytes: readFileSync(file), type: imageType(file) }]
             });
         }
-        return true;
     });
     console.log(`Feature graphics of ${packageName} sent: `
         + locales.join(', '));
 }
 
+async function checkListing(edit, remote, local) {
+    console.log(`  ${remote.language}: "${remote.title}"`);
+    console.log(`    ${Object.entries(TEXTS).map(([field, [name, max]]) =>
+        `${name} ${count(remote[field] ?? '')}/${max}`
+        + (local && local.texts[field] !== remote[field]
+            ? ' (differs from the file)' : '')
+    ).join(', ')}`);
+    const found = {};
+    for (const kind of Object.keys(KINDS)) {
+        const { images: list = [] } = await edit.get(
+            `/listings/${remote.language}/${kind}`
+        );
+        const mine = local?.images[kind].length;
+        found[kind] = list.length
+            + (mine && mine !== list.length ? ` (${mine} here)` : '');
+    }
+    console.log(`    ${counts(found)}`);
+}
+
+function sayTrack({ track, releases = [] }) {
+    const builds = releases.map(release =>
+        `${(release.versionCodes ?? []).join('+') || 'no build'} `
+        + `${release.name ? `"${release.name}" ` : ''}`
+        + `(${release.status}, notes in `
+        + `${(release.releaseNotes ?? []).length} languages)`);
+    console.log(`    ${track}: ${builds.join(', ') || 'no release'}`);
+}
+
 async function check(locales) {
-    await withEdit(async call => {
-        const info = await call('GET', '/details');
+    await readPlay(async edit => {
+        const info = await edit.get('/details');
         console.log(`${packageName} on Google Play`);
         console.log(`  default language ${info.defaultLanguage}, contact `
             + `${info.contactEmail ?? '(no e-mail)'}, `
             + `${info.contactWebsite ?? '(no website)'}`);
 
-        const { listings = [] } = await call('GET', '/listings');
+        const { listings = [] } = await edit.get('/listings');
         for (const remote of listings) {
-            const local = locales.includes(remote.language)
+            await checkListing(edit, remote, locales.includes(remote.language)
                 ? listing(remote.language)
-                : null;
-            console.log(`  ${remote.language}: "${remote.title}"`);
-            console.log(`    ${Object.entries(TEXTS).map(
-                ([field, [name, max]]) =>
-                    `${name} ${count(remote[field] ?? '')}/${max}`
-                    + (local && local.texts[field] !== remote[field]
-                        ? ' (differs from the file)' : '')
-            ).join(', ')}`);
-            const found = {};
-            for (const kind of Object.keys(KINDS)) {
-                const { images: list = [] } = await call(
-                    'GET', `/listings/${remote.language}/${kind}`
-                );
-                const mine = local?.images[kind].length;
-                found[kind] = list.length
-                    + (mine && mine !== list.length ? ` (${mine} here)` : '');
-            }
-            console.log(`    ${counts(found)}`);
+                : null);
         }
         const absent = locales
             .filter(locale => !listings.some(l => l.language === locale));
@@ -546,17 +318,11 @@ async function check(locales) {
             console.log(`  not on Play yet: ${absent.join(', ')}`);
         }
 
-        const { tracks = [] } = await call('GET', '/tracks');
+        const { tracks = [] } = await edit.get('/tracks');
         console.log('  tracks');
-        for (const { track, releases = [] } of tracks) {
-            const builds = releases.map(release =>
-                `${(release.versionCodes ?? []).join('+') || 'no build'} `
-                + `${release.name ? `"${release.name}" ` : ''}`
-                + `(${release.status}, notes in `
-                + `${(release.releaseNotes ?? []).length} languages)`);
-            console.log(`    ${track}: ${builds.join(', ') || 'no release'}`);
+        for (const track of tracks) {
+            sayTrack(track);
         }
-        return false;
     });
 }
 
@@ -568,7 +334,16 @@ function writeText(file, text) {
     writeFileSync(file, `${text.trim()}\n`);
 }
 
-async function pullImages(call, locale) {
+async function remoteImages(edit, locale, kind) {
+    const { images: own = [] } = await edit.get(
+        `/listings/${locale}/${kind}`
+    );
+    return own.length || kind !== 'tenInchScreenshots'
+        ? own
+        : remoteImages(edit, locale, 'sevenInchScreenshots');
+}
+
+async function pullImages(edit, locale) {
     const targets = {
         phoneScreenshots: ['android', images('android', locale)],
         tenInchScreenshots: [
@@ -578,243 +353,93 @@ async function pullImages(call, locale) {
     };
     const report = [];
     for (const [kind, [folder, mine]] of Object.entries(targets)) {
-        const read = async name => (await call(
-            'GET', `/listings/${locale}/${name}`
-        )).images ?? [];
-        const own = await read(kind);
-        const remote = own.length || kind !== 'tenInchScreenshots'
-            ? own
-            : await read('sevenInchScreenshots');
+        const remote = await remoteImages(edit, locale, kind);
         if (mine.length && !has('--images')) {
             report.push(`${KINDS[kind]} ${mine.length} here kept, `
                 + `${remote.length} on Play`);
             continue;
         }
-        const isGraphic = kind === 'featureGraphic';
-        const saved = await saveImages(
-            remote.map(({ url }) => `${url}=s0`),
-            isGraphic
-                ? join(SHOTS, folder)
-                : mine.length ? dirname(mine[0]) : join(SHOTS, folder, locale),
-            isGraphic ? locale : null
-        );
+        const urls = remote.map(({ url }) => `${url}=s0`);
+        const saved = kind === 'featureGraphic'
+            ? await saveImages(urls, join(SHOTS, folder), locale)
+            : await saveImages(urls, mine.length
+                ? dirname(mine[0])
+                : join(SHOTS, folder, locale));
         report.push(`${KINDS[kind]} ${saved.length}`);
     }
     return report.join(', ');
 }
 
+async function pullNotes(edit, locales) {
+    const { releases = [] } = await edit.get('/tracks/production');
+    const live = releases.find(r => r.releaseNotes?.length);
+    const code = Math.max(...(live?.versionCodes ?? []).map(Number));
+    const notes = live?.releaseNotes ?? [];
+    const pulled = [];
+    for (const locale of locales) {
+        const from = matchLocale(notes.map(n => n.language), locale);
+        const note = notes.find(n => n.language === from);
+        if (!note) {
+            continue;
+        }
+        writeText(join(
+            PLAY_LISTING, locale, 'changelogs', `${code}.txt`
+        ), note.text);
+        pulled.push(locale);
+    }
+    console.log(pulled.length
+        ? `  notes of ${code}: ${pulled.join(', ')}`
+        : '  no release notes in production');
+}
+
 async function pull() {
-    await withEdit(async call => {
-        const { listings = [] } = await call('GET', '/listings');
+    await readPlay(async edit => {
+        const { listings = [] } = await edit.get('/listings');
         if (!listings.length) {
             throw new Error(`${packageName} has no listing on Play yet.`);
         }
         const { defaultLanguage, contactEmail, contactWebsite } =
-            await call('GET', '/details');
+            await edit.get('/details');
         for (const remote of listings) {
             const dir = join(PLAY_LISTING, remote.language);
             for (const [field, [name]] of Object.entries(TEXTS)) {
                 writeText(join(dir, `${name}.txt`), remote[field] ?? '');
             }
             console.log(`  ${remote.language}: "${remote.title}"\n    `
-                + await pullImages(call, remote.language));
+                + await pullImages(edit, remote.language));
         }
         writeText(PLAY_DETAILS, JSON.stringify(
             { defaultLanguage, contactEmail, contactWebsite }, null, 4
         ));
-
-        const { releases = [] } = await call('GET', '/tracks/production');
-        const live = releases.find(r => r.releaseNotes?.length);
-        const code = Math.max(...(live?.versionCodes ?? []).map(Number));
-        const known = listings.map(l => l.language);
-        const notes = live?.releaseNotes ?? [];
-        const texts = known.flatMap(locale => {
-            const from = matchLocale(notes.map(n => n.language), locale);
-            const note = notes.find(n => n.language === from);
-            return note ? [{ ...note, language: locale }] : [];
-        });
-        for (const { language: locale, text } of texts) {
-            writeText(join(
-                PLAY_LISTING, locale, 'changelogs', `${code}.txt`
-            ), text);
-        }
-        console.log(texts.length
-            ? `  notes of ${code}: ${texts.map(n => n.language).join(', ')}`
-            : '  no release notes in production');
-        return false;
+        await pullNotes(edit, listings.map(l => l.language));
     });
     console.log(has('--missing')
         ? `${here(PLAY_LISTING)}/ has what was missing, from Google Play.`
         : `${here(PLAY_LISTING)}/ is what Google Play has.`);
 }
 
-const track = value('--track') ?? android.track ?? 'internal';
-const versionName = readJson(join(APP, 'app.json')).expo.version;
-
-const isEmptyDraft = release => release.status === 'draft'
-    && !release.versionCodes?.length && release.name === versionName;
-
-const hasBuild = versionCode => release =>
-    (release.versionCodes ?? []).includes(versionCode);
-
-function notesOf(locales, versionCode, flag) {
-    const releaseNotes = locales
-        .map(locale => [locale, join(
-            PLAY_LISTING, locale, 'changelogs', `${versionCode}.txt`
-        )])
-        .filter(([, file]) => existsSync(file))
-        .map(([locale, file]) => ({
-            language: locale, text: readFileSync(file, 'utf8').trim()
-        }));
-    if (!/^\d+$/.test(versionCode ?? '') || !releaseNotes.length) {
-        throw new Error(`No changelogs/${versionCode}.txt in `
-            + `${APP_PATH}/fastlane/metadata/android/<locale>/. `
-            + `Usage: play-listing.mjs ${flag} <versionCode>`);
-    }
-    return releaseNotes;
-}
-
-async function start(locales, versionCode) {
-    const releaseNotes = notesOf(locales, versionCode, '--start');
-    await withEdit(async call => {
-        console.log(`  the ${track} track, with notes in `
-            + `${releaseNotes.length} languages`);
-        const { releases = [] } = await call('GET', `/tracks/${track}`);
-        const sent = releases.find(hasBuild(versionCode));
-        const draft = { name: versionName, status: 'draft', releaseNotes };
-        await call('PUT', `/tracks/${track}`, JSON.stringify({
-            track,
-            releases: sent
-                ? releases.map(release => release === sent
-                    ? { ...sent, releaseNotes } : release)
-                : [draft, ...releases.filter(r => !isEmptyDraft(r))]
-        }), JSON_BODY);
-        return true;
-    });
-    console.log(`${versionName} is on the ${track} track of Google Play, `
-        + `with notes in ${releaseNotes.map(n => n.language).join(', ')}.`);
-}
-
-async function notes(locales, versionCode) {
-    const releaseNotes = notesOf(locales, versionCode, '--notes');
-    await withEdit(async call => {
-        console.log(`  the ${track} track, with notes in `
-            + `${releaseNotes.length} languages`);
-        const current = await call('GET', `/tracks/${track}`);
-        const release = (current.releases ?? []).find(
-            hasBuild(versionCode)
+function checkKey() {
+    if (!existsSync(keyFile)) {
+        throw new Error(
+            `No service account key at ${here(keyFile)} (eas.json → `
+            + 'submit.production.android.serviceAccountKeyPath).\n\n'
+            + 'Google Cloud → IAM → Service accounts → Keys → add a JSON '
+            + 'key, save it there (it is git-ignored), and invite the '
+            + 'account in Play Console → Users and permissions.'
         );
-        if (!release) {
-            throw new Error(`No release with versionCode ${versionCode} `
-                + `on the ${track} track: upload the build first.`);
-        }
-        release.releaseNotes = releaseNotes;
-        current.releases = current.releases.filter(r => !isEmptyDraft(r));
-        await call(
-            'PUT', `/tracks/${track}`, JSON.stringify(current), JSON_BODY
-        );
-        return true;
-    });
-    console.log(`Release notes of ${versionCode} on ${track}: `
-        + releaseNotes.map(note => note.language).join(', '));
+    }
 }
 
-async function onPlay(versionCode) {
-    await withEdit(async call => {
-        const { tracks = [] } = await call('GET', '/tracks');
-        const found = tracks.filter(({ releases = [] }) =>
-            releases.some(hasBuild(versionCode)));
-        const { bundles = [] } = found.length
-            ? {} : await call('GET', '/bundles');
-        const isUploaded = bundles.some(bundle =>
-            String(bundle.versionCode) === versionCode);
-        if (found.length || isUploaded) {
-            console.log(`Google Play has versionCode ${versionCode}: `
-                + (found.map(({ track: name }) => name).join(', ')
-                    || 'uploaded, on no track'));
-        } else {
-            console.log(`Google Play does not have versionCode `
-                + `${versionCode}`);
-            process.exitCode = NOT_ON_PLAY;
-        }
-        return false;
-    });
-}
-
-async function readyForProduction(call, versionCode) {
-    const { tracks = [] } = await call('GET', '/tracks');
-    const { bundles = [] } = await call('GET', '/bundles');
-    const isThere = tracks.some(({ releases = [] }) =>
-        releases.some(hasBuild(versionCode)))
-        || bundles.some(b => String(b.versionCode) === versionCode);
-    if (!isThere) {
-        throw new Error(`Google Play does not have versionCode `
-            + `${versionCode}: umpordez push android`);
-    }
-    const releases = tracks
-        .find(({ track: name }) => name === 'production')?.releases ?? [];
-    const newest = Math.max(0, ...releases
-        .flatMap(release => release.versionCodes ?? []).map(Number));
-    if (newest > Number(versionCode)) {
-        throw new Error(`Production already has versionCode ${newest}, newer `
-            + `than ${versionCode}.`);
-    }
-    const mine = releases.find(hasBuild(versionCode));
-    if (mine?.status === 'halted' && !has('--rollout')) {
-        throw new Error(`The rollout of ${versionCode} was halted. To go on `
-            + 'with it, say for how many: --rollout <percent>');
-    }
-    const isOut = mine?.status === 'completed'
-        || (mine?.status === 'inProgress' && (!has('--rollout')
-            || mine.userFraction === Number(value('--rollout')) / 100));
-    return { releases, isOut };
-}
-
-async function ready(versionCode) {
-    await withEdit(async call => {
-        const { isOut } = await readyForProduction(call, versionCode);
-        console.log(isOut
-            ? `Production has versionCode ${versionCode}`
-            : `versionCode ${versionCode} can go to production`);
-        if (isOut) {
-            process.exitCode = IN_PRODUCTION;
-        }
-        return false;
-    });
-}
-
-async function toProduction(locales, versionCode) {
-    const releaseNotes = notesOf(locales, versionCode, '--production');
-    const percent = Number(value('--rollout') ?? 100);
-    if (!(percent > 0 && percent <= 100)) {
-        throw new Error('--rollout takes a number from 1 to 100.');
-    }
-    const isPartial = percent < 100;
-    const isForReview = await withEdit(async call => {
-        const { releases } = await readyForProduction(call, versionCode);
-        const release = {
-            name: versionName,
-            versionCodes: [versionCode],
-            releaseNotes,
-            ...(isPartial
-                ? { status: 'inProgress', userFraction: percent / 100 }
-                : { status: 'completed' })
-        };
-        const others = isPartial
-            ? releases.filter(r => r.status === 'completed'
-                && !hasBuild(versionCode)(r))
-            : [];
-        console.log(`  production: ${versionCode} for ${percent}%, with notes `
-            + `in ${releaseNotes.length} languages`);
-        await call('PUT', '/tracks/production', JSON.stringify({
-            track: 'production', releases: [release, ...others]
-        }), JSON_BODY);
-        return true;
-    });
-    if (!isForReview) {
-        process.exitCode = NOT_FOR_REVIEW;
-    }
-}
+const COMMANDS = {
+    '--pull': pull,
+    '--check': check,
+    '--on-play': (_, code) => sayIfOnPlay(code),
+    '--graphic': sendGraphics,
+    '--ready': (_, code) => sayIfReady(code),
+    '--production': sendToProduction,
+    '--start': startVersion,
+    '--notes': sendNotes
+};
 
 async function main() {
     const locales = playLocales();
@@ -825,34 +450,9 @@ async function main() {
         dry(locales);
         return;
     }
-    if (!existsSync(keyFile)) {
-        throw new Error(
-            `No service account key at ${here(keyFile)} (eas.json → `
-            + 'submit.production.android.serviceAccountKeyPath).\n\n'
-            + 'Google Cloud → IAM → Service accounts → Keys → add a JSON '
-            + 'key, save it there (it is git-ignored), and invite the '
-            + 'account in Play Console → Users and permissions.'
-        );
-    }
-    if (has('--pull')) {
-        await pull();
-    } else if (has('--check')) {
-        await check(locales);
-    } else if (has('--on-play')) {
-        await onPlay(value('--on-play'));
-    } else if (has('--graphic')) {
-        await sendGraphics(locales);
-    } else if (has('--ready')) {
-        await ready(value('--ready'));
-    } else if (has('--production')) {
-        await toProduction(locales, value('--production'));
-    } else if (has('--start')) {
-        await start(locales, value('--start'));
-    } else if (has('--notes')) {
-        await notes(locales, value('--notes'));
-    } else {
-        await send(locales);
-    }
+    checkKey();
+    const flag = Object.keys(COMMANDS).find(has);
+    await (COMMANDS[flag] ?? send)(locales, valueOf(flag));
 }
 
 main().catch(err => {

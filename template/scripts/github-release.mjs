@@ -103,11 +103,7 @@ class Unwrapper {
 
     readFence(raw, mark) {
         this.keep(raw);
-        if (!this.fence) {
-            this.fence = mark;
-        } else if (mark === this.fence) {
-            this.fence = null;
-        }
+        this.fence = fenceAfter(this.fence, mark);
     }
 
     standsAlone(line) {
@@ -171,6 +167,13 @@ function partOf(text, part) {
     return kept.join('\n');
 }
 
+function fenceAfter(fence, mark) {
+    if (!fence) {
+        return mark;
+    }
+    return mark === fence ? null : fence;
+}
+
 export function versionsOf(text, part = '') {
     const versions = [];
     let open = null;
@@ -180,7 +183,7 @@ export function versionsOf(text, part = '') {
         const mark = line.match(FENCE)?.[1];
         if (fence || mark) {
             open?.lines.push(line);
-            fence = fence ? (mark === fence ? null : fence) : mark;
+            fence = fenceAfter(fence, mark);
         } else if (/^##? /.test(line)) {
             const version = line.match(VERSION_HEADING)?.[1];
             open = version ? { version, lines: [] } : null;
@@ -341,18 +344,24 @@ function remoteTags(repository) {
     };
 }
 
-function releasesThere(root, name, tags, isAll) {
-    if (isAll) {
-        const list = run('gh', [
-            'release', 'list', '--repo', name, '--limit', '1000',
-            '--json', 'tagName'
-        ], root);
-        return list.isOk
-            ? { tags: new Set(JSON.parse(list.out || '[]')
-                .map(({ tagName }) => tagName)) }
-            : { problem: `gh could not list the releases of ${name}.\n`
-                + indented(list.why) };
+function listReleases(root, name) {
+    const list = run('gh', [
+        'release', 'list', '--repo', name, '--limit', '1000',
+        '--json', 'tagName'
+    ], root);
+    if (!list.isOk) {
+        return {
+            problem: `gh could not list the releases of ${name}.\n`
+                + indented(list.why)
+        };
     }
+    return {
+        tags: new Set(JSON.parse(list.out || '[]')
+            .map(({ tagName }) => tagName))
+    };
+}
+
+function findReleases(root, name, tags) {
     const there = new Set();
     for (const tag of tags) {
         const view = run('gh', ['release', 'view', tag, '--repo', name], root);
@@ -417,7 +426,7 @@ function planOne(entry, context) {
             ...item,
             skip: 'nothing written in the changelog',
             problem: `Nothing written for ${version}.\nIts section of `
-                + `${context.changelogName} is empty.`
+                + `${context.changelog.name} is empty.`
         };
     }
     if (there.has(tag)) {
@@ -489,10 +498,13 @@ function tagWords(item) {
     return 'to create and push';
 }
 
+function skippedWords({ tag, isThere, skip }) {
+    return `${tag}: ${isThere ? '' : 'skipped, '}${skip}`;
+}
+
 function showItem(item, options, isWhole) {
     if (!item.action) {
-        console.log(`\n${item.tag}: ${item.isThere ? '' : 'skipped, '}`
-            + item.skip);
+        console.log(`\n${skippedWords(item)}`);
         return;
     }
     const lines = item.description.trim().split('\n');
@@ -563,32 +575,38 @@ function sendOne(item, context, folder) {
     ], repository.root));
 }
 
+function trySend(item, context, folder) {
+    try {
+        const url = sendOne(item, context, folder).split('\n').pop();
+        console.log(`${item.tag}: ${url}`);
+        const word = item.action === 'update' ? 'rewritten' : 'released';
+        return { said: `${word}, ${url}`, isFailed: false };
+    } catch (err) {
+        console.error(`\n${item.tag}: ${err.message}`);
+        return { said: 'FAILED, the reason is above', isFailed: true };
+    }
+}
+
 function sendAll(items, context) {
     const folder = mkdtempSync(join(tmpdir(), 'github-release-'));
     const report = [];
-    let isFailed = false;
+    let isStopped = false;
     for (const item of items) {
         if (!item.action) {
-            report.push(`${item.tag}: ${item.isThere ? '' : 'skipped, '}`
-                + item.skip);
-        } else if (isFailed) {
-            report.push(`${item.tag}: not started, nothing was sent`);
-        } else {
-            try {
-                const url = sendOne(item, context, folder).split('\n').pop();
-                console.log(`${item.tag}: ${url}`);
-                report.push(`${item.tag}: ${item.action === 'update'
-                    ? 'rewritten' : 'released'}, ${url}`);
-            } catch (err) {
-                isFailed = true;
-                console.error(`\n${item.tag}: ${err.message}`);
-                report.push(`${item.tag}: FAILED, the reason is above`);
-            }
+            report.push(skippedWords(item));
+            continue;
         }
+        if (isStopped) {
+            report.push(`${item.tag}: not started, nothing was sent`);
+            continue;
+        }
+        const { said, isFailed } = trySend(item, context, folder);
+        report.push(`${item.tag}: ${said}`);
+        isStopped = isFailed;
     }
     rmSync(folder, { recursive: true, force: true });
     console.log(`\n${report.join('\n')}`);
-    if (isFailed) {
+    if (isStopped) {
         console.log('Run it again once it is fixed: it goes on from there.');
         process.exitCode = 1;
     }
@@ -625,9 +643,88 @@ function pick(changelog, options) {
     return { picked };
 }
 
-function fail(problems) {
+function failIfAny(found) {
+    const problems = found.filter(Boolean);
+    if (!problems.length) {
+        return;
+    }
     throw new Error(`\nNot ready:\n\n${problems.join('\n\n')}\n\n`
         + 'Nothing was sent.');
+}
+
+function readContext(options) {
+    const { isOk, out: root } = run(
+        'git', ['rev-parse', '--show-toplevel'], process.cwd()
+    );
+    failIfAny([!isOk && 'Not inside a git repository.\nThe release is of '
+        + 'the repository of the current folder.']);
+    const app = {
+        name: process.env.UMPORDEZ_APP_NAME ?? '',
+        path: process.env.UMPORDEZ_APP ?? ''
+    };
+    const repository = makeRepository(root, app);
+    const changelog = readChangelog(
+        root, options, process.env.UMPORDEZ_CHANGELOG ?? ''
+    );
+    const { picked, problem: noSection } = pick(changelog, options);
+    const origin = findRepository(repository);
+    const notes = readNotes(options);
+    const noGh = checkGh(root);
+    const none = { tags: new Set() };
+    const remote = origin.name ? remoteTags(repository) : none;
+    const there = origin.name && !noGh
+        ? releasesOf(root, origin.name, picked, app, options) : none;
+    failIfAny([
+        noGh, origin.problem, changelog.problem, noSection, notes.problem,
+        remote.problem, there.problem
+    ]);
+    return {
+        repository, options, app, changelog, picked,
+        name: origin.name, notes: notes.text,
+        there: there.tags, remote: remote.tags
+    };
+}
+
+function releasesOf(root, name, picked, app, options) {
+    return options.has('--all')
+        ? listReleases(root, name)
+        : findReleases(root, name, picked
+            .map(({ version }) => tagOf(version, app.name)));
+}
+
+function planAll(context) {
+    const { repository, options, changelog, app, name } = context;
+    const tags = changelog.versions
+        .map(({ version }) => tagOf(version, app.name));
+    const planned = context.picked.map(entry => {
+        const at = changelog.versions.indexOf(entry);
+        return {
+            ...planOne({ ...entry, tag: tags[at] }, context),
+            older: tags.slice(at + 1),
+            newer: tags.slice(0, at)
+        };
+    }).reverse();
+    failIfAny(planned
+        .filter(({ skip }) => !(options.has('--all') && skip))
+        .map(({ problem }) => problem));
+    const local = repository.git('tag', '--list').out.split('\n');
+    const published = [...context.remote, ...context.there];
+    return withDescriptions(
+        planned, [...local, ...published], published, name
+    ).map(item => item.commit
+        ? { ...item, subject: repository.subjectOf(item.commit) } : item);
+}
+
+function showPlan(items, { name, options }) {
+    const isAll = options.has('--all');
+    console.log(`GitHub releases of ${name}`);
+    for (const item of items) {
+        showItem(item, options, !isAll);
+    }
+    if (isAll) {
+        const { length } = items.filter(item => item.action);
+        console.log(`\n${length} to send, ${items.length - length} skipped.`);
+    }
 }
 
 async function main() {
@@ -636,76 +733,14 @@ async function main() {
         console.log(HELP);
         return;
     }
-    const top = run('git', ['rev-parse', '--show-toplevel'], process.cwd());
-    if (!top.isOk) {
-        fail(['Not inside a git repository.\nThe release is of the '
-            + 'repository of the current folder.']);
-    }
-    const app = {
-        name: process.env.UMPORDEZ_APP_NAME ?? '',
-        path: process.env.UMPORDEZ_APP ?? ''
-    };
-    const isAll = options.has('--all');
-    const repository = makeRepository(top.out, app);
-    const changelog = readChangelog(
-        top.out, options, process.env.UMPORDEZ_CHANGELOG ?? ''
-    );
-    const { picked, problem: noSection } = pick(changelog, options);
-    const origin = findRepository(repository);
-    const notes = readNotes(options);
-    const noGh = checkGh(top.out);
-    const tags = changelog.versions.map(v => tagOf(v.version, app.name));
-    const wanted = picked.map(v => tagOf(v.version, app.name));
-    const remote = origin.name ? remoteTags(repository)
-        : { tags: new Set() };
-    const there = origin.name && !noGh
-        ? releasesThere(top.out, origin.name, wanted, isAll)
-        : { tags: new Set() };
-    const general = [
-        noGh, origin.problem, changelog.problem, noSection, notes.problem,
-        remote.problem, there.problem
-    ].filter(Boolean);
-    if (general.length) {
-        fail(general);
-    }
-    const context = {
-        repository, options, app, name: origin.name, notes: notes.text,
-        there: there.tags, remote: remote.tags, changelogName: changelog.name
-    };
-    const planned = picked.map(entry => {
-        const at = changelog.versions.indexOf(entry);
-        return {
-            ...planOne({ ...entry, tag: tags[at] }, context),
-            older: tags.slice(at + 1),
-            newer: tags.slice(0, at)
-        };
-    }).reverse();
-    const problems = planned
-        .filter(item => item.problem && !(isAll && item.skip))
-        .map(item => item.problem);
-    if (problems.length) {
-        fail(problems);
-    }
-    const local = repository.git('tag', '--list').out.split('\n');
-    const published = [...remote.tags, ...there.tags];
-    const items = withDescriptions(
-        planned, [...local, ...published], published, origin.name
-    ).map(item => item.commit
-        ? { ...item, subject: repository.subjectOf(item.commit) } : item);
-    console.log(`GitHub releases of ${origin.name}`);
-    for (const item of items) {
-        showItem(item, options, !isAll);
-    }
-    const toSend = items.filter(item => item.action);
-    if (isAll) {
-        console.log(`\n${toSend.length} to send, `
-            + `${items.length - toSend.length} skipped.`);
-    }
+    const context = readContext(options);
+    const items = planAll(context);
+    showPlan(items, context);
     if (options.has('--dry')) {
         console.log('\nNothing was sent.');
         return;
     }
-    if (!toSend.length) {
+    if (!items.some(item => item.action)) {
         console.log('\nNothing left to do.');
         return;
     }

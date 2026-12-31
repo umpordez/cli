@@ -4,8 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-    APP, APP_PATH, PLAY_LISTING, STORE_CONFIG, confirm, easEnv, isStarter,
-    playLocales, readJson
+    APP, APP_PATH, PLAY_LISTING, STORE_CONFIG, confirm, easEnv, has,
+    isStarter, playLocales, readJson
 } from './lib.mjs';
 
 const HELP = `store-listing: sends the store pages to the App Store and to
@@ -24,8 +24,8 @@ Google Play: texts, screenshots, icon and contact, in every language.
                                                    the files here
 
 With --missing the pull only fills in what the files here do not have:
-your texts stay. --pull takes --ios or --android too, and --images to replace the images
-that are here. For the App Store it runs \`eas metadata:pull\` in a
+your texts stay. --pull takes --ios or --android too, and --images to
+replace the images that are here. For the App Store it runs \`eas metadata:pull\` in a
 terminal, where you can log in, or with an App Store Connect API key.
 With neither, or with --public, it reads the public page: everything but
 the keywords and the promo text, which stay as they are here.
@@ -57,9 +57,6 @@ const FLAGS = [
     '--images', '--public', '--yes', '--help', '-h'
 ];
 const EAS_WITH_SCREENSHOTS = 28;
-
-const args = process.argv.slice(2);
-const has = flag => args.includes(flag);
 
 function stop(message) {
     console.error(`${message}\nNothing was sent.`);
@@ -129,28 +126,7 @@ function pull(stores) {
     process.exitCode = done.every(Boolean) ? 0 : 1;
 }
 
-async function main() {
-    const strange = args.find(arg => !FLAGS.includes(arg));
-    if (strange) {
-        stop(`Unknown argument: ${strange}. See --help.`);
-    }
-    if (has('--help') || has('-h')) {
-        console.log(HELP);
-        return;
-    }
-    if (has('--check')) {
-        process.exitCode = script('play-listing.mjs', '--check') ? 0 : 1;
-        return;
-    }
-
-    const isBoth = has('--ios') === has('--android');
-    const stores = {
-        ios: isBoth || has('--ios'), android: isBoth || has('--android')
-    };
-    if (has('--pull')) {
-        pull(stores);
-        return;
-    }
+function checkFiles(stores) {
     if (!script('check-store.mjs')) {
         stop('Fix the listings above.');
     }
@@ -167,10 +143,41 @@ async function main() {
     if (todo.length) {
         stop(`Still says TODO:\n  ${todo.join('\n  ')}`);
     }
-    if (has('--dry')) {
-        return;
-    }
+}
 
+function sendToApple(stores) {
+    console.log('\n==> App Store (eas metadata:push)\n  eas sends '
+        + 'every screenshot too: it can take some minutes');
+    const { status } = spawnSync(
+        'eas', ['metadata:push'],
+        { cwd: APP, env: easEnv(), stdio: 'inherit' }
+    );
+    if (status !== 0) {
+        console.error('The App Store push failed: look at App Store '
+            + 'Connect, part of it may be there.'
+            + (stores.android ? ' Google Play got nothing.' : ''));
+        process.exitCode = 1;
+        return false;
+    }
+    console.log('\n==> App Store, header and search images');
+    if (!script('store-creatives.mjs', '--yes')) {
+        console.error('The header and search images did not go: the '
+            + 'reason is above. The rest of the page did.');
+        process.exitCode = 1;
+    }
+    return true;
+}
+
+function sendToPlay(stores) {
+    console.log('\n==> Google Play (play-listing.mjs)');
+    if (!script('play-listing.mjs')) {
+        console.error('Google Play did not finish: the reason is above.'
+            + (stores.ios ? ' The App Store listing was sent.' : ''));
+        process.exitCode = 1;
+    }
+}
+
+async function send(stores) {
     if (stores.ios) {
         checkApple();
     }
@@ -184,34 +191,36 @@ async function main() {
         console.log('Nothing was sent.');
         return;
     }
-    if (stores.ios) {
-        console.log('\n==> App Store (eas metadata:push)\n  eas sends '
-            + 'every screenshot too: it can take some minutes');
-        const { status } = spawnSync(
-            'eas', ['metadata:push'],
-            { cwd: APP, env: easEnv(), stdio: 'inherit' }
-        );
-        if (status !== 0) {
-            console.error('The App Store push failed: look at App Store '
-                + 'Connect, part of it may be there.'
-                + (stores.android ? ' Google Play got nothing.' : ''));
-            process.exitCode = 1;
-            return;
-        }
-        console.log('\n==> App Store, header and search images');
-        if (!script('store-creatives.mjs', '--yes')) {
-            console.error('The header and search images did not go: the '
-                + 'reason is above. The rest of the page did.');
-            process.exitCode = 1;
-        }
+    const canGoOn = !stores.ios || sendToApple(stores);
+    if (canGoOn && stores.android) {
+        sendToPlay(stores);
     }
-    if (stores.android) {
-        console.log('\n==> Google Play (play-listing.mjs)');
-        if (!script('play-listing.mjs')) {
-            console.error('Google Play did not finish: the reason is above.'
-                + (stores.ios ? ' The App Store listing was sent.' : ''));
-            process.exitCode = 1;
-        }
+}
+
+async function main() {
+    const strange = process.argv.slice(2).find(arg => !FLAGS.includes(arg));
+    if (strange) {
+        stop(`Unknown argument: ${strange}. See --help.`);
+    }
+    if (has('--help') || has('-h')) {
+        console.log(HELP);
+        return;
+    }
+    if (has('--check')) {
+        process.exitCode = script('play-listing.mjs', '--check') ? 0 : 1;
+        return;
+    }
+    const isBoth = has('--ios') === has('--android');
+    const stores = {
+        ios: isBoth || has('--ios'), android: isBoth || has('--android')
+    };
+    if (has('--pull')) {
+        pull(stores);
+        return;
+    }
+    checkFiles(stores);
+    if (!has('--dry')) {
+        await send(stores);
     }
 }
 

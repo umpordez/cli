@@ -17,6 +17,16 @@ export const SHOTS = join(APP, 'screenshots', 'store');
 const HEARTBEAT = 10 * 1000;
 const DOWNLOAD_SECONDS = 120;
 
+export function has(flag) {
+    return process.argv.includes(flag, 2);
+}
+
+export function valueOf(flag) {
+    return has(flag)
+        ? process.argv[process.argv.indexOf(flag, 2) + 1]
+        : undefined;
+}
+
 export function readJson(file) {
     return JSON.parse(readFileSync(file, 'utf8'));
 }

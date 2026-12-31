@@ -167,78 +167,124 @@ function checkScreenshots(locale, l) {
     }
 }
 
+function checkTexts(locale, l) {
+    for (const [field, limits] of Object.entries(APPLE)) {
+        const isMissing = typeof l[field] !== 'string';
+        if (isMissing && APPLE_OPTIONAL.includes(field)) {
+            warnNotHere(`${locale}.${field}`);
+            continue;
+        }
+        if (isMissing) {
+            errors.push(`apple ${locale}.${field}: missing`);
+            continue;
+        }
+        check(`apple ${locale}.${field}`, l[field], limits);
+        const refused = [...new Set(l[field].match(APPLE_REFUSED))];
+        if (refused.length) {
+            errors.push(`apple ${locale}.${field}: App Store Connect `
+                + `refuses ${refused.join(' ')}, write it without`);
+        }
+    }
+}
+
+function checkBeta(locale, l) {
+    for (const field of EAS_READS) {
+        const found = new Set(
+            [l[field] ?? ''].flat().join(' ').match(EAS_REFUSED)
+        );
+        if (found.size) {
+            errors.push(`apple ${locale}.${field}: eas refuses "beta", `
+                + `inside a word too: ${[...found].join(', ')}`);
+        }
+    }
+}
+
+function checkUrls(locale, l) {
+    for (const field of ['marketingUrl', 'supportUrl', 'privacyPolicyUrl']) {
+        if (l[field] && !l[field].startsWith('https://')) {
+            errors.push(`apple ${locale}.${field}: must be https`);
+        }
+    }
+}
+
+function checkReview(review) {
+    if (!review) {
+        warnNotHere('review');
+        return;
+    }
+    for (const field of ['firstName', 'lastName', 'email', 'phone']) {
+        if (!review[field]) {
+            errors.push(`apple review.${field}: missing, eas refuses `
+                + 'the review details without it');
+        }
+    }
+    check('apple review.notes', review.notes ?? '', [2, REVIEW_NOTES]);
+}
+
 function checkApple() {
     if (!existsSync(STORE_CONFIG)) {
         errors.push(`${APP_PATH}/store.config.json: missing`);
         return;
     }
     const { apple = {} } = readJson(STORE_CONFIG);
-    const version = readJson(join(APP, 'app.json')).expo.version;
+    const { version } = readJson(join(APP, 'app.json')).expo;
     if (apple.version !== version) {
         errors.push(`apple.version is ${apple.version ?? 'missing'}, the `
             + `app is ${version}: run ./scripts/app/bump-version.sh`);
     }
-    const info = apple.info ?? {};
+    const { info = {}, categories = [], copyright, review } = apple;
     checkLanguages('apple', Object.keys(info));
     for (const [locale, l] of Object.entries(info)) {
-        for (const [field, limits] of Object.entries(APPLE)) {
-            if (typeof l[field] !== 'string') {
-                if (APPLE_OPTIONAL.includes(field)) {
-                    warnNotHere(`${locale}.${field}`);
-                } else {
-                    errors.push(`apple ${locale}.${field}: missing`);
-                }
-                continue;
-            }
-            check(`apple ${locale}.${field}`, l[field], limits);
-            const refused = [...new Set(l[field].match(APPLE_REFUSED))];
-            if (refused.length) {
-                errors.push(`apple ${locale}.${field}: App Store Connect `
-                    + `refuses ${refused.join(' ')}, write it without`);
-            }
-        }
-        for (const field of EAS_READS) {
-            const found = new Set(
-                [l[field] ?? ''].flat().join(' ').match(EAS_REFUSED)
-            );
-            if (found.size) {
-                errors.push(`apple ${locale}.${field}: eas refuses "beta", `
-                    + `inside a word too: ${[...found].join(', ')}`);
-            }
-        }
-        for (const field of ['marketingUrl', 'supportUrl',
-            'privacyPolicyUrl']) {
-            if (l[field] && !/^https:\/\//.test(l[field])) {
-                errors.push(`apple ${locale}.${field}: must be https`);
-            }
-        }
+        checkTexts(locale, l);
+        checkBeta(locale, l);
+        checkUrls(locale, l);
         checkKeywords(locale, l);
         checkScreenshots(locale, l);
     }
-    if (apple.review) {
-        for (const field of ['firstName', 'lastName', 'email', 'phone']) {
-            if (!apple.review[field]) {
-                errors.push(`apple review.${field}: missing, eas refuses `
-                    + 'the review details without it');
-            }
-        }
-        check('apple review.notes', apple.review.notes ?? '',
-            [2, REVIEW_NOTES]);
-    } else {
-        warnNotHere('review');
-    }
-    if (!apple.copyright) {
+    checkReview(review);
+    if (!copyright) {
         errors.push('apple.copyright: missing, and the push would erase '
             + 'the one in App Store Connect');
     }
-    const categories = apple.categories ?? [];
     if (!categories.length || categories.length > 2) {
         errors.push('apple categories: one primary and at most one more');
     }
-    if (isStarter(
-        JSON.stringify([apple.copyright, categories, apple.review])
-    )) {
+    if (isStarter(JSON.stringify([copyright, categories, review]))) {
         todos += 1;
+    }
+}
+
+function checkPromoWords(locale, name, text = '') {
+    const raw = text.toLowerCase();
+    const plain = ` ${words(raw).join(' ')} `;
+    const found = PLAY_BANNED.filter(term => term.startsWith('#')
+        ? raw.includes(term)
+        : plain.includes(` ${words(term).join(' ')} `));
+    const target = name === 'title.txt' ? errors : warnings;
+    target.push(...found.map(term => `play ${locale}/${name}: "${term}" is `
+        + 'a promo or ranking word, not allowed as one'));
+}
+
+function readPlayTexts(locale) {
+    const texts = {};
+    for (const [name, limits] of Object.entries(PLAY)) {
+        const file = join(PLAY_LISTING, locale, name);
+        if (!existsSync(file)) {
+            errors.push(`play ${locale}/${name}: missing`);
+            continue;
+        }
+        texts[name] = readFileSync(file, 'utf8').trim();
+        check(`play ${locale}/${name}`, texts[name], limits);
+    }
+    return texts;
+}
+
+function checkChangelogs(locale) {
+    const logs = join(PLAY_LISTING, locale, 'changelogs');
+    for (const name of existsSync(logs) ? readdirSync(logs) : []) {
+        check(`play ${locale}/changelogs/${name}`,
+            readFileSync(join(logs, name), 'utf8').trim(),
+            [1, PLAY_CHANGELOG]);
     }
 }
 
@@ -246,40 +292,14 @@ function checkPlay() {
     const locales = playLocales();
     checkLanguages('play', locales);
     for (const locale of locales) {
-        const dir = join(PLAY_LISTING, locale);
-        const texts = {};
-        for (const [name, limits] of Object.entries(PLAY)) {
-            if (!existsSync(join(dir, name))) {
-                errors.push(`play ${locale}/${name}: missing`);
-                continue;
-            }
-            texts[name] = readFileSync(join(dir, name), 'utf8').trim();
-            check(`play ${locale}/${name}`, texts[name], limits);
-        }
+        const texts = readPlayTexts(locale);
         if (/\p{Extended_Pictographic}/u.test(texts['title.txt'] ?? '')) {
             errors.push(`play ${locale}/title.txt: no emoji in the title`);
         }
         for (const name of ['title.txt', 'short_description.txt']) {
-            const raw = (texts[name] ?? '').toLowerCase();
-            const text = ` ${words(raw).join(' ')} `;
-            for (const term of PLAY_BANNED) {
-                const hit = term.startsWith('#')
-                    ? raw.includes(term)
-                    : text.includes(` ${words(term).join(' ')} `);
-                if (hit) {
-                    (name === 'title.txt' ? errors : warnings).push(
-                        `play ${locale}/${name}: "${term}" is a promo or `
-                        + 'ranking word, not allowed as one'
-                    );
-                }
-            }
+            checkPromoWords(locale, name, texts[name]);
         }
-        const logs = join(dir, 'changelogs');
-        for (const name of existsSync(logs) ? readdirSync(logs) : []) {
-            check(`play ${locale}/changelogs/${name}`,
-                readFileSync(join(logs, name), 'utf8').trim(),
-                [1, PLAY_CHANGELOG]);
-        }
+        checkChangelogs(locale);
     }
 }
 

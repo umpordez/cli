@@ -6,7 +6,7 @@ import { basename, extname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { appleApi, appleAppId } from './apple.mjs';
 import {
-    APP, APP_PATH, SHOTS, STORE_CONFIG, answerTo, confirm, fileSize,
+    APP, APP_PATH, SHOTS, STORE_CONFIG, answerTo, confirm, fileSize, has,
     language, readJson
 } from './lib.mjs';
 
@@ -47,9 +47,6 @@ const OPAQUE = 2;
 const UPLOAD_SECONDS = 240;
 const POLL = 3000;
 const POLLS = 100;
-
-const args = process.argv.slice(2);
-const has = flag => args.includes(flag);
 
 function fileOf(kind, locale) {
     return [locale, language(locale)]
@@ -258,7 +255,8 @@ async function send(call, plan) {
 }
 
 async function main() {
-    const strange = args.find(arg => !FLAGS.includes(arg));
+    const strange = process.argv.slice(2)
+        .find(arg => !FLAGS.includes(arg));
     if (strange) {
         throw new Error(`Unknown argument: ${strange}. See --help. Nothing `
             + 'was sent.');

@@ -6,30 +6,31 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
-    APP, APP_PATH, SHOTS, STORE_CONFIG, appleKey, easEnv, images, language,
-    readJson, saveImages, whileWaiting
+    APP, APP_PATH, SHOTS, STORE_CONFIG, appleKey, easEnv, has, images,
+    language, readJson, saveImages, valueOf, whileWaiting
 } from './lib.mjs';
 
 const HELP = `app-store-pull: writes what the App Store has now over
 ${APP_PATH}/store.config.json. Sends nothing.
 
-  node scripts/store/app-store-pull.mjs            with eas metadata:pull when it
-                                                   can log in, else as --public
-  node scripts/store/app-store-pull.mjs --public   from the public page
-  node scripts/store/app-store-pull.mjs --images   also over the screenshots here
-  node scripts/store/app-store-pull.mjs --missing  only what the file does not
-                                                   have: your texts stay
-  node scripts/store/app-store-pull.mjs --locales pt-BR,en-US
-                                                   only these, for --public
+  node scripts/store/app-store-pull.mjs
+
+With eas metadata:pull when it can log in, else as --public.
+
+  --public   from the public page
+  --images   also over the screenshots here
+  --missing  only what the file does not have: your texts stay
+  --locales pt-BR,en-US
+             only these, for --public
 
 eas can log in from a terminal, or with an App Store Connect API key
 (ascApiKeyPath and the others in eas.json, or EXPO_ASC_API_KEY_PATH,
 EXPO_ASC_KEY_ID and EXPO_ASC_ISSUER_ID in the .env of the app).
 
 The public page has the name, subtitle, description, What's New, links,
-screenshots, categories and copyright. It does not have the keywords, the promo text or the
-review details: those stay as they are in the file, and what is missing
-is listed at the end.`;
+screenshots, categories and copyright. It does not have the keywords,
+the promo text or the review details: those stay as they are in the
+file, and what is missing is listed at the end.`;
 
 const STOREFRONTS = {
     'pt-BR': ['br', 'pt_br'],
@@ -70,13 +71,14 @@ const CATEGORIES = {
 const RETRY_WAITS = [2000, 5000, 10000];
 const NOT_PUBLIC = ['keywords', 'promoText'];
 
-const args = process.argv.slice(2);
-const has = flag => args.includes(flag);
 const { expo } = readJson(join(APP, 'app.json'));
 
-function keepMine(pulled, mine) {
-    const isObject = value => typeof value === 'object' && value !== null
+function isObject(value) {
+    return typeof value === 'object' && value !== null
         && !Array.isArray(value);
+}
+
+function keepMine(pulled, mine) {
     if (!isObject(pulled) || !isObject(mine)) {
         return mine ?? pulled;
     }
@@ -138,21 +140,25 @@ async function get(url, waits = RETRY_WAITS) {
     return response.text();
 }
 
+function findPageLinks(value) {
+    if (typeof value !== 'object' || value === null) {
+        return [];
+    }
+    const field = value.$kind === 'ProductPageLink'
+        && LINKS[value.systemImageName];
+    return [
+        ...(field ? [[field, value.clickAction?.url]] : []),
+        ...Object.values(value).flatMap(findPageLinks)
+    ];
+}
+
 function linksOf(html) {
     const data = /id="serialized-server-data"[^>]*>([^]*?)<\/script>/
         .exec(html)?.[1];
     const links = {};
-    const visit = value => {
-        if (typeof value !== 'object' || value === null) {
-            return;
-        }
-        const field = LINKS[value.systemImageName];
-        if (value.$kind === 'ProductPageLink' && field) {
-            links[field] ??= value.clickAction?.url;
-        }
-        Object.values(value).forEach(visit);
-    };
-    visit(JSON.parse(data ?? '{}'));
+    for (const [field, url] of findPageLinks(JSON.parse(data ?? '{}'))) {
+        links[field] ??= url;
+    }
     return links;
 }
 
@@ -211,7 +217,7 @@ function onlyTranslated(pages, known) {
     const seen = new Set();
     const isOther = locale => !known.includes(locale)
         && known.some(code => language(code) === language(locale));
-    return pages.filter(Boolean).filter(({ info, locale }) => {
+    return pages.filter(({ info, locale }) => {
         if (isOther(locale)) {
             return false;
         }
@@ -268,7 +274,7 @@ async function downloadScreens(locale, shots) {
 
 function wantedLocales() {
     const given = has('--locales')
-        ? (args[args.indexOf('--locales') + 1] ?? '').split(',')
+        ? (valueOf('--locales') ?? '').split(',')
         : Object.keys(STOREFRONTS);
     const strange = given.find(locale => !STOREFRONTS[locale]);
     if (strange !== undefined) {
@@ -277,8 +283,7 @@ function wantedLocales() {
     return given;
 }
 
-async function pullFromPage() {
-    const locales = wantedLocales();
+async function readPages(locales) {
     console.log(`  reading the public page in ${locales.length} languages`);
     const answers = await whileWaiting(
         'Apple', () => Promise.allSettled(locales.map(readPage))
@@ -287,49 +292,42 @@ async function pullFromPage() {
     if (failed.length === locales.length) {
         throw failed[0].reason;
     }
-    answers.forEach(({ reason }, i) => {
+    for (const [i, { reason }] of answers.entries()) {
         if (reason) {
             console.log(`  ${locales[i]}: not looked at, ${reason.message}. `
                 + 'If the app has it, pull again later.');
         }
-    });
-    const read = answers.map(({ value }) => value);
-    if (!read.some(Boolean)) {
+    }
+    const pages = answers.map(({ value }) => value).filter(Boolean);
+    if (!pages.length) {
         throw new Error(`${expo.ios.bundleIdentifier} is not on the App `
             + 'Store.');
     }
-    const file = existsSync(STORE_CONFIG) ? readJson(STORE_CONFIG) : null;
-    const config = structuredClone(file)
-        ?? { configVersion: 0, apple: {} };
-    const before = config.apple.info ?? {};
-    const pages = has('--locales')
-        ? read.filter(Boolean)
-        : onlyTranslated(read, Object.keys(before));
-    config.apple.info = { ...before };
-    const missing = [];
-    for (const page of pages) {
-        const { screenshots, isKept } = await pullScreenshots(page);
-        const info = { ...before[page.locale], ...page.info, screenshots };
-        config.apple.info[page.locale] = info;
-        missing.push(...NOT_PUBLIC.filter(field => !info[field]?.length)
-            .map(field => `${page.locale}.${field}`));
-        console.log(`  ${page.locale}: "${info.title}" ${page.version}, `
-            + `screenshots ${isKept ? 'here kept' : 'pulled'}: `
-            + (Object.entries(screenshots).map(([slot, files]) =>
-                `${slot} ${files.length}`).join(', ') || 'none'));
-    }
-    const { copyright, categories } = pages[0];
-    config.apple.copyright = copyright || config.apple.copyright;
-    if (categories.length && !config.apple.categories?.length) {
-        config.apple.categories = categories;
-    }
-    saveConfig(config, file);
-    if (!before['es-MX'] && config.apple.info['es-MX']
-        && !has('--locales')) {
+    return pages;
+}
+
+async function pullPage(page, before) {
+    const { screenshots, isKept } = await pullScreenshots(page);
+    const info = { ...before, ...page.info, screenshots };
+    console.log(`  ${page.locale}: "${info.title}" ${page.version}, `
+        + `screenshots ${isKept ? 'here kept' : 'pulled'}: `
+        + (Object.entries(screenshots).map(([slot, files]) =>
+            `${slot} ${files.length}`).join(', ') || 'none'));
+    return info;
+}
+
+function sayIfGuessed(info, before) {
+    if (!before['es-MX'] && info['es-MX'] && !has('--locales')) {
         console.log('  es-MX is a guess: the page does not say es-MX or '
             + 'es-ES. The other one:\n  node scripts/store/app-store-pull.mjs '
             + '--public --locales pt-BR,es-ES...');
     }
+}
+
+function sayMissing(info, pages) {
+    const missing = pages.flatMap(({ locale }) => NOT_PUBLIC
+        .filter(field => !info[locale][field]?.length)
+        .map(field => `${locale}.${field}`));
     if (missing.length) {
         console.log(`  not on the public page: ${missing.join(', ')}\n  `
             + 'A push leaves them as the App Store has them. In a '
@@ -338,12 +336,36 @@ async function pullFromPage() {
     }
 }
 
+async function pullFromPage() {
+    const read = await readPages(wantedLocales());
+    const file = existsSync(STORE_CONFIG) ? readJson(STORE_CONFIG) : null;
+    const config = structuredClone(file)
+        ?? { configVersion: 0, apple: {} };
+    const { apple } = config;
+    const before = apple.info ?? {};
+    const pages = has('--locales')
+        ? read
+        : onlyTranslated(read, Object.keys(before));
+    apple.info = { ...before };
+    for (const page of pages) {
+        apple.info[page.locale] = await pullPage(page, before[page.locale]);
+    }
+    const { copyright, categories } = pages[0];
+    apple.copyright = copyright || apple.copyright;
+    if (categories.length && !apple.categories?.length) {
+        apple.categories = categories;
+    }
+    saveConfig(config, file);
+    sayIfGuessed(apple.info, before);
+    sayMissing(apple.info, pages);
+}
+
 async function main() {
     if (has('--help') || has('-h')) {
         console.log(HELP);
         return;
     }
-    const strange = args.find((arg, i) =>
+    const strange = process.argv.slice(2).find((arg, i, args) =>
         !['--public', '--images', '--missing', '--locales'].includes(arg)
         && args[i - 1] !== '--locales');
     if (strange) {

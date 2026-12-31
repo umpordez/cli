@@ -3,12 +3,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { appleApi, appleAppId } from '../store/apple.mjs';
 import {
-    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, confirm, elapsed,
-    isStarter, playLocales, readJson
+    APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, confirm, has, playLocales,
+    readJson, valueOf
 } from '../store/lib.mjs';
+import {
+    appleNotes, checkApple, isWritten, sendToApple
+} from './apple-review.mjs';
+import { BUILD, CODE, VERSION, nameOf } from './version.mjs';
 
 const HELP = `release mobile: sends the version of app.json for review,
 in both stores, and tags the repository. It comes after pre-release and
@@ -72,27 +74,7 @@ const FLAGS = [
     '--ios', '--android', '--dry', '--yes', '--no-github', ...VALUED
 ];
 const PLAY = { ready: 0, inProduction: 4, notForReview: 5 };
-const OPEN_STATES = [
-    'PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED',
-    'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'
-];
-const SENT_STATES = [
-    'WAITING_FOR_REVIEW', 'IN_REVIEW', 'ACCEPTED', 'PENDING_APPLE_RELEASE',
-    'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_DISTRIBUTION',
-    'READY_FOR_DISTRIBUTION'
-];
-const WAS_LIVE = ['READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION'];
-const BUILD_POLL = 30 * 1000;
-const BUILD_POLLS = 120;
 
-const args = process.argv.slice(2);
-const has = flag => args.includes(flag);
-const value = flag => has(flag) ? args[args.indexOf(flag) + 1] : undefined;
-
-const { expo } = readJson(join(APP, 'app.json'));
-const VERSION = expo.version;
-const BUILD = String(expo.ios?.buildNumber ?? '');
-const CODE = String(expo.android?.versionCode ?? '');
 const APP_NAME = process.env.UMPORDEZ_APP_NAME;
 const TAG = `${APP_NAME ? `${APP_NAME}-` : ''}v${VERSION}`;
 const GITHUB = join(import.meta.dirname, '..', 'github-release.mjs');
@@ -100,20 +82,21 @@ const LATER = `umpordez release github ${VERSION}${APP_NAME
     ? ` --app ${APP_NAME}` : ''}`;
 
 function checkArgs() {
+    const args = process.argv.slice(2);
     const strange = args.find((arg, i) =>
         !FLAGS.includes(arg) && !VALUED.includes(args[i - 1]));
     if (strange) {
         throw new Error(`Unknown argument: ${strange}\n`
             + 'Try: umpordez release mobile --help');
     }
-    const rollout = Number(value('--rollout') ?? 100);
+    const rollout = Number(valueOf('--rollout') ?? 100);
     if (!(rollout > 0 && rollout <= 100)) {
         throw new Error('--rollout takes a number from 1 to 100.');
     }
     if (has('--rollout') && has('--ios') && !has('--android')) {
         throw new Error('--rollout is only for Google Play.');
     }
-    if (has('--at') && (value('--at') ?? '--').startsWith('--')) {
+    if (has('--at') && (valueOf('--at') ?? '--').startsWith('--')) {
         throw new Error('--at needs a commit.');
     }
 }
@@ -142,10 +125,6 @@ function releaseCommit() {
             === `release ${VERSION}`)?.split(' ')[0] ?? null;
 }
 
-function indented(text) {
-    return text.split('\n').map(line => `  ${line}`).join('\n');
-}
-
 function numbersAt(commit) {
     const { isOk, out } = git('show', `${commit}:./${APP_PATH}/app.json`);
     if (!isOk) {
@@ -156,8 +135,8 @@ function numbersAt(commit) {
         then.ios?.buildNumber);
 }
 
-function nameOf(version, code, build) {
-    return `${version} (Android versionCode ${code}, iOS build ${build})`;
+function indented(text) {
+    return text.split('\n').map(line => `  ${line}`).join('\n');
 }
 
 function checkRepository() {
@@ -168,14 +147,14 @@ function checkRepository() {
     const problems = status.out
         ? [`Not everything is committed:\n${indented(status.out)}`] : [];
     const tagged = commitOf(`refs/tags/${TAG}`);
-    const asked = has('--at') ? commitOf(value('--at')) : null;
+    const asked = has('--at') ? commitOf(valueOf('--at')) : null;
     if (has('--at') && !asked) {
-        problems.push(`No commit ${value('--at')} here.`);
+        problems.push(`No commit ${valueOf('--at')} here.`);
         return { problems };
     }
     if (tagged && asked && tagged !== asked) {
         problems.push(`The tag ${TAG} is already on ${tagged.slice(0, 9)}, `
-            + `not on ${value('--at')}.`);
+            + `not on ${valueOf('--at')}.`);
     }
     const commit = asked ?? tagged ?? releaseCommit();
     if (!commit) {
@@ -264,197 +243,39 @@ function publishOnGithub({ isThere, isReady, why }) {
         : `NOT published, the reason is above. Later: ${LATER}`;
 }
 
-function clean(text) {
-    return (text ?? '').replaceAll('\r\n', '\n').trim();
+function missingAppleNotes() {
+    const { version } = readJson(STORE_CONFIG).apple ?? {};
+    return [
+        ...(version === VERSION
+            ? [] : [`store.config.json is of version ${version}`]),
+        ...Object.entries(appleNotes())
+            .filter(([, text]) => !isWritten(text))
+            .map(([locale]) => `App Store ${locale}`)
+    ];
 }
 
-function isWritten(text) {
-    return Boolean(clean(text)) && !isStarter(text);
+function hasPlayNote(locale) {
+    const file = join(PLAY_LISTING, locale, 'changelogs', `${CODE}.txt`);
+    return existsSync(file) && isWritten(readFileSync(file, 'utf8'));
 }
 
-function appleNotes() {
-    const { info = {} } = readJson(STORE_CONFIG).apple ?? {};
-    return Object.fromEntries(Object.entries(info)
-        .map(([locale, { releaseNotes }]) => [locale, clean(releaseNotes)]));
+function missingPlayNotes() {
+    const locales = playLocales();
+    return (locales.length ? locales : ['any language'])
+        .filter(locale => !hasPlayNote(locale))
+        .map(locale => `Google Play ${locale}, changelogs/${CODE}.txt`);
 }
 
 function checkNotes(stores) {
-    const missing = [];
-    if (stores.ios) {
-        const { version } = readJson(STORE_CONFIG).apple ?? {};
-        if (version !== VERSION) {
-            missing.push(`store.config.json is of version ${version}`);
-        }
-        missing.push(...Object.entries(appleNotes())
-            .filter(([, text]) => !isWritten(text))
-            .map(([locale]) => `App Store ${locale}`));
-    }
-    if (stores.android) {
-        const locales = playLocales();
-        missing.push(...(locales.length ? locales : ['any language'])
-            .filter(locale => {
-                const file = join(
-                    PLAY_LISTING, locale, 'changelogs', `${CODE}.txt`
-                );
-                return !existsSync(file)
-                    || !isWritten(readFileSync(file, 'utf8'));
-            })
-            .map(locale => `Google Play ${locale}, changelogs/${CODE}.txt`));
-    }
+    const missing = [
+        ...(stores.ios ? missingAppleNotes() : []),
+        ...(stores.android ? missingPlayNotes() : [])
+    ];
     return missing.length
         ? [`The release notes of ${VERSION} are not all here:\n`
             + `${indented(missing.join('\n'))}\n`
             + 'umpordez pre-release --current writes them.']
         : [];
-}
-
-async function findBuild(call, appId) {
-    const query = new URLSearchParams({
-        'filter[app]': appId,
-        'filter[version]': BUILD,
-        'filter[preReleaseVersion.version]': VERSION,
-        'filter[preReleaseVersion.platform]': 'IOS'
-    });
-    const { data = [] } = await call('GET', `/builds?${query}`);
-    return data[0] ?? null;
-}
-
-function buildProblem(build) {
-    if (!build) {
-        return `App Store Connect does not have build ${BUILD} of ${VERSION}. `
-            + 'Send it with umpordez push ios. If you just did, it takes '
-            + 'some minutes to show there.';
-    }
-    const { processingState, expired, usesNonExemptEncryption } =
-        build.attributes;
-    if (['FAILED', 'INVALID'].includes(processingState)) {
-        return `Apple refused build ${BUILD} (${processingState}): the `
-            + 'reason is in the e-mail they sent. It needs a new build '
-            + 'number.';
-    }
-    if (expired) {
-        return `Build ${BUILD} expired in App Store Connect.`;
-    }
-    if (processingState === 'VALID'
-        && typeof usesNonExemptEncryption !== 'boolean') {
-        return `Build ${BUILD} does not say if it uses encryption: answer it `
-            + 'in App Store Connect → TestFlight. To never be asked again, '
-            + 'ITSAppUsesNonExemptEncryption in ios.infoPlist of app.json.';
-    }
-    return null;
-}
-
-async function openSubmission(call, appId, versionId) {
-    const query = new URLSearchParams({
-        'filter[app]': appId,
-        'filter[platform]': 'IOS',
-        'filter[state]': 'READY_FOR_REVIEW,UNRESOLVED_ISSUES'
-    });
-    const { data = [] } = await call('GET', `/reviewSubmissions?${query}`);
-    if (data.some(({ attributes }) =>
-        attributes.state === 'UNRESOLVED_ISSUES')) {
-        return {
-            problem: 'Apple refused the last submission and it is still open. '
-                + 'Answer it and send it again in App Store Connect → App '
-                + 'Review, where their message is.'
-        };
-    }
-    const [submission] = data;
-    if (!submission) {
-        return { id: null, hasVersion: false };
-    }
-    const { data: all = [] } = await call(
-        'GET', `/reviewSubmissions/${submission.id}/items`
-            + '?include=appStoreVersion&limit=50'
-    );
-    const items = all.filter(item => item.attributes?.state !== 'REMOVED');
-    const mine = items.filter(item =>
-        item.relationships?.appStoreVersion?.data?.id === versionId);
-    if (mine.length !== items.length) {
-        return {
-            problem: 'The draft submission in App Store Connect has other '
-                + 'things in it (an event, a product page, another version), '
-                + 'and they would go together. Send or remove them there.'
-        };
-    }
-    return { id: submission.id, hasVersion: mine.length > 0 };
-}
-
-async function differentNotes(call, versionId) {
-    const { data = [] } = await call(
-        'GET', `/appStoreVersions/${versionId}/appStoreVersionLocalizations`
-            + '?limit=50'
-    );
-    const wanted = appleNotes();
-    const there = Object.fromEntries(data.map(({ id, attributes }) =>
-        [attributes.locale, { id, text: clean(attributes.whatsNew) }]));
-    return {
-        absent: Object.keys(wanted).filter(locale => !there[locale]),
-        extra: Object.keys(there).filter(locale =>
-            !Object.hasOwn(wanted, locale) && !there[locale].text),
-        changed: Object.entries(wanted)
-            .filter(([locale, text]) =>
-                there[locale] && there[locale].text !== text)
-            .map(([locale, text]) => ({
-                locale, text, id: there[locale].id
-            }))
-    };
-}
-
-async function checkApple() {
-    const appId = appleAppId();
-    const call = await appleApi();
-    const { data: versions = [] } = await call(
-        'GET', `/apps/${appId}/appStoreVersions`
-            + '?filter[platform]=IOS&include=build&limit=200'
-    );
-    const version = versions
-        .find(({ attributes }) => attributes.versionString === VERSION);
-    if (!version) {
-        return {
-            problems: [`App Store Connect has no version ${VERSION}: `
-                + 'umpordez store-listing --ios creates it, with its texts.']
-        };
-    }
-    const state = version.attributes.appVersionState;
-    const build = await findBuild(call, appId);
-    const attached = version.relationships?.build?.data?.id ?? null;
-    if (SENT_STATES.includes(state)) {
-        const isSame = build && attached === build.id;
-        return {
-            state,
-            isSent: true,
-            problems: isSame ? [] : [`${VERSION} is already ${state} in the `
-                + `App Store, and not with build ${BUILD}. To change it, `
-                + 'remove it from review in App Store Connect.']
-        };
-    }
-    if (!OPEN_STATES.includes(state)) {
-        return {
-            problems: [`${VERSION} is ${state} in App Store Connect: that is `
-                + 'for you to see there.']
-        };
-    }
-    const isFirst = !versions.some(({ attributes }) =>
-        WAS_LIVE.includes(attributes.appVersionState));
-    const notes = isFirst
-        ? { absent: [], extra: [], changed: [] }
-        : await differentNotes(call, version.id);
-    const submission = await openSubmission(call, appId, version.id);
-    const problems = [
-        buildProblem(build),
-        submission.problem,
-        notes.absent.length ? `The version in App Store Connect has no `
-            + `${notes.absent.join(', ')}: umpordez store-listing --ios`
-            : null,
-        notes.extra.length ? `App Store Connect has ${notes.extra.join(', ')} `
-            + 'with no release notes, and store.config.json does not have '
-            + 'that language.' : null
-    ].filter(Boolean);
-    return {
-        state, call, appId, version, build, attached, submission, problems,
-        notes: notes.changed, isSent: false
-    };
 }
 
 function playListing(...rest) {
@@ -464,7 +285,7 @@ function playListing(...rest) {
 }
 
 function rolloutFlags() {
-    return has('--rollout') ? ['--rollout', value('--rollout')] : [];
+    return has('--rollout') ? ['--rollout', valueOf('--rollout')] : [];
 }
 
 function checkPlay() {
@@ -513,70 +334,11 @@ function showPlan({ apple, play, repository, github }) {
         console.log(play.isSent
             ? '  Google Play: already in production'
             : '  Google Play: to production, '
-                + `${value('--rollout') ?? 100}% of the people`);
+                + `${valueOf('--rollout') ?? 100}% of the people`);
     }
     console.log(`  git: the tag ${TAG} ${repository.isTagged
         ? 'is there' : `on ${repository.commit.slice(0, 9)}`}`);
     console.log(`  GitHub: ${githubPlan(github)}`);
-}
-
-async function waitForBuild(apple) {
-    const since = Date.now();
-    let { build } = apple;
-    for (let i = 0; build?.attributes.processingState === 'PROCESSING'
-        && i < BUILD_POLLS; i += 1) {
-        console.log(`  Apple is processing build ${BUILD}, `
-            + `${elapsed(since)}. Stopping here is safe.`);
-        await sleep(BUILD_POLL);
-        build = await findBuild(apple.call, apple.appId);
-    }
-    const problem = buildProblem(build)
-        ?? (build.attributes.processingState === 'VALID' ? null
-            : 'Apple is still processing the build: run this again later.');
-    if (problem) {
-        throw new Error(problem);
-    }
-    return build;
-}
-
-async function sendToApple(apple) {
-    const { call, version, submission, appId } = apple;
-    console.log('\n==> App Store');
-    const build = await waitForBuild(apple);
-    for (const { locale, id, text } of apple.notes) {
-        console.log(`  notes of ${locale}`);
-        await call('PATCH', `/appStoreVersionLocalizations/${id}`, {
-            type: 'appStoreVersionLocalizations', id,
-            attributes: { whatsNew: text }
-        });
-    }
-    if (apple.attached !== build.id) {
-        console.log(`  build ${BUILD} on version ${VERSION}`);
-        await call(
-            'PATCH', `/appStoreVersions/${version.id}/relationships/build`,
-            { type: 'builds', id: build.id }
-        );
-    }
-    const id = submission.id ?? (await call('POST', '/reviewSubmissions', {
-        type: 'reviewSubmissions',
-        attributes: { platform: 'IOS' },
-        relationships: { app: { data: { type: 'apps', id: appId } } }
-    })).data.id;
-    if (!submission.hasVersion) {
-        await call('POST', '/reviewSubmissionItems', {
-            type: 'reviewSubmissionItems',
-            relationships: {
-                reviewSubmission: { data: { type: 'reviewSubmissions', id } },
-                appStoreVersion: {
-                    data: { type: 'appStoreVersions', id: version.id }
-                }
-            }
-        });
-    }
-    await call('PATCH', `/reviewSubmissions/${id}`, {
-        type: 'reviewSubmissions', id, attributes: { submitted: true }
-    });
-    return 'sent for review';
 }
 
 function sendToPlay() {
@@ -606,43 +368,55 @@ function tagRelease({ commit, isTagged }) {
         ? `. To push it: git push origin ${TAG}` : ''}`;
 }
 
-async function sendAll({ apple, play, repository, github }) {
-    const steps = [
-        ...(apple ? [['App Store', apple.isSent
-            ? () => 'already there' : () => sendToApple(apple)]] : []),
-        ...(play ? [['Google Play', play.isSent
-            ? () => 'already there' : () => sendToPlay()]] : [])
-    ];
+function storeSteps({ apple, play }) {
+    return [
+        [apple, 'App Store', sendToApple],
+        [play, 'Google Play', sendToPlay]
+    ].filter(([store]) => store);
+}
+
+async function sendToStores(plan) {
     const report = [];
-    let failed = 0;
-    for (const [name, work] of steps) {
-        if (failed) {
+    let isFailed = false;
+    for (const [store, name, send] of storeSteps(plan)) {
+        if (isFailed) {
             report.push(`${name}: not started, nothing was sent`);
             continue;
         }
         try {
-            report.push(`${name}: ${await work()}`);
+            report.push(`${name}: ${store.isSent
+                ? 'already there' : await send(store)}`);
         } catch (err) {
-            failed += 1;
+            isFailed = true;
             console.error(`\n${err.message}`);
             report.push(`${name}: FAILED, the reason is above`);
         }
     }
-    const isAnythingOut = !report[0].includes('FAILED');
-    if (isAnythingOut) {
-        try {
-            report.push(`git: ${tagRelease(repository)}`);
-        } catch (err) {
-            failed += 1;
-            report.push(`git: no tag, ${err.message}`);
-        }
+    return { report, isFailed };
+}
+
+function tryTag(repository) {
+    try {
+        return { said: `git: ${tagRelease(repository)}`, isFailed: false };
+    } catch (err) {
+        return { said: `git: no tag, ${err.message}`, isFailed: true };
     }
-    if (!github.isOff) {
-        report.push(`GitHub: ${failed && github.isReady
-            ? 'not started' : publishOnGithub(github)}`);
-    }
-    console.log(`\n${VERSION}\n${indented(report.join('\n'))}`);
-    if (failed) {
+}
+
+async function sendAll(plan) {
+    const { repository, github } = plan;
+    const { report, isFailed: isStoreFailed } = await sendToStores(plan);
+    const isNothingOut = report[0].includes('FAILED');
+    const tag = isNothingOut ? null : tryTag(repository);
+    const isFailed = isStoreFailed || Boolean(tag?.isFailed);
+    const all = [
+        ...report,
+        ...(tag ? [tag.said] : []),
+        ...(github.isOff ? [] : [`GitHub: ${isFailed && github.isReady
+            ? 'not started' : publishOnGithub(github)}`])
+    ];
+    console.log(`\n${VERSION}\n${indented(all.join('\n'))}`);
+    if (isFailed) {
         console.log('Run it again once it is fixed: it goes on from there.');
         process.exitCode = 1;
     }
