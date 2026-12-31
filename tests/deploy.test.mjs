@@ -723,6 +723,7 @@ const FAKES = {
     sudo: `
         if [ "$1" = "-u" ]; then shift 2; fi
         exec env "$@"`,
+    chown: 'exit 0',
     nginx: `
         echo "nginx $*" >> "$SANDBOX/calls"
         for site in "$SANDBOX"/etc/nginx/sites-enabled/*; do
@@ -1111,8 +1112,6 @@ describe('setup.sh, on a fake server', () => {
                 "-gn ubuntu"|"-gn deploy") echo staff ;;
                 *) exec /usr/bin/id "$@" ;;
             esac\n`, { mode: 0o755 });
-        fs.writeFileSync(box.at('bin/chown'), '#!/bin/bash\n',
-            { mode: 0o755 });
         const user = () => service(box.read(UNIT_FILE)).User;
         assert.equal(setup(box).status, 0);
         assert.deepEqual(user(), [me]);
