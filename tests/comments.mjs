@@ -34,88 +34,128 @@ function regexEnd(text, from) {
     return -1;
 }
 
-function scanScript(text) {
-    const found = [];
-    const state = { unclosed: false };
-    const add = (type, start, end) => found.push({
-        type,
-        value: type === 'Line'
-            ? text.slice(start + 2, end)
-            : text.slice(start + 2, end - 2),
-        line: text.slice(0, start).split('\n').length
-    });
+class ScriptScanner {
+    found = [];
+    isUnclosed = false;
+    at = 0;
+    last = '';
+    word = '';
 
-    function template(from) {
-        let i = from;
-        while (i < text.length) {
-            if (text[i] === '\\') {
-                i += 2;
-            } else if (text[i] === '`') {
-                return i + 1;
-            } else if (text[i] === '$' && text[i + 1] === '{') {
-                i = code(i + 2, true);
-            } else {
-                i++;
-            }
-        }
-        state.unclosed = true;
-        return i;
+    constructor(text) {
+        this.text = text;
     }
 
-    function code(from, untilBrace) {
-        let i = from;
+    scan() {
+        this.at = this.text.startsWith('#!') ? this.text.indexOf('\n') : 0;
+        this.readCode(false);
+        return this;
+    }
+
+    readCode(isInTemplate) {
+        this.forgetLast();
         let depth = 0;
-        let last = '';
-        let word = '';
-        while (i < text.length) {
-            const c = text[i];
-            const next = text[i + 1];
-            if (c === '/' && next === '/') {
-                const end = text.indexOf('\n', i);
-                add('Line', i, end === -1 ? text.length : end);
-                i = end === -1 ? text.length : end;
-            } else if (c === '/' && next === '*') {
-                const end = text.indexOf('*/', i + 2);
-                state.unclosed ||= end === -1;
-                add('Block', i, end === -1 ? text.length : end + 2);
-                i = end === -1 ? text.length : end + 2;
-            } else if (c === '"' || c === '\'') {
-                const end = closingOnLine(text, i + 1, c);
-                i = end === -1 ? i + 1 : end + 1;
-                last = 'x';
-                word = '';
-            } else if (c === '`') {
-                i = template(i + 1);
-                last = 'x';
-                word = '';
-            } else if (c === '/' && next !== '>' && (last === ''
-                || REGEX_MAY_FOLLOW.has(last)
-                || REGEX_MAY_FOLLOW_WORD.has(word))) {
-                const end = regexEnd(text, i + 1);
-                i = end === -1 ? i + 1 : end + 1;
-                last = 'x';
-                word = '';
-            } else {
-                if (untilBrace && c === '}' && depth === 0) {
-                    return i + 1;
-                }
-                depth += c === '{' ? 1 : c === '}' ? -1 : 0;
-                if (/[\w$]/.test(c)) {
-                    word = /[\w$]/.test(last) ? word + c : c;
-                    last = c;
-                } else if (!/\s/.test(c)) {
-                    word = '';
-                    last = c;
-                }
-                i++;
+        while (this.at < this.text.length) {
+            const c = this.text[this.at];
+            if (isInTemplate && c === '}' && depth === 0) {
+                this.at++;
+                return;
             }
+            if (this.readToken(c)) {
+                continue;
+            }
+            depth += c === '{' ? 1 : c === '}' ? -1 : 0;
+            this.remember(c);
+            this.at++;
         }
-        state.unclosed ||= !!untilBrace;
-        return i;
+        this.isUnclosed ||= isInTemplate;
     }
 
-    code(text.startsWith('#!') ? text.indexOf('\n') : 0, false);
-    return { found, unclosed: state.unclosed };
+    readToken(c) {
+        const next = this.text[this.at + 1];
+        if (c === '/' && next === '/') {
+            this.readComment('Line', '\n', 0);
+            return true;
+        }
+        if (c === '/' && next === '*') {
+            this.readComment('Block', '*/', 2);
+            return true;
+        }
+        if (c === '"' || c === '\'') {
+            this.skipTo(closingOnLine(this.text, this.at + 1, c));
+            return true;
+        }
+        if (c === '`') {
+            this.readTemplate();
+            return true;
+        }
+        if (c === '/' && next !== '>' && this.canStartRegex()) {
+            this.skipTo(regexEnd(this.text, this.at + 1));
+            return true;
+        }
+        return false;
+    }
+
+    readComment(type, closing, closingLength) {
+        const start = this.at;
+        const close = this.text.indexOf(closing, start + 2);
+        this.isUnclosed ||= type === 'Block' && close === -1;
+        this.at = close === -1 ? this.text.length : close + closingLength;
+        this.found.push({
+            type,
+            value: this.text.slice(start + 2, this.at - closingLength),
+            line: this.text.slice(0, start).split('\n').length
+        });
+    }
+
+    readTemplate() {
+        this.at++;
+        while (this.at < this.text.length) {
+            const c = this.text[this.at];
+            if (c === '`') {
+                this.at++;
+                this.rememberValue();
+                return;
+            }
+            if (c === '$' && this.text[this.at + 1] === '{') {
+                this.at += 2;
+                this.readCode(true);
+                continue;
+            }
+            this.at += c === '\\' ? 2 : 1;
+        }
+        this.isUnclosed = true;
+    }
+
+    canStartRegex() {
+        return this.last === ''
+            || REGEX_MAY_FOLLOW.has(this.last)
+            || REGEX_MAY_FOLLOW_WORD.has(this.word);
+    }
+
+    skipTo(end) {
+        this.at = end === -1 ? this.at + 1 : end + 1;
+        this.rememberValue();
+    }
+
+    remember(c) {
+        if (/\s/.test(c)) {
+            return;
+        }
+        const isWord = /[\w$]/.test(c);
+        const continues = /[\w$]/.test(this.last);
+        this.word = isWord ? (continues ? this.word : '') + c : '';
+        this.last = c;
+    }
+
+    rememberValue() {
+        this.last = 'x';
+        this.word = '';
+    }
+
+    forgetLast() {
+        this.last = '';
+        this.word = '';
+    }
 }
 
 function scanLines(text, marker, shell) {
@@ -151,8 +191,8 @@ const SCRIPT = /\.(ts|tsx|js|jsx|mjs|cjs|kt|swift|m|css)$/;
 const HASH = /\.(sh|conf|service|yaml|yml|sample)$|(^|\/)\.gitignore$/;
 
 export function scriptComments(rel, text) {
-    const { found, unclosed } = scanScript(text);
-    if (unclosed) {
+    const { found, isUnclosed } = new ScriptScanner(text).scan();
+    if (isUnclosed) {
         throw new Error(`${rel}: could not be read to the end`);
     }
     return text.startsWith('#!')
