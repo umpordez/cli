@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import createApp from '#api/create-app.js';
-import { signUp } from '#tests/helpers.js';
+import { newPerson } from '#tests/helpers.js';
 
 const app = createApp();
 
@@ -11,7 +11,7 @@ test('content/sign: needs a login and a path under content/', async () => {
         .send({ path: 'content/intro.mp3' });
     assert.equal(anonymous.status, 401);
 
-    const { auth } = await signUp(app);
+    const { auth } = await newPerson();
     for (const path of [
         'user/someone/data.json',
         'uploads/contract.pdf',

@@ -1,7 +1,5 @@
 import { after } from 'node:test';
 import crypto from 'node:crypto';
-import type { Express } from 'express';
-import request from 'supertest';
 import Context from '#core/context.js';
 import { db } from '#core/db.js';
 
@@ -37,15 +35,15 @@ export interface Person {
     auth: [string, string];
 }
 
-export async function signUp(app: Express): Promise<Person> {
-    const { body } = await request(app).post('/api/signup')
-        .send({ email: testEmail(), password: PASSWORD, name: 'Ana' });
-    deleteAfterTests(body.user.id);
+export async function newPerson(
+    role: 'user' | 'admin' = 'user'
+): Promise<Person> {
+    const { id, email } = await createUser(role);
+    const { account_id: accountId } = await db.knex('user_in_accounts')
+        .where({ user_id: id }).first();
+    const token = new Context().auth.generateToken(id);
     return {
-        id: body.user.id,
-        email: body.user.email,
-        accountId: body.account.id,
-        auth: ['Authorization', `Bearer ${body.token}`]
+        id, email, accountId, auth: ['Authorization', `Bearer ${token}`]
     };
 }
 

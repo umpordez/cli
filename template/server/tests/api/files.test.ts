@@ -4,13 +4,13 @@ import request from 'supertest';
 import createApp from '#api/create-app.js';
 import { AppError } from '#core/errors.js';
 import { downloadName, getBucketName, getS3Client } from '#core/s3.js';
-import { signUp } from '#tests/helpers.js';
+import { newPerson } from '#tests/helpers.js';
 
 const app = createApp();
 
 test('files: a key of another account is refused', async () => {
-    const mine = await signUp(app);
-    const theirs = await signUp(app);
+    const mine = await newPerson();
+    const theirs = await newPerson();
     const key = `uploads/${theirs.accountId}/1-abc.pdf`;
 
     const signed = await request(app)
@@ -52,7 +52,7 @@ test('files: without storage they answer 503, the app runs', t => {
 });
 
 test('files: an upload without storage is a 503, not a crash', async () => {
-    const { auth } = await signUp(app);
+    const { auth } = await newPerson();
     const res = await request(app).post('/api/user/avatar')
         .set(...auth)
         .attach('avatar', Buffer.from('not a real png'), 'me.png');

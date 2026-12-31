@@ -4,7 +4,12 @@ import crypto from 'node:crypto';
 import request from 'supertest';
 import createApp from '#api/create-app.js';
 import Context from '#core/context.js';
-import { createUser } from '#tests/helpers.js';
+import {
+    createUser,
+    deleteAfterTests,
+    testEmail
+} from '#tests/helpers.js';
+import { IdentityProvider } from '#tests/identity-provider.js';
 
 const app = createApp();
 const { auth, oauth } = new Context();
@@ -83,4 +88,40 @@ test('google: the code is traded once, by who has the verifier', async () => {
         'google-app', -1000, { userId: user.id, challenge }
     );
     assert.equal((await exchange(late, verifier)).status, 403);
+});
+
+async function callback(challenge: string): Promise<URL> {
+    const res = await request(app).get('/api/auth/google/callback').query({
+        code: 'from-google', state: oauth.signState({ challenge })
+    });
+    assert.equal(res.status, 302);
+    return new URL(res.headers.location ?? '');
+}
+
+test('google: from the callback to a session in the app', async t => {
+    const provider = new IdentityProvider(
+        t, 'https://www.googleapis.com/oauth2/v3/certs', {
+            iss: 'https://accounts.google.com',
+            aud: 'test-client.apps.googleusercontent.com'
+        }
+    );
+    const { verifier, challenge } = pkce();
+    const email = testEmail();
+    const failed = await callback(challenge);
+    assert.ok(failed.searchParams.get('error'));
+    assert.equal(failed.searchParams.get('code'), null);
+
+    provider.answer('https://oauth2.googleapis.com/token', {
+        id_token: provider.sign({
+            sub: crypto.randomUUID(), email, email_verified: true, name: 'Ana'
+        })
+    });
+    const code = (await callback(challenge)).searchParams.get('code');
+    const session = await request(app).post('/api/auth/google/exchange')
+        .send({ code, verifier });
+    assert.equal(session.status, 200);
+    deleteAfterTests(session.body.user.id);
+    assert.equal(session.body.user.email, email);
+    assert.equal(session.body.user.name, 'Ana');
+    assert.ok(session.body.token);
 });
