@@ -14,16 +14,19 @@ import { HttpError } from '#core/errors.js';
 export class ItemModel {
     constructor(private readonly db: Knex) {}
 
-    async list(filters: ItemFilters): Promise<ItemPage> {
-        const { search, status, page, limit } = filters;
-        const matching = () => this.db<Item>('items').where(query => {
+    private matching(search: ItemFilters['search']) {
+        return this.db<Item>('items').where(query => {
             if (search) {
                 const text = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
                 query.whereILike('name', text).orWhereILike('notes', text);
             }
         });
+    }
 
-        const groups = await matching()
+    async list(filters: ItemFilters): Promise<ItemPage> {
+        const { search, status, page, limit } = filters;
+
+        const groups = await this.matching(search)
             .select('status').count('* as count').groupBy('status') as
             unknown as { status: Status; count: string }[];
         const counts = Object.fromEntries(STATUSES.map(s => [
@@ -33,7 +36,7 @@ export class ItemModel {
             ? counts[status]
             : Object.values(counts).reduce((sum, n) => sum + n, 0);
 
-        const rows = await matching()
+        const rows = await this.matching(search)
             .modify(query => {
                 if (status) {
                     query.where({ status });

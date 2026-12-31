@@ -112,6 +112,18 @@ function toUser(row: User): User {
 }
 
 class AuthModel extends BaseModel {
+    private users() {
+        return this.knex<UserRow>('users');
+    }
+
+    private codes() {
+        return this.knex<OneTimeCodeRow>('one_time_codes');
+    }
+
+    private emailTokens() {
+        return this.knex<EmailTokenRow>('password_reset_tokens');
+    }
+
     generateToken(userId: string): string {
         return jwt.sign(
             { user_id: userId },
@@ -194,10 +206,9 @@ class AuthModel extends BaseModel {
         bound: { userId?: string; challenge?: string } = {}
     ): Promise<string> {
         const code = crypto.randomBytes(32).toString('hex');
-        const codes = () => this.knex<OneTimeCodeRow>('one_time_codes');
 
-        await codes().where('expires_at', '<', new Date()).del();
-        await codes().insert({
+        await this.codes().where('expires_at', '<', new Date()).del();
+        await this.codes().insert({
             code_hash: hashToken(code),
             purpose,
             user_id: bound.userId ?? null,
@@ -237,9 +248,8 @@ class AuthModel extends BaseModel {
 
     async findOrCreateOAuthUser(profile: OAuthProfile): Promise<User> {
         const email = normalize(profile.email);
-        const users = () => this.knex<UserRow>('users');
 
-        const byProvider = await users()
+        const byProvider = await this.users()
             .where({
                 provider: profile.provider,
                 provider_user_id: profile.providerUserId
@@ -249,7 +259,7 @@ class AuthModel extends BaseModel {
             return toUser(byProvider);
         }
 
-        const byEmail = await users().where({ email }).first();
+        const byEmail = await this.users().where({ email }).first();
         if (!byEmail) {
             const created = await this.context.user.create({
                 email,
@@ -274,11 +284,11 @@ class AuthModel extends BaseModel {
             avatar_url: profile.avatarUrl ?? byEmail.avatar_url
         };
         if (byEmail.utc_email_verified_on) {
-            await users().where({ id: byEmail.id }).update(link);
+            await this.users().where({ id: byEmail.id }).update(link);
             return toUser(byEmail);
         }
 
-        await users().where({ id: byEmail.id }).update({
+        await this.users().where({ id: byEmail.id }).update({
             ...link,
             password_hash: null,
             utc_email_verified_on: new Date()
@@ -373,17 +383,15 @@ class AuthModel extends BaseModel {
     ): Promise<void> {
         const { ttlMs, page, template } = EMAIL_TOKENS[purpose];
         const token = crypto.randomBytes(32).toString('hex');
-        const tokens = () =>
-            this.knex<EmailTokenRow>('password_reset_tokens');
 
-        await tokens()
+        await this.emailTokens()
             .where({ user_id: user.id, used: false })
             .whereIn(
                 'purpose',
                 purpose === 'verify' ? ['verify'] : SETS_A_PASSWORD
             )
             .update({ used: true });
-        await tokens().insert({
+        await this.emailTokens().insert({
             user_id: user.id,
             token_hash: hashToken(token),
             purpose,

@@ -72,6 +72,8 @@ function full of `if`s is worse than two short ones.
 | A function or a constant of the module used once, that says no more than its body | Inline it |
 | A delay, a retry or an extra argument "to be safe" | Delete it, unless you saw it fail without it |
 | A boolean parameter that picks between two bodies | Two functions |
+| A function that declares others inside to share its variables | A class, as in the `code-style` skill |
+| The same `if` on a kind, or optional functions, in who calls | A class for each kind over one base that says what each must have |
 | Optional fields that only make sense together | A union with a `kind` |
 | State that could be computed from other state | Compute it |
 | A check for what the type already guarantees | Delete it: validate once, where the data comes in |

@@ -44,6 +44,25 @@ export function makeWorker(db: Knex, { runner }: { runner: Runner }): Express {
     return app;
 }
 
+class Exit {
+    private isLeaving = false;
+
+    constructor(
+        private readonly server: http.Server,
+        private readonly runner: Runner
+    ) {}
+
+    async leave(): Promise<void> {
+        if (this.isLeaving) {
+            process.exit(1);
+        }
+        this.isLeaving = true;
+        this.server.close();
+        await this.runner.close();
+        process.exit(0);
+    }
+}
+
 export async function startWorker({ db, url, port }: {
     db: Knex;
     url: string | undefined;
@@ -60,20 +79,11 @@ export async function startWorker({ db, url, port }: {
 
     logOutgoing();
     const runner = new Runner(db);
-    let isLeaving = false;
-    async function leave(): Promise<void> {
-        if (isLeaving) {
-            process.exit(1);
-        }
-        isLeaving = true;
-        server.close();
-        await runner.close();
-        process.exit(0);
-    }
-    process.on('SIGINT', () => void leave());
-    process.on('SIGTERM', () => void leave());
-
     const server = http.createServer(makeWorker(db, { runner }));
+    const exit = new Exit(server, runner);
+    process.on('SIGINT', () => void exit.leave());
+    process.on('SIGTERM', () => void exit.leave());
+
     try {
         await listen(server, port);
     } catch (err) {

@@ -33,7 +33,7 @@ async function outside(t: TestContext) {
         server.closeAllConnections();
     });
     const { port } = server.address() as AddressInfo;
-    return { lines, url: `http://127.0.0.1:${port}` };
+    return { lines, server, url: `http://127.0.0.1:${port}` };
 }
 
 const read = async (url: string, signal?: AbortSignal): Promise<string> =>
@@ -44,8 +44,9 @@ test('out: a fetch is a line, with no query and no key', async t => {
     await read(`${url}/hooks/${KEY}?token=abc`);
     await read(`${url}/missing`);
     assert.equal(lines.length, 2, lines.join('\n'));
-    assert.match(lines[0] ?? '', new RegExp('^\\{info\\} \\{out\\} GET '
-        + '127\\.0\\.0\\.1:\\d+/hooks/\\[redacted\\] : http=200 \\d+ms$'));
+    assert.match(lines[0] ?? '', new RegExp('^\\{info\\} r=\\w{8} '
+        + '\\{out\\} GET 127\\.0\\.0\\.1:\\d+/hooks/\\[redacted\\] '
+        + ': http=200 \\d+ms$'));
     assert.match(lines[1] ?? '', /^\{warn\} .*\/missing : http=404 \d+ms$/);
 });
 
@@ -61,11 +62,15 @@ test('out: a call of node:http is a line, as the ones of an SDK', async t => {
 });
 
 test('out: no answer is an error, with the reason', async t => {
-    const { lines, url } = await outside(t);
-    await assert.rejects(read(`${url}/slow`, AbortSignal.timeout(50)));
+    const { lines, url, server } = await outside(t);
+    const patience = new AbortController();
+    server.once('request', () => patience.abort(
+        new DOMException('it took too long', 'TimeoutError')
+    ));
+    await assert.rejects(read(`${url}/slow`, patience.signal));
     assert.equal(lines.length, 1);
     assert.match(lines[0] ?? '',
-        /^!error! .*\/slow : failed \d+ms .*timeout/);
+        /^!error! .*\/slow : failed \d+ms it took too long/);
 });
 
 test('out: each line has the id of who asked, on a shared socket',

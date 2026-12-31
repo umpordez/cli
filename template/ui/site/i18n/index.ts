@@ -38,6 +38,14 @@ export function localePath(path: string, locale: Locale): string {
     return (localePrefix(locale) + path).replace(/(.)\/$/, '$1');
 }
 
+const urlFor = (path: string, locale: Locale): string =>
+    siteUrl() + localePath(path, locale);
+
+function hrefFor(target: string, locale: Locale): string {
+    const [page = '', hash] = target.split('#');
+    return localePath(page, locale) + (hash ? `#${hash}` : '');
+}
+
 function ogLocale(locale: Locale): string {
     const { language, region } = new Intl.Locale(locale).maximize();
     return `${language}_${region}`;
@@ -118,23 +126,16 @@ export function localeMiddleware(
     }
     req.url = path + query;
 
-    const urlForLocale = (l: Locale): string =>
-        siteUrl() + localePath(path, l);
-    function hrefFor(target: string): string {
-        const [page = '', hash] = target.split('#');
-        return localePath(page, locale) + (hash ? `#${hash}` : '');
-    }
-
     Object.assign(res.locals, {
         locale,
         defaultLocale: DEFAULT_LOCALE,
         t: i18next.getFixedT(locale),
         siteUrl: siteUrl(),
-        urlForLocale,
-        hrefFor,
+        urlForLocale: (l: Locale) => urlFor(path, l),
+        hrefFor: (target: string) => hrefFor(target, locale),
         jsonLd,
-        canonicalUrl: urlForLocale(locale),
-        alternates: LOCALES.map(l => ({ locale: l, url: urlForLocale(l) })),
+        canonicalUrl: urlFor(path, locale),
+        alternates: LOCALES.map(l => ({ locale: l, url: urlFor(path, l) })),
         localeOptions: localeOptions(path, locale),
         ogLocale: ogLocale(locale),
         ogLocaleAlternates: LOCALES.filter(l => l !== locale).map(ogLocale)

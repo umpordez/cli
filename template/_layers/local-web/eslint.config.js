@@ -130,6 +130,13 @@ const SHAPES = [
             + 'function that uses it.'
     )
 ];
+const NESTED = syntax(
+    ':function :matches(FunctionDeclaration,'
+        + ' VariableDeclarator > ArrowFunctionExpression,'
+        + ' VariableDeclarator > FunctionExpression)',
+    'No function inside another: a method of a class when they share '
+        + 'variables, or a function of the file.'
+);
 
 export default [
     { ignores: ['dist'] },
@@ -176,6 +183,12 @@ export default [
             '@typescript-eslint/switch-exhaustiveness-check': ['error', {
                 considerDefaultExhaustiveForUnions: true
             }]
+        }
+    },
+    {
+        files: ['cli.ts', 'server/**/*.ts'],
+        rules: {
+            'no-restricted-syntax': ['error', ...SHAPES, NESTED]
         }
     },
     {

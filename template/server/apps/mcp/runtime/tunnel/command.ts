@@ -8,9 +8,10 @@ import { listen } from '../http.js';
 import { onlyReads, type Parts } from '../server.js';
 import { Grants } from './grants.js';
 import { openTunnel, tunnelIn } from './openai.js';
+import type { Share } from './oauth.js';
 import { makeShareServer } from './share.js';
 import {
-    addressIn, arrives, keepSsh, RELAYS, relayArgs, serverArgs
+    addressIn, arrives, RELAYS, relayArgs, serverArgs, Ssh, type Relay
 } from './ssh.js';
 import {
     appsFile, forgetWay, readWay, saveWay, type OpenAiWay, type Way
@@ -209,66 +210,95 @@ async function overOpenAi(
     await ended;
 }
 
-async function overAddress(
-    app: TunnelApp, { parts, facts = {} }: TunnelServes, canWrite: boolean,
-    way: Pick<Way, 'via' | 'url'>
-): Promise<void> {
-    const { folder, command } = app;
-    let code = '';
-    const grants = new Grants(appsFile(folder), (next, connected) => {
-        code = next;
+class AddressTunnel {
+    private code = '';
+    private port = 0;
+    private readonly share: Share;
+
+    constructor(
+        private readonly app: TunnelApp,
+        private readonly serves: TunnelServes,
+        canWrite: boolean,
+        private readonly way: Pick<Way, 'via' | 'url'>
+    ) {
+        this.share = {
+            app: app.name, address: way.url ?? '', canWrite,
+            grants: new Grants(
+                appsFile(app.folder),
+                (code, connected) => this.newCode(code, connected)
+            )
+        };
+    }
+
+    async run(): Promise<void> {
+        const { folder, port, portEnv } = this.app;
+        const server = makeShareServer(this.serves.parts, this.share);
+        this.port = await listen(server, '127.0.0.1', port, portEnv);
+        saveWay(folder, { openai: readWay(folder).openai, ...this.way });
+        this.open();
+        await once(server, 'close');
+    }
+
+    private open(): void {
+        const { via } = this.way;
+        const relay = via ? RELAYS[via] : undefined;
+        if (relay) {
+            this.openRelay(relay);
+            return;
+        }
+        if (via) {
+            new Ssh(serverArgs(via, this.port)).keepOpen();
+        }
+        void this.show(this.share.address);
+    }
+
+    private openRelay(relay: Relay): void {
+        console.log(dim(`  Opening it with ssh, over ${this.way.via}. Whoever `
+            + 'runs it can read what passes.'));
+        const knownHosts = path.join(this.app.folder, 'known_hosts');
+        new Ssh(
+            relayArgs(relay, this.port, knownHosts),
+            heard => this.moveTo(addressIn(heard, relay))
+        ).keepOpen();
+    }
+
+    private moveTo(address: string | undefined): void {
+        if (!address || address === this.share.address) {
+            return;
+        }
+        if (this.share.address) {
+            console.log(`  ${mark('warn')} The address changed. Add the `
+                + 'new one in the AI app.');
+        }
+        this.share.address = address;
+        this.share.grants.disconnectAll();
+        void this.show(address);
+    }
+
+    private newCode(code: string, connected?: string): void {
+        this.code = code;
         if (connected) {
             console.log(`  ${mark('ok')} ${connected} connected. The code `
-                + `for another one: ${bold(next)}`);
+                + `for another one: ${bold(code)}`);
         }
-    });
-    const share = { app: app.name, address: way.url ?? '', grants, canWrite };
-    const server = makeShareServer(parts, share);
-    const port = await listen(server, '127.0.0.1', app.port, app.portEnv);
-    saveWay(folder, { openai: readWay(folder).openai, ...way });
+    }
 
-    async function show(address: string): Promise<void> {
+    private async show(address: string): Promise<void> {
         console.log(['', ...factLines({
-            Address: `${address}/mcp`, Code: code, ...facts
+            Address: `${address}/mcp`, Code: this.code, ...this.serves.facts
         }), '', '  In ChatGPT, https://chatgpt.com/plugins: +, Add custom '
             + 'MCP server,', '  paste the address, OAuth, and type the code.',
         '', dim('  Ctrl+C closes it. To disconnect every app: '
-            + `${command} --forget`), ''].join('\n'));
+            + `${this.app.command} --forget`), ''].join('\n'));
         const problem = await arrives(address);
-        if (address !== share.address) {
+        if (address !== this.share.address) {
             return;
         }
         console.log(problem === undefined
             ? `  ${mark('ok')} It answers from outside.`
             : `  ${mark('warn')} ${address} does not get here: ${problem}. `
-                + `See if it goes to 127.0.0.1:${port}.`);
+                + `See if it goes to 127.0.0.1:${this.port}.`);
     }
-
-    const relay = way.via ? RELAYS[way.via] : undefined;
-    if (relay) {
-        console.log(dim(`  Opening it with ssh, over ${way.via}. Whoever `
-            + 'runs it can read what passes.'));
-        const args = relayArgs(relay, port, path.join(folder, 'known_hosts'));
-        keepSsh(args, heard => {
-            const address = addressIn(heard, relay);
-            if (!address || address === share.address) {
-                return;
-            }
-            if (share.address) {
-                console.log(`  ${mark('warn')} The address changed. Add the `
-                    + 'new one in the AI app.');
-            }
-            share.address = address;
-            grants.disconnectAll();
-            void show(address);
-        });
-    } else {
-        if (way.via) {
-            keepSsh(serverArgs(way.via, port));
-        }
-        void show(share.address);
-    }
-    await once(server, 'close');
 }
 
 export function forgetTunnel({ folder }: TunnelApp): void {
@@ -290,5 +320,5 @@ export async function runTunnel(
         && serves.parts.tools.some(({ changes }) => changes);
     await (way.via === 'openai'
         ? overOpenAi(app, serves, canWrite)
-        : overAddress(app, serves, canWrite, way));
+        : new AddressTunnel(app, serves, canWrite, way).run());
 }

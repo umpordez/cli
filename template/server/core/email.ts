@@ -33,19 +33,20 @@ export type EmailTemplate = Exclude<
     keyof Messages['emails'], 'hello' | 'footer'
 >;
 
+const readPart = (file: string): string =>
+    fs.readFileSync(path.resolve(dirname, 'emails', file), 'utf-8');
+
 export function renderEmail(
     name: EmailTemplate,
     variables: Record<string, unknown>,
     locale: Locale
 ): string {
-    const read = (file: string) =>
-        fs.readFileSync(path.resolve(dirname, 'emails', file), 'utf-8');
     const shared = { ...variables, locale, t: translator(locale) };
 
-    return _.template(read('_template.html'))({
+    return _.template(readPart('_template.html'))({
         ...shared,
-        styles: read('_styles.css'),
-        content: _.template(read(`${name}.html`))(shared)
+        styles: readPart('_styles.css'),
+        content: _.template(readPart(`${name}.html`))(shared)
     });
 }
 

@@ -1,6 +1,6 @@
 ---
 name: code-style
-description: How a line of code looks here, with early returns, flat bodies, clear names and plain async. Use before writing or changing any code, and when asked about naming, formatting or the standard of the project.
+description: How a line of code looks here, with early returns, flat bodies, classes instead of functions inside functions, clear names and plain async. Use before writing or changing any code, and when asked about naming, formatting or the standard of the project.
 ---
 
 # Code style
@@ -21,8 +21,8 @@ with the body on its own line. Do not spend a thought on those.
   give the inner part a name.
 - A function does one thing and fits on a screen. The one that reads
   like a summary calls the ones that do the work.
-- A function with a body is a declaration, also inside another
-  function. An arrow is for a callback or a single expression.
+- A function with a body is a declaration, at the level of the file. An
+  arrow is for a callback or a single expression.
 - Two choices are a ternary. Three are an `if` with returns, or an
   object read by key.
 - No endless loop. Work in batches is one function that gets the next
@@ -41,6 +41,55 @@ async function sendInvite(accountId: string, email: string): Promise<void> {
     await invites.add({ accountId, email });
 }
 ```
+
+## Classes, not functions inside functions
+
+**No function is declared inside another.** The reader has to hold every
+variable of the outer one to follow the inner ones.
+
+| You have | Write |
+|---|---|
+| Inner functions that share variables | A class: the variables are its private fields, the functions are its methods |
+| Inner functions that share nothing | Functions of the file |
+| Several of the same kind of thing | A base class with the common flow. Each one extends it and says only what is its own |
+| An `if` on the kind, or an optional function, in who calls | A default in the base, and an `override` |
+| Data and the steps over it in one class | Two classes: one keeps, one drives |
+| A class with one method and no state | A function |
+
+One public method reads like a summary, and the private ones do the
+work:
+
+```ts
+class InviteList {
+    private readonly refused: string[] = [];
+
+    constructor(private readonly accountId: string) {}
+
+    async send(emails: string[]): Promise<string[]> {
+        for (const email of emails) {
+            await this.sendOne(email);
+        }
+        return this.refused;
+    }
+
+    private async sendOne(email: string): Promise<void> {
+        if (!isEmail(email)) {
+            this.refused.push(email);
+            return;
+        }
+        await sendInvite(this.accountId, email);
+    }
+}
+```
+
+Fine as they are: a short callback, a hook or a handler in a React
+component, the `resolve` of a promise.
+To copy: `server/core/request-log.ts` is a base, and <!-- if server -->
+`server/core/outgoing-log.ts` extends it. A model extends `BaseModel`. <!-- if server -->
+To copy: `server/core/request-log.ts` is a base, and <!-- if !server mcpServer -->
+`server/core/outgoing-log.ts` extends it. <!-- if !server mcpServer -->
+To copy: `server/core/request-log.ts` is a base, and <!-- if localWeb -->
+`server/core/outgoing-log.ts` extends it. <!-- if localWeb -->
 
 ## Names
 

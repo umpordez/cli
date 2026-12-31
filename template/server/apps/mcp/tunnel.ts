@@ -25,6 +25,11 @@ const appFor = (userId: string, email: string): TunnelApp => ({
     portEnv: 'MCP_TUNNEL_PORT'
 });
 
+async function callerFor(userId: string) {
+    const context = new Context();
+    return { context, user: await context.user.findById(userId) };
+}
+
 async function main(): Promise<void> {
     const { values: flags } = parseArgs({
         options: { ...TUNNEL_FLAGS, email: { type: 'string' } }
@@ -39,17 +44,13 @@ async function main(): Promise<void> {
             + 'npm run mcp:tunnel -- --email=ana@example.com');
     }
     const user = await new Context().user.findByEmail(email);
-    async function who() {
-        const context = new Context();
-        return { context, user: await context.user.findById(user.id) };
-    }
     const app = appFor(user.id, user.email);
     if (flags.forget) {
         forgetTunnel(app);
         return;
     }
     await runTunnel(app, {
-        parts: makeParts(who, true),
+        parts: makeParts(() => callerFor(user.id), true),
         facts: { Works: `as ${user.email}` }
     }, { via: flags.via, url: flags.url, readOnly: flags['read-only'] });
 }

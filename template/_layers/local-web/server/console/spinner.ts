@@ -9,34 +9,51 @@ export interface Spinner {
     stop(): void;
 }
 
+class LiveSpinner implements Spinner {
+    private frame = 0;
+    private readonly timer = setInterval(() => this.draw(), 80);
+
+    constructor(private text: string) {
+        this.draw();
+    }
+
+    private clear(): void {
+        process.stdout.write('\r\x1b[2K');
+    }
+
+    private draw(): void {
+        this.frame = (this.frame + 1) % FRAMES.length;
+        this.clear();
+        process.stdout.write(`  ${paint('cyan', FRAMES.charAt(this.frame))} `
+            + fit(this.text, 4));
+    }
+
+    say(text: string): void {
+        this.text = text;
+    }
+
+    keep(line: string): void {
+        this.clear();
+        console.log(line);
+        this.draw();
+    }
+
+    stop(): void {
+        clearInterval(this.timer);
+        this.clear();
+    }
+}
+
+class QuietSpinner implements Spinner {
+    say(): void {}
+
+    keep(line: string): void {
+        console.log(line);
+    }
+
+    stop(): void {}
+}
+
 export function spin(text = ''): Spinner {
-    if (!canDraw()) {
-        return { say() {}, keep: line => console.log(line), stop() {} };
-    }
-    let frame = 0;
-    let now = text;
-    const clear = (): boolean => process.stdout.write('\r\x1b[2K');
-    function draw(): void {
-        frame = (frame + 1) % FRAMES.length;
-        clear();
-        process.stdout.write(
-            `  ${paint('cyan', FRAMES.charAt(frame))} ${fit(now, 4)}`
-        );
-    }
-    const timer = setInterval(draw, 80);
-    draw();
-    return {
-        say(next) {
-            now = next;
-        },
-        keep(line) {
-            clear();
-            console.log(line);
-            draw();
-        },
-        stop() {
-            clearInterval(timer);
-            clear();
-        }
-    };
+    return canDraw() ? new LiveSpinner(text) : new QuietSpinner();
 }

@@ -32,19 +32,13 @@ function statusOf(err: Error): number {
     return err instanceof AppError ? err.statusCode : 500;
 }
 
-export default function errorHandler(
-    thrown: Error,
-    req: Request,
-    res: Response,
-    _next: NextFunction
-): void {
-    const err = clientError(thrown) ?? thrown;
-    const { t } = req.context;
-    const translate = (key: string, fallback = key) =>
-        t(`errors.${key as ErrorKey}`, fallback);
+function reasonOf(err: Error): string {
+    return err instanceof ZodError
+        ? err.issues.map(i => `${i.path.join('.')}=${i.message}`).join(', ')
+        : err.message;
+}
 
-    const isZod = err instanceof ZodError;
-    const status = statusOf(err);
+function logFailure(err: Error, status: number, req: Request): void {
     const details = {
         status: String(status),
         path: redactUrl(req.originalUrl),
@@ -52,27 +46,43 @@ export default function errorHandler(
         userId: req.user?.id,
         ip: req.ip
     };
-
     if (status >= 500) {
         logger.error(err.message, { ...details, stack: err.stack });
-    } else {
-        const reason = isZod
-            ? err.issues.map(i => `${i.path.join('.')}=${i.message}`)
-                .join(', ')
-            : err.message;
-        logger.warn(`{route} ${err.name}: ${reason}`, details);
+        return;
     }
+    logger.warn(`{route} ${err.name}: ${reasonOf(err)}`, details);
+}
 
-    if (isZod) {
-        const errors = err.issues.map(issue => {
-            const field = issue.path.join('.');
-            return {
-                field,
-                message: translate(
-                    issue.message, t('errors.fieldInvalid', { field })
-                )
-            };
-        });
+function translate(req: Request, key: string, fallback = key): string {
+    return req.context.t(`errors.${key as ErrorKey}`, fallback);
+}
+
+function fieldErrors(
+    err: ZodError, req: Request
+): { field: string; message: string }[] {
+    return err.issues.map(({ path, message }) => {
+        const field = path.join('.');
+        return {
+            field,
+            message: translate(
+                req, message, req.context.t('errors.fieldInvalid', { field })
+            )
+        };
+    });
+}
+
+export default function errorHandler(
+    thrown: Error,
+    req: Request,
+    res: Response,
+    _next: NextFunction
+): void {
+    const err = clientError(thrown) ?? thrown;
+    const status = statusOf(err);
+    logFailure(err, status, req);
+
+    if (err instanceof ZodError) {
+        const errors = fieldErrors(err, req);
         res.status(status).json({
             ok: false,
             code: 'fieldInvalid',
@@ -83,5 +93,7 @@ export default function errorHandler(
     }
 
     const code = err instanceof AppError ? err.message : 'internal';
-    res.status(status).json({ ok: false, code, message: translate(code) });
+    res.status(status).json({
+        ok: false, code, message: translate(req, code)
+    });
 }

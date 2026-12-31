@@ -86,7 +86,9 @@ is a gitignore pattern: an alias that starts with `#` is written
 What a machine can check is in the five `eslint.config` files
 (`server/`, `ui/admin/`, `ui/site/`, the mobile app and
 `_layers/local-web/`), the same in all: `SHAPES` and the entries around
-`curly`. `strictness` in `tests/scaffold.test.mjs` lists the rules each
+`curly`. `NESTED` (no function inside another) is only where
+there is no React: `server/`, `ui/site/` and the server side of
+`_layers/local-web/`. `strictness` in `tests/scaffold.test.mjs` lists the rules each
 one must have. The rest is the `code-style` skill of the template. A
 rule goes in only once the template passes it: generate, install and
 lint a project of each preset.

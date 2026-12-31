@@ -79,7 +79,7 @@ const MOBILE_SCRIPTS = ['scripts/app', ...STORE_SCRIPTS];
 const MCP_RUNTIME_DIR = 'server/apps/mcp/runtime';
 export const MCP_RUNTIME = [
     'server.ts', 'http.ts', 'tool.ts', 'token.ts', 'errors.ts',
-    'call-name.ts', 'stdio.ts',
+    'call-name.ts', 'call-log.ts', 'stdio.ts',
     ...[
         'command', 'files', 'grants', 'oauth', 'openai', 'page', 'share', 'ssh',
         'way'

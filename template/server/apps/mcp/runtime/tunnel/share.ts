@@ -3,13 +3,14 @@ import { LOOPBACK, makeHttpServer, METADATA_PATH } from '../http.js';
 import { makeServer, onlyReads, type Parts } from '../server.js';
 import { bearerOf } from '../token.js';
 import { APPS } from './grants.js';
-import { makeOAuthRoute, scopesOf, type Share } from './oauth.js';
+import { OAuthRoutes, scopesOf, type Share } from './oauth.js';
 
 const LONGEST_CALL = 1024 * 1024;
 
 export function makeShareServer(parts: Parts, share: Share): http.Server {
     const { grants, canWrite } = share;
     const reads = onlyReads(parts);
+    const login = new OAuthRoutes(share);
 
     return makeHttpServer(({ requestInfo }) => {
         const token = bearerOf(requestInfo?.headers.get('Authorization'));
@@ -43,6 +44,6 @@ export function makeShareServer(parts: Parts, share: Share): http.Server {
             },
             allows: async token => grants.allowed(token) !== undefined
         },
-        extraRoute: makeOAuthRoute(share)
+        extraRoute: (req, res, url) => login.answer(req, res, url)
     });
 }

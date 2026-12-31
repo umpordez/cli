@@ -13,7 +13,7 @@ const PAUSE = 3000;
 const PATIENCE = 15_000;
 const KEPT = 64_000;
 
-interface Relay {
+export interface Relay {
     to: string;
     port: number;
     listen: number;
@@ -69,36 +69,50 @@ export function addressIn(
     return stripVTControlCharacters(text).match(address)?.at(-1);
 }
 
-export function keepSsh(args: string[], hear?: (text: string) => void): void {
-    let child: ChildProcess | undefined;
-    let wait = FIRST_WAIT;
+export class Ssh {
+    private child: ChildProcess | undefined;
+    private wait = FIRST_WAIT;
+    private heard = '';
 
-    function start() {
+    constructor(
+        private readonly args: string[],
+        private readonly hear?: (text: string) => void
+    ) {}
+
+    keepOpen(): void {
+        process.on('exit', () => this.child?.kill());
+        for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+            process.on(signal, () => process.exit());
+        }
+        this.open();
+    }
+
+    private open(): void {
         const since = Date.now();
-        let heard = '';
-        child = spawn('ssh', args, {
-            stdio: ['ignore', hear ? 'pipe' : 'ignore', 'inherit']
+        this.heard = '';
+        this.child = spawn('ssh', this.args, {
+            stdio: ['ignore', this.hear ? 'pipe' : 'ignore', 'inherit']
         });
-        child.stdout?.on('data', chunk => {
-            heard = `${heard}${chunk}`.slice(-KEPT);
-            hear?.(heard);
+        this.child.stdout?.on('data', chunk => this.listen(`${chunk}`));
+        this.child.on('error', err => {
+            logger.error(`{tunnel} ssh: ${err.message}`);
         });
-        child.on('error', err => logger.error(`{tunnel} ssh: ${err.message}`));
-        child.on('close', () => {
-            wait = Date.now() - since > LONGEST_WAIT
-                ? FIRST_WAIT
-                : Math.min(wait * 2, LONGEST_WAIT);
-            logger.error('{tunnel} ssh closed, trying again in '
-                + `${wait / 1000} seconds`);
-            setTimeout(start, wait);
-        });
+        this.child.on('close', () => this.openAgain(Date.now() - since));
     }
 
-    process.on('exit', () => child?.kill());
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
-        process.on(signal, () => process.exit());
+    private listen(chunk: string): void {
+        this.heard = (this.heard + chunk).slice(-KEPT);
+        this.hear?.(this.heard);
     }
-    start();
+
+    private openAgain(lasted: number): void {
+        this.wait = lasted > LONGEST_WAIT
+            ? FIRST_WAIT
+            : Math.min(this.wait * 2, LONGEST_WAIT);
+        logger.error('{tunnel} ssh closed, trying again in '
+            + `${this.wait / 1000} seconds`);
+        setTimeout(() => this.open(), this.wait);
+    }
 }
 
 export async function arrives(address: string): Promise<string | undefined> {

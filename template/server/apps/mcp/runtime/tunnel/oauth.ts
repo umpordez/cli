@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import logger from '#core/logger.js';
-import { Refused, send, type ExtraRoute } from '../http.js';
+import { Refused, send } from '../http.js';
 import { LoginRefused, type Grants } from './grants.js';
 import { askPage, policyFor } from './page.js';
 
@@ -74,20 +74,18 @@ function refuse(res: ServerResponse, err: unknown): void {
 export const scopesOf = ({ canWrite }: Share): string[] =>
     canWrite ? ['read', 'write'] : ['read'];
 
-export function makeOAuthRoute(share: Share): ExtraRoute {
-    const { app, grants, canWrite } = share;
-    const resource = z.string().refine(asked =>
-        asked === `${share.address}/mcp`).optional();
-    const question = z.object({
-        response_type: z.literal('code'),
-        client_id: z.string(),
-        redirect_uri: z.string(),
-        code_challenge: z.string().regex(/^[\w-]{43}$/),
-        code_challenge_method: z.literal('S256'),
-        resource,
-        state: z.string().max(4000).optional()
-    });
-    const exchange = z.discriminatedUnion('grant_type', [
+const questionFor = (resource: z.ZodType<string | undefined>) => z.object({
+    response_type: z.literal('code'),
+    client_id: z.string(),
+    redirect_uri: z.string(),
+    code_challenge: z.string().regex(/^[\w-]{43}$/),
+    code_challenge_method: z.literal('S256'),
+    resource,
+    state: z.string().max(4000).optional()
+});
+
+const exchangeFor = (resource: z.ZodType<string | undefined>) =>
+    z.discriminatedUnion('grant_type', [
         z.object({
             grant_type: z.literal('authorization_code'),
             code: z.string(),
@@ -104,27 +102,74 @@ export function makeOAuthRoute(share: Share): ExtraRoute {
         })
     ]);
 
-    const describe: ExtraRoute = async (_req, res) => {
+type Question = z.infer<ReturnType<typeof questionFor>>;
+
+type Route = (
+    req: IncomingMessage, res: ServerResponse, url: URL
+) => Promise<void>;
+
+export class OAuthRoutes {
+    private readonly question: ReturnType<typeof questionFor>;
+    private readonly exchange: ReturnType<typeof exchangeFor>;
+    private readonly routes: Map<string, Route>;
+
+    constructor(private readonly share: Share) {
+        const resource = z.string()
+            .refine(asked => asked === `${share.address}/mcp`).optional();
+        this.question = questionFor(resource);
+        this.exchange = exchangeFor(resource);
+        this.routes = new Map<string, Route>([
+            [
+                'GET /.well-known/oauth-authorization-server',
+                async (_req, res) => this.describe(res)
+            ],
+            ['POST /register', (req, res) => this.register(req, res)],
+            ['GET /authorize', async (_req, res, url) =>
+                this.showLogin(res, url)],
+            ['POST /authorize', (req, res, url) =>
+                this.authorize(req, res, url)],
+            ['POST /token', (req, res) => this.giveTokens(req, res)]
+        ]);
+    }
+
+    async answer(
+        req: IncomingMessage, res: ServerResponse, url: URL
+    ): Promise<boolean> {
+        const route = this.routes.get(`${req.method} ${url.pathname}`);
+        if (!route) {
+            return false;
+        }
+        try {
+            await route(req, res, url);
+        } catch (err) {
+            refuse(res, err);
+        }
+        return true;
+    }
+
+    private describe(res: ServerResponse): void {
+        const { address } = this.share;
         send(res, 200, {
-            issuer: share.address,
-            authorization_endpoint: `${share.address}/authorize`,
-            token_endpoint: `${share.address}/token`,
-            registration_endpoint: `${share.address}/register`,
+            issuer: address,
+            authorization_endpoint: `${address}/authorize`,
+            token_endpoint: `${address}/token`,
+            registration_endpoint: `${address}/register`,
             response_types_supported: ['code'],
             grant_types_supported: ['authorization_code', 'refresh_token'],
             token_endpoint_auth_methods_supported: ['none'],
             code_challenge_methods_supported: ['S256'],
             authorization_response_iss_parameter_supported: true,
-            scopes_supported: [...scopesOf(share), 'offline_access']
+            scopes_supported: [...scopesOf(this.share), 'offline_access']
         });
-        return true;
-    };
+    }
 
-    const register: ExtraRoute = async (req, res) => {
+    private async register(
+        req: IncomingMessage, res: ServerResponse
+    ): Promise<void> {
         const asked = registration.parse(
             JSON.parse(await bodyOf(req, 'application/json'))
         );
-        const { id, client } = grants.register({
+        const { id, client } = this.share.grants.register({
             name: asked.client_name, redirects: asked.redirect_uris
         });
         send(res, 201, {
@@ -136,49 +181,66 @@ export function makeOAuthRoute(share: Share): ExtraRoute {
             response_types: ['code'],
             token_endpoint_auth_method: 'none'
         });
-        return true;
-    };
+    }
 
-    const authorize: ExtraRoute = async (req, res, url) => {
-        const asked = question.parse(fieldsOf(url.searchParams));
-        const { name, redirects } = grants.clientOf(asked.client_id);
-        const redirect = asked.redirect_uri;
-        if (!redirects.includes(redirect)) {
+    private questionIn(url: URL): { asked: Question; name: string } {
+        const asked = this.question.parse(fieldsOf(url.searchParams));
+        const { name, redirects } =
+            this.share.grants.clientOf(asked.client_id);
+        if (!redirects.includes(asked.redirect_uri)) {
             throw new LoginRefused('invalid_request', 'Another address');
         }
-        const isAnswer = req.method === 'POST';
-        if (isAnswer) {
-            const { code: given, write } = typed.parse(await formOf(req));
-            const code = grants.approve(given, {
-                client: asked.client_id, redirect,
-                challenge: asked.code_challenge,
-                write: canWrite && write === 'on'
-            });
-            if (code) {
-                const back = new URL(redirect);
-                back.searchParams.set('code', code);
-                back.searchParams.set('iss', share.address);
-                if (asked.state !== undefined) {
-                    back.searchParams.set('state', asked.state);
-                }
-                send(res, 303, undefined, { Location: back.href });
-                return true;
-            }
-        }
-        res.writeHead(isAnswer ? 403 : 200, {
+        return { asked, name };
+    }
+
+    private showLogin(res: ServerResponse, url: URL, isWrong = false): void {
+        const { asked, name } = this.questionIn(url);
+        const { app, canWrite } = this.share;
+        const redirect = asked.redirect_uri;
+        res.writeHead(isWrong ? 403 : 200, {
             'Content-Type': 'text/html; charset=utf-8',
             'Content-Security-Policy': policyFor(redirect),
             'Referrer-Policy': 'same-origin',
             'X-Frame-Options': 'DENY'
         });
-        res.end(askPage({
-            app, client: name, redirect, canWrite, isWrong: isAnswer
-        }));
-        return true;
-    };
+        res.end(askPage({ app, client: name, redirect, canWrite, isWrong }));
+    }
 
-    const token: ExtraRoute = async (req, res) => {
-        const asked = exchange.parse(await formOf(req));
+    private async authorize(
+        req: IncomingMessage, res: ServerResponse, url: URL
+    ): Promise<void> {
+        const { asked } = this.questionIn(url);
+        const { grants, canWrite } = this.share;
+        const { code: given, write } = typed.parse(await formOf(req));
+        const code = grants.approve(given, {
+            client: asked.client_id, redirect: asked.redirect_uri,
+            challenge: asked.code_challenge,
+            write: canWrite && write === 'on'
+        });
+        if (!code) {
+            this.showLogin(res, url, true);
+            return;
+        }
+        send(res, 303, undefined, { Location: this.wayBack(asked, code) });
+    }
+
+    private wayBack(
+        { redirect_uri: redirect, state }: Question, code: string
+    ): string {
+        const back = new URL(redirect);
+        back.searchParams.set('code', code);
+        back.searchParams.set('iss', this.share.address);
+        if (state !== undefined) {
+            back.searchParams.set('state', state);
+        }
+        return back.href;
+    }
+
+    private async giveTokens(
+        req: IncomingMessage, res: ServerResponse
+    ): Promise<void> {
+        const { grants } = this.share;
+        const asked = this.exchange.parse(await formOf(req));
         grants.clientOf(asked.client_id);
         send(res, 200, asked.grant_type === 'refresh_token'
             ? grants.renew(asked.refresh_token, asked.client_id)
@@ -187,27 +249,5 @@ export function makeOAuthRoute(share: Share): ExtraRoute {
                 redirect: asked.redirect_uri,
                 verifier: asked.code_verifier
             }));
-        return true;
-    };
-
-    const routes = new Map<string, ExtraRoute>([
-        ['GET /.well-known/oauth-authorization-server', describe],
-        ['POST /register', register],
-        ['GET /authorize', authorize],
-        ['POST /authorize', authorize],
-        ['POST /token', token]
-    ]);
-
-    return async (req, res, url) => {
-        const route = routes.get(`${req.method} ${url.pathname}`);
-        if (!route) {
-            return false;
-        }
-        try {
-            return await route(req, res, url);
-        } catch (err) {
-            refuse(res, err);
-            return true;
-        }
-    };
+    }
 }

@@ -16,8 +16,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
 const TEMPLATE = path.join(HERE, '..', 'template');
 const RUNTIME = [
-    'call-name.ts', 'errors.ts', 'http.ts', 'server.ts', 'stdio.ts',
-    'token.ts', 'tool.ts',
+    'call-log.ts', 'call-name.ts', 'errors.ts', 'http.ts', 'server.ts',
+    'stdio.ts', 'token.ts', 'tool.ts',
     ...[
         'command', 'files', 'grants', 'oauth', 'openai', 'page', 'share', 'ssh',
         'way'

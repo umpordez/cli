@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import { setTimeout as wait } from 'node:timers/promises';
 import logger from '#core/logger.js';
 
@@ -13,36 +14,61 @@ export interface App {
 const nodeArgs = (args: string[]): string[] =>
     [...process.execArgv, ...process.argv.slice(1, 2), ...args];
 
-export async function launch(
-    main: string[], others: App[], env: NodeJS.ProcessEnv
-): Promise<number> {
-    const running = new Set<ChildProcess>();
-    const over = new AbortController();
-    const { signal } = over;
+export class Launcher {
+    private readonly running = new Set<ChildProcess>();
+    private readonly over = new AbortController();
 
-    const run = (args: string[]) => new Promise<number>(resolve => {
+    constructor(private readonly env: NodeJS.ProcessEnv) {}
+
+    async launch(main: string[], others: App[]): Promise<number> {
+        this.listenToSignals();
+        const kept = others.map(app => this.keepUp(app));
+        const code = await this.run(main);
+        const wasAsked = this.isOver;
+        this.stop();
+        await Promise.all(kept);
+        return wasAsked ? 0 : code;
+    }
+
+    private get isOver(): boolean {
+        return this.over.signal.aborted;
+    }
+
+    private listenToSignals(): void {
+        process.on('SIGTERM', () => this.stop());
+        process.on('SIGHUP', () => this.stop());
+        process.on('SIGINT', () => {
+            if (process.stdin.isTTY) {
+                this.over.abort();
+            } else {
+                this.stop();
+            }
+        });
+    }
+
+    private async run(args: string[]): Promise<number> {
         const child = spawn(process.execPath, nodeArgs(args), {
             stdio: ['ignore', 'inherit', 'inherit'],
             windowsHide: true,
-            env: { ...process.env, ...env }
+            env: { ...process.env, ...this.env }
         });
-        function end(code: number) {
-            running.delete(child);
-            resolve(code);
-        }
-        running.add(child);
-        child.once('exit', code => end(code ?? 1));
-        child.once('error', err => {
+        this.running.add(child);
+        try {
+            const [code] = await once(child, 'exit') as [number | null];
+            return code ?? 1;
+        } catch (err) {
             logger.error(`{${args[0]}} could not start`, err);
-            end(1);
-        });
-    });
+            return 1;
+        } finally {
+            this.running.delete(child);
+        }
+    }
 
-    async function keepUp({ name, args, blocked }: App) {
+    private async keepUp({ name, args, blocked }: App): Promise<void> {
         let said = '';
-        while (!signal.aborted) {
+        while (!this.isOver) {
             const why = await blocked().catch((err: Error) => err.message);
-            if (signal.aborted) {
+            if (this.isOver) {
                 return;
             }
             if (why) {
@@ -50,41 +76,31 @@ export async function launch(
                     logger.info(`{${name}} ${why}`);
                 }
             } else {
-                await run(args);
-                if (signal.aborted) {
+                await this.run(args);
+                if (this.isOver) {
                     return;
                 }
                 logger.error(`{${name}} it ended. Starting it again`);
             }
             said = why;
-            await wait(AGAIN, undefined, { signal }).catch(err => {
-                if (!signal.aborted) {
-                    throw err;
-                }
-            });
+            await this.pause();
         }
     }
 
-    function stop() {
-        over.abort();
-        for (const child of running) {
+    private async pause(): Promise<void> {
+        try {
+            await wait(AGAIN, undefined, { signal: this.over.signal });
+        } catch (err) {
+            if (!this.isOver) {
+                throw err;
+            }
+        }
+    }
+
+    private stop(): void {
+        this.over.abort();
+        for (const child of this.running) {
             child.kill('SIGTERM');
         }
     }
-    process.on('SIGTERM', stop);
-    process.on('SIGHUP', stop);
-    process.on('SIGINT', () => {
-        if (process.stdin.isTTY) {
-            over.abort();
-        } else {
-            stop();
-        }
-    });
-
-    const kept = others.map(keepUp);
-    const code = await run(main);
-    const wasAsked = signal.aborted;
-    stop();
-    await Promise.all(kept);
-    return wasAsked ? 0 : code;
 }

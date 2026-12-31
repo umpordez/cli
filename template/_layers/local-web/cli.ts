@@ -21,7 +21,7 @@ import { connectionTo, openDatabase } from './server/core/db.js';
 import { env } from './server/core/env.js';
 import logger from './server/core/logger.js';
 import { EXTRAS } from './server/extras.js';
-import { launch, type App } from './server/launch.js';
+import { Launcher, type App } from './server/launch.js';
 import { DESCRIPTION, VERSION } from './server/core/package.js';
 
 const DB_ENV = '{{ENV_PREFIX}}_DATABASE_URL';
@@ -281,11 +281,14 @@ async function main(): Promise<void> {
                 : []
         );
         if (others.length) {
-            process.exit(await launch([
+            const launcher = new Launcher(
+                opened.url ? { [DB_ENV]: opened.url } : {}
+            );
+            process.exit(await launcher.launch([
                 'site', '--port', flags.port,
                 ...flags.dev ? ['--dev'] : [],
                 ...flags.open ? [] : ['--no-open']
-            ], others, opened.url ? { [DB_ENV]: opened.url } : {}));
+            ], others));
         }
 
         const { port } = await startServer({

@@ -1,3 +1,4 @@
+import { on } from 'node:events';
 import readline from 'node:readline';
 import { Writable } from 'node:stream';
 import {
@@ -85,6 +86,82 @@ async function chooseByNumber<T extends Option>(options: T[]): Promise<T> {
     return pickByNumber(options);
 }
 
+class Menu {
+    private at = 0;
+
+    constructor(private readonly options: Option[]) {}
+
+    async pick(): Promise<number> {
+        const { stdin, stdout } = process;
+        readline.emitKeypressEvents(stdin);
+        stdin.setRawMode(true);
+        stdin.resume();
+        stdout.write(this.text());
+        try {
+            await this.untilEnter();
+        } finally {
+            stdin.setRawMode(false);
+            stdin.pause();
+        }
+        this.goToTop();
+        readline.clearScreenDown(stdout);
+        return this.at;
+    }
+
+    private async untilEnter(): Promise<void> {
+        const presses = on(process.stdin, 'keypress') as
+            AsyncIterable<[string | undefined, readline.Key]>;
+        for await (const [typed, key] of presses) {
+            if (key.name === 'return') {
+                return;
+            }
+            this.press(typed, key);
+        }
+    }
+
+    private press(typed: string | undefined, key: readline.Key): void {
+        if (key.ctrl && key.name === 'c') {
+            process.stdin.setRawMode(false);
+            leave();
+        }
+        this.at = this.next(typed, key.name);
+        this.goToTop();
+        process.stdout.write(this.text());
+    }
+
+    private next(typed: string | undefined, key?: string): number {
+        const { length } = this.options;
+        if (key === 'up' || key === 'k') {
+            return (this.at + length - 1) % length;
+        }
+        if (key === 'down' || key === 'j') {
+            return (this.at + 1) % length;
+        }
+        const number = Number(typed);
+        return number >= 1 && number <= length ? number - 1 : this.at;
+    }
+
+    private lines(): string[] {
+        return [
+            ...this.options.flatMap(({ label, hint }, at) => [
+                at === this.at
+                    ? paint('cyan', fit(`${POINTER} ${label}`, 2))
+                    : fit(`  ${label}`, 2),
+                ...hint ? [dim(fit(`    ${hint}`, 2))] : []
+            ]),
+            dim(fit('Up and down or a number, then Enter', 2))
+        ];
+    }
+
+    private text(): string {
+        return this.lines().map(line => `\x1b[2K  ${line}\n`).join('');
+    }
+
+    private goToTop(): void {
+        readline.moveCursor(process.stdout, 0, -this.lines().length);
+    }
+}
+
 export async function choose<T extends Option>(
     title: string, options: T[]
 ): Promise<T> {
@@ -94,59 +171,7 @@ export async function choose<T extends Option>(
         return chooseByNumber(options);
     }
 
-    const { stdin, stdout } = process;
-    let at = 0;
-    const lines = (): string[] => [
-        ...options.flatMap(({ label, hint }, idx) => [
-            idx === at
-                ? paint('cyan', fit(`${POINTER} ${label}`, 2))
-                : fit(`  ${label}`, 2),
-            ...hint ? [dim(fit(`    ${hint}`, 2))] : []
-        ]),
-        dim(fit('Up and down or a number, then Enter', 2))
-    ];
-    function draw(isFirst = false): void {
-        const all = lines();
-        if (!isFirst) {
-            readline.moveCursor(stdout, 0, -all.length);
-        }
-        stdout.write(all.map(line => `\x1b[2K  ${line}\n`).join(''));
-    }
-
-    readline.emitKeypressEvents(stdin);
-    stdin.setRawMode(true);
-    stdin.resume();
-    draw(true);
-    try {
-        await new Promise<void>(resolve => {
-            function onKey(typed: string | undefined, key: readline.Key) {
-                const number = Number(typed);
-                if (key.ctrl && key.name === 'c') {
-                    stdin.setRawMode(false);
-                    leave();
-                }
-                if (key.name === 'return') {
-                    stdin.off('keypress', onKey);
-                    return resolve();
-                }
-                if (key.name === 'up' || key.name === 'k') {
-                    at = (at + options.length - 1) % options.length;
-                } else if (key.name === 'down' || key.name === 'j') {
-                    at = (at + 1) % options.length;
-                } else if (number >= 1 && number <= options.length) {
-                    at = number - 1;
-                }
-                draw();
-            }
-            stdin.on('keypress', onKey);
-        });
-    } finally {
-        stdin.setRawMode(false);
-        stdin.pause();
-    }
-    readline.moveCursor(stdout, 0, -lines().length);
-    readline.clearScreenDown(stdout);
-    const chosen = options[at];
+    const chosen = options[await new Menu(options).pick()];
     if (!chosen) {
         throw new Error('There was nothing to choose from');
     }

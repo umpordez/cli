@@ -16,16 +16,18 @@ const colors = {
 
 const logIds = new AsyncLocalStorage<string>();
 
+export const logId = (): string | undefined => logIds.getStore();
+
 export const newLogId = (): string => randomUUID().slice(0, 8);
 
 export function withLogId<T>(
-    run: () => T, id = logIds.getStore() ?? newLogId()
+    run: () => T, id = logId() ?? newLogId()
 ): T {
     return logIds.run(id, run);
 }
 
 function start(level: string, color: string): string {
-    const id = logIds.getStore();
+    const id = logId();
     return `${new Date().toISOString()} ~ ${color}${level}${colors.reset} `
         + (id ? `r=${id} ` : '');
 }

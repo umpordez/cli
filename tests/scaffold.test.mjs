@@ -1872,7 +1872,7 @@ describe('request log', () => {
             /\bhttp\.createServer\(/.test(text));
         assert.ok(servers.length >= 3);
         for (const [rel, text] of servers) {
-            assert.match(text, /\bmakeApp\('\w+'\)|\blogRequest\(/, rel);
+            assert.match(text, /\bmakeApp\('\w+'\)|\bnew RequestCall\(/, rel);
         }
     });
 });

@@ -1,7 +1,7 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { prettifyError, z } from 'zod';
-import logger, { withLogId, type Logger } from '#core/logger.js';
-import { callName, oneLine } from './call-name.js';
+import logger, { type Logger } from '#core/logger.js';
+import { logCalls } from './call-log.js';
 import type { Tool } from './tool.js';
 
 export interface Resource {
@@ -33,13 +33,6 @@ export interface Parts {
 export function onlyReads(parts: Parts): Parts {
     return { ...parts, tools: parts.tools.filter(({ changes }) => !changes) };
 }
-
-const LOGGED = [
-    'initialize', 'server/discover', 'ping',
-    'tools/list', 'tools/call',
-    'resources/list', 'resources/templates/list', 'resources/read',
-    'prompts/list', 'prompts/get'
-];
 
 const structured = z.record(z.string(), z.json());
 
@@ -108,38 +101,6 @@ function addPrompt(server: McpServer, prompt: Prompt): void {
             content: { type: 'text', text: prompt.text(given) }
         }]
     }));
-}
-
-function wrongInput(content: unknown): string {
-    const [why = ''] = /Input validation error: [^"\\]+/
-        .exec(JSON.stringify(content) ?? '') ?? [];
-    return why && ` ${oneLine(why)}`;
-}
-
-function logCalls({ server }: McpServer, log: Logger): void {
-    for (const method of LOGGED) {
-        server.use(method, (request, ctx, next) => withLogId(async () => {
-            const call = `{mcp} ${callName(request)}`;
-            const started = Date.now();
-            const took = () => `${Date.now() - started}ms`;
-            try {
-                const result = await next(request, ctx);
-                if (result.isError) {
-                    log.warn(`${call} : failed ${took()}`
-                        + wrongInput(result.content));
-                } else {
-                    log.info(`${call} : ok ${took()}`);
-                }
-                return result;
-            } catch (err) {
-                const why = oneLine(err instanceof Error
-                    ? err.message
-                    : String(err));
-                log.warn(`${call} : refused ${took()} ${why}`);
-                throw err;
-            }
-        }));
-    }
 }
 
 export function makeServer(parts: Parts): McpServer {

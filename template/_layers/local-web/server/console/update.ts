@@ -19,11 +19,12 @@ export const isInstalled = (): boolean =>
 export const HOW_TO_UPDATE = `npx ${PACKAGE}@latest, or `
     + `npm install -g ${PACKAGE}`;
 
+const numbersOf = (version: string): number[] =>
+    version.split('.').map(Number);
+
 export function isNewer(one: string, than: string): boolean {
-    const numbers = (version: string): number[] =>
-        version.split('.').map(Number);
-    const a = numbers(one);
-    const b = numbers(than);
+    const a = numbersOf(one);
+    const b = numbersOf(than);
     if ([...a, ...b].some(Number.isNaN)) {
         return false;
     }

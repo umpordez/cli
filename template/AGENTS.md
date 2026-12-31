@@ -79,7 +79,7 @@ Run in each package you touched:
 ## Code
 
 - Lint holds the format: `npm run lint -- --fix`. The rest is the
-  `code-style` skill: early returns, flat functions, clear names.
+  `code-style` skill: early returns, classes, clear names.
 - Reuse before writing, and no more than was asked. What the files next
   to yours do is the pattern.
 - Never ignore an error: log it or do not catch it.

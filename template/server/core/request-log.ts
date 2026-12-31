@@ -1,46 +1,68 @@
 import type { ServerResponse } from 'node:http';
-import logger, { newLogId, withLogId } from './logger.js';
+import logger, {
+    logId, newLogId, withLogId, type Logger
+} from './logger.js';
 
-export interface Handled {
-    call: string;
-    started: number;
-    status?: number | undefined;
-    isRoutine?: boolean;
+type Level = 'debug' | 'info' | 'warn' | 'error';
+
+function levelOf(status: number, isRoutine: boolean): Level {
+    if (status >= 500) {
+        return 'error';
+    }
+    if (status >= 400) {
+        return 'warn';
+    }
+    return isRoutine ? 'debug' : 'info';
 }
 
-export function logCall(
-    { call, started, status, isRoutine = false }: Handled
-): void {
-    const line = `${call} : ${status ? `http=${status}` : 'closed'} `
-        + `${Date.now() - started}ms`;
-    if (!status) {
-        logger.info(line);
-    } else if (status >= 500) {
-        logger.error(line);
-    } else if (status >= 400) {
-        logger.warn(line);
-    } else if (isRoutine) {
-        logger.debug(line);
-    } else {
-        logger.info(line);
+export class LoggedCall {
+    private readonly started = Date.now();
+
+    constructor(
+        private readonly name: string,
+        protected readonly id = logId() ?? newLogId(),
+        private readonly log: Logger = logger
+    ) {}
+
+    protected describe(): string {
+        return this.name;
+    }
+
+    protected write(level: Level, end: string, why = ''): void {
+        const took = `${Date.now() - this.started}ms`;
+        const line = [this.describe(), ':', end, took, why].join(' ');
+        withLogId(() => this.log[level](line.trimEnd()), this.id);
+    }
+
+    answer(status: number, isRoutine = false): void {
+        this.write(levelOf(status, isRoutine), `http=${status}`);
+    }
+
+    close(): void {
+        this.write('info', 'closed');
     }
 }
 
-export function logRequest(
-    res: ServerResponse,
-    { nameCall, isRoutine = false }:
-        { nameCall: () => string; isRoutine?: boolean },
-    handle: () => void
-): void {
-    const id = newLogId();
-    const started = Date.now();
+export class RequestCall extends LoggedCall {
+    constructor(
+        private readonly res: ServerResponse,
+        name: string,
+        private readonly isRoutine = false
+    ) {
+        super(name, newLogId());
+    }
 
-    res.setHeader('X-Request-Id', id);
-    res.on('close', () => withLogId(() => logCall({
-        call: nameCall(),
-        started,
-        status: res.writableFinished ? res.statusCode : undefined,
-        isRoutine
-    }), id));
-    withLogId(handle, id);
+    run(handle: () => void): void {
+        this.res.setHeader('X-Request-Id', this.id);
+        this.res.on('close', () => this.end());
+        withLogId(handle, this.id);
+    }
+
+    private end(): void {
+        if (!this.res.writableFinished) {
+            this.close();
+            return;
+        }
+        this.answer(this.res.statusCode, this.isRoutine);
+    }
 }

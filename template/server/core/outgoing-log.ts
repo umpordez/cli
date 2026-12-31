@@ -1,9 +1,7 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { subscribe } from 'node:diagnostics_channel';
 import type { ClientRequest, IncomingMessage } from 'node:http';
-import logger from './logger.js';
 import { redactPath } from './redact.js';
-import { logCall } from './request-log.js';
+import { LoggedCall } from './request-log.js';
 
 interface FetchRequest {
     origin: string | URL;
@@ -11,83 +9,97 @@ interface FetchRequest {
     method: string;
 }
 
-type LogEnd = (end: { status?: number; error?: Error }) => void;
+interface FetchMessage {
+    request: FetchRequest;
+    response: { statusCode: number };
+    error: Error;
+}
 
-const waiting = new WeakMap<object, LogEnd>();
+interface HttpMessage {
+    request: ClientRequest;
+    response: IncomingMessage;
+    error: Error;
+}
 
-function begin(
-    request: object, method: string, host: string, url: string
-): void {
-    const started = Date.now();
-    const [path = '/'] = url.split('?', 1);
-    const call = `{out} ${method} ${host}${redactPath(path)}`;
+class OutgoingCall extends LoggedCall {
+    private readonly isRoutine: boolean;
 
-    waiting.set(request, AsyncLocalStorage.bind(({ status, error }) => {
-        if (error && error.name !== 'AbortError') {
-            logger.error(
-                `${call} : failed ${Date.now() - started}ms ${error.message}`
-            );
+    constructor(method: string, host: string, url: string) {
+        const [path = '/'] = url.split('?', 1);
+        super(`{out} ${method} ${host}${redactPath(path)}`);
+        this.isRoutine = method === 'GET' && path === '/health';
+    }
+
+    override answer(status: number): void {
+        super.answer(status, this.isRoutine);
+    }
+
+    fail(error: Error): void {
+        if (error.name === 'AbortError') {
+            this.close();
             return;
         }
-        logCall({
-            call, started, status,
-            isRoutine: method === 'GET' && path === '/health'
+        this.write('error', 'failed', error.message);
+    }
+}
+
+class OutgoingLog {
+    private readonly calls = new WeakMap<object, OutgoingCall>();
+
+    start(): void {
+        this.followFetch();
+        this.followHttp();
+    }
+
+    private followFetch(): void {
+        subscribe('undici:request:create', message => {
+            const { request } = message as FetchMessage;
+            const { method, origin, path } = request;
+            this.calls.set(request, new OutgoingCall(
+                method, new URL(origin).host, path
+            ));
         });
-    }));
+        subscribe('undici:request:headers', message => {
+            const { request, response } = message as FetchMessage;
+            this.take(request)?.answer(response.statusCode);
+        });
+        subscribe('undici:request:error', message => {
+            const { request, error } = message as FetchMessage;
+            this.take(request)?.fail(error);
+        });
+    }
+
+    private followHttp(): void {
+        subscribe('http.client.request.created', message => {
+            const { request } = message as HttpMessage;
+            const host = String(request.getHeader('host') ?? request.host);
+            this.calls.set(request, new OutgoingCall(
+                request.method, host, request.path
+            ));
+        });
+        subscribe('http.client.response.finish', message => {
+            const { request, response } = message as HttpMessage;
+            this.take(request)?.answer(response.statusCode ?? 0);
+        });
+        subscribe('http.client.request.error', message => {
+            const { request, error } = message as HttpMessage;
+            this.take(request)?.fail(error);
+        });
+    }
+
+    private take(request: object): OutgoingCall | undefined {
+        const call = this.calls.get(request);
+        this.calls.delete(request);
+        return call;
+    }
 }
 
-function finish(request: object, end: Parameters<LogEnd>[0]): void {
-    waiting.get(request)?.(end);
-    waiting.delete(request);
-}
-
-function followFetch(): void {
-    subscribe('undici:request:create', message => {
-        const { request } = message as { request: FetchRequest };
-        const { host } = new URL(request.origin);
-        begin(request, request.method, host, request.path);
-    });
-    subscribe('undici:request:headers', message => {
-        const { request, response } = message as {
-            request: FetchRequest; response: { statusCode: number };
-        };
-        finish(request, { status: response.statusCode });
-    });
-    subscribe('undici:request:error', message => {
-        const { request, error } = message as {
-            request: FetchRequest; error: Error;
-        };
-        finish(request, { error });
-    });
-}
-
-function followHttp(): void {
-    subscribe('http.client.request.created', message => {
-        const { request } = message as { request: ClientRequest };
-        const host = String(request.getHeader('host') ?? request.host);
-        begin(request, request.method, host, request.path);
-    });
-    subscribe('http.client.response.finish', message => {
-        const { request, response } = message as {
-            request: ClientRequest; response: IncomingMessage;
-        };
-        finish(request, { status: response.statusCode ?? 0 });
-    });
-    subscribe('http.client.request.error', message => {
-        const { request, error } = message as {
-            request: ClientRequest; error: Error;
-        };
-        finish(request, { error });
-    });
-}
-
-let isLogging = false;
+let outgoing: OutgoingLog | undefined;
 
 export function logOutgoing(): void {
-    if (isLogging) {
+    if (outgoing) {
         return;
     }
-    isLogging = true;
-    followFetch();
-    followHttp();
+    outgoing = new OutgoingLog();
+    outgoing.start();
 }
