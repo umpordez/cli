@@ -93,14 +93,12 @@ export default function AuthLandingScreen({ navigation }: Props) {
                 return;
             }
 
-            const code = result.url.match(/[?&]code=([0-9a-f]+)/)?.[1];
-            const failure = result.url.match(/[?&]error=([^&]+)/)?.[1];
-
+            const { searchParams } = new URL(result.url);
+            const code = searchParams.get('code');
             if (!code) {
                 showError(
-                    failure
-                        ? decodeURIComponent(failure)
-                        : t('auth.landing.errors.tokenMissing')
+                    searchParams.get('error')
+                        ?? t('auth.landing.errors.tokenMissing')
                 );
                 return;
             }

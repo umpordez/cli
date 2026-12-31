@@ -15,6 +15,7 @@ import {
 } from '../commands/set.mjs';
 import { readManifest } from '../core/manifest.mjs';
 import { updateProject } from '../commands/update.mjs';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'cli.mjs');
 const APP = 'mobile/meu-app';
@@ -230,7 +231,7 @@ describe('brand', () => {
                 assert.ok(p.has(SITE + href[1]), href[1]);
             }
         }
-        assert.match(p.read('ui/admin/index.html'), /href="\/logo\.svg"/);
+        assertHas(p.read('ui/admin/index.html'), 'href="/logo.svg"');
     });
 
     it('only the pieces a project has', async () => {
@@ -347,8 +348,8 @@ describe('brand', () => {
                 '--yes'],
             { encoding: 'utf8' }
         );
-        assert.match(out, /icon\.png/);
-        assert.match(out, /umpordez brand --all/);
+        assertHas(out, 'icon.png');
+        assertHas(out, 'umpordez brand --all');
 
         for (const rel of brandFiles(p.details)) {
             if (rel === `${ASSETS}/icon.png`) {
@@ -396,7 +397,7 @@ describe('brand', () => {
                 assert.notEqual(p.bytes(rel), before[rel], rel);
             }
         }
-        assert.match(p.read(`${SITE}/favicon.svg`), /data:image\/svg\+xml/);
+        assertHas(p.read(`${SITE}/favicon.svg`), 'data:image/svg+xml');
         await assertImages(p, ASSETS, MOBILE);
         await assertImages(p, SITE, SITE_IMAGES);
         await assertWhiteOnly(p.at(`${ASSETS}/adaptive-monochrome.png`));
@@ -426,9 +427,9 @@ describe('brand', () => {
         const one = await run(first);
         assert.equal(p.read('brand/logo.svg'), circle('#ffcc00'));
         assert.match(one.said, /Your logo is in .*brand\/logo\.svg/);
-        assert.match(one.said, /New images:/);
-        assert.match(one.said, /prebuild\.sh/);
-        assert.match(p.read(`${SITE}/favicon.svg`), /data:image\/svg/);
+        assertHas(one.said, 'New images:');
+        assertHas(one.said, 'prebuild.sh');
+        assertHas(p.read(`${SITE}/favicon.svg`), 'data:image/svg');
         const withFirst = imagesOf(p);
 
         const two = await run(second);
@@ -443,7 +444,7 @@ describe('brand', () => {
         const mark = await saying(
             () => redrawBrand(p.dir, { mark: 'bolt', yes: true })
         );
-        assert.match(mark.said, /mark does not show/);
+        assertHas(mark.said, 'mark does not show');
         await saying(() => redrawBrand(p.dir, { mark: '', yes: true }));
 
         await run('none');
@@ -548,9 +549,9 @@ describe('brand', () => {
 
         const before = imagesOf(p);
         const again = await answer('again');
-        assert.match(again.said, /same as before/);
+        assertHas(again.said, 'same as before');
         const cancel = await answer('cancel');
-        assert.match(cancel.said, /Nothing was changed/);
+        assertHas(cancel.said, 'Nothing was changed');
         assert.deepEqual(imagesOf(p), before);
 
         await answer('logo', `'${file}' `);
@@ -575,8 +576,8 @@ describe('brand', () => {
             );
             fs.rmSync(p.at(`${ASSETS}/icon.png`));
             const out = run();
-            assert.doesNotMatch(out, /What do you want/);
-            assert.match(out, /icon\.png/);
+            assertLacks(out, 'What do you want');
+            assertHas(out, 'icon.png');
             assert.ok(p.has(`${ASSETS}/icon.png`));
             assert.throws(() => run('--colour', '0f766e'), /Command failed/);
         });

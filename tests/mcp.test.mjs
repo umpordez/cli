@@ -11,6 +11,7 @@ import { addToProject } from '../commands/add.mjs';
 import { MCP_RUNTIME } from '../core/layers.mjs';
 import { setInProject } from '../commands/set.mjs';
 import { updateProject } from '../commands/update.mjs';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, '..', 'cli.mjs');
@@ -116,7 +117,7 @@ describe('mcp kind', () => {
             for (const name of EXAMPLES) {
                 assert.match(registry, new RegExp(`tools/${name}.js`));
             }
-            assert.doesNotMatch(p.read('server/.env.sample'), /API_URL/);
+            assertLacks(p.read('server/.env.sample'), 'API_URL');
         });
 
     it('the package runs built, with scripts for both transports',
@@ -132,8 +133,8 @@ describe('mcp kind', () => {
                 'typecheck', 'lint', 'test']) {
                 assert.ok(json.scripts[script], script);
             }
-            assert.doesNotMatch(json.scripts.start, /--http/);
-            assert.match(json.scripts['start:http'], /--http/);
+            assertLacks(json.scripts.start, '--http');
+            assertHas(json.scripts['start:http'], '--http');
             assert.deepEqual(
                 Object.keys(json.dependencies), [
                     ...['client', 'node', 'server'].map(name => SDK + name),
@@ -146,8 +147,8 @@ describe('mcp kind', () => {
             for (const step of ['typecheck', 'lint', 'npm test', 'build']) {
                 assert.ok(json.scripts.prepublishOnly.includes(step), step);
             }
-            assert.match(p.read('server/bin/meu-app-mcp.cjs'),
-                /dist\/apps\/mcp\/app\.js/);
+            assertHas(p.read('server/bin/meu-app-mcp.cjs'),
+                'dist/apps/mcp/app.js');
 
             const versions = text => {
                 const { dependencies, devDependencies } = JSON.parse(text);
@@ -167,20 +168,20 @@ describe('mcp kind', () => {
             const p = await scaffold('mcp', 'safe', { mcpPort: '7007' });
             const config = p.read('server/apps/mcp/config.ts');
             assert.match(config, /MEU_APP_MCP_HOST: .*default\('127\.0\.0\.1'\)/);
-            assert.match(config, /\.default\(7007\)/);
+            assertHas(config, '.default(7007)');
             assert.match(config, /MEU_APP_MCP_TOKEN: z\.string\(\)\s+\.min\(32/);
             const http = p.read('server/apps/mcp/runtime/http.ts');
             for (const guard of [/checkHost/, /corsFor/, /checkToken/,
                 /maxRequestBodySize/, /'\/health'/]) {
                 assert.match(http, guard);
             }
-            assert.doesNotMatch(http, /sessionIdGenerator/);
+            assertLacks(http, 'sessionIdGenerator');
             const auth = p.read('server/apps/mcp/auth.ts');
             for (const guard of [/isSameToken/, /jwtVerify/,
                 /requiredClaims: \['exp'\]/]) {
                 assert.match(auth, guard);
             }
-            assert.match(config, /MEU_APP_MCP_OAUTH_ISSUER: address/);
+            assertHas(config, 'MEU_APP_MCP_OAUTH_ISSUER: address');
             assert.match(
                 p.read('server/.env.sample'), /^MEU_APP_MCP_OAUTH_AUDIENCE=$/m
             );
@@ -188,19 +189,19 @@ describe('mcp kind', () => {
             assert.match(p.read('server/.env.sample'), /^MEU_APP_MCP_TOKEN=$/m);
 
             const readme = p.read('README.md');
-            assert.match(readme, /## MCP server/);
+            assertHas(readme, '## MCP server');
             assert.match(readme, /^\*\*Add a tool\.\*\*/m);
-            assert.match(readme, /MEU_APP_MCP_ALLOWED_ORIGINS/);
-            assert.match(readme, /MEU_APP_MCP_OAUTH_ISSUER/);
-            assert.match(readme, /oauth-protected-resource/);
-            assert.match(readme, /npm publish/);
-            assert.match(readme, /"args": \["-y", "meu-app-mcp"\]/);
-            assert.doesNotMatch(readme, /MEU_APP_MCP_API_URL/);
-            assert.match(readme, /"command": "meu-app-mcp"/);
-            assert.match(readme, /"url": "http:\/\/127\.0\.0\.1:7007\/mcp"/);
-            assert.doesNotMatch(readme, /Languages:/);
-            assert.match(p.read('AGENTS.md'), /skills\/mcp-tool\/SKILL\.md/);
-            assert.doesNotMatch(p.read('AGENTS.md'), /## Languages/);
+            assertHas(readme, 'MEU_APP_MCP_ALLOWED_ORIGINS');
+            assertHas(readme, 'MEU_APP_MCP_OAUTH_ISSUER');
+            assertHas(readme, 'oauth-protected-resource');
+            assertHas(readme, 'npm publish');
+            assertHas(readme, '"args": ["-y", "meu-app-mcp"]');
+            assertLacks(readme, 'MEU_APP_MCP_API_URL');
+            assertHas(readme, '"command": "meu-app-mcp"');
+            assertHas(readme, '"url": "http://127.0.0.1:7007/mcp"');
+            assertLacks(readme, 'Languages:');
+            assertHas(p.read('AGENTS.md'), 'skills/mcp-tool/SKILL.md');
+            assertLacks(p.read('AGENTS.md'), '## Languages');
             assert.match(p.read('dev.sh'), / server dev:mcp$/m);
             assert.match(p.read('install.sh'), /^copy_env server$/m);
         });
@@ -223,10 +224,10 @@ describe('mcp kind', () => {
 
     it('set moves the port, and update is a no-op', async () => {
         const p = await scaffold('mcp', 'port');
-        assert.match(p.read('server/apps/mcp/config.ts'), /\.default\(5860\)/);
+        assertHas(p.read('server/apps/mcp/config.ts'), '.default(5860)');
         await setInProject('mcp-port', '7200', p.dir, { yes: true });
-        assert.match(p.read('server/apps/mcp/config.ts'), /\.default\(7200\)/);
-        assert.match(p.read('README.md'), /127\.0\.0\.1:7200\/mcp/);
+        assertHas(p.read('server/apps/mcp/config.ts'), '.default(7200)');
+        assertHas(p.read('README.md'), '127.0.0.1:7200/mcp');
         const before = snapshot(p.dir);
         await updateProject(p.dir, { yes: true });
         assert.deepEqual(snapshot(p.dir), before);
@@ -239,7 +240,7 @@ describe('mcp kind', () => {
         ).toString();
         const solo = path.join(root, 'cli-solo');
         const out = run('--preset', 'mcp', '--out', solo);
-        assert.match(out, /MCP:/);
+        assertHas(out, 'MCP:');
         assert.ok(project(solo).has('server/apps/mcp/app.ts'));
         assert.ok(!project(solo).has('server/apps/api'));
 
@@ -321,7 +322,7 @@ describe('add mcp', () => {
                 assert.ok(p.has(`server/apps/mcp/${rel}`), rel);
             }
             const json = JSON.parse(p.read('server/package.json'));
-            assert.match(json.scripts['dev:mcp'], /apps\/mcp\/app\.ts/);
+            assertHas(json.scripts['dev:mcp'], 'apps/mcp/app.ts');
             assert.match(p.read('server/.env.sample'), /^MCP_PORT=5860$/m);
             assert.match(p.read('dev.sh'), / server dev:mcp$/m);
             for (const rel of files.filter(rel => /\.[jt]sx?$/.test(rel))) {
@@ -426,10 +427,10 @@ describe('one mcp', () => {
             .readdirSync(path.join(TEMPLATE, '_layers'), { recursive: true })
             .filter(rel => /(^|\/)(runtime|protocol)\//.test(rel));
         assert.deepEqual(copies, []);
-        assert.match(piece.read(`${MCP}/app.ts`),
-            /from '\.\/runtime\/server\.js'/);
-        assert.match(piece.read(`${MCP}/tools.ts`),
-            /from '\.\/runtime\/tool\.js'/);
+        assertHas(piece.read(`${MCP}/app.ts`),
+            "from './runtime/server.js'");
+        assertHas(piece.read(`${MCP}/tools.ts`),
+            "from './runtime/tool.js'");
 
         const sdk = text => {
             const { dependencies, devDependencies } = JSON.parse(text);

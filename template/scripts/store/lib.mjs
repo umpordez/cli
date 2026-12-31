@@ -3,6 +3,7 @@ import {
     writeFileSync
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
@@ -123,6 +124,24 @@ export function matchLocale(names, locale) {
         ?? null;
 }
 
+export const isImage = file => /\.(png|jpe?g)$/i.test(file);
+
+export const imageType = file =>
+    file.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+
+export async function confirm(question) {
+    if (!process.stdin.isTTY) {
+        throw new Error('No terminal to ask in: run it again with --yes. '
+            + 'Nothing was sent.');
+    }
+    const ask = createInterface({
+        input: process.stdin, output: process.stdout
+    });
+    const answer = await ask.question(`\n${question} [y/N] `);
+    ask.close();
+    return ['y', 's'].includes(answer.trim().charAt(0).toLowerCase());
+}
+
 export function images(preset, locale) {
     const base = join(SHOTS, preset);
     const folder = existsSync(base)
@@ -132,7 +151,7 @@ export function images(preset, locale) {
         return [];
     }
     return readdirSync(join(base, folder))
-        .filter(name => /\.(png|jpe?g)$/i.test(name))
+        .filter(isImage)
         .sort()
         .map(name => join(base, folder, name));
 }
@@ -210,8 +229,7 @@ export async function saveImages(urls, folder, only = null) {
         };
     });
     if (!only && existsSync(folder)) {
-        for (const name of readdirSync(folder)
-            .filter(name => /\.(png|jpe?g)$/i.test(name))) {
+        for (const name of readdirSync(folder).filter(isImage)) {
             rmSync(join(folder, name));
         }
     }

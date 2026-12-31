@@ -62,6 +62,9 @@ export const PRESETS = {
     }
 };
 
+export const isImage = file => /\.(png|jpe?g)$/i.test(file);
+export const isRawShot = file => /^\d\d-.*\.png$/.test(file);
+
 export const FEATURE = { w: 1024, h: 500 };
 
 const TEXTS_FILE = join(REPO, 'scripts', 'shots', 'texts.json');
@@ -169,14 +172,14 @@ export function encodeRgb(rgba, w, h) {
 
 export function esc(s) {
     return String(s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
 }
 
 export function parseArgs(argv) {
     return Object.fromEntries(argv.map(a => {
-        const [k, ...v] = a.replace(/^--/, '').split('=');
+        const [k, ...v] = a.replace('--', '').split('=');
         return [k, v.length ? v.join('=') : true];
     }));
 }

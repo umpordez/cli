@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { withoutAccents } from '../core/text.mjs';
 
 const FONTS = new Map();
 
@@ -10,10 +11,8 @@ export function loadFont(name) {
     return FONTS.get(name);
 }
 
-const plain = ch => ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
 function glyphFor(font, ch) {
-    return font.glyphs[ch] ?? font.glyphs[plain(ch)];
+    return font.glyphs[ch] ?? font.glyphs[withoutAccents(ch)];
 }
 
 export function typeset(font, text, { tracking = 0 } = {}) {
@@ -47,7 +46,7 @@ export function typeset(font, text, { tracking = 0 } = {}) {
         centroid: inked.reduce(
             (sum, g, i) => sum + (g.x + g.c[0]) * areas[i], 0
         ) / total,
-        hasCaps: /[A-Z0-9]/.test(plain(text))
+        hasCaps: /[A-Z0-9]/.test(withoutAccents(text))
     };
 }
 

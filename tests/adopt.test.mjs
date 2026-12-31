@@ -8,6 +8,7 @@ import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { RELEASE_KIT } from '../commands/adopt.mjs';
 import { isStarter } from '../template/scripts/store/lib.mjs';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -141,7 +142,7 @@ describe('adopt', () => {
         for (const name of RELEASE_KIT) {
             assert.doesNotMatch(read(one, 'scripts', name), /\{\{[A-Z]/, name);
         }
-        assert.match(read(one, 'scripts/store/lib.mjs'), /\|\| 'mobile';/);
+        assertHas(read(one, 'scripts/store/lib.mjs'), "|| 'mobile';");
         assert.equal(cli(one, 'adopt', '--replace').status, 0);
         assert.match(
             read(one, 'scripts/app/bump-version.sh'), /^#!\/bin\/bash/
@@ -174,17 +175,17 @@ describe('adopt', () => {
         const listed = cli(one, 'release');
         assert.equal(listed.status, 0, listed.out);
         assert.deepEqual(names(listed.out), ['mobile', 'github']);
-        assert.doesNotMatch(listed.out, /--app/);
+        assertLacks(listed.out, '--app');
         const absent = cli(one, 'release', 'api');
         assert.equal(absent.status, 1);
-        assert.match(absent.out, /This project has no api\./);
-        assert.doesNotMatch(absent.out, /umpordez add/);
+        assertHas(absent.out, 'This project has no api.');
+        assertLacks(absent.out, 'umpordez add');
         const mobile = cli(one, 'release', 'mobile', '--help');
         assert.equal(mobile.status, 0, mobile.out);
         assert.match(mobile.out, /^release mobile: sends/);
         const push = cli(one, 'push', '--no-pods');
         assert.equal(push.status, 1);
-        assert.match(push.out, /umpordez push ios, umpordez push android/);
+        assertHas(push.out, 'umpordez push ios, umpordez push android');
         assert.equal(cli(one, 'push', 'android', '--help').status, 0);
         assert.equal(cli(one, 'archive', '--help').status, 0);
     });
@@ -211,24 +212,24 @@ describe('adopt', () => {
             { encoding: 'utf8' }
         );
         assert.notEqual(byHand.status, 0);
-        assert.match(byHand.stderr, /which app\?/);
+        assertHas(byHand.stderr, 'which app?');
         const checked = spawnSync(
             process.execPath,
             [path.join(two, 'scripts/store/play-listing.mjs')],
             { encoding: 'utf8' }
         );
         assert.equal(checked.status, 1);
-        assert.match(checked.stderr, /which app\?/);
+        assertHas(checked.stderr, 'which app?');
         const unknown = cli(two, 'pre-release', '--dry');
         assert.equal(unknown.status, 1);
-        assert.match(unknown.out, /--app pro/);
+        assertHas(unknown.out, '--app pro');
         assert.equal(cli(two, 'push', 'ios', '--app', 'x').status, 1);
         const bumped = cli(
             two, 'run', 'bump-version', '1.0.1', '8', '--app', 'pro'
         );
         assert.equal(bumped.status, 0, bumped.out);
-        assert.match(read(two, 'mobile/shop-pro/app.json'), /"1\.0\.1"/);
-        assert.match(read(two, 'mobile/shop/app.json'), /"1\.0\.0"/);
+        assertHas(read(two, 'mobile/shop-pro/app.json'), '"1.0.1"');
+        assertHas(read(two, 'mobile/shop/app.json'), '"1.0.0"');
         cli(two, 'run', 'bump-version', '1.0.0', '7', '--app', 'pro');
     });
 
@@ -239,7 +240,7 @@ describe('adopt', () => {
             const play = path.join(two, dir, 'fastlane/metadata/android');
             assert.equal(read(play, 'pt-BR/title.txt'), 'Loja\n');
             assert.equal(read(play, 'pt-BR/changelogs/7.txt'), 'Novo\n');
-            assert.match(read(play, 'details.json'), /"a@b\.c"/);
+            assertHas(read(play, 'details.json'), '"a@b.c"');
             assert.equal(read(
                 two, dir, 'screenshots/store/android/pt-BR/01.png'
             ), 'image');
@@ -251,7 +252,7 @@ describe('adopt', () => {
             assert.equal(apple.info['pt-BR'].subtitle, 'Sub & t');
             assert.equal(apple.info['pt-BR'].supportUrl, 'https://a.b/s');
         }
-        assert.match(pulled.out, /not on the public page: pt-BR\.keywords/);
+        assertHas(pulled.out, 'not on the public page: pt-BR.keywords');
     });
 
     it('keeps what the public page does not have, and the images', () => {
@@ -328,12 +329,12 @@ echo '{"configVersion":0,"apple":{"copyright":"x","review":{"notes":"r"},"info":
             cwd: two, encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin` }
         }).stdout;
         const free = dry('free');
-        assert.match(free, /Free news/);
-        assert.doesNotMatch(free, /Pro news/);
+        assertHas(free, 'Free news');
+        assertLacks(free, 'Pro news');
         assert.match(free, /## \[1\.0\.1\] - \d{4}-\d\d-\d\d\n/);
         const pro = dry('pro');
-        assert.match(pro, /Pro news/);
-        assert.doesNotMatch(pro, /Free news/);
+        assertHas(pro, 'Pro news');
+        assertLacks(pro, 'Free news');
         assert.match(pro, /\[1\.0\.1\] - \S+ \(Android versionCode 8, iOS/);
     });
 });

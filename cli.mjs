@@ -33,6 +33,7 @@ import {
 import { LANGUAGES } from './core/languages.mjs';
 import { FLAGS, PRESETS, VALIDATORS } from './core/details.mjs';
 import { cyan, dim, green, red } from './core/colors.mjs';
+import { asHexColor } from './core/text.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
@@ -541,7 +542,7 @@ async function runIcons(args) {
     }
     const written = await generateIcons({
         outDir: flags.out ?? './assets',
-        primaryColor: color.replace(/^#?/, '#'),
+        primaryColor: asHexColor(color),
         name: flags.name ?? 'A',
         mark: check('mark', 'brandMark', flags.mark ?? flags.letter ?? ''),
         style: check('style', 'brandStyle', flags.style ?? 'monogram'),

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -85,7 +86,7 @@ describe('run', () => {
         assert.equal(status, 0);
         assert.equal(expo, 'npx expo run:ios --device PHONE-1 '
             + '--configuration Release --no-bundler');
-        assert.match(stdout, /On the device in/);
+        assertHas(stdout, 'On the device in');
     });
 
     it('asks which one when there are two', () => {
@@ -151,16 +152,16 @@ describe('run', () => {
             const byName = run(
                 ['ios', '--device', 'My Phone'], { devices: [SECOND, named] }
             );
-            assert.match(byName.stdout, /install app --device PHONE-1/);
+            assertHas(byName.stdout, 'install app --device PHONE-1');
             const two = run(['ios'], { devices: [named, SECOND] });
             assert.equal(two.status, 1);
-            assert.match(two.stderr, /My Phone/);
+            assertHas(two.stderr, 'My Phone');
             const broken = run(
                 ['ios'], { devices: [named], expoExit: 65 }
             );
             assert.equal(broken.status, 65);
-            assert.match(broken.stderr, /error: broken/);
-            assert.doesNotMatch(broken.stdout, /On the device in/);
+            assertHas(broken.stderr, 'error: broken');
+            assertLacks(broken.stdout, 'On the device in');
 
             fs.writeFileSync(opener, 'Simulator DeviceHub');
             assert.match(
@@ -182,20 +183,20 @@ describe('run', () => {
             ['ios'], { devices: [PHONE], expoExit: 65 }
         );
         assert.equal(status, 65);
-        assert.doesNotMatch(stdout, /On the device in/);
+        assertLacks(stdout, 'On the device in');
     });
 
     it('gives the flags to the script, --help included', () => {
         const { status, stdout } = run(['ios', '--help']);
         assert.equal(status, 0);
-        assert.match(stdout, /run-ios: build/);
+        assertHas(stdout, 'run-ios: build');
     });
 
     it('lists the scripts, and refuses what is not one', () => {
         const listed = run([]);
         assert.equal(listed.status, 0);
-        assert.match(listed.stdout, /umpordez run ios/);
-        assert.match(listed.stdout, /umpordez run bump-version/);
+        assertHas(listed.stdout, 'umpordez run ios');
+        assertHas(listed.stdout, 'umpordez run bump-version');
         assert.doesNotMatch(listed.stdout, /run lib$/m);
         assert.equal(run(['../cli']).status, 1);
         assert.equal(run(['ios'], { cwd: root }).status, 1);
@@ -212,7 +213,7 @@ describe('run', () => {
     it('has the release scripts as commands, with the store kit', () => {
         const without = run([], { command: ['store-listing'] });
         assert.equal(without.status, 1);
-        assert.match(without.stdout, /umpordez add store/);
+        assertHas(without.stdout, 'umpordez add store');
         execFileSync(
             'node', [CLI, 'add', 'store', project, '--yes'],
             { stdio: 'pipe' }
@@ -232,7 +233,7 @@ describe('run', () => {
             assert.equal(wrong.status, 1, name);
             const outside = run([], { command, cwd: root });
             assert.equal(outside.status, 1, name);
-            assert.match(outside.stdout, /Not inside/);
+            assertHas(outside.stdout, 'Not inside');
         }
     });
 
@@ -245,7 +246,7 @@ describe('run', () => {
             assert.match(help.stdout, /^release github: publishes/);
             const wrong = run(['--nope'], { command, cwd });
             assert.equal(wrong.status, 1);
-            assert.match(wrong.stderr, /Unknown argument: --nope/);
+            assertHas(wrong.stderr, 'Unknown argument: --nope');
         }
         const own = path.join(project, 'scripts', 'github-release.mjs');
         const real = fs.readFileSync(own, 'utf8');
@@ -312,11 +313,11 @@ describe('run', () => {
         for (const refused of [flagged, strange]) {
             assert.equal(refused.status, 1);
             assert.doesNotMatch(refused.stdout, /ios --upload|android \n/);
-            assert.match(refused.stdout, /umpordez push ios, umpordez push/);
+            assertHas(refused.stdout, 'umpordez push ios, umpordez push');
         }
         assert.equal(half.status, 1);
         assert.match(half.stdout, /push ios: sent\n.*push android: FAILED/);
-        assert.match(half.stdout, /fixed: umpordez push android\n/);
+        assertHas(half.stdout, 'fixed: umpordez push android\n');
     });
 
     it('release alone lists what this project can release', () => {
@@ -360,7 +361,7 @@ describe('run', () => {
             );
             assert.equal(status, 0);
             assert.match(stdout, /^Shop can release:\n/);
-            assert.match(stdout, /what to run on the server/);
+            assertHas(stdout, 'what to run on the server');
             return [...stdout.matchAll(
                 /^ {2}umpordez release (\w+) .* {2}(.+)$/gm
             )]
@@ -388,8 +389,8 @@ describe('run', () => {
         for (const target of ['stores', '--dry']) {
             const unknown = run([target], { command: ['release'] });
             assert.equal(unknown.status, 1, target);
-            assert.match(unknown.stdout, /Runner can release:/);
-            assert.match(unknown.stdout, /umpordez release github/);
+            assertHas(unknown.stdout, 'Runner can release:');
+            assertHas(unknown.stdout, 'umpordez release github');
         }
         for (const [target, grows] of [
             ['api', 'umpordez add server'], ['site', 'umpordez add site'],
@@ -399,7 +400,7 @@ describe('run', () => {
             const absent = run([target], { command: ['release'] });
             assert.equal(absent.status, 1, target);
             assert.ok(absent.stdout.includes(`To have it: ${grows}\n`));
-            assert.doesNotMatch(absent.stdout, /umpordez build/);
+            assertLacks(absent.stdout, 'umpordez build');
         }
         const web = path.join(root, 'web');
         const mobile = run(['mobile', '--dry'], {
@@ -411,15 +412,15 @@ describe('run', () => {
             command: ['release'], cwd: web
         });
         assert.equal(flagged.status, 1);
-        assert.match(flagged.stdout, /release api takes no argument: --dry/);
+        assertHas(flagged.stdout, 'release api takes no argument: --dry');
         const help = run(['site', '--help'], {
             command: ['release'], cwd: root
         });
         assert.equal(help.status, 0);
-        assert.match(help.stdout, /scripts\/deploy\/deploy\.sh --only api/);
+        assertHas(help.stdout, 'scripts/deploy/deploy.sh --only api');
         const away = run(['api'], { command: ['release'], cwd: root });
         assert.equal(away.status, 1);
-        assert.match(away.stdout, /Not inside/);
+        assertHas(away.stdout, 'Not inside');
     });
 
     it('no longer has the commands that became targets', () => {
@@ -467,6 +468,6 @@ describe('run', () => {
     it('sends nothing to Play on a flag it does not know', () => {
         const { status, stderr } = run(['play-listing', '--chek']);
         assert.equal(status, 1);
-        assert.match(stderr, /Nothing was sent/);
+        assertHas(stderr, 'Nothing was sent');
     });
 });

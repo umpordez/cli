@@ -3,12 +3,11 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { appleApi, appleAppId } from '../store/apple.mjs';
 import {
-    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, elapsed, isStarter,
-    playLocales, readJson
+    APP, APP_PATH, PLAY_LISTING, REPO, STORE_CONFIG, confirm, elapsed,
+    isStarter, playLocales, readJson
 } from '../store/lib.mjs';
 
 const HELP = `release mobile: sends the version of app.json for review,
@@ -521,22 +520,6 @@ function showPlan({ apple, play, repository, github }) {
     console.log(`  GitHub: ${githubPlan(github)}`);
 }
 
-async function confirm() {
-    if (has('--yes')) {
-        return true;
-    }
-    if (!process.stdin.isTTY) {
-        throw new Error('No terminal to ask in: run it again with --yes. '
-            + 'Nothing was sent.');
-    }
-    const ask = createInterface({
-        input: process.stdin, output: process.stdout
-    });
-    const answer = await ask.question('\nGo on? [y/N] ');
-    ask.close();
-    return /^[ys]/i.test(answer.trim());
-}
-
 async function waitForBuild(apple) {
     const since = Date.now();
     let { build } = apple;
@@ -705,7 +688,7 @@ async function main() {
         console.log('\nNothing left to do.');
         return;
     }
-    if (!await confirm()) {
+    if (!has('--yes') && !await confirm('Go on?')) {
         console.log('Nothing was sent.');
         return;
     }

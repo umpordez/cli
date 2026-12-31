@@ -3,12 +3,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { appleApi, appleAppId } from './apple.mjs';
 import {
-    APP, APP_PATH, SHOTS, STORE_CONFIG, answerTo, fileSize, language,
-    readJson
+    APP, APP_PATH, SHOTS, STORE_CONFIG, answerTo, confirm, fileSize,
+    language, readJson
 } from './lib.mjs';
 
 const HELP = `store-creatives: sends the header of the product page and the
@@ -229,22 +228,6 @@ function show({ version, localizations }) {
     }
 }
 
-async function confirm() {
-    if (has('--yes')) {
-        return true;
-    }
-    if (!process.stdin.isTTY) {
-        throw new Error('No terminal to ask in: run it again with --yes. '
-            + 'Nothing was sent.');
-    }
-    const ask = createInterface({
-        input: process.stdin, output: process.stdout
-    });
-    const answer = await ask.question('\nSend them to the App Store? [y/N] ');
-    ask.close();
-    return /^[ys]/i.test(answer.trim());
-}
-
 function planOf(images, { localizations }) {
     return images.flatMap(image => {
         const localization = localizations
@@ -304,7 +287,9 @@ async function main() {
     for (const { image } of plan) {
         console.log(`  ${image.locale} ${image.kind}`);
     }
-    if (!plan.length || has('--dry') || !await confirm()) {
+    const isSure = plan.length && !has('--dry') && (has('--yes')
+        || await confirm('Send them to the App Store?'));
+    if (!isSure) {
         console.log('Nothing was sent.');
         return;
     }

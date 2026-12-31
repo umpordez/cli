@@ -2,9 +2,9 @@ import * as Crypto from 'expo-crypto';
 
 function urlSafe(base64: string): string {
     return base64
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replaceAll('=', '');
 }
 
 export interface Pkce {

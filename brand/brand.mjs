@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
+import { withoutAccents } from '../core/text.mjs';
 import { brandPalette } from './color.mjs';
 import { GLYPH_NAMES } from './marks.mjs';
 import {
@@ -20,9 +21,7 @@ export const BRAND_GLYPHS = GLYPH_NAMES;
 export const BRAND_SOURCES = ['brand/logo.svg', 'brand/logo.png'];
 
 export function initialsOf(name) {
-    const words = name
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
+    const words = withoutAccents(name)
         .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
         .split(/[^A-Za-z0-9]+/)
         .filter(Boolean);

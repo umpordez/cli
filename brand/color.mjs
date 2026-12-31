@@ -12,7 +12,7 @@ function fromLinear(v) {
 }
 
 export function hexToRgb(hex) {
-    const clean = hex.replace(/^#/, '');
+    const clean = hex.replace('#', '');
     return [0, 2, 4].map(at => parseInt(clean.slice(at, at + 2), 16));
 }
 

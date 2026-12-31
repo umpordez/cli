@@ -6,7 +6,7 @@ import {
 import { join } from 'node:path';
 import {
     APP, FEATURE, PRESETS, RAW, SHOTS, TEXTS, appLocales, dataUri, esc,
-    parseArgs, pngSize, renderPng
+    isRawShot, parseArgs, pngSize, renderPng
 } from './lib.mjs';
 
 const NAME = '{{PROJECT_NAME}}';
@@ -174,7 +174,7 @@ function caption(key, locale) {
 
 function hasShots(dir) {
     return localeDirs(dir).some(l => readdirSync(join(dir, l))
-        .some(f => /^\d\d-.*\.png$/.test(f) && !f.startsWith('00')));
+        .some(f => isRawShot(f) && !f.startsWith('00')));
 }
 
 function localeDirs(dir) {
@@ -227,7 +227,7 @@ function frameAll(base, opts) {
                 continue;
             }
             const files = readdirSync(join(rawRoot, locale))
-                .filter(f => /^\d\d-.*\.png$/.test(f))
+                .filter(isRawShot)
                 .sort()
                 .slice(0, preset.max)
                 .filter(f => !only || only.includes(f.slice(0, 2)));

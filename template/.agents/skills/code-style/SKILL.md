@@ -112,8 +112,9 @@ To copy: `src/services/session/session.ts`. <!-- if fullApp !server -->
   one in two lines.
 - `map`, `filter`, `find` and `some` of the language, not a library. A
   loop with an effect is `for … of`.
-- A regex with the `g` flag remembers where it stopped, so it is born
-  inside the function that uses it.
+- A regex is for a format: a token, a version. The rest has a name in
+  the language: `includes`, `startsWith`, `replaceAll`, `URL`, zod. One
+  with `g` remembers where it stopped: it is born where it is used.
 - A fixed set of strings is a union of literals, not `string`.
 
 ## Layout

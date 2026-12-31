@@ -58,69 +58,102 @@ const VERSION_HEADING = /^## +\[?v?(\d+\.\d+(?:\.\d+)*(?:[-+][\w.+-]+)?)\]?/;
 const FENCE = /^\s*(```|~~~)/;
 const LIST_ITEM = /^\s*([-*+]|(\d+)[.)])\s+\S/;
 const HEADING = /^\s{0,3}#{1,6}(\s|$)/;
-const TABLE_ROW = /^\s*\|/;
-const QUOTE = /^\s*>/;
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
-const HARD_BREAK = /(\\| {2,})$/;
 const LINK_DEFINITION = /^\[[^\]]+\]:\s+\S+\s*$/;
 const GITHUB_URL =
     /(?:^|[@/])github\.com[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/;
 const PLAN_LINES = 3;
 
-export function unwrap(text) {
-    const out = [];
-    let current = null;
-    let fence = null;
-    let isInList = false;
-    let isNumbered = false;
-    const flush = () => {
-        if (current !== null) {
-            out.push(current);
-            current = null;
+class Unwrapper {
+    lines = [];
+    paragraph = null;
+    fence = null;
+    isInList = false;
+    isNumbered = false;
+
+    unwrap(text) {
+        for (const raw of text.replaceAll('\r\n', '\n').split('\n')) {
+            this.read(raw);
+            if (raw.endsWith('\\') || raw.endsWith('  ')) {
+                this.endParagraph();
+            }
         }
-    };
-    for (const raw of text.replaceAll('\r\n', '\n').split('\n')) {
+        this.endParagraph();
+        return this.lines.join('\n');
+    }
+
+    read(raw) {
         const line = raw.trimEnd();
         const mark = line.match(FENCE)?.[1];
-        const [, , number] = line.match(LIST_ITEM) ?? [];
-        const isItem = LIST_ITEM.test(line) && (number === undefined
-            || number === '1' || current === null || isNumbered);
-        if (fence) {
-            out.push(raw);
-            fence = mark === fence ? null : fence;
-        } else if (mark) {
-            flush();
-            out.push(raw);
-            fence = mark;
-        } else if (!line) {
-            flush();
-            out.push('');
-        } else if (HEADING.test(line)) {
-            flush();
-            out.push(line);
-            isInList = false;
-        } else if (TABLE_ROW.test(line) || QUOTE.test(line)
-            || RULE.test(line)) {
-            flush();
-            out.push(line);
-        } else if (isItem) {
-            flush();
-            current = line;
-            isInList = true;
-            isNumbered = number !== undefined;
-        } else if (current === null && !isInList && /^( {4}|\t)/.test(line)) {
-            out.push(raw);
+        if (this.fence || mark) {
+            this.readFence(raw, mark);
+        } else if (this.standsAlone(line)) {
+            this.keep(line);
+            this.isInList &&= !HEADING.test(line);
+        } else if (this.startsItem(line)) {
+            this.endParagraph();
+            this.paragraph = line;
+            this.isInList = true;
+        } else if (this.isCode(line)) {
+            this.keep(raw);
         } else {
-            isInList &&= current !== null || /^\s/.test(line);
-            current = current === null ? line : `${current} ${line.trim()}`;
-        }
-        if (current !== null && HARD_BREAK.test(raw)) {
-            flush();
+            this.addToParagraph(line);
         }
     }
-    flush();
-    return out.join('\n');
+
+    readFence(raw, mark) {
+        this.keep(raw);
+        if (!this.fence) {
+            this.fence = mark;
+        } else if (mark === this.fence) {
+            this.fence = null;
+        }
+    }
+
+    standsAlone(line) {
+        const start = line.trimStart().charAt(0);
+        return ['', '|', '>'].includes(start)
+            || HEADING.test(line) || RULE.test(line);
+    }
+
+    startsItem(line) {
+        const [found, , number] = line.match(LIST_ITEM) ?? [];
+        const isItem = found !== undefined && (number === undefined
+            || number === '1' || this.paragraph === null || this.isNumbered);
+        if (isItem) {
+            this.isNumbered = number !== undefined;
+        }
+        return isItem;
+    }
+
+    isCode(line) {
+        return this.paragraph === null && !this.isInList
+            && (line.startsWith('    ') || line.startsWith('\t'));
+    }
+
+    addToParagraph(line) {
+        if (this.paragraph === null) {
+            this.isInList &&= line !== line.trimStart();
+            this.paragraph = line;
+            return;
+        }
+        this.paragraph += ` ${line.trim()}`;
+    }
+
+    keep(line) {
+        this.endParagraph();
+        this.lines.push(line);
+    }
+
+    endParagraph() {
+        if (this.paragraph !== null) {
+            this.lines.push(this.paragraph);
+            this.paragraph = null;
+        }
+    }
 }
+
+export const unwrap = text => new Unwrapper().unwrap(text);
 
 function partOf(text, part) {
     if (!part) {
@@ -492,7 +525,7 @@ async function confirm(options) {
     });
     const answer = await ask.question('\nGo on? [y/N] ');
     ask.close();
-    return /^[ys]/i.test(answer.trim());
+    return ['y', 's'].includes(answer.trim().charAt(0).toLowerCase());
 }
 
 function must({ isOk, out, why }) {

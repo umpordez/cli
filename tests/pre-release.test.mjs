@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -121,7 +122,7 @@ function assertUntouched(changelog = UNRELEASED + DATED) {
     assert.equal(git('status', '--porcelain'), '');
     assert.equal(read('CHANGELOG.md'), changelog);
     assert.equal(app().version, '0.1.0');
-    assert.doesNotMatch(calls(), /metadata:push/);
+    assertLacks(calls(), 'metadata:push');
 }
 
 function fillTodo(dir) {
@@ -228,8 +229,8 @@ cat "$REPLIES/$n"`);
         assert.equal(git('log', '-1', '--format=%s'), 'release 0.2.0\n');
         assert.equal(git('status', '--porcelain'), '');
         const committed = git('show', '--name-only', '--format=');
-        assert.match(committed, /Cutter\.xcodeproj\/project\.pbxproj/);
-        assert.match(committed, /ios\/Cutter\/Info\.plist/);
+        assertHas(committed, 'Cutter.xcodeproj/project.pbxproj');
+        assertHas(committed, 'ios/Cutter/Info.plist');
 
         const order = calls();
         assert.match(order, /pod install\n[^]*eas metadata:push/);
@@ -238,9 +239,9 @@ cat "$REPLIES/$n"`);
         const prompt = fs.readFileSync(
             path.join(replies, 'prompt-1'), 'utf8'
         );
-        assert.match(prompt, /Notes have colors/);
-        assert.match(prompt, /pt-BR/);
-        assert.doesNotMatch(prompt, /"title"/);
+        assertHas(prompt, 'Notes have colors');
+        assertHas(prompt, 'pt-BR');
+        assertLacks(prompt, '"title"');
         assert.match(out, /umpordez push ios[^]*umpordez push android/);
     });
 
@@ -249,7 +250,7 @@ cat "$REPLIES/$n"`);
         const { status, out } = cut(['--dry']);
         assert.equal(status, 0, out);
         assert.match(out, /0\.1\.0 .* to 0\.1\.1 \(versionCode 2/);
-        assert.match(out, /Colors in your notes, play en-US/);
+        assertHas(out, 'Colors in your notes, play en-US');
         assertUntouched();
         assert.doesNotMatch(calls(), /eas|pod/);
     });
@@ -272,7 +273,7 @@ cat "$REPLIES/$n"`);
             const { status, out } = cut(['--yes'], options);
             assert.equal(status, 1);
             assert.match(out, pattern);
-            assert.match(out, /Nothing was written/);
+            assertHas(out, 'Nothing was written');
         };
         refused(/not logged in/, { extra: { WHOAMI_EXIT: '1' } });
         write('stray.txt', 'mine\n');
@@ -293,9 +294,9 @@ cat "$REPLIES/$n"`);
         const again = fs.readFileSync(
             path.join(replies, 'prompt-2'), 'utf8'
         );
-        assert.match(again, /play en-US: 501 characters, limit 500/);
-        assert.match(again, /apple pt-BR: has an em or en dash/);
-        assert.match(again, /apple pt-BR: has an emoji/);
+        assertHas(again, 'play en-US: 501 characters, limit 500');
+        assertHas(again, 'apple pt-BR: has an em or en dash');
+        assertHas(again, 'apple pt-BR: has an emoji');
     });
 
     it('stops after two bad answers and keeps the draft', () => {
@@ -304,7 +305,7 @@ cat "$REPLIES/$n"`);
         claudeAnswers('not json', missing);
         const { status, out } = cut(['--yes']);
         assert.equal(status, 1);
-        assert.match(out, /play pt-BR: empty or missing/);
+        assertHas(out, 'play pt-BR: empty or missing');
         const draft = /The draft is in (.+)/.exec(out)[1];
         assert.deepEqual(
             JSON.parse(fs.readFileSync(draft, 'utf8')), missing
@@ -324,7 +325,7 @@ cat "$REPLIES/$n"`);
 
         const blank = cut(['--notes', draft, '--yes'], { claude: false });
         assert.equal(blank.status, 1);
-        assert.match(blank.out, /apple en-US: empty or missing/);
+        assertHas(blank.out, 'apple en-US: empty or missing');
         assertUntouched();
 
         fs.writeFileSync(draft, JSON.stringify(goodNotes()));
@@ -342,8 +343,8 @@ cat "$REPLIES/$n"`);
         notes.apple['fr-FR'] = 'Bonjour.';
         const { status, out } = cut(['--yes', '--notes', notesFile(notes)]);
         assert.equal(status, 1);
-        assert.match(out, /play en-US: 501 characters, limit 500/);
-        assert.match(out, /apple fr-FR: not a locale here/);
+        assertHas(out, 'play en-US: 501 characters, limit 500');
+        assertHas(out, 'apple fr-FR: not a locale here');
         assertUntouched();
     });
 
@@ -374,13 +375,13 @@ cat "$REPLIES/$n"`);
         commit(UNRELEASED + DATED);
         const failed = cut(['--yes', '--quick']);
         assert.equal(failed.status, 1);
-        assert.match(failed.out, /The preflight failed/);
+        assertHas(failed.out, 'The preflight failed');
         assert.match(failed.out,
             /Written, not committed:\n {2}CHANGELOG\.md/);
-        assert.match(failed.out, /Nothing was sent to App Store Connect/);
-        assert.match(failed.out,
-            /umpordez pre-release --current --yes --quick/);
-        assert.doesNotMatch(calls(), /metadata:push/);
+        assertHas(failed.out, 'Nothing was sent to App Store Connect');
+        assertHas(failed.out,
+            'umpordez pre-release --current --yes --quick');
+        assertLacks(calls(), 'metadata:push');
         assert.equal(cut(['--yes', '--quick']).status, 1);
 
         write(eas, good);
@@ -389,7 +390,7 @@ cat "$REPLIES/$n"`);
         git('commit', '-q', '-m', 'no placeholder', '--', eas);
         const resumed = cut(['--current', '--yes', '--quick']);
         assert.equal(resumed.status, 0, resumed.out);
-        assert.match(resumed.out, /are already written/);
+        assertHas(resumed.out, 'are already written');
         assert.equal(app().version, '0.1.1');
         assert.equal(app().android.versionCode, 2);
         assert.equal(calls().match(/^claude/gm).length, 1);
@@ -406,8 +407,8 @@ cat "$REPLIES/$n"`);
         commit(UNRELEASED + DATED);
         const { status, out } = cut(['--yes', '--quick']);
         assert.equal(status, 1);
-        assert.match(out, /31 chars, limit 2-30/);
-        assert.match(out, /Nothing was written in the project/);
+        assertHas(out, '31 chars, limit 2-30');
+        assertHas(out, 'Nothing was written in the project');
         assert.equal(app().version, '0.1.0');
         assert.equal(git('status', '--porcelain'), '');
     });
@@ -420,9 +421,9 @@ cat "$REPLIES/$n"`);
         assert.equal(status, 0, out);
         assert.equal(app().version, '0.1.0');
         assert.equal(app().android.versionCode, 1);
-        assert.match(
+        assertHas(
             fs.readFileSync(path.join(replies, 'prompt-1'), 'utf8'),
-            /earlier draft of the notes of this same version/
+            'earlier draft of the notes of this same version'
         );
         assert.equal(
             read('CHANGELOG.md'),
@@ -451,9 +452,9 @@ cat "$REPLIES/$n"`);
             return /^Version .*$/m.exec(out)[0];
         };
         assert.match(versionAfter('0.0.9'), /Version 0\.1\.0 .*kept/);
-        assert.match(versionAfter('0.1.0'), /to 0\.1\.1 /);
-        assert.match(versionAfter('0.0.9', 'patch'), /to 0\.1\.1 /);
-        assert.match(versionAfter('0.10.0'), /to 0\.1\.1 /);
+        assertHas(versionAfter('0.1.0'), 'to 0.1.1 ');
+        assertHas(versionAfter('0.0.9', 'patch'), 'to 0.1.1 ');
+        assertHas(versionAfter('0.10.0'), 'to 0.1.1 ');
     });
 
     it('--no-push needs no eas and says what is left', () => {
@@ -463,8 +464,8 @@ cat "$REPLIES/$n"`);
             { extra: { WHOAMI_EXIT: '1' } }
         );
         assert.equal(status, 0, out);
-        assert.doesNotMatch(calls(), /eas/);
-        assert.match(out, /1\. umpordez store-listing --ios/);
+        assertLacks(calls(), 'eas');
+        assertHas(out, '1. umpordez store-listing --ios');
         assert.equal(git('log', '-1', '--format=%s'), 'release 0.1.1\n');
     });
 
@@ -475,9 +476,9 @@ cat "$REPLIES/$n"`);
         );
         assert.equal(status, 0, out);
         assert.equal(git('log', '-1', '--format=%s'), 'a change\n');
-        assert.doesNotMatch(calls(), /metadata:push/);
-        assert.match(out, /1\. Commit the files of the release/);
-        assert.match(out, /NOTHING WAS SENT/);
+        assertLacks(calls(), 'metadata:push');
+        assertHas(out, '1. Commit the files of the release');
+        assertHas(out, 'NOTHING WAS SENT');
     });
 
     it('starts the version on Google Play, and says when it did not', () => {
@@ -492,13 +493,13 @@ process.exit(Number(process.env.PLAY_EXIT ?? 0));
         const args = ['--yes', '--quick', '--notes', notesFile(goodNotes())];
         const failed = cut(args, { extra: { PLAY_EXIT: '1' } });
         assert.equal(failed.status, 0, failed.out);
-        assert.match(failed.out, /NOTHING WAS SENT to Google Play/);
+        assertHas(failed.out, 'NOTHING WAS SENT to Google Play');
         assert.doesNotMatch(calls(), /^play$/m);
-        assert.match(failed.out, /umpordez store-listing --android/);
+        assertHas(failed.out, 'umpordez store-listing --android');
         const again = cut(['--current', '--yes', '--quick']);
-        assert.match(calls(), /play --start 2\nplay --dry\nplay\n/);
-        assert.match(again.out, /as a draft, with its notes, and the page/);
-        assert.doesNotMatch(again.out, /umpordez store-listing/);
+        assertHas(calls(), 'play --start 2\nplay --dry\nplay\n');
+        assertHas(again.out, 'as a draft, with its notes, and the page');
+        assertLacks(again.out, 'umpordez store-listing');
         fs.rmSync(at(`${APP}/google-play-key.json`));
     });
 
@@ -534,8 +535,8 @@ fs.writeFileSync("${at('CHANGELOG.md')}", text.replace(
         );
         assert.equal(status, 0, out);
         assert.equal(git('log', '-1', '--format=%s'), 'release 0.1.1\n');
-        assert.match(calls(), /metadata:push/);
-        assert.match(out, /App Store Connect has its texts and notes/);
+        assertHas(calls(), 'metadata:push');
+        assertHas(out, 'App Store Connect has its texts and notes');
     });
 
     it('a failed push says what is there and how to repeat it', () => {
@@ -544,9 +545,9 @@ fs.writeFileSync("${at('CHANGELOG.md')}", text.replace(
             ['--yes', '--quick'], { extra: { PUSH_EXIT: '1' } }
         );
         assert.equal(status, 1);
-        assert.match(out, /The release is committed/);
-        assert.match(out, /may have part of it/);
-        assert.match(out, /umpordez store-listing --ios/);
+        assertHas(out, 'The release is committed');
+        assertHas(out, 'may have part of it');
+        assertHas(out, 'umpordez store-listing --ios');
     });
 
     it('follows a changelog that names the builds', () => {
@@ -558,9 +559,9 @@ fs.writeFileSync("${at('CHANGELOG.md')}", text.replace(
             '\n## [0.1.1] Notes in color '
                 + '(Android versionCode 2, iOS build 2)\n'
         ));
-        assert.match(
+        assertHas(
             fs.readFileSync(path.join(replies, 'prompt-1'), 'utf8'),
-            /"title"/
+            '"title"'
         );
     });
 });

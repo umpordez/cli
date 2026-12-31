@@ -34,8 +34,12 @@ function localePrefix(locale: string): string {
     return locale === DEFAULT_LOCALE ? '' : `/${locale.toLowerCase()}`;
 }
 
+function withoutLastSlash(path: string): string {
+    return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+}
+
 export function localePath(path: string, locale: Locale): string {
-    return (localePrefix(locale) + path).replace(/(.)\/$/, '$1');
+    return withoutLastSlash(localePrefix(locale) + path);
 }
 
 const urlFor = (path: string, locale: Locale): string =>
@@ -66,7 +70,7 @@ export function localeOptions(path: string, current: Locale): {
 }
 
 function jsonLd(data: unknown): string {
-    return JSON.stringify(data).replace(/</g, '\\u003c');
+    return JSON.stringify(data).replaceAll('<', '\\u003c');
 }
 
 const LOCALE_COOKIE = 'locale';
@@ -103,8 +107,7 @@ export function localeMiddleware(
         .find(l => l.toLowerCase() === segment.toLowerCase());
     const locale = prefixed ?? DEFAULT_LOCALE;
     const rest = prefixed ? req.path.slice(segment.length + 1) : req.path;
-    const path = rest.replace(/[\\/]+/g, '/').replace(/(.)\/$/, '$1')
-        || '/';
+    const path = withoutLastSlash(rest.replace(/[\\/]+/g, '/')) || '/';
     const query = req.url.slice(req.path.length);
 
     const picked = LOCALES.find(l => l === req.query.lang);

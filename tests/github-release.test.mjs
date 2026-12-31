@@ -9,6 +9,7 @@ import { commentsIn } from './comments.mjs';
 import {
     describe as describeRelease, repositoryOf, tagOf, unwrap, versionsOf
 } from '../template/scripts/github-release.mjs';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, '..', 'template', 'scripts',
@@ -243,7 +244,7 @@ describe('github-release: the file', () => {
             .map(match => match[1]);
         assert.ok(from.length > 3);
         assert.deepEqual(from.filter(name => !name.startsWith('node:')), []);
-        assert.doesNotMatch(source, /import\(/);
+        assertLacks(source, 'import(');
     });
 
     it('stays under 80 columns', () => {
@@ -529,11 +530,11 @@ describe('github-release: one version', () => {
         const { box, commits } = releasedBox();
         const missing = box.run(['--at', 'abc1234', '--yes']);
         assert.equal(missing.status, 1);
-        assert.match(missing.stderr, /No commit abc1234 here\./);
+        assertHas(missing.stderr, 'No commit abc1234 here.');
         box.git('tag', 'v1.2.0', commits['1.2.0']);
         const other = box.run(['--at', commits.later, '--yes']);
         assert.equal(other.status, 1);
-        assert.match(other.stderr, /The tag v1\.2\.0 is already on/);
+        assertHas(other.stderr, 'The tag v1.2.0 is already on');
         assert.deepEqual(box.sent('create'), []);
     });
 
@@ -543,8 +544,8 @@ describe('github-release: one version', () => {
         box.push();
         const { status, stderr } = box.run(['--yes']);
         assert.equal(status, 1);
-        assert.match(stderr, /Not ready:\n\nNo commit of 1\.2\.0 to tag\.\n/);
-        assert.match(stderr, /--at <commit>/);
+        assertHas(stderr, 'Not ready:\n\nNo commit of 1.2.0 to tag.\n');
+        assertHas(stderr, '--at <commit>');
         assert.match(stderr, /Nothing was sent\.\n$/);
         assert.deepEqual(box.localTags(), []);
     });
@@ -560,7 +561,7 @@ describe('github-release: one version', () => {
             const { status, stdout, stderr } = box.run(['--yes']);
             assert.equal(status, 1);
             assert.match(stderr, /The commit of 1\.3\.0, \w{9}, is not on/);
-            assert.match(stderr, /push first: git push/);
+            assertHas(stderr, 'push first: git push');
             assert.equal(stdout, '');
             assert.deepEqual(box.localTags(), []);
             assert.deepEqual(box.remoteTags(), []);
@@ -576,10 +577,10 @@ describe('github-release: one version', () => {
         });
         const absent = box.run(['3.0.0', '--yes']);
         assert.equal(absent.status, 1);
-        assert.match(absent.stderr, /No section for 3\.0\.0 in CHANGELOG\.md/);
+        assertHas(absent.stderr, 'No section for 3.0.0 in CHANGELOG.md');
         const empty = box.run(['0.9.0', '--yes']);
         assert.equal(empty.status, 1);
-        assert.match(empty.stderr, /Nothing written for 0\.9\.0\./);
+        assertHas(empty.stderr, 'Nothing written for 0.9.0.');
         assert.deepEqual(box.localTags(), []);
     });
 
@@ -601,7 +602,7 @@ describe('github-release: one version', () => {
             + `**Full changelog**: ${COMPARE}v1.1.0...v1.2.0\n`);
         const empty = box.run(['1.1.0', '--notes', '/nowhere.md', '--yes']);
         assert.equal(empty.status, 1);
-        assert.match(empty.stderr, /No file \/nowhere\.md\./);
+        assertHas(empty.stderr, 'No file /nowhere.md.');
     });
 
     it('--changelog reads another file', () => {
@@ -634,7 +635,7 @@ describe('github-release: one version', () => {
         const { box } = releasedBox();
         const { status, stderr } = box.run([]);
         assert.equal(status, 1);
-        assert.match(stderr, /No terminal to ask in/);
+        assertHas(stderr, 'No terminal to ask in');
         assert.deepEqual(box.localTags(), []);
         assert.deepEqual(box.sent('create'), []);
     });
@@ -646,8 +647,8 @@ describe('github-release: what is already there', () => {
         assert.equal(box.run(['--yes']).status, 0);
         const { status, stdout } = box.run(['--yes']);
         assert.equal(status, 0);
-        assert.match(stdout, /v1\.2\.0: already there/);
-        assert.match(stdout, /Nothing left to do\./);
+        assertHas(stdout, 'v1.2.0: already there');
+        assertHas(stdout, 'Nothing left to do.');
         assert.equal(box.sent('create').length, 1);
         assert.deepEqual(box.sent('edit'), []);
         assert.equal(box.run([]).status, 0);
@@ -669,7 +670,7 @@ describe('github-release: what is already there', () => {
         assert.match(notes, /- Fixed\.\n$/);
         assert.equal(box.sent('create').length, 1);
         assert.equal(box.state().releases[0].title, 'Again');
-        assert.match(stdout, /title and notes to rewrite/);
+        assertHas(stdout, 'title and notes to rewrite');
     });
 
     it('a tag that is on GitHub and not here is a problem', () => {
@@ -679,8 +680,8 @@ describe('github-release: what is already there', () => {
         box.git('tag', '-d', 'v1.2.0');
         const { status, stderr } = box.run(['--yes']);
         assert.equal(status, 1);
-        assert.match(stderr, /The tag v1\.2\.0 is on GitHub and not here\./);
-        assert.match(stderr, /git fetch --tags/);
+        assertHas(stderr, 'The tag v1.2.0 is on GitHub and not here.');
+        assertHas(stderr, 'git fetch --tags');
     });
 
     it('a tag pushed before is not pushed again, and is released', () => {
@@ -708,9 +709,9 @@ describe('github-release: gh and origin', () => {
             PATH: [empty, NODE_BIN, GIT_BIN].join(':')
         });
         assert.equal(status, 1);
-        assert.match(stderr, /Not ready:\n\ngh is not installed\.\n/);
-        assert.match(stderr, /brew install gh/);
-        assert.match(stderr, /gh auth login/);
+        assertHas(stderr, 'Not ready:\n\ngh is not installed.\n');
+        assertHas(stderr, 'brew install gh');
+        assertHas(stderr, 'gh auth login');
         assert.deepEqual(box.localTags(), []);
     });
 
@@ -719,7 +720,7 @@ describe('github-release: gh and origin', () => {
         box.setState({ isLoggedIn: false });
         const { status, stderr } = box.run(['--yes']);
         assert.equal(status, 1);
-        assert.match(stderr, /gh is not logged in\.\nRun: gh auth login/);
+        assertHas(stderr, 'gh is not logged in.\nRun: gh auth login');
         assert.deepEqual(box.localTags(), []);
         assert.deepEqual(box.sent('create'), []);
     });
@@ -730,10 +731,10 @@ describe('github-release: gh and origin', () => {
         box.setState({ isLoggedIn: false });
         const { status, stderr } = box.run(['4.0.0', '--yes']);
         assert.equal(status, 1);
-        assert.match(stderr, /origin is not a repository of GitHub\./);
-        assert.match(stderr, /gitlab\.com/);
-        assert.match(stderr, /gh is not logged in\./);
-        assert.match(stderr, /No section for 4\.0\.0/);
+        assertHas(stderr, 'origin is not a repository of GitHub.');
+        assertHas(stderr, 'gitlab.com');
+        assertHas(stderr, 'gh is not logged in.');
+        assertHas(stderr, 'No section for 4.0.0');
         assert.deepEqual(box.calls().filter(({ args }) =>
             args[0] === 'release'), []);
     });
@@ -744,7 +745,7 @@ describe('github-release: gh and origin', () => {
         box.git('remote', 'remove', 'origin');
         const { status, stderr } = box.run(['--yes']);
         assert.equal(status, 1);
-        assert.match(stderr, /No remote named origin\./);
+        assertHas(stderr, 'No remote named origin.');
     });
 
     it('always names the repository to gh', () => {
@@ -764,8 +765,8 @@ describe('github-release: gh and origin', () => {
         box.setState({ fail: 'v1.2.0' });
         const failed = box.run(['--yes']);
         assert.equal(failed.status, 1);
-        assert.match(failed.stderr, /v1\.2\.0: HTTP 500: told to fail/);
-        assert.match(failed.stdout, /v1\.2\.0: FAILED/);
+        assertHas(failed.stderr, 'v1.2.0: HTTP 500: told to fail');
+        assertHas(failed.stdout, 'v1.2.0: FAILED');
         assert.deepEqual(box.remoteTags(), ['v1.2.0']);
         box.setState({ fail: null });
         const again = box.run(['--yes']);
@@ -779,8 +780,8 @@ describe('github-release: --dry', () => {
         const { box, commits } = releasedBox();
         const { status, stdout, stderr } = box.run(['--dry']);
         assert.equal(status, 0, stderr);
-        assert.match(stdout, /GitHub releases of acme\/app/);
-        assert.match(stdout, /\nv1\.2\.0\n/);
+        assertHas(stdout, 'GitHub releases of acme/app');
+        assertHas(stdout, '\nv1.2.0\n');
         assert.ok(stdout.includes(
             `commit   ${commits['1.2.0'].slice(0, 9)}, release 1.2.0`
         ), stdout);
@@ -819,7 +820,7 @@ describe('github-release: --dry', () => {
         const { box } = releasedBox();
         const { status, stdout } = box.run(['--all', '--dry']);
         assert.equal(status, 0);
-        assert.match(stdout, /3 to send, 0 skipped\./);
+        assertHas(stdout, '3 to send, 0 skipped.');
         assert.deepEqual(box.localTags(), []);
         assert.deepEqual(box.sent('create'), []);
     });
@@ -862,14 +863,14 @@ describe('github-release: --all', () => {
             notes.match(/compare\/(.+)\n$/)?.[1] ?? null), [
             null, 'v0.7.0...v1.0.0', 'v1.0.0...v1.1.0', 'v1.1.0...v1.2.0'
         ]);
-        assert.match(stdout, /v0\.9\.0: skipped, no commit "0\.9\.0: \.\.\."/);
-        assert.match(stdout, /v0\.8\.0: skipped, nothing written/);
-        assert.match(stdout, /4 to send, 2 skipped\./);
+        assertHas(stdout, 'v0.9.0: skipped, no commit "0.9.0: ..."');
+        assertHas(stdout, 'v0.8.0: skipped, nothing written');
+        assertHas(stdout, '4 to send, 2 skipped.');
         assert.equal(box.sent('list').length, 1);
         assert.deepEqual(box.sent('view'), []);
         const report = stdout.slice(stdout.lastIndexOf('\n\n'));
         assert.ok(report.includes(`v1.2.0: released, ${RELEASES}v1.2.0`));
-        assert.match(report, /v0\.9\.0: skipped, no commit/);
+        assertHas(report, 'v0.9.0: skipped, no commit');
     });
 
     it('skips what is released, and a failure stops there', () => {
@@ -878,10 +879,10 @@ describe('github-release: --all', () => {
         box.setState({ fail: 'v1.1.0' });
         const failed = box.run(['--all', '--yes']);
         assert.equal(failed.status, 1);
-        assert.match(failed.stdout, /v1\.0\.0: already there/);
-        assert.match(failed.stdout, /v1\.1\.0: FAILED, the reason is above/);
-        assert.match(failed.stdout, /v1\.2\.0: not started/);
-        assert.match(failed.stdout, /it goes on from there/);
+        assertHas(failed.stdout, 'v1.0.0: already there');
+        assertHas(failed.stdout, 'v1.1.0: FAILED, the reason is above');
+        assertHas(failed.stdout, 'v1.2.0: not started');
+        assertHas(failed.stdout, 'it goes on from there');
         assert.deepEqual(
             box.state().releases.map(r => r.tagName), ['v1.0.0']
         );
@@ -898,8 +899,8 @@ describe('github-release: --all', () => {
         );
         const done = box.run(['--all', '--yes']);
         assert.equal(done.status, 0);
-        assert.match(done.stdout, /0 to send, 3 skipped\./);
-        assert.match(done.stdout, /Nothing left to do\./);
+        assertHas(done.stdout, '0 to send, 3 skipped.');
+        assertHas(done.stdout, 'Nothing left to do.');
     });
 
     it('a commit not pushed stops all of it', () => {
@@ -911,7 +912,7 @@ describe('github-release: --all', () => {
         box.commit('1.3.0: not pushed yet');
         const { status, stderr } = box.run(['--all', '--yes']);
         assert.equal(status, 1);
-        assert.match(stderr, /push first: git push/);
+        assertHas(stderr, 'push first: git push');
         assert.deepEqual(box.localTags(), []);
         assert.deepEqual(box.sent('create'), []);
     });
@@ -925,7 +926,7 @@ describe('github-release: --all', () => {
             box.sent('edit').map(({ args }) => args[2]),
             ['v1.0.0', 'v1.1.0', 'v1.2.0']
         );
-        assert.match(box.sent('edit')[2].notes, /compare\/v1\.1\.0\.\.\.v1/);
+        assertHas(box.sent('edit')[2].notes, 'compare/v1.1.0...v1');
         assert.equal(box.sent('create').length, 3);
     });
 });
@@ -939,7 +940,7 @@ describe('github-release: arguments', () => {
             const { status, stderr } = box.run([...args, '--yes']);
             assert.equal(status, 1, args.join(' '));
             assert.match(stderr, /^Unknown argument: /);
-            assert.match(stderr, /umpordez release github --help/);
+            assertHas(stderr, 'umpordez release github --help');
         }
         assert.deepEqual(box.calls(), []);
         assert.deepEqual(box.localTags(), []);
@@ -958,7 +959,7 @@ describe('github-release: arguments', () => {
         assert.equal(both.status, 1);
         const bare = box.run(['--at']);
         assert.equal(bare.status, 1);
-        assert.match(bare.stderr, /--at needs a value\./);
+        assertHas(bare.stderr, '--at needs a value.');
         assert.deepEqual(box.calls(), []);
     });
 
@@ -967,7 +968,7 @@ describe('github-release: arguments', () => {
         for (const flag of ['--help', '-h']) {
             const { status, stdout } = box.run([flag]);
             assert.equal(status, 0);
-            assert.match(stdout, /umpordez release github 1\.2\.3/);
+            assertHas(stdout, 'umpordez release github 1.2.3');
             for (const name of [
                 '--all', '--dry', '--yes', '--draft', '--prerelease',
                 '--update', '--at <commit>', '--notes <file>',
@@ -986,7 +987,7 @@ describe('github-release: arguments', () => {
             { cwd: os.tmpdir(), env: box.env, encoding: 'utf8' }
         );
         assert.equal(status, 1);
-        assert.match(stderr, /Not inside a git repository\./);
+        assertHas(stderr, 'Not inside a git repository.');
     });
 });
 
@@ -1044,6 +1045,6 @@ describe('github-release: a project with several apps', () => {
         box.push();
         const { status, stderr } = box.run(['2.0.0', '--yes'], driver);
         assert.equal(status, 1);
-        assert.match(stderr, /No section for 2\.0\.0 in CHANGELOG\.md/);
+        assertHas(stderr, 'No section for 2.0.0 in CHANGELOG.md');
     });
 });

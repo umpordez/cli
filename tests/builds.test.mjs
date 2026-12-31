@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -83,7 +84,7 @@ describe('builds', () => {
     it('works with no remote, and says so', () => {
         const { dir } = scratch();
         const out = path.join(dir, 'builds');
-        assert.match(builds(out), /No remote yet/);
+        assertHas(builds(out), 'No remote yet');
         assert.equal(git(out, 'log', '--format=%s'), 'builds: start');
     });
 });
@@ -105,12 +106,12 @@ describe('push builds', () => {
         git(out, 'commit', '-qam', 'build: #3');
         git(out, 'tag', '-a', '3', '-m', '#3');
 
-        assert.match(push(out), /Build #3 is on /);
+        assertHas(push(out), 'Build #3 is on ');
         assert.equal(
             git(remote, 'rev-parse', 'main'), git(out, 'rev-parse', 'HEAD')
         );
         assert.equal(git(remote, 'tag'), '3');
-        assert.match(push(out), /Build #3 is on /);
+        assertHas(push(out), 'Build #3 is on ');
     });
 
     it('says how to add a remote when there is none', () => {
@@ -127,7 +128,7 @@ describe('push builds', () => {
     });
 
     it('has a help of its own', () => {
-        assert.match(push('--help'), /with no new one/);
+        assertHas(push('--help'), 'with no new one');
     });
 });
 
@@ -297,14 +298,14 @@ describe('build', () => {
             const before = manifest();
             const said = umpordez(['builds', URL], URL,
                 path.join(app, 'server'));
-            assert.match(said, /Saved in \.umpordez\/manifest\.json/);
+            assertHas(said, 'Saved in .umpordez/manifest.json');
             assert.deepEqual(manifest(), {
                 ...before, details: { ...before.details, buildsRepo: URL }
             });
             assert.ok(fs.existsSync(path.join(dir, 'builds/build-number')));
 
             fs.rmSync(path.join(dir, 'builds'), { recursive: true });
-            assert.doesNotMatch(umpordez(['builds']), /Saved in/);
+            assertLacks(umpordez(['builds']), 'Saved in');
             assert.equal(git(path.join(dir, 'builds'), 'log', '--format=%s'),
                 'builds: start');
         });
@@ -367,17 +368,17 @@ describe('build', () => {
                 git(out, 'show', '--format=', '--name-only', '2^{commit}'),
                 'build-number\nserver/dist/a.js'
             );
-            assert.match(said, /Server:/);
-            assert.doesNotMatch(said, /Site UI/);
-            assert.match(said, /server: \.\/scripts\/deploy\/deploy\.sh --only api/);
+            assertHas(said, 'Server:');
+            assertLacks(said, 'Site UI');
+            assertHas(said, 'server: ./scripts/deploy/deploy.sh --only api');
 
             stamp('three');
             umpordez(['build', '--only', 'site']);
             assert.equal(built('server/dist/a.js'), 'two');
             assert.equal(built('ui/site/a.js'), 'three');
             assert.equal(number(), '3');
-            assert.match(umpordez(['build']),
-                /on the server: \.\/scripts\/deploy\/deploy\.sh\n/);
+            assertHas(umpordez(['build']),
+                'on the server: ./scripts/deploy/deploy.sh\n');
         });
 
         it('--only refuses a piece the project does not have', () => {
@@ -413,7 +414,7 @@ describe('build', () => {
             assert.equal(built('ui/site/a.js'), 'one');
             assert.ok(two.includes('  On the server:\n    cd /apps/app/app '
                 + '&& git pull && ./scripts/deploy/deploy.sh --only api\n'));
-            assert.doesNotMatch(two, /The project has/);
+            assertLacks(two, 'The project has');
 
             assert.throws(() => umpordez(['release', 'admin']),
                 err => /has no admin[^]*umpordez add admin/
@@ -451,7 +452,7 @@ describe('build', () => {
             assert.ok(!JSON.stringify(token.manifest()).includes('s3cret'));
 
             const other = project({ buildsRepo: 'git@example.com:me/b.git' });
-            assert.match(other.umpordez(['builds', URL]), /The project says/);
+            assertHas(other.umpordez(['builds', URL]), 'The project says');
             assert.equal(other.manifest().details.buildsRepo,
                 'git@example.com:me/b.git');
         });

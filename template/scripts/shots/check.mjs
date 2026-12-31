@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
-    APP, FEATURE, PRESETS, SHOTS, appLocales, parseArgs
+    APP, FEATURE, PRESETS, SHOTS, appLocales, isImage, parseArgs
 } from './lib.mjs';
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -108,7 +108,7 @@ for (const [name, preset] of Object.entries(PRESETS)) {
             continue;
         }
         const files = readdirSync(ldir)
-            .filter(f => /\.(png|jpe?g)$/i.test(f)).sort();
+            .filter(isImage).sort();
         counts[locale] = files;
         for (const f of files) {
             const file = join(ldir, f);
@@ -164,7 +164,7 @@ if (existsSync(fdir)) {
         console.log('\nGoogle Play · Feature graphic  (feature-graphic/)');
     }
     let bad = 0;
-    const files = readdirSync(fdir).filter(f => /\.(png|jpe?g)$/i.test(f));
+    const files = readdirSync(fdir).filter(isImage);
     for (const f of files) {
         const info = imageInfo(join(fdir, f));
         const ok = info && !info.alpha

@@ -86,7 +86,7 @@ export function wantsAppLanding(details, preset) {
 }
 
 function hexToHsl(hex) {
-    hex = hex.replace(/^#/, '');
+    hex = hex.replace('#', '');
     const r = parseInt(hex.substring(0, 2), 16) / 255;
     const g = parseInt(hex.substring(2, 4), 16) / 255;
     const b = parseInt(hex.substring(4, 6), 16) / 255;
@@ -349,8 +349,8 @@ export function buildReplacements(details) {
         '{{MOBILE_DIR}}': mobileApps(details)[0].dir,
         '{{PROJECT_SLUG_UPPER}}': details.slug
             .toUpperCase()
-            .replace(/-/g, '_'),
-        '{{PROJECT_SLUG_UNDERSCORE}}': details.slug.replace(/-/g, '_'),
+            .replaceAll('-', '_'),
+        '{{PROJECT_SLUG_UNDERSCORE}}': details.slug.replaceAll('-', '_'),
         '{{PROJECT_DESCRIPTION}}': details.description,
         '{{DOMAIN}}': details.domain,
         '{{DB_NAME}}': details.dbName,
@@ -377,7 +377,7 @@ export function buildReplacements(details) {
         '{{CERTBOT_NAMES}}': hosts.map(host => `-d ${host}`).join(' '),
         '{{UNITS}}': unitsFor(details).join(' '),
         '{{ENV_PREFIX}}': details.slug.toUpperCase()
-            .replace(/-/g, '_').replace(/^(?=\d)/, '_'),
+            .replaceAll('-', '_').replace(/^(?=\d)/, '_'),
         '{{LIGHT_THEME_CSS}}': themeToCSS(theme.light),
         '{{DARK_THEME_CSS}}': themeToCSS(theme.dark),
         '{{DEFAULT_THEME}}': details.defaultTheme,

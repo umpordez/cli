@@ -3,9 +3,8 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import {
-    APP, APP_PATH, PLAY_LISTING, STORE_CONFIG, easEnv, isStarter,
+    APP, APP_PATH, PLAY_LISTING, STORE_CONFIG, confirm, easEnv, isStarter,
     playLocales, readJson
 } from './lib.mjs';
 
@@ -120,24 +119,6 @@ function showApple() {
     }
 }
 
-async function confirm(stores) {
-    if (has('--yes')) {
-        return true;
-    }
-    if (!process.stdin.isTTY) {
-        stop('No terminal to ask in: run it again with --yes.');
-    }
-    const where = [
-        stores.ios && 'the App Store', stores.android && 'Google Play'
-    ].filter(Boolean).join(' and ');
-    const ask = createInterface({
-        input: process.stdin, output: process.stdout
-    });
-    const answer = await ask.question(`\nSend this to ${where}? [y/N] `);
-    ask.close();
-    return /^[ys]/i.test(answer.trim());
-}
-
 function pull(stores) {
     const images = ['--images', '--missing'].filter(has);
     const how = has('--public') ? ['--public'] : [];
@@ -196,7 +177,10 @@ async function main() {
     if (stores.android) {
         checkPlay();
     }
-    if (!await confirm(stores)) {
+    const where = [
+        stores.ios && 'the App Store', stores.android && 'Google Play'
+    ].filter(Boolean).join(' and ');
+    if (!has('--yes') && !await confirm(`Send this to ${where}?`)) {
         console.log('Nothing was sent.');
         return;
     }
@@ -231,4 +215,7 @@ async function main() {
     }
 }
 
-await main();
+main().catch(err => {
+    console.error(err.message);
+    process.exitCode = 1;
+});

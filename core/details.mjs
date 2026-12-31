@@ -5,6 +5,7 @@ import {
     componentsForPreset,
     presetNameForComponents
 } from './template-variables.mjs';
+import { asHexColor, withoutAccents } from './text.mjs';
 
 export const PRESETS = {
     local: {
@@ -55,10 +56,7 @@ export function isMcpOnly(c) {
 }
 
 export function slugify(text) {
-    return text
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
+    return withoutAccents(text.toLowerCase())
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
 }
@@ -94,7 +92,7 @@ export function resolveDetails(answers) {
         iap: true,
         storeKit: true,
         description: '',
-        dbName: slug.replace(/-/g, '_').replace(/^(?=\d)/, 'db_'),
+        dbName: slug.replaceAll('-', '_').replace(/^(?=\d)/, 'db_'),
         dbUser: 'postgres',
         adminEmail: 'admin@localhost.com',
         apiPort: '4000',
@@ -127,8 +125,7 @@ export function resolveDetails(answers) {
         worker: !!given.worker && !!components.localWeb,
         mcp: !!given.mcp && !!components.localWeb,
         locales: parseLocales(given.locales ?? DEFAULT_LOCALES),
-        primaryColor: given.primaryColor?.replace(/^#?/, '#')
-            ?? '#2563eb'
+        primaryColor: asHexColor(given.primaryColor ?? '2563eb')
     };
 }
 

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
+import { assertHas } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -186,7 +187,7 @@ describe('store-creatives', () => {
         const before = fs.readFileSync(store, 'utf8');
         const again = send('--yes');
         assert.equal(again.status, 0, again.out);
-        assert.match(again.out, / 0 to send/);
+        assertHas(again.out, ' 0 to send');
         assert.equal(fs.readFileSync(store, 'utf8'), before);
 
         await draw('header', locales[0], 'green');
@@ -199,26 +200,26 @@ describe('store-creatives', () => {
     });
 
     it('with no image sends nothing, and asks before it sends', async () => {
-        assert.match(send().out, /nothing to send/);
+        assertHas(send().out, 'nothing to send');
         await draw('header', locales[0], 'red');
         assert.equal(send('--dry').status, 0);
         const { status, out } = send();
         assert.equal(status, 1);
-        assert.match(out, /No terminal/);
+        assertHas(out, 'No terminal');
         assert.deepEqual(readStore().images, {});
     });
 
     it('stops on a wrong size, alpha, flag or closed version', async () => {
         assert.equal(send('--chek').status, 1);
         await draw('header', locales[0], 'red', { height: 1000 });
-        assert.match(send('--yes').out, /must be 3840x1646/);
+        assertHas(send('--yes').out, 'must be 3840x1646');
         await draw('header', locales[0], '#ff000080', { channels: 4 });
         assert.match(send('--yes').out, /no\s+alpha/);
         await draw('header', locales[0], 'red');
         fs.writeFileSync(store, JSON.stringify({
             ...readStore(), state: 'WAITING_FOR_REVIEW'
         }));
-        assert.match(send('--yes').out, /No version is open/);
+        assertHas(send('--yes').out, 'No version is open');
         assert.deepEqual(readStore().images, {});
     });
 
@@ -230,7 +231,7 @@ describe('store-creatives', () => {
         fs.writeFileSync(
             store, JSON.stringify({ ...readStore(), refuse: true })
         );
-        assert.match(send('--yes').out, /Apple refused the image/);
+        assertHas(send('--yes').out, 'Apple refused the image');
         assert.deepEqual(readStore().placements, placements);
     });
 });

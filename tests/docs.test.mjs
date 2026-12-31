@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PRESETS, resolveDetails } from '../core/details.mjs';
 import { renderTemplate } from '../core/render.mjs';
+import { assertHas } from './assert-text.mjs';
 
 const CLI = path.join(import.meta.dirname, '..');
 const DOCS = ['README.md', 'AGENTS.md', 'STORE.md', 'ROADMAP.md',
@@ -280,13 +281,13 @@ describe('markdown', () => {
             '# title\n\nText:\n\n| a | b |\n|---|---|\n| `c|d` | e |\n\n'
             + '1. one\n   more\n2. two\n\n```\n| x\n```\n'
         ), []);
-        assert.match(
+        assertHas(
             sourceProblems('| a |\n|---|\n<!-- if x -->\n| b |\n<!-- end -->\n')
-                .join(), /no header above it/
+                .join(), 'no header above it'
         );
-        assert.match(
+        assertHas(
             sourceProblems('```\n<!-- if x -->\na\n<!-- end -->\n```\n')
-                .join(), /inside code/
+                .join(), 'inside code'
         );
         assert.deepEqual(sourceProblems(
             '| a |\n|---|\n| b <!-- if x --> |\n\n<!-- if x -->\n\n'

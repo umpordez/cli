@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -220,9 +221,9 @@ console.log('notes ' + args);
         assert.ok(opened.startsWith(archives));
         assert.match(opened.slice(archives.length),
             /^\/\d{4}-\d\d-\d\d\/Archiver 0\.1\.0 \(1\) [\d.]+\.xcarchive$/);
-        assert.doesNotMatch(log, /-exportArchive/);
+        assertLacks(log, '-exportArchive');
         assert.equal(stdout.match(/^ {4}Archiver$/gm)?.length, 1);
-        assert.match(stdout, /attach build/);
+        assertHas(stdout, 'attach build');
     });
 
     it('skips the pods with --no-pods', () => {
@@ -247,7 +248,7 @@ console.log('notes ' + args);
             assert.match(options,
                 new RegExp(`<key>${key}</key>\\s*${value}`));
         }
-        assert.match(stdout, /Uploaded\. Next/);
+        assertHas(stdout, 'Uploaded. Next');
     });
 
     it('push ios uploads without being told to', () => {
@@ -280,10 +281,10 @@ console.log('notes ' + args);
         const refused = push(['--path', 'x']);
         scripts.forEach((file, i) => fs.writeFileSync(file, real[i]));
         assert.equal(status, 1);
-        assert.match(stdout, /ios --upload\n/);
-        assert.doesNotMatch(stdout, /android \n/);
+        assertHas(stdout, 'ios --upload\n');
+        assertLacks(stdout, 'android \n');
         assert.match(stdout, /push ios: FAILED[^]*push android: not started/);
-        assert.match(stdout, /umpordez push ios && umpordez push android/);
+        assertHas(stdout, 'umpordez push ios && umpordez push android');
         assert.equal(both.status, 0);
         assert.match(both.stdout, /ios --upload\n[^]*android \n/);
         assert.match(both.stdout, /push ios: sent\n.*push android: sent/);
@@ -302,7 +303,7 @@ console.log('notes ' + args);
         ));
         const sent = archive([...args, '--upload']);
         assert.equal(sent.status, 0, sent.stderr);
-        assert.match(sent.log, /-exportArchive/);
+        assertHas(sent.log, '-exportArchive');
         for (const { log } of [opened, sent]) {
             assert.doesNotMatch(log, /xcodebuild archive|^pod /m);
         }
@@ -312,8 +313,8 @@ console.log('notes ' + args);
         archiveAt(path.join(root, 'other.xcarchive'), { id: 'com.other' });
         const other = archive(['--path', 'other.xcarchive', '--upload']);
         assert.equal(other.status, 1);
-        assert.match(other.stderr, /archive is of com\.other/);
-        assert.doesNotMatch(other.log, /-exportArchive/);
+        assertHas(other.stderr, 'archive is of com.other');
+        assertLacks(other.log, '-exportArchive');
         assert.equal(archive(['--path', 'nothing.xcarchive']).status, 1);
         assert.equal(archive(['--path', '--upload']).status, 1);
     });
@@ -332,24 +333,24 @@ console.log('notes ' + args);
         const { status, stderr, log } = archive();
         fake('uname', 'echo Darwin');
         assert.equal(status, 1);
-        assert.match(stderr, /needs macOS/);
-        assert.doesNotMatch(log, /xcodebuild/);
+        assertHas(stderr, 'needs macOS');
+        assertLacks(log, 'xcodebuild');
     });
 
     it('sends to prebuild when there is no workspace', () => {
         fs.rmSync(ios, { recursive: true });
         const { status, stderr } = archive();
         assert.equal(status, 1);
-        assert.match(stderr, /prebuild\.sh/);
+        assertHas(stderr, 'prebuild.sh');
     });
 
     it('does not build when ios/ has another version', () => {
         writeIos({ build: '2' });
         const { status, stderr, log } = archive();
         assert.equal(status, 1);
-        assert.match(stderr, /CURRENT_PROJECT_VERSION is 2/);
-        assert.match(stderr, /ios\/Archiver\/Info\.plist: CFBundleVersion/);
-        assert.match(stderr, /bump-version\.sh 0\.1\.0 1/);
+        assertHas(stderr, 'CURRENT_PROJECT_VERSION is 2');
+        assertHas(stderr, 'ios/Archiver/Info.plist: CFBundleVersion');
+        assertHas(stderr, 'bump-version.sh 0.1.0 1');
         assert.doesNotMatch(log, /^pod |xcodebuild archive/m);
     });
 
@@ -358,15 +359,15 @@ console.log('notes ' + args);
             'export NODE_BINARY=/gone/node\n');
         const { status, stderr, log } = archive();
         assert.equal(status, 1);
-        assert.match(stderr, /\/gone\/node/);
-        assert.doesNotMatch(log, /xcodebuild archive/);
+        assertHas(stderr, '/gone/node');
+        assertLacks(log, 'xcodebuild archive');
     });
 
     it('stops when the pods fail', () => {
         const { status, stderr, log } = archive([], { POD_EXIT: '1' });
         assert.equal(status, 1);
-        assert.match(stderr, /pod ran in/);
-        assert.doesNotMatch(log, /xcodebuild archive/);
+        assertHas(stderr, 'pod ran in');
+        assertLacks(log, 'xcodebuild archive');
     });
 
     it('shows the error of a failed archive, and sends nothing', () => {
@@ -376,10 +377,10 @@ console.log('notes ' + args);
         );
         assert.equal(status, 1);
         assert.ok(stderr.includes(error));
-        assert.doesNotMatch(stdout + stderr, /noise/);
-        assert.doesNotMatch(log, /-exportArchive/);
+        assertLacks(stdout + stderr, 'noise');
+        assertLacks(log, '-exportArchive');
         const file = stderr.match(/^\s*(\/.*archive\.log)$/m)?.[1] ?? '';
-        assert.match(fs.readFileSync(file, 'utf8'), /noise/);
+        assertHas(fs.readFileSync(file, 'utf8'), 'noise');
     });
 
     it('archives again, once, when a step that ended well is the error', () => {
@@ -394,7 +395,7 @@ console.log('notes ' + args);
         const failed = archive(['--upload'], { ARCHIVE_ERROR: falseAlarm });
         assert.equal(failed.status, 1);
         assert.equal(tries(failed.log), 2);
-        assert.doesNotMatch(failed.log, /-exportArchive/);
+        assertLacks(failed.log, '-exportArchive');
         const real = archive(
             [], { ARCHIVE_ERROR: `${falseAlarm}\na.swift:1:1: error: no` }
         );
@@ -409,8 +410,8 @@ console.log('notes ' + args);
         };
         const refused = upload('27.3');
         assert.equal(refused.status, 1);
-        assert.match(refused.stderr, /closes as soon as it opens on iOS 27/);
-        assert.doesNotMatch(refused.log, /-exportArchive/);
+        assertHas(refused.stderr, 'closes as soon as it opens on iOS 27');
+        assertLacks(refused.log, '-exportArchive');
         const adopted = upload('27.3', { UIApplicationSceneManifest: 'yes' });
         assert.equal(adopted.status, 0, adopted.stderr);
         assert.equal(upload('26.2').status, 0);
@@ -421,8 +422,8 @@ console.log('notes ' + args);
             ['--upload'], { ARCHIVED_BUILD: '5' }
         );
         assert.equal(status, 1);
-        assert.match(stderr, /expected 0\.1\.0 \(build 1\), the archive has/);
-        assert.doesNotMatch(log, /-exportArchive/);
+        assertHas(stderr, 'expected 0.1.0 (build 1), the archive has');
+        assertLacks(log, '-exportArchive');
     });
 
     it('says to bump when the build was already uploaded', () => {
@@ -431,8 +432,8 @@ console.log('notes ' + args);
                 + 'previously uploaded version: \'1\'.'
         });
         assert.equal(status, 1);
-        assert.match(stderr, /bump-version\.sh 0\.1\.0 2/);
-        assert.doesNotMatch(stderr, /only the upload again/);
+        assertHas(stderr, 'bump-version.sh 0.1.0 2');
+        assertLacks(stderr, 'only the upload again');
     });
 
     it('keeps the archive for another try when the upload fails', () => {
@@ -440,9 +441,9 @@ console.log('notes ' + args);
             ['--upload'], { UPLOAD_ERROR: 'No Accounts' }
         );
         assert.equal(status, 1);
-        assert.match(stderr, /Settings → Accounts/);
+        assertHas(stderr, 'Settings → Accounts');
         assert.match(stderr, /--upload --path ".*\.xcarchive"/);
-        assert.doesNotMatch(stderr, /bump-version/);
+        assertLacks(stderr, 'bump-version');
     });
 
     it('builds for Android, submits, writes the notes', () => {
@@ -452,7 +453,7 @@ console.log('notes ' + args);
         assert.equal(status, 0, stderr);
         assert.match(log, /^eas build .*--profile production --local/m);
         assert.match(log, /^eas submit .*--path build-9\.aab/m);
-        assert.match(stdout, /notes --notes,1/);
+        assertHas(stdout, 'notes --notes,1');
         assert.ok(!fs.existsSync(path.join(app, 'build-9.aab')));
     });
 
@@ -464,15 +465,15 @@ console.log('notes ' + args);
         };
         assert.match(built(''), /MaxMetaspaceSize=1g.*idletimeout=60000/);
         const mine = built('-Dorg.gradle.jvmargs=-Xmx6g');
-        assert.match(mine, /jvmargs=-Xmx6g/);
-        assert.doesNotMatch(mine, /MaxMetaspaceSize/);
+        assertHas(mine, 'jvmargs=-Xmx6g');
+        assertLacks(mine, 'MaxMetaspaceSize');
     });
 
     it('builds nothing when Google Play has the build already', () => {
         playAnswers(0);
         const { status, stderr, log } = script('release-android', []);
         assert.equal(status, 1);
-        assert.match(stderr, /already has versionCode 1/);
+        assertHas(stderr, 'already has versionCode 1');
         assert.doesNotMatch(log, /^eas build/m);
     });
 
@@ -481,12 +482,12 @@ console.log('notes ' + args);
         playAnswers(3, 0);
         const arrived = script('release-android', [], env);
         assert.equal(arrived.status, 0, arrived.stderr);
-        assert.match(arrived.stdout, /arrived all the same/);
-        assert.match(arrived.stdout, /notes --notes,1/);
+        assertHas(arrived.stdout, 'arrived all the same');
+        assertHas(arrived.stdout, 'notes --notes,1');
         playAnswers(3, 3);
         const lost = script('release-android', [], env);
         assert.equal(lost.status, 1);
-        assert.match(lost.stderr, /submit failed\. Keeping/);
+        assertHas(lost.stderr, 'submit failed. Keeping');
         assert.ok(fs.existsSync(path.join(app, 'build-9.aab')));
         fs.rmSync(path.join(app, 'build-9.aab'));
     });

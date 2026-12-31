@@ -8,8 +8,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
     APP, APP_PATH, PLAY_DETAILS, PLAY_LISTING, REPO, SHOTS, STORE_CONFIG,
-    answerTo, appLocales, count, elapsed, fileSize, images, language,
-    matchLocale, playLocales, readJson, saveImages, whileWaiting
+    answerTo, appLocales, count, elapsed, fileSize, imageType, images,
+    language, matchLocale, playLocales, readJson, saveImages, whileWaiting
 } from './lib.mjs';
 
 const args = process.argv.slice(2);
@@ -465,8 +465,7 @@ async function send(locales) {
                         name: `${locale} ${KINDS[kind]}`,
                         files: list.map(file => ({
                             bytes: file === ICON ? icon : readFileSync(file),
-                            type: /\.jpe?g$/i.test(file)
-                                ? 'image/jpeg' : 'image/png'
+                            type: imageType(file)
                         }))
                     })
                     : 'kept';
@@ -500,7 +499,7 @@ async function sendGraphics(locales) {
                 name: `${locale} ${KINDS.featureGraphic}`,
                 files: [{
                     bytes: readFileSync(file),
-                    type: /\.jpe?g$/i.test(file) ? 'image/jpeg' : 'image/png'
+                    type: imageType(file)
                 }]
             });
         }

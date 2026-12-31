@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -84,7 +85,7 @@ if (arg === 'send') {
     it('stops on a starter text', () => {
         const { status, out } = run(['--yes']);
         assert.equal(status, 1);
-        assert.match(out, /Still says TODO/);
+        assertHas(out, 'Still says TODO');
         assert.equal(sent(), '');
         replaceTodo(path.join(app, 'fastlane'));
         const config = path.join(app, 'store.config.json');
@@ -95,7 +96,7 @@ if (arg === 'send') {
     it('needs the Play key only for Play', () => {
         const both = run(['--yes']);
         assert.equal(both.status, 1);
-        assert.match(both.out, /No Google Play key/);
+        assertHas(both.out, 'No Google Play key');
         assert.equal(sent(), '');
         assert.equal(run(['--ios', '--yes']).status, 0);
         assert.equal(sent(), 'apple metadata:push\n');
@@ -112,7 +113,7 @@ if (arg === 'send') {
 
     it('sends nothing with --dry, --check, a wrong flag or no answer', () => {
         assert.equal(run(['--dry']).status, 0);
-        assert.match(run(['--check']).out, /play --check/);
+        assertHas(run(['--check']).out, 'play --check');
         assert.equal(run(['--yes', '--chek']).status, 1);
         assert.equal(run([]).status, 1);
         assert.equal(run(['--yes'], { WHOAMI_EXIT: '1' }).status, 1);
@@ -135,11 +136,11 @@ if (arg === 'send') {
     it('says which store got it when one fails', () => {
         const apple = run(['--yes'], { PUSH_EXIT: '1' });
         assert.equal(apple.status, 1);
-        assert.match(apple.out, /Google Play got nothing/);
+        assertHas(apple.out, 'Google Play got nothing');
         assert.equal(sent(), 'apple metadata:push\n');
         const play = run(['--yes'], { PLAY_EXIT: '1' });
         assert.equal(play.status, 1);
-        assert.match(play.out, /The App Store listing was sent/);
+        assertHas(play.out, 'The App Store listing was sent');
     });
 });
 
@@ -278,7 +279,7 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
         assert.deepEqual(same.phones, []);
         assert.equal(same.commits, 1);
         assert.match(sent(), /POST .*\/icon/);
-        assert.match(same.out, /phone: 2 already the same on Play, skipped/);
+        assertHas(same.out, 'phone: 2 already the same on Play, skipped');
         fs.rmSync(log);
 
         const [first] = locales;
@@ -305,11 +306,11 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
         const ask = code => send({}, {}, ['--on-play', code]);
         const [onTrack, uploaded, absent] = ['7', '8', '9'].map(ask);
         assert.equal(onTrack.status, 0, onTrack.out);
-        assert.match(onTrack.out, /has versionCode 7: internal/);
+        assertHas(onTrack.out, 'has versionCode 7: internal');
         assert.equal(uploaded.status, 0);
-        assert.match(uploaded.out, /has versionCode 8: uploaded/);
+        assertHas(uploaded.out, 'has versionCode 8: uploaded');
         assert.equal(absent.status, 3);
-        assert.match(absent.out, /does not have versionCode 9/);
+        assertHas(absent.out, 'does not have versionCode 9');
         assert.equal(onTrack.commits + uploaded.commits + absent.commits, 0);
     });
 
@@ -318,8 +319,8 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
             swapped(), { FAIL: 'hung', FAIL_AT: 'upload' }
         );
         assert.equal(status, 0, out);
-        assert.match(out, /still waiting for Google/);
-        assert.match(out, /phone 2\/2: no answer, nothing in 240 s/);
+        assertHas(out, 'still waiting for Google');
+        assertHas(out, 'phone 2/2: no answer, nothing in 240 s');
         assert.equal(phones.length, 4, phones.join('\n'));
         assert.deepEqual(saved(), hashes);
     });
@@ -342,8 +343,8 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
                 swapped(), { FAIL_AT: 'upload', ...env }
             );
             assert.equal(status, 1, out);
-            assert.match(out, /phone 2\/2: /);
-            assert.match(out, /nothing changed on Google Play/);
+            assertHas(out, 'phone 2/2: ');
+            assertHas(out, 'nothing changed on Google Play');
             assert.equal(commits, 0);
             assert.equal(drops, 1);
         }
@@ -352,12 +353,12 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
     it('a request that is safe to repeat goes again, a few times', () => {
         const once = send(hashes, { FAIL: 'hung', FAIL_AT: '/details' });
         assert.equal(once.status, 0, once.out);
-        assert.match(once.out, /nothing in 60 s, trying again \(1 of 3\)/);
+        assertHas(once.out, 'nothing in 60 s, trying again (1 of 3)');
         const never = send(
             hashes, { FAIL: 'hung', FAIL_AT: '/edits', FAIL_TIMES: '99' }
         );
         assert.equal(never.status, 1);
-        assert.match(never.out, /\/edits: no answer/);
+        assertHas(never.out, '/edits: no answer');
     });
 
     it('a commit with no answer is never sent twice', () => {
@@ -367,8 +368,8 @@ globalThis.fetch = async (url, { method = 'GET', body, signal } = {}) => {
                 hashes, { FAIL, FAIL_AT: ':commit' }
             );
             assert.equal(status, 1);
-            assert.match(out, /Google may have saved it or not/);
-            assert.doesNotMatch(out, /nothing changed/);
+            assertHas(out, 'Google may have saved it or not');
+            assertLacks(out, 'nothing changed');
             assert.equal(commits, 1);
             assert.equal(drops, 0);
         }

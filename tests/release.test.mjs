@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const CLI = path.join(
     path.dirname(fileURLToPath(import.meta.url)), '..', 'cli.mjs'
@@ -204,7 +205,7 @@ let appleNotes = {};
 function assertNothingSent({ status, out }, why) {
     assert.equal(status, 1, out);
     assert.match(out, why);
-    assert.match(out, /Nothing was sent/);
+    assertHas(out, 'Nothing was sent');
     assert.deepEqual(writes(), []);
     assert.equal(git('tag', '--list', 'v*'), '');
 }
@@ -322,10 +323,10 @@ describe('release', () => {
         );
         assert.equal(git('rev-parse', 'v0.1.0^{commit}'),
             git('rev-parse', 'start'));
-        assert.doesNotMatch(out, /git push/);
-        assert.match(out, /GitHub: the tag is pushed and the release v0\.1/);
-        assert.match(out, /releases\/tag\/v0\.1\.0/);
-        assert.match(out, /GitHub: the release v0\.1\.0 is published/);
+        assertLacks(out, 'git push');
+        assertHas(out, 'GitHub: the tag is pushed and the release v0.1');
+        assertHas(out, 'releases/tag/v0.1.0');
+        assertHas(out, 'GitHub: the release v0.1.0 is published');
         const start = git('rev-parse', 'start');
         assert.deepEqual(githubCalls(), [
             { args: ['0.1.0', '--at', start, '--dry'] },
@@ -337,8 +338,8 @@ describe('release', () => {
         fs.rmSync(log);
         const again = release('--yes');
         assert.equal(again.status, 0, again.out);
-        assert.match(again.out, /GitHub: the release v0\.1\.0 is there/);
-        assert.match(again.out, /Nothing left to do/);
+        assertHas(again.out, 'GitHub: the release v0.1.0 is there');
+        assertHas(again.out, 'Nothing left to do');
         assert.deepEqual(writes(), []);
         assert.deepEqual(githubCalls().at(-1).args, ['0.1.0', '--dry']);
     });
@@ -346,11 +347,11 @@ describe('release', () => {
     it('keeps it here with --no-github', () => {
         const { status, out } = release('--yes', '--no-github');
         assert.equal(status, 0, out);
-        assert.match(out, /GitHub: nothing, --no-github/);
-        assert.match(out, /git push origin v0\.1\.0/);
+        assertHas(out, 'GitHub: nothing, --no-github');
+        assertHas(out, 'git push origin v0.1.0');
         assert.equal(git('tag', '--list', 'v*'), 'v0.1.0');
         assert.deepEqual(githubCalls(), []);
-        assert.match(release('--no-github').out, /Nothing left to do/);
+        assertHas(release('--no-github').out, 'Nothing left to do');
     });
 
     it('releases to the stores when GitHub cannot be reached', () => {
@@ -359,21 +360,21 @@ describe('release', () => {
         });
         const dry = release('--dry');
         assert.equal(dry.status, 0, dry.out);
-        assert.match(dry.out, /GitHub: no release, gh is not logged in\n/);
-        assert.match(dry.out, /Later: umpordez release github 0\.1\.0\n/);
+        assertHas(dry.out, 'GitHub: no release, gh is not logged in\n');
+        assertHas(dry.out, 'Later: umpordez release github 0.1.0\n');
         const { status, out } = release('--yes');
         assert.equal(status, 0, out);
         assert.equal(state().versions[0].state, 'WAITING_FOR_REVIEW');
-        assert.match(out, /GitHub: no release, gh is not logged in\n/);
+        assertHas(out, 'GitHub: no release, gh is not logged in\n');
         assert.ok(githubCalls().every(({ args }) => args.includes('--dry')));
-        assert.match(release('--yes').out, /Nothing left to do/);
+        assertHas(release('--yes').out, 'Nothing left to do');
 
         onGithub();
         const later = release('--yes');
         assert.equal(later.status, 0, later.out);
-        assert.match(later.out, /App Store: already there/);
-        assert.match(later.out, /git: v0\.1\.0 was already there/);
-        assert.match(later.out, /GitHub: the release v0\.1\.0 is published/);
+        assertHas(later.out, 'App Store: already there');
+        assertHas(later.out, 'git: v0.1.0 was already there');
+        assertHas(later.out, 'GitHub: the release v0.1.0 is published');
         assert.deepEqual(githubCalls().at(-1).args, ['0.1.0', '--yes']);
     });
 
@@ -381,10 +382,10 @@ describe('release', () => {
         onGithub({ fail: true });
         const { status, out } = release('--yes');
         assert.equal(status, 0, out);
-        assert.match(out, /gh said no/);
-        assert.match(out, /GitHub: NOT published, the reason is above\. /);
-        assert.match(out, /Later: umpordez release github 0\.1\.0\n/);
-        assert.doesNotMatch(out, /Run it again/);
+        assertHas(out, 'gh said no');
+        assertHas(out, 'GitHub: NOT published, the reason is above. ');
+        assertHas(out, 'Later: umpordez release github 0.1.0\n');
+        assertLacks(out, 'Run it again');
     });
 
     it('says how to get the script when the kit is an older one', () => {
@@ -392,15 +393,15 @@ describe('release', () => {
         git('commit', '-qam', 'an older kit');
         const { status, out } = release('--yes');
         assert.equal(status, 0, out);
-        assert.match(out, /GitHub: no release, scripts\/github-release\.mjs /);
-        assert.match(out, /umpordez update brings it, or umpordez adopt/);
+        assertHas(out, 'GitHub: no release, scripts/github-release.mjs ');
+        assertHas(out, 'umpordez update brings it, or umpordez adopt');
         assert.deepEqual(githubCalls(), []);
     });
 
     it('--dry and no terminal change nothing', () => {
         const dry = release('--dry');
         assert.equal(dry.status, 0, dry.out);
-        assert.match(dry.out, /to be attached/);
+        assertHas(dry.out, 'to be attached');
         assert.equal(githubCalls().length, 1);
         assert.ok(githubCalls()[0].args.includes('--dry'));
         assertNothingSent(release(), /No terminal/);
@@ -479,7 +480,7 @@ describe('release', () => {
         } });
         const { status, out } = release('--ios', '--yes');
         assert.equal(status, 0, out);
-        assert.match(out, /Apple is processing build 1/);
+        assertHas(out, 'Apple is processing build 1');
         assert.deepEqual(state().tracks.production, []);
     });
 
@@ -487,8 +488,8 @@ describe('release', () => {
         change({ fail: '/reviewSubmissions/s1' });
         const first = release('--yes');
         assert.equal(first.status, 1);
-        assert.match(first.out, /Told to fail/);
-        assert.match(first.out, /Google Play: not started/);
+        assertHas(first.out, 'Told to fail');
+        assertHas(first.out, 'Google Play: not started');
         assert.equal(git('tag', '--list', 'v*'), '');
 
         change({ fail: '/tracks/production' });
@@ -500,8 +501,8 @@ describe('release', () => {
         change({ fail: null });
         const third = release('--yes');
         assert.equal(third.status, 0, third.out);
-        assert.match(third.out, /App Store: already there/);
-        assert.match(third.out, /Google Play: sent for review/);
+        assertHas(third.out, 'App Store: already there');
+        assertHas(third.out, 'Google Play: sent for review');
     });
 
     it('rolls out on Google Play, and keeps who is there', () => {
@@ -513,7 +514,7 @@ describe('release', () => {
         assert.equal(mine.userFraction, 0.1);
         assert.equal(mine.status, 'inProgress');
         assert.deepEqual(other, old);
-        assert.match(release('--android', '--yes').out, /Nothing left/);
+        assertHas(release('--android', '--yes').out, 'Nothing left');
         const all = release('--android', '--rollout', '100', '--yes');
         assert.equal(all.status, 0, all.out);
         assert.equal(state().tracks.production.length, 1);
@@ -524,7 +525,7 @@ describe('release', () => {
         change({ onlySaves: true });
         const { status, out } = release('--android', '--yes');
         assert.equal(status, 0, out);
-        assert.match(out, /NOT sent for review/);
+        assertHas(out, 'NOT sent for review');
     });
 
     function withoutShellKey(work, more = {}) {
@@ -580,7 +581,7 @@ exports.getRequestClient = () => ({ request: async options => {
         withoutShellKey(() => {
             const { status, out } = release('--yes');
             assert.equal(status, 0, out);
-            assert.match(out, /with the Apple login of eas/);
+            assertHas(out, 'with the Apple login of eas');
             assert.equal(state().versions[0].state, 'WAITING_FOR_REVIEW');
         }, { PATH });
     });
@@ -598,7 +599,7 @@ exports.getRequestClient = () => ({ request: async options => {
             );
             const fromEnv = release('--ios', '--dry');
             assert.equal(fromEnv.status, 0, fromEnv.out);
-            assert.doesNotMatch(fromEnv.out, /login of eas/);
+            assertLacks(fromEnv.out, 'login of eas');
             fs.rmSync(dotenv);
 
             const file = at(`${APP}/eas.json`);
@@ -631,7 +632,7 @@ exports.getRequestClient = () => ({ request: async options => {
         const { status, out } = release('--app', 'free', '--yes');
         assert.equal(status, 0, out);
         assert.equal(git('tag', '--list', 'free-*'), 'free-v0.1.0');
-        assert.match(out, /GitHub: the release free-v0\.1\.0 is published/);
+        assertHas(out, 'GitHub: the release free-v0.1.0 is published');
         assert.deepEqual(githubCalls().map(call => call.app), ['free', 'free']);
     });
 });

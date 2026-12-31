@@ -10,6 +10,7 @@ import { PRESETS, resolveDetails } from '../core/details.mjs';
 import { addToProject } from '../commands/add.mjs';
 import { change, setInProject } from '../commands/set.mjs';
 import { updateProject } from '../commands/update.mjs';
+import { assertHas, assertLacks } from './assert-text.mjs';
 
 const log = console.log;
 let root;
@@ -209,10 +210,10 @@ describe('deploy kit', () => {
                     execFileSync('bash', ['-n', path.join(p.dir, rel)]);
                     assert.ok(fs.statSync(path.join(p.dir, rel)).mode
                         & 0o100, `${rel} runs`);
-                    assert.match(execFileSync(
+                    assertHas(execFileSync(
                         'bash', [path.join(p.dir, rel), '--help'],
                         { encoding: 'utf8' }
-                    ), /ON THE SERVER/, rel);
+                    ), 'ON THE SERVER', rel);
                 }
             });
 
@@ -267,27 +268,27 @@ describe('deploy kit', () => {
                 .filter(block => /listen 443/.test(block));
             assert.ok(servers.length > 0);
             for (const block of servers) {
-                assert.match(block, /location ~ \/\\\.\(\?!well-known\/\) \{/);
+                assertHas(block, 'location ~ /\\.(?!well-known/) {');
             }
             assert.doesNotMatch(full, /Upgrade|86400/);
             if (p.has('ui/admin/index.html')) {
-                assert.match(full, /add_header Content-Security-Policy /);
+                assertHas(full, 'add_header Content-Security-Policy ');
                 assert.match(full,
                     /\(recover\|verify\)\/ \{\n\s+access_log off;/);
-                assert.doesNotMatch(p.read('ui/admin/index.html'),
-                    /<script>/);
+                assertLacks(p.read('ui/admin/index.html'),
+                    '<script>');
             }
             if (p.has('server/apps/api')) {
                 assert.match(full, /^limit_req_zone /m);
-                assert.match(full, /limit_req zone=meu_app_auth /);
+                assertHas(full, 'limit_req zone=meu_app_auth ');
                 assert.match(full,
                     /reset-password\|verify-email\)\/ \{\n\s+access_log off;/);
             }
             if (p.has('ui/site/app.ts')) {
-                assert.match(p.read('ui/site/app.ts'),
-                    /Content-Security-Policy/);
-                assert.doesNotMatch(
-                    p.read('ui/site/views/partials/head.ejs'), /<script>/
+                assertHas(p.read('ui/site/app.ts'),
+                    'Content-Security-Policy');
+                assertLacks(
+                    p.read('ui/site/views/partials/head.ejs'), '<script>'
                 );
                 assert.ok(p.has('ui/site/public/js/menus.js'));
             }
@@ -322,7 +323,7 @@ describe('deploy kit', () => {
                 `ssl_certificate /etc/letsencrypt/live/${DOMAIN}/`
             ));
             assert.doesNotMatch(http, /^[^#\n]*(ssl|443|letsencrypt)/m);
-            assert.doesNotMatch(full, /includeSubDomains;/);
+            assertLacks(full, 'includeSubDomains;');
             assert.equal(names(full).length, hosts.length * 2);
             for (const [, name] of full.matchAll(/^upstream (\S+) /gm)) {
                 assert.match(name, /^meu_app_/);
@@ -334,7 +335,7 @@ describe('deploy kit', () => {
                 `${ASKS} `
                 + hosts.map(host => `-d ${host}`).join(' ') + '`'
             ));
-            assert.doesNotMatch(docs + full + http, /-d www\./);
+            assertLacks(docs + full + http, '-d www.');
             assert.ok(p.read('scripts/deploy/setup.sh')
                 .includes(`HOSTS="${hosts.join(' ')}"`));
 
@@ -405,7 +406,7 @@ describe('deploy kit', () => {
                 const s = service(unit);
                 if (isApp) {
                     assert.equal(p.has('mcp'), false);
-                    assert.doesNotMatch(unit, /MEU_APP_MCP/);
+                    assertLacks(unit, 'MEU_APP_MCP');
                     assert.doesNotMatch(
                         deploy + p.read('scripts/deploy/setup.sh')
                             + p.read('install.sh'),
@@ -425,11 +426,11 @@ describe('deploy kit', () => {
                     );
                     assert.equal(env.MEU_APP_MCP_API_URL, undefined);
                     assert.match(s.ExecStart[0], / dist\/apps\/mcp\/app\.js --http$/);
-                    assert.doesNotMatch(unit, /postgresql/);
+                    assertLacks(unit, 'postgresql');
                 }
                 const [block] = full.split(/^server \{$/m).filter(text =>
                     /server_name mcp\./.test(text) && /443/.test(text));
-                assert.match(block, /client_max_body_size 1M;/);
+                assertHas(block, 'client_max_body_size 1M;');
                 for (const header of ['Host $host',
                     'X-Forwarded-For $proxy_add_x_forwarded_for',
                     'X-Forwarded-Proto $scheme']) {
@@ -493,8 +494,8 @@ describe('deploy kit: details', () => {
                 assert.deepEqual(s.User, ['ligeiro']);
                 assert.match(s.ExecStart[0], /^\/usr\/local\/bin\/node /);
             }
-            assert.match(p.read('misc/logrotate.conf'),
-                /su ligeiro ligeiro/);
+            assertHas(p.read('misc/logrotate.conf'),
+                'su ligeiro ligeiro');
             const setup = p.read('scripts/deploy/setup.sh');
             assert.ok(setup.includes('UNIT_USER="ligeiro"'));
             assert.ok(setup.includes('UNIT_NODE="/usr/local/bin/node"'));
@@ -520,15 +521,15 @@ describe('deploy kit: details', () => {
             assert.equal(
                 envSample(p.read('ui/site/.env.sample')).PORT, '9020'
             );
-            assert.match(p.read('misc/nginx.conf'),
-                /server 127\.0\.0\.1:9020;/);
-            assert.match(p.read('misc/nginx-http.conf'),
-                /proxy_pass http:\/\/127\.0\.0\.1:9020;/);
+            assertHas(p.read('misc/nginx.conf'),
+                'server 127.0.0.1:9020;');
+            assertHas(p.read('misc/nginx-http.conf'),
+                'proxy_pass http://127.0.0.1:9020;');
             assert.deepEqual(service(p.read(API)).User, ['deploy']);
             assert.match(service(p.read(API)).ExecStart[0],
                 /^\/opt\/node\/bin\/node /);
-            assert.doesNotMatch(
-                p.list('misc').map(p.read).join(''), /meuapp\.com\.br/
+            assertLacks(
+                p.list('misc').map(p.read).join(''), 'meuapp.com.br'
             );
         });
 
@@ -563,9 +564,9 @@ describe('deploy kit: add and update', () => {
             assert.deepEqual(
                 p.list('misc'), [...SHARED, API, SITE_API, SITE].sort()
             );
-            assert.match(p.read('misc/nginx.conf'), /api\.meuapp\.com\.br/);
-            assert.match(p.read('scripts/deploy/deploy.sh'), /knex\.sh/);
-            assert.match(p.read('README.md'), /knex\.sh/);
+            assertHas(p.read('misc/nginx.conf'), 'api.meuapp.com.br');
+            assertHas(p.read('scripts/deploy/deploy.sh'), 'knex.sh');
+            assertHas(p.read('README.md'), 'knex.sh');
         });
 
     it('a production port changes the kit and leaves development alone',
@@ -579,11 +580,11 @@ describe('deploy kit: add and update', () => {
                 p.read('misc/systemd/meu-app-site.service'),
                 /^Environment=PORT=9020$/m
             );
-            assert.match(p.read('misc/nginx.conf'), /127\.0\.0\.1:9020;/);
-            assert.match(
-                p.read('misc/nginx-http.conf'), /127\.0\.0\.1:9020;/
+            assertHas(p.read('misc/nginx.conf'), '127.0.0.1:9020;');
+            assertHas(
+                p.read('misc/nginx-http.conf'), '127.0.0.1:9020;'
             );
-            assert.match(p.read('scripts/deploy/deploy.sh'), /SITE_PORT:-9020/);
+            assertHas(p.read('scripts/deploy/deploy.sh'), 'SITE_PORT:-9020');
         });
 
     it('the manifest holds no secret, password or absolute path',
@@ -604,9 +605,9 @@ describe('deploy kit: add and update', () => {
             assert.match(sample, /^JWT_TOKEN_SECRET=change-me$/m);
             assert.doesNotMatch(sample, /=[0-9a-f]{32,}$/m);
             assert.doesNotMatch(p.read('seed.sh'), /--password|admin123/);
-            assert.match(
+            assertHas(
                 p.read('install.sh'),
-                /JWT_TOKEN_SECRET=\$\(openssl rand -hex 32\)/
+                'JWT_TOKEN_SECRET=$(openssl rand -hex 32)'
             );
         });
 
@@ -633,7 +634,7 @@ describe('deploy kit: add and update', () => {
                 assert.equal(details[key], undefined, key);
             }
             assert.equal(p.read('server/.env.sample'), before);
-            assert.doesNotMatch(p.read('seed.sh'), /admin123/);
+            assertLacks(p.read('seed.sh'), 'admin123');
         });
 
     async function asBefore(p, files) {
@@ -707,8 +708,8 @@ describe('deploy kit: add and update', () => {
             p.write(file, JSON.stringify(manifest));
 
             await updateProject(p.dir, { yes: true });
-            assert.match(p.read(API), /Environment=PORT=4000/);
-            assert.match(p.read(API), /Environment=LISTEN_HOST=127\.0\.0\.1/);
+            assertHas(p.read(API), 'Environment=PORT=4000');
+            assertHas(p.read(API), 'Environment=LISTEN_HOST=127.0.0.1');
             assert.ok(!p.has(www));
         });
 });
@@ -983,7 +984,7 @@ describe('setup.sh, on a fake server', () => {
         );
         const result = setup(same);
         assert.equal(result.status, 0, result.stderr);
-        assert.match(result.stdout, /installed as it is in misc\/systemd/);
+        assertHas(result.stdout, 'installed as it is in misc/systemd');
         assert.equal(same.read(UNIT_FILE),
             fs.readFileSync(repoUnit, 'utf8'));
     });
@@ -1002,8 +1003,8 @@ describe('setup.sh, on a fake server', () => {
                     .map(box.read), files
             );
             assert.ok(!box.calls().some(call => /certbot|reload-or-restart/.test(call)));
-            assert.match(result.stdout, /nginx\.conf: unchanged/);
-            assert.match(result.stdout, /meu-app-site: unchanged/);
+            assertHas(result.stdout, 'nginx.conf: unchanged');
+            assertHas(result.stdout, 'meu-app-site: unchanged');
 
             fs.appendFileSync(box.at(UNIT_FILE), '# edited\n');
             box.forget();
@@ -1039,7 +1040,7 @@ describe('setup.sh, on a fake server', () => {
         box.forget();
         const result = setup(box);
         assert.notEqual(result.status, 0);
-        assert.match(result.stderr, /What was there before is back/);
+        assertHas(result.stderr, 'What was there before is back');
         assert.equal(box.read(SITE_FILE), good);
         assert.ok(!box.calls().includes('systemctl reload-or-restart nginx'));
         assert.ok(fs.readdirSync(box.at('apps/meu-app/backup'))
@@ -1060,7 +1061,7 @@ describe('setup.sh, on a fake server', () => {
         fs.symlinkSync(broken.at(SITE_FILE), broken.at(SITE_LINK));
         const result = setup(broken);
         assert.notEqual(result.status, 0);
-        assert.match(result.stderr, /went in before it/);
+        assertHas(result.stderr, 'went in before it');
         assert.match(result.stderr, /sudo rm .*sites-enabled/);
         assert.ok(!broken.has('apps/meu-app'));
         fs.rmSync(broken.at(SITE_LINK));
@@ -1069,7 +1070,7 @@ describe('setup.sh, on a fake server', () => {
         const noDns = fresh('box-dns');
         const refused = setup(noDns, { NO_DNS: DOMAIN });
         assert.notEqual(refused.status, 0);
-        assert.match(refused.stderr, /has no DNS record yet/);
+        assertHas(refused.stderr, 'has no DNS record yet');
         assert.ok(!noDns.has(SITE_FILE));
         assert.ok(!noDns.calls().some(call => call.startsWith('certbot')));
     });
@@ -1084,7 +1085,8 @@ describe('setup.sh, on a fake server', () => {
         other('traste-site', 3001);
         const taken = setup(box);
         assert.notEqual(taken.status, 0);
-        assert.match(taken.stderr, /port 3000 of meu-app-site is the one of falatheo-site/);
+        assertHas(taken.stderr,
+            'port 3000 of meu-app-site is the one of falatheo-site');
         assert.match(taken.stderr, /umpordez set prod-site-port 3002$/m);
         assert.ok(!box.has('apps/meu-app'));
         assert.ok(!box.calls().some(call => /certbot|nginx/.test(call)));
@@ -1137,7 +1139,7 @@ describe('setup.sh, on a fake server', () => {
         const box = fresh('box-no-repo');
         const result = setup(box, { BUILDS_REPO: '' });
         assert.notEqual(result.status, 0);
-        assert.match(result.stderr, /umpordez set builds-repo/);
+        assertHas(result.stderr, 'umpordez set builds-repo');
     });
 
     it('a server gets its .env once, and a host added later joins the '
@@ -1173,14 +1175,14 @@ describe('setup.sh, on a fake server', () => {
         box.forget();
         const second = box.run('setup.sh', [], { BUILDS_REPO: origin });
         assert.equal(second.status, 0, second.stderr);
-        assert.match(box.read(file), /MINE=1/);
+        assertHas(box.read(file), 'MINE=1');
         assert.deepEqual(
             box.calls().filter(call => call.startsWith('certbot')),
             [`${ASKS} --expand `
                 + `-d ${DOMAIN} -d api.${DOMAIN} -d api-site.${DOMAIN}`]
         );
         assert.ok(!isHttpOnly(box.read('site-at-certbot')));
-        assert.match(box.read(SITE_FILE), /upstream meu_app_site /);
+        assertHas(box.read(SITE_FILE), 'upstream meu_app_site ');
     });
 });
 
@@ -1214,7 +1216,7 @@ describe('nginx.sh, on a fake server', () => {
         const { status, stderr } = box.run('deploy.sh');
         assert.equal(status, 0, stderr);
         assert.equal(reloads(box), 1);
-        assert.match(box.read(GOOD_FILE), /# pulled/);
+        assertHas(box.read(GOOD_FILE), '# pulled');
     });
 
     it('a pull that nginx refuses gives way to the last good one, until '
@@ -1225,10 +1227,10 @@ describe('nginx.sh, on a fake server', () => {
         for (let i = 0; i < 2; i++) {
             const bad = box.run('nginx.sh');
             assert.notEqual(bad.status, 0);
-            assert.match(bad.stderr, /What was there before is back/);
+            assertHas(bad.stderr, 'What was there before is back');
             assert.ok(!fs.lstatSync(box.at(SITE_FILE)).isSymbolicLink());
             assert.equal(box.read(SITE_FILE), good);
-            assert.match(box.read(CONF), /REFUSED/);
+            assertHas(box.read(CONF), 'REFUSED');
         }
         assert.equal(reloads(box), 0);
         fs.writeFileSync(box.at(CONF), `${good}# fixed\n`);
@@ -1286,7 +1288,7 @@ describe('cert.sh, on a fake server', () => {
         box.forget();
         const again = box.run('cert.sh');
         assert.equal(again.status, 0, again.stderr);
-        assert.match(again.stdout, /has every host/);
+        assertHas(again.stdout, 'has every host');
         assert.deepEqual(box.calls(), []);
     });
 
@@ -1310,11 +1312,11 @@ describe('cert.sh, on a fake server', () => {
         assert.equal(right.stderr, '');
         const other = box.run('cert.sh', ['--dns'], { EC2_IP: '203.0.113.9' });
         assert.equal(other.status, 0, other.stderr);
-        assert.match(other.stderr, /does not point at this EC2 instance/);
+        assertHas(other.stderr, 'does not point at this EC2 instance');
         fs.writeFileSync(box.at(SITE_LINK), '');
         const closed = box.run('cert.sh', [], { CERTBOT_FAILS: '1' });
         assert.notEqual(closed.status, 0);
-        assert.match(closed.stderr, /security group/);
+        assertHas(closed.stderr, 'security group');
     });
 
     it('--renew-test rehearses the renewal of this certificate', () => {
@@ -1330,14 +1332,14 @@ describe('cert.sh, on a fake server', () => {
         const check = env => box.run('cert.sh', ['--check'], env);
         const good = check({});
         assert.equal(good.status, 0, good.stderr);
-        assert.match(good.stdout, /until Mar 23 12:00:00 2027 GMT/);
-        assert.match(good.stdout, /renewed by certbot\.timer/);
+        assertHas(good.stdout, 'until Mar 23 12:00:00 2027 GMT');
+        assertHas(good.stdout, 'renewed by certbot.timer');
         for (const host of hosts) {
             assert.ok(box.calls().some(call =>
                 call.endsWith(`-servername ${host}`)), host);
         }
         const snap = check({ TIMER: 'snap.certbot.renew.timer' });
-        assert.match(snap.stdout, /renewed by snap\.certbot/);
+        assertHas(snap.stdout, 'renewed by snap.certbot');
         for (const [env, says] of [
             [{ NOT_SERVED: '1' }, /serves no certificate/],
             [{ OTHER_NAME: '1' }, /certificate of another name/],
@@ -1358,11 +1360,11 @@ describe('cert.sh, on a fake server', () => {
         assert.equal(box.run('setup.sh', [], { BUILDS_REPO: full }).status, 0);
         const good = box.run('deploy.sh');
         assert.equal(good.status, 0, good.stderr);
-        assert.doesNotMatch(good.stderr, /NOTE/);
+        assertLacks(good.stderr, 'NOTE');
         const old = box.run('deploy.sh', [], { ENDING: '1' });
         assert.equal(old.status, 0, old.stderr);
-        assert.match(old.stderr, /NOTE: this deploy is fine/);
-        assert.match(old.stdout, /Deploy complete/);
+        assertHas(old.stderr, 'NOTE: this deploy is fine');
+        assertHas(old.stdout, 'Deploy complete');
         box.forget();
         assert.equal(box.run('deploy.sh', ['--local']).status, 0);
         assert.ok(!box.calls().some(call => call.startsWith('openssl')));
@@ -1398,7 +1400,7 @@ describe('an MCP server, on a fake server', () => {
 
         const first = box.run('setup.sh', [], { BUILDS_REPO: origin });
         assert.equal(first.status, 0, first.stderr + first.stdout);
-        assert.match(first.stdout, /Authorization: Bearer <token>/);
+        assertHas(first.stdout, 'Authorization: Bearer <token>');
         assert.match(box.read(env), /^MEU_APP_MCP_TOKEN=0123abcd$/m);
         assert.match(box.read(env), /^MEU_APP_MCP_OAUTH_ISSUER=$/m);
         assert.equal(fs.statSync(box.at(env)).mode & 0o777, 0o600);
@@ -1411,13 +1413,13 @@ describe('an MCP server, on a fake server', () => {
             box.read('etc/systemd/system/meu-app-mcp.service'),
             / dist\/apps\/mcp\/app\.js --http$/m
         );
-        assert.match(box.read(SITE_FILE), /server_name mcp\.meuapp\.com\.br;/);
+        assertHas(box.read(SITE_FILE), 'server_name mcp.meuapp.com.br;');
 
         fs.appendFileSync(box.at(env), 'MINE=1\n');
         const again = box.run('setup.sh', [], { BUILDS_REPO: origin });
         assert.equal(again.status, 0, again.stderr);
-        assert.match(box.read(env), /MINE=1/);
-        assert.doesNotMatch(again.stdout, /Authorization: Bearer/);
+        assertHas(box.read(env), 'MINE=1');
+        assertLacks(again.stdout, 'Authorization: Bearer');
 
         box.forget();
         const deploy = box.run('deploy.sh');
@@ -1434,7 +1436,7 @@ describe('an MCP server, on a fake server', () => {
         fs.rmSync(box.at(env));
         const bare = box.run('deploy.sh');
         assert.notEqual(bare.status, 0);
-        assert.match(bare.stderr, /setup\.sh writes it/);
+        assertHas(bare.stderr, 'setup.sh writes it');
     });
 
     const UNIT = 'etc/systemd/system/meu-app-mcp.service';
@@ -1453,7 +1455,7 @@ describe('an MCP server, on a fake server', () => {
         const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
         assert.equal(setup.status, 0, setup.stderr + setup.stdout);
         assert.equal(box.read(`${checkout}/server/.env`), token);
-        assert.doesNotMatch(setup.stdout, /Authorization: Bearer/);
+        assertLacks(setup.stdout, 'Authorization: Bearer');
     });
     const RESTART_ALL = 'systemctl restart meu-app-api '
         + 'meu-app-site-api meu-app-mcp';
@@ -1501,7 +1503,7 @@ describe('an MCP server, on a fake server', () => {
 
         const sick = box.run('deploy.sh', [], { DOWN: '9060/health' });
         assert.notEqual(sick.status, 0);
-        assert.match(sick.stderr, /did not answer as expected/);
+        assertHas(sick.stderr, 'did not answer as expected');
     });
 
     it('a server that ran the package moves to the app: setup, then '
@@ -1529,8 +1531,8 @@ describe('an MCP server, on a fake server', () => {
 
         const early = box.run('deploy.sh');
         assert.notEqual(early.status, 0);
-        assert.match(early.stderr, /still runs the MCP server from/);
-        assert.match(early.stderr, /Run scripts\/deploy\/setup\.sh/);
+        assertHas(early.stderr, 'still runs the MCP server from');
+        assertHas(early.stderr, 'Run scripts/deploy/setup.sh');
         assert.ok(!box.calls().some(call => /restart/.test(call)));
 
         const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
@@ -1539,16 +1541,16 @@ describe('an MCP server, on a fake server', () => {
         const backup = fs.readdirSync(box.at('apps/meu-app/backup'))
             .find(name => name.startsWith('meu-app-mcp.service.'));
         assert.equal(box.read(`apps/meu-app/backup/${backup}`), oldUnit);
-        assert.match(setup.stdout, /meu-app-mcp: not restarted/);
-        assert.match(setup.stdout, /server\/apps\/mcp\/app\.js yet/);
-        assert.match(setup.stdout, /mcp\/\.env opens nothing/);
+        assertHas(setup.stdout, 'meu-app-mcp: not restarted');
+        assertHas(setup.stdout, 'server/apps/mcp/app.js yet');
+        assertHas(setup.stdout, 'mcp/.env opens nothing');
         assert.ok(box.calls().includes('systemctl restart meu-app-api'));
         assert.ok(!box.calls().includes('systemctl restart meu-app-mcp'));
 
         box.forget();
         const unbuilt = box.run('deploy.sh');
         assert.notEqual(unbuilt.status, 0);
-        assert.match(unbuilt.stderr, /no build with the/);
+        assertHas(unbuilt.stderr, 'no build with the');
         assert.ok(!box.calls().some(call => /restart/.test(call)));
 
         builds(dir, 2, { server: true, mcp: true, from: 2 });
@@ -1561,7 +1563,7 @@ describe('an MCP server, on a fake server', () => {
         box.forget();
         const back = box.run('deploy.sh', ['--build', '1']);
         assert.notEqual(back.status, 0);
-        assert.match(back.stderr, /build 1 is from before the MCP server/);
+        assertHas(back.stderr, 'build 1 is from before the MCP server');
         assert.ok(box.calls().includes(RESTART_ALL));
         assert.ok(box.calls().includes(
             'curl http://127.0.0.1:4000/api/status'
@@ -1591,7 +1593,7 @@ describe('deploy.sh, on a fake server', () => {
         const { box, origin } = await ready('deploy-site', 'local', 1);
         const first = box.run('deploy.sh');
         assert.equal(first.status, 0, first.stderr + first.stdout);
-        assert.match(first.stdout, /Deploy complete \(build #1\)/);
+        assertHas(first.stdout, 'Deploy complete (build #1)');
         assert.equal(count(box, /^npm ci --omit=dev/), 1);
         assert.ok(box.calls().includes('systemctl restart meu-app-site'));
         for (const page of ['/robots.txt', '/sitemap.xml', '/privacy']) {
@@ -1609,17 +1611,17 @@ describe('deploy.sh, on a fake server', () => {
         builds(origin, 2, { from: 2 });
         box.forget();
         const second = box.run('deploy.sh');
-        assert.match(second.stdout, /Deploy complete \(build #2\)/);
+        assertHas(second.stdout, 'Deploy complete (build #2)');
         assert.equal(count(box, /^npm ci/), 1);
 
         box.forget();
         const back = box.run('deploy.sh', ['--build', '1']);
         assert.equal(back.status, 0, back.stderr);
-        assert.match(back.stdout, /Deploy complete \(build #1\)/);
+        assertHas(back.stdout, 'Deploy complete (build #1)');
         assert.equal(box.read('apps/meu-app/builds/ui/site/app.js'), '// 1');
         assert.equal(count(box, /^npm ci/), 1);
         const forward = box.run('deploy.sh');
-        assert.match(forward.stdout, /Deploy complete \(build #2\)/);
+        assertHas(forward.stdout, 'Deploy complete (build #2)');
         assert.notEqual(box.run('deploy.sh', ['--build', '9']).status, 0);
     });
 
@@ -1630,7 +1632,7 @@ describe('deploy.sh, on a fake server', () => {
                 DOWN: `${DOMAIN}/sitemap.xml`
             });
             assert.notEqual(down.status, 0);
-            assert.match(down.stderr, /public addresses do not/);
+            assertHas(down.stderr, 'public addresses do not');
             assert.equal(box.run('deploy.sh', ['--local'], {
                 DOWN: `${DOMAIN}/sitemap.xml`
             }).status, 0);
@@ -1639,7 +1641,7 @@ describe('deploy.sh, on a fake server', () => {
                 SITEMAP: 'http://localhost:3000'
             });
             assert.notEqual(wrong.status, 0);
-            assert.match(wrong.stderr, /SITE_URL comes from the unit/);
+            assertHas(wrong.stderr, 'SITE_URL comes from the unit');
 
             const unit = box.at(UNIT_FILE);
             fs.writeFileSync(unit, fs.readFileSync(unit, 'utf8')
@@ -1653,7 +1655,7 @@ describe('deploy.sh, on a fake server', () => {
             fs.rmSync(unit);
             const none = box.run('deploy.sh');
             assert.notEqual(none.status, 0);
-            assert.match(none.stderr, /Run scripts\/deploy\/setup\.sh/);
+            assertHas(none.stderr, 'Run scripts/deploy/setup.sh');
         });
 
     it('server: migrates before the restart, and not when going back',
@@ -1685,13 +1687,13 @@ describe('deploy.sh, on a fake server', () => {
                 MIGRATION_FAILS: '1'
             });
             assert.notEqual(failed.status, 0);
-            assert.match(failed.stderr, /Nothing was restarted/);
+            assertHas(failed.stderr, 'Nothing was restarted');
             assert.equal(count(box, /^systemctl restart/), 0);
 
             fs.rmSync(box.at('apps/meu-app/builds/server/.env'));
             const noEnv = box.run('deploy.sh');
             assert.notEqual(noEnv.status, 0);
-            assert.match(noEnv.stderr, /\.env is missing/);
+            assertHas(noEnv.stderr, '.env is missing');
         });
 });
 
@@ -1780,8 +1782,8 @@ describe('deploy.sh --only, on a fake server', () => {
                         `${piece} names ${other}`);
                 }
                 assert.match(alone.stdout, says);
-                assert.match(alone.stdout,
-                    /neither restarted nor checked/);
+                assertHas(alone.stdout,
+                    'neither restarted nor checked');
 
                 neverInstalled(box);
                 const local = box.run('deploy.sh',
@@ -1797,7 +1799,7 @@ describe('deploy.sh --only, on a fake server', () => {
 
     it('admin: says that nothing restarts', () => {
         const alone = box.run('deploy.sh', ['--only', 'admin']);
-        assert.match(alone.stdout, /Restarting: nothing/);
+        assertHas(alone.stdout, 'Restarting: nothing');
     });
 
     it('a piece that does not answer fails, another one does not see it',
@@ -1805,7 +1807,7 @@ describe('deploy.sh --only, on a fake server', () => {
             const down = { DOWN: `mcp.${DOMAIN}/health` };
             const sick = box.run('deploy.sh', ['--only', 'mcp'], down);
             assert.notEqual(sick.status, 0);
-            assert.match(sick.stderr, /public addresses do not/);
+            assertHas(sick.stderr, 'public addresses do not');
             assert.equal(
                 box.run('deploy.sh', ['--only', 'site'], down).status, 0
             );
@@ -1861,7 +1863,7 @@ describe('deploy.sh --only, on a fake server', () => {
         box.forget();
         const alone = box.run('deploy.sh', ['--only', 'api']);
         assert.equal(alone.status, 0, alone.stderr + alone.stdout);
-        assert.match(alone.stdout, /only api \(build #2\)/);
+        assertHas(alone.stdout, 'only api (build #2)');
         assert.equal(box.read(`${CHECKOUT}/ui/site/app.js`), '// 2');
         assert.deepEqual(installed(box), []);
         assert.deepEqual(started(box, 'systemctl restart'),

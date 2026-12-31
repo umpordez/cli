@@ -18,7 +18,7 @@ export function parseColor(color: string): Rgba {
         const [r, g, b, a = '1'] = channels.split(',').map(s => s.trim());
         return { r: Number(r), g: Number(g), b: Number(b), a: Number(a) };
     }
-    let hex = c.replace(/^#/, '');
+    let hex = c.replace('#', '');
     if (hex.length === 3) {
         hex = hex.split('').map(h => h + h).join('');
     }

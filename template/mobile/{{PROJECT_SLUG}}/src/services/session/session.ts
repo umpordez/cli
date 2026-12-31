@@ -42,7 +42,7 @@ function expiresAtOf(jwt: string): number {
     const [, claims = ''] = jwt.split('.');
     try {
         const { exp } = tokenClaims.parse(
-            JSON.parse(atob(claims.replace(/-/g, '+').replace(/_/g, '/')))
+            JSON.parse(atob(claims.replaceAll('-', '+').replaceAll('_', '/')))
         );
         return exp * 1000;
     } catch (err) {

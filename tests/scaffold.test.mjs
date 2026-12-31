@@ -20,6 +20,7 @@ import {
 } from '../core/template-variables.mjs';
 import { isBinary } from '../core/render.mjs';
 import { commentsIn, hasCode, scriptComments } from './comments.mjs';
+import { assertHas } from './assert-text.mjs';
 
 const APP = 'mobile/meu-app';
 const ROUTES = `${APP}/src/routes/index.tsx`;
@@ -224,11 +225,11 @@ describe('languages', () => {
         assert.equal(apps.length, 4);
         for (const [app, files] of apps) {
             assert.deepEqual(files, ['en.ts', 'es.ts', 'index.ts'], app);
-            assert.match(
-                p.read(`${app}/index.ts`), /DEFAULT_LOCALE = 'es'/
+            assertHas(
+                p.read(`${app}/index.ts`), "DEFAULT_LOCALE = 'es'"
             );
         }
-        assert.match(p.read('ui/admin/index.html'), /lang="es"/);
+        assertHas(p.read('ui/admin/index.html'), 'lang="es"');
     });
 
     it('store screenshot texts follow the languages', async () => {
@@ -240,7 +241,7 @@ describe('languages', () => {
         assert.deepEqual(Object.keys(texts.mockups.copy), ['es', 'en']);
         assert.ok(p.has('scripts/shots/check.mjs'));
         assert.ok(p.has('scripts/shots/shot.flow.yaml'));
-        assert.match(p.read(`${APP}/package.json`), /"shots:play"/);
+        assertHas(p.read(`${APP}/package.json`), '"shots:play"');
 
         const bare = await scaffold('local', 'shots-none');
         assert.ok(!bare.has('scripts/shots/shots.sh'));
@@ -320,19 +321,19 @@ describe('store kit', () => {
             const p = await scaffold('saas', 'store-fresh');
             const checked = run(p, 'node', 'scripts/store/check-store.mjs');
             assert.equal(checked.code, 0, checked.out);
-            assert.match(checked.out, /still say TODO/);
+            assertHas(checked.out, 'still say TODO');
 
             const dry = run(
                 p, 'node', 'scripts/store/play-listing.mjs', '--dry'
             );
             assert.equal(dry.code, 0, dry.out);
-            assert.match(dry.out, /pt-BR: "Meu App"/);
-            assert.match(dry.out, /"defaultLanguage":"pt-BR"/);
-            assert.match(dry.out, /Nothing sent/);
+            assertHas(dry.out, 'pt-BR: "Meu App"');
+            assertHas(dry.out, '"defaultLanguage":"pt-BR"');
+            assertHas(dry.out, 'Nothing sent');
 
             const sent = run(p, 'node', 'scripts/store/play-listing.mjs');
             assert.equal(sent.code, 1);
-            assert.match(sent.out, /No service account key/);
+            assertHas(sent.out, 'No service account key');
 
             const preflight = run(
                 p, 'bash', 'scripts/release/release-preflight.sh', '--quick'
@@ -366,15 +367,15 @@ describe('store kit', () => {
                 p.read(`${APP}/ios/Pods/Pods.xcodeproj/project.pbxproj`),
                 pbxproj
             );
-            assert.match(
+            assertHas(
                 p.read(`${APP}/ios/MeuApp.xcodeproj/project.pbxproj`),
-                /MARKETING_VERSION = 1\.2\.3;\nCURRENT_PROJECT_VERSION = 7;/
+                'MARKETING_VERSION = 1.2.3;\nCURRENT_PROJECT_VERSION = 7;'
             );
             assert.equal(config(p).apple.version, '1.2.3');
             assert.equal(
                 JSON.parse(p.read(`${APP}/app.json`)).expo.version, '1.2.3'
             );
-            assert.match(bumped.out, /changelogs\/7\.txt/);
+            assertHas(bumped.out, 'changelogs/7.txt');
 
             const preflight = run(
                 p, 'bash', 'scripts/release/release-preflight.sh', '--quick'
@@ -403,7 +404,7 @@ describe('store kit', () => {
             Object.keys(config(p).apple.info['pt-BR'].screenshots),
             ['APP_IPHONE_67']
         );
-        assert.match(sync().out, /already lists them/);
+        assertHas(sync().out, 'already lists them');
 
         fs.rmSync(path.join(shots, 'iphone69/en'), { recursive: true });
         const checked = run(p, 'node', 'scripts/store/check-store.mjs');
@@ -618,8 +619,8 @@ describe('zero comments, six docs', () => {
                 [...PROJECT_DOCS, ...(store ? [STORE_DOC] : [])].sort()
             );
             assert.equal(p.read('CLAUDE.md').trim(), '@AGENTS.md');
-            assert.match(p.read('AGENTS.md'), /\*\*No comments in code\.\*\*/);
-            assert.match(p.read('AGENTS.md'), /Never create another/);
+            assertHas(p.read('AGENTS.md'), '**No comments in code.**');
+            assertHas(p.read('AGENTS.md'), 'Never create another');
             assert.equal(
                 p.read('AGENTS.md').includes(STORE_DOC), store
             );
@@ -707,7 +708,7 @@ describe('add', () => {
         await addToProject('server', p.dir, { yes: true });
         assert.ok(p.has('server/package.json'));
         assert.ok(p.has(`${APP}/src/services/fetch-api.ts`));
-        assert.match(p.read(`${APP}/src/config.ts`), /baseApiUrl/);
+        assertHas(p.read(`${APP}/src/config.ts`), 'baseApiUrl');
         assert.ok(p.has(`${APP}/src/services/items.ts`));
         assert.ok(fs.statSync(path.join(p.dir, 'seed.sh')).mode & 0o100);
 
@@ -925,8 +926,8 @@ describe('local-web worker and mcp', () => {
                 'web/src/pages/extras.ts'
             ]);
             for (const rel of own.filter(rel => rel.endsWith('.ts'))) {
-                assert.match(text(both, rel), /worker/, rel);
-                assert.match(text(both, rel), /mcp/, rel);
+                assertHas(text(both, rel), 'worker', rel);
+                assertHas(text(both, rel), 'mcp', rel);
             }
             const added = text(mcp, '.env.sample')
                 .split('DEBUG=\n')[1];
@@ -1293,8 +1294,8 @@ describe('web theme', () => {
                 preset, `theme-${script.replace(/\W/g, '-')}`, answers
             );
             assert.match(p.read(page), /<script src="\/(js\/)?theme\.js/);
-            assert.match(p.read(script), /'ui-theme'/);
-            assert.match(p.read(script), /\|\| 'dark'/);
+            assertHas(p.read(script), "'ui-theme'");
+            assertHas(p.read(script), "|| 'dark'");
         }
     });
 });
@@ -1313,9 +1314,9 @@ describe('mobile theme', () => {
                 assert.ok(colors.includes(
                     `primary: '${mobileTones('#16a34a').primary}'`
                 ));
-                assert.match(
+                assertHas(
                     p.read(`${src}/contexts/ThemeContext.tsx`),
-                    /DEFAULT_MODE: ThemeMode = 'system'/
+                    "DEFAULT_MODE: ThemeMode = 'system'"
                 );
                 assert.ok(p.has(`${src}/components/ThemePicker.tsx`));
                 const locales = JSON.parse(p.read(`${APP}/app.json`))
@@ -1431,7 +1432,7 @@ describe('set', () => {
             );
             assert.equal(details.androidPackage, 'com.umpordez.spik');
             assert.equal(details.iosBundleId, 'com.umpordez.spik.app');
-            assert.match(p.read(APP_JSON), /"com\.umpordez\.spik"/);
+            assertHas(p.read(APP_JSON), '"com.umpordez.spik"');
 
             const fresh = path.join(root, 'set-fresh');
             await scaffoldProject({ ...details, outputDir: fresh });
@@ -1458,7 +1459,7 @@ describe('set', () => {
         assert.ok(p.read(`${APP}/src/theme/colors.ts`).includes(
             `primary: '${mobileTones('#6d4aff').primary}'`
         ));
-        assert.match(p.read(APP_JSON), /"#6d4aff"/);
+        assertHas(p.read(APP_JSON), '"#6d4aff"');
     });
 
     it('refuses bad values and fixed keys', async () => {
@@ -1600,8 +1601,8 @@ describe('import bans', () => {
                     const config = ['js', 'mjs']
                         .map(ext => `${side}/eslint.config.${ext}`)
                         .find(p.has) ?? 'eslint.config.js';
-                    assert.match(
-                        p.read(config), /no-restricted-imports/, config
+                    assertHas(
+                        p.read(config), 'no-restricted-imports', config
                     );
                     const others = sides.filter(other => other !== side
                         && !(preset === 'local-web' && other === 'shared'));
