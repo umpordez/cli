@@ -77,7 +77,9 @@ with every project, so what you write here is what people start from.
 4. One subject for each pull request. The first line of a commit is
    short and lowercase: the area, a colon, what changed, as in
    `login: the code expires in ten minutes`.
-5. Say in the pull request what a person will notice, and how you
+5. The same checks run by themselves on the pull request, on Linux. A
+   red one is yours to look at.
+6. Say in the pull request what a person will notice, and how you
    checked it. Leave the version and `CHANGELOG.md` alone: they go in
    the release.
 

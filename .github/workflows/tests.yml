@@ -1,0 +1,84 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: nginx, to check the configuration it gets
+        run: sudo apt-get update -qq && sudo apt-get install -yqq nginx
+      - run: npm ci
+      - run: npm test
+
+  project:
+    name: ${{ matrix.preset }}, ${{ matrix.folder }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: saas, folder: server, flags: --mcp }
+          - { preset: saas, folder: ui/admin }
+          - { preset: saas, folder: ui/site }
+          - { preset: saas, folder: mobile/test }
+          - { preset: local, folder: mobile/test }
+          - { preset: mcp, folder: server }
+          - { preset: local-web, folder: ., flags: --mcp --worker }
+    defaults:
+      run:
+        working-directory: ../project/${{ matrix.folder }}
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      DB_USER: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - run: node cli.mjs create --preset ${{ matrix.preset }} ${{ matrix.flags }} --name Test --out ../project --yes
+        working-directory: .
+      - run: npm install
+      - name: the database
+        if: matrix.preset == 'local-web' || (matrix.preset == 'saas' && matrix.folder == 'server')
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres'"
+          if [ '${{ matrix.preset }}' = local-web ]; then
+            createdb test_test
+          else
+            cp .env.sample .env
+            createdb test
+            npm run migrate:latest
+          fi
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run build --if-present
+      - run: npm run test --if-present

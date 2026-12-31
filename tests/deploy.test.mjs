@@ -149,9 +149,11 @@ function nginxTest(file, certs, work) {
     fs.writeFileSync(site, fs.readFileSync(file, 'utf8')
         .replaceAll('/etc/letsencrypt', certs));
     const main = path.join(work, 'nginx.conf');
+    const temporary = ['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi']
+        .map(kind => `${kind}_temp_path ${work}/${kind};`).join(' ');
     fs.writeFileSync(main, `pid ${work}/nginx.pid;\n`
         + `error_log ${work}/error.log;\nevents {}\n`
-        + `http { access_log off; include ${site}; }\n`);
+        + `http { access_log off; ${temporary} include ${site}; }\n`);
     return spawnSync('nginx', ['-t', '-p', work, '-c', main], {
         encoding: 'utf8'
     });

@@ -89,7 +89,9 @@ first edit.
 `npm test` scaffolds every preset and checks: no placeholder left,
 `update` changes nothing, languages, doc links, API reference and the
 deploy kit (with `nginx -t` and `systemd-analyze verify` when the
-machine has them). It doesn't compile the result. After changing template code, generate and
+machine has them). It doesn't compile the result:
+`.github/workflows/tests.yml` does, for each kind of project, on every
+pull request. Before that, after changing template code, generate and
 check the app you changed:
 
 ```bash
