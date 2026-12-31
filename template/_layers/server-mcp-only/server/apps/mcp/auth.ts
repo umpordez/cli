@@ -30,7 +30,7 @@ async function keysOf(
     return createRemoteJWKSet(new URL(jwks.data));
 }
 
-export function metadataUrl(audience: string): string {
+function metadataUrl(audience: string): string {
     const { origin, pathname } = new URL(audience);
     return `${origin}${METADATA_PATH}${pathname === '/' ? '' : pathname}`;
 }

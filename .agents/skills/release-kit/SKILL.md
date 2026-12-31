@@ -13,7 +13,8 @@ the project's languages. The scripts that read and send them are in
 `template/scripts/store/`: `check-store.mjs`, `store-screenshots.mjs`,
 `store-creatives.mjs` (the App Store header and search images, by the
 App Asset Library), `play-listing.mjs`, `store-listing.mjs`, `lib.mjs`
-(paths and locale matching) and `apple.mjs` (the App Store Connect API,
+(paths and locale matching), `google.mjs` (the Google Play API) and
+`apple.mjs` (the App Store Connect API,
 with a key of the project or, without one, the session of eas, taken
 from inside `eas-cli`). The ones that cut and send a version are in
 `scripts/release/`: `pre-release.mjs`, `release-preflight.sh`,

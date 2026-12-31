@@ -12,7 +12,7 @@ import { workerRoutes } from './routes.js';
 
 const { port } = workerEnv;
 
-export function runText(run: Run | null): string {
+function runText(run: Run | null): string {
     if (!run) {
         return 'has not run yet';
     }

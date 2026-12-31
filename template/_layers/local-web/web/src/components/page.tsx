@@ -22,18 +22,6 @@ export function PageHeader({ title, subtitle, children }: {
     );
 }
 
-export function Columns({ side, children }: {
-    side: ReactNode;
-    children: ReactNode;
-}) {
-    return (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
-            <div className="min-w-0 space-y-4">{children}</div>
-            <div className="min-w-0 space-y-4">{side}</div>
-        </div>
-    );
-}
-
 export function Section({ title, subtitle, action, children }: {
     title: ReactNode;
     subtitle?: ReactNode;

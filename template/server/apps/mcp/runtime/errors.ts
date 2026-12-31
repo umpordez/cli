@@ -10,7 +10,7 @@ export class ToolError extends Error {
     }
 }
 
-export const INTERNAL = 'internal: The server failed while running this. '
+const INTERNAL = 'internal: The server failed while running this. '
     + 'It was logged. The same call will fail again: tell the person';
 
 export function explain(err: unknown): string {

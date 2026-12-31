@@ -50,7 +50,7 @@ function oklchToLinear({ l: L, c, h }) {
 
 const inGamut = rgb => rgb.every(v => v >= -0.0005 && v <= 1.0005);
 
-export function oklch(l, c, h) {
+function oklch(l, c, h) {
     const color = { l: Math.min(1, Math.max(0, l)), c, h: (h + 360) % 360 };
     while (color.c > 0 && !inGamut(oklchToLinear(color))) {
         color.c = Math.max(0, color.c - 0.004);

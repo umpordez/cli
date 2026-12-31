@@ -8,7 +8,7 @@ const fontOf = style => loadFont(SERIF.has(style) ? 'serif' : 'sans');
 
 const n = v => Math.round(v * 100) / 100;
 
-export function squircle(cx, cy, r, power = 5) {
+function squircle(cx, cy, r, power = 5) {
     const points = [];
     for (let i = 0; i < 96; i++) {
         const a = i / 96 * Math.PI * 2;
@@ -45,7 +45,7 @@ function drawText(style, text, { cx, cy, size, fill }) {
     });
 }
 
-export function drawMark(style, mark, at) {
+function drawMark(style, mark, at) {
     if (mark.kind === 'glyph') {
         return drawGlyph(mark.name, at);
     }
@@ -166,7 +166,7 @@ const ARTS = {
         })
 };
 
-export function art(style, p, mark, at) {
+function art(style, p, mark, at) {
     return ARTS[style](p, mark, { id: 'a', ...at });
 }
 

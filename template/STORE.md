@@ -110,7 +110,7 @@ Pick the model before writing the copy: it decides what leads.
 
 <!-- if fullApp iap -->
 
-Product ids, as in `src/services/iap/index.ts`:
+Product ids, as in `src/services/iap/store.ts`:
 
 ```
 {{PROJECT_SLUG_UNDERSCORE}}_premium_monthly

@@ -50,7 +50,7 @@ export function list(files) {
     return files.map(file => `  ${file}`).join('\n');
 }
 
-export function tryReadByte(byte) {
+function tryReadByte(byte) {
     try {
         return readSync(0, byte, 0, 1, null);
     } catch (err) {
