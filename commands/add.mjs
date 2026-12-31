@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import inquirer from 'inquirer';
-import { presetName, resolveDetails } from '../core/details.mjs';
+import { APP_OPTIONS, presetName, resolveDetails } from '../core/details.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
 import {
     hasDeploy, hasMcp, hasMcpApp, hasMcpServer, hasWorker, isFullApp,
@@ -16,7 +16,11 @@ const withComponents = extra => d => ({
 
 const LOCAL_WEB_PIECES = ['worker', 'mcp'];
 const LOCAL_WEB_ONLY = ['worker'];
-const FULL_APP_ONLY = ['apple', 'google', 'iap'];
+const APP_OPTION_LABELS = {
+    apple: 'sign-in with Apple (app with a login)',
+    google: 'sign-in with Google (app with a login)',
+    iap: 'in-app purchases (app with a login)'
+};
 
 export const PIECES = {
     server: {
@@ -50,21 +54,13 @@ export const PIECES = {
         has: d => !d.components.mobile || d.storeKit !== false,
         change: () => ({ storeKit: true })
     },
-    apple: {
-        label: 'sign-in with Apple (app with a login)',
-        has: d => d.authApple !== false,
-        change: () => ({ authApple: true })
-    },
-    google: {
-        label: 'sign-in with Google (app with a login)',
-        has: d => d.authGoogle !== false,
-        change: () => ({ authGoogle: true })
-    },
-    iap: {
-        label: 'in-app purchases (app with a login)',
-        has: d => d.iap !== false,
-        change: () => ({ iap: true })
-    },
+    ...Object.fromEntries(Object.entries(APP_OPTIONS).map(
+        ([option, detail]) => [option, {
+            label: APP_OPTION_LABELS[option],
+            has: d => d[detail] !== false,
+            change: () => ({ [detail]: true })
+        }]
+    )),
     worker: {
         label: 'background worker (local web app only)',
         has: hasWorker,
@@ -134,7 +130,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
         process.exitCode = 1;
         return;
     }
-    if (FULL_APP_ONLY.includes(piece) && !isFullApp(current)) {
+    if (Object.hasOwn(APP_OPTIONS, piece) && !isFullApp(current)) {
         console.log(red(
             `${piece} is a piece of a mobile app with a login.`
         ));

@@ -1333,6 +1333,30 @@ describe('options of the app with a login', () => {
         });
     }
 
+    it('--without leaves out what it names, and refuses the rest', () => {
+        const create = (id, ...args) => execFileSync(process.execPath, [
+            path.join(import.meta.dirname, '..', 'cli.mjs'), 'create',
+            '--name', 'Meu App', '--out', path.join(root, id), '--yes', ...args
+        ], { stdio: 'pipe' });
+        create('without', '--preset', 'saas', '--without', 'apple,iap');
+        const { details } = JSON.parse(fs.readFileSync(
+            path.join(root, 'without/.umpordez/manifest.json'), 'utf8'
+        ));
+        assert.deepEqual(
+            [details.authApple, details.authGoogle, details.iap],
+            [false, true, false]
+        );
+        for (const [id, preset, names] of [
+            ['no-login', 'local', 'iap'],
+            ['no-app', 'web', 'apple'],
+            ['no-such', 'saas', 'apple,push']
+        ]) {
+            assert.throws(() =>
+                create(id, '--preset', preset, '--without', names));
+            assert.ok(!fs.existsSync(path.join(root, id)), id);
+        }
+    });
+
     it('a server alone has none of them, nor what only the app calls',
         async () => {
             const p = await scaffold('web', 'server alone');

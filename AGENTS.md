@@ -99,6 +99,10 @@ node cli.mjs create --preset saas --name "Test" --out /tmp/test --yes
 cd /tmp/test/server && npm i && npx tsc --noEmit && npm run lint
 ```
 
+What a person can leave out has its own layer, and is checked without
+it: `--without apple,google,iap` at create. A line of the workflow has
+each combination.
+
 The mobile app has tests of its own (`npm test` in it): run them for
 the `local` and the `saas` presets, their screens and data differ.
 

@@ -33,7 +33,7 @@ jobs:
       - run: npm test
 
   project:
-    name: ${{ matrix.preset }}, ${{ matrix.folder }}
+    name: ${{ matrix.preset }} ${{ matrix.flags }} ${{ matrix.add && format('+ {0}', matrix.add) }}, ${{ matrix.folder }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -41,11 +41,26 @@ jobs:
       matrix:
         include:
           - { preset: saas, folder: server, flags: --mcp }
+          - { preset: saas, folder: server, flags: --without apple }
+          - { preset: saas, folder: server, flags: --without google }
+          - { preset: saas, folder: server, flags: --without iap }
           - { preset: saas, folder: ui/admin }
+          - { preset: saas, folder: ui/admin, flags: --mcp }
           - { preset: saas, folder: ui/site }
           - { preset: saas, folder: mobile/test }
+          - { preset: saas, folder: mobile/test, flags: --without apple }
+          - { preset: saas, folder: mobile/test, flags: --without google }
+          - { preset: saas, folder: mobile/test, flags: --without iap }
+          - { preset: mobile-api, folder: server }
+          - { preset: mobile-api, folder: mobile/test }
+          - { preset: mobile-api, folder: ui/site, add: site }
+          - { preset: web, folder: server }
           - { preset: local, folder: mobile/test }
+          - { preset: local, folder: mobile/test, add: server }
           - { preset: mcp, folder: server }
+          - { preset: local-web, folder: . }
+          - { preset: local-web, folder: ., flags: --worker }
+          - { preset: local-web, folder: ., flags: --mcp }
           - { preset: local-web, folder: ., flags: --mcp --worker }
     defaults:
       run:
@@ -65,9 +80,12 @@ jobs:
         working-directory: .
       - run: node cli.mjs create --preset ${{ matrix.preset }} ${{ matrix.flags }} --name Test --out ../project --yes
         working-directory: .
+      - run: node cli.mjs add ${{ matrix.add }} ../project --yes
+        if: matrix.add
+        working-directory: .
       - run: npm install
       - name: the database
-        if: matrix.preset == 'local-web' || (matrix.preset == 'saas' && matrix.folder == 'server')
+        if: matrix.preset == 'local-web' || (matrix.preset != 'mcp' && matrix.folder == 'server')
         run: |
           sudo systemctl start postgresql
           sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres'"

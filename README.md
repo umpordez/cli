@@ -34,6 +34,7 @@ Flags skip questions, `--yes` skips all of them:
 umpordez create --preset local --name "My App" --yes
 umpordez create --preset mobile-api --name "My App" --db-user $USER --yes
 umpordez create --preset web --name "My App" --languages en,es --yes
+umpordez create --preset saas --name "My App" --without apple,iap --yes
 umpordez create --help             # every flag
 ```
 

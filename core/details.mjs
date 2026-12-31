@@ -7,6 +7,12 @@ import {
 } from './template-variables.mjs';
 import { asHexColor, withoutAccents } from './text.mjs';
 
+export const APP_OPTIONS = {
+    apple: 'authApple',
+    google: 'authGoogle',
+    iap: 'iap'
+};
+
 export const PRESETS = {
     local: {
         label: 'Local app: just mobile, data in SQLite on the device',

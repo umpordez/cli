@@ -31,7 +31,7 @@ import {
     changeBrand, redrawBrand, setInProject, SETTABLE
 } from './commands/set.mjs';
 import { LANGUAGES } from './core/languages.mjs';
-import { FLAGS, PRESETS, VALIDATORS } from './core/details.mjs';
+import { APP_OPTIONS, FLAGS, PRESETS, VALIDATORS } from './core/details.mjs';
 import { cyan, dim, green, red } from './core/colors.mjs';
 import { asHexColor } from './core/text.mjs';
 
@@ -44,8 +44,20 @@ function fail(message) {
     process.exit(1);
 }
 
+function optionsLeftOut(without, { components }) {
+    if (!components?.mobile || !components.server) {
+        fail('--without needs a preset with a login in the app');
+    }
+    const names = String(without).split(',');
+    const unknown = names.find(name => !Object.hasOwn(APP_OPTIONS, name));
+    if (unknown) {
+        fail(`--without takes ${Object.keys(APP_OPTIONS).join(',')}`);
+    }
+    return Object.fromEntries(names.map(name => [APP_OPTIONS[name], false]));
+}
+
 async function runCreate(args) {
-    const { yes, preset, worker, mcp, ...rest } = parseFlags(args);
+    const { yes, preset, worker, mcp, without, ...rest } = parseFlags(args);
     const given = {};
 
     if (preset !== undefined) {
@@ -83,6 +95,9 @@ async function runCreate(args) {
         }
         given.components = { ...given.components, mcp: true };
     }
+    if (without !== undefined) {
+        Object.assign(given, optionsLeftOut(without, given));
+    }
     if (yes && !given.name) {
         fail('--yes needs --name');
     }
@@ -110,6 +125,8 @@ const COMMANDS = {
                 + 'what runs on its own',
             '--mcp  an MCP server next to the preset; with local-web, '
                 + 'one for your AI app to work on the data',
+            `--without ${Object.keys(APP_OPTIONS).join(',')}  what the app `
+                + 'with a login leaves out; `umpordez add` brings it later',
             Object.keys(FLAGS).map(f => `--${f}`).join(' '),
             `--languages takes ${Object.keys(LANGUAGES).join(',')}`
                 + ': the first is the default',
