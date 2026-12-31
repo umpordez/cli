@@ -41,7 +41,7 @@ Paths below are inside `mobile/{{PROJECT_SLUG}}/`.
 - Never require a login to enter the app. Wrap only the premium part in <!-- if fullApp -->
   `<PremiumGate>`. <!-- if fullApp -->
 - One refresh at a time: refresh tokens work once, so keep the shared <!-- if fullApp -->
-  promise in `src/contexts/AuthContext.tsx`. <!-- if fullApp -->
+  promise in `src/services/session/session.ts`. <!-- if fullApp -->
 
 ## Theme
 
