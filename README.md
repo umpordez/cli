@@ -285,7 +285,9 @@ an SSH key that reads the builds repository.
 `../builds` and saves its address in the project.
 
 `umpordez build` compiles every piece into that folder, commits it as
-`build: #<n>`, tags it `<n>` and pushes.
+`build: #<n>`, tags it `<n>` and pushes. The production dependencies go
+in the same commit: it installs them, for Linux, when the lockfile of a
+package changed. The server never runs `npm install`.
 
 `./scripts/deploy/setup.sh` prepares the server, in this order:
 
@@ -308,14 +310,12 @@ a file it replaces is first copied to `backup/`.
 `./scripts/deploy/deploy.sh` puts the latest build in production:
 
 1. Pulls `builds/`.
-2. Installs the production dependencies of a package, when its
-   lockfile changed.
-3. Runs the database migrations.
-4. Restarts the units.
-5. Fetches what each one serves, first from the process and then
+2. Runs the database migrations.
+3. Restarts the units.
+4. Fetches what each one serves, first from the process and then
    through nginx. Anything that is not a 200 is an error, and it says
    where to look.
-6. Checks the certificate and its renewal.
+5. Checks the certificate and its renewal.
 
 ### Every deploy after that
 
@@ -341,8 +341,8 @@ tag and the push, and prints the line to run on the server. It never
 connects to the server. It warns when the project has commits that are
 not pushed, since the server pulls the project too.
 
-`deploy.sh --only <piece>` installs, restarts and fetches only that
-piece. The others keep running what they had.
+`deploy.sh --only <piece>` restarts and fetches only that piece. The
+others keep running what they had.
 
 | Piece | What `--only` does |
 |---|---|
@@ -374,7 +374,7 @@ ones. It does not go with `--only`: a build is the whole repository.
 | The new `misc/nginx.conf` does not pass `nginx -t` | Nothing: the last one that passed comes back by itself, and the other sites of the server keep working. Fix the file and deploy again |
 | The certificate is about to end, or a host is not in it | `./scripts/deploy/cert.sh --check` says which. `./scripts/deploy/cert.sh` asks for it again |
 | `deploy.sh` cannot reach the public addresses yet | `./scripts/deploy/deploy.sh --local` checks only the processes |
-| The server has no clone of the project | `umpordez build-deps <builds>` installs the dependencies of a build |
+| `deploy.sh` says a build has no `node_modules` | An older `umpordez` made it. `umpordez build` makes a new one: to go back, from the commit of the project that `deploy.sh` prints |
 
 The certificate is renewed by certbot, and nobody emails when that
 fails. So every `deploy.sh` ends with `cert.sh --check`.
@@ -535,7 +535,7 @@ Server
   umpordez build [app] [builds] [--only <piece>]   compile for production
   umpordez push builds [builds]      send the last build again, with no new one
   umpordez builds [builds] [url]     start the builds repository
-  umpordez build-deps <builds>       install prod deps of a build
+  umpordez build-deps <builds>       install the deps of the last build again
 
 Brand
   umpordez brand [path] [flags]      change the icon and logo; no flags: it asks

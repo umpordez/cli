@@ -3,7 +3,8 @@ import path from 'node:path';
 import { dim, red, stop } from '../terminal.mjs';
 import { git, hasCommits, isGitOk, showGit, tryGit } from '../git.mjs';
 
-const IGNORED = ['.env', '.DS_Store', '.deployed-lock-sha'];
+const IGNORED = ['.env', '.DS_Store'];
+const FIRST_FILES = ['.gitignore', 'README.md', 'build-number'];
 
 const README = name => `# ${name} builds
 
@@ -12,10 +13,10 @@ commit and one tag per build. Nobody edits this by hand.
 
 - \`umpordez build <app> <builds>\` on your machine writes a build
   here, commits it as \`build: #<n>\`, tags it \`<n>\` and pushes.
+- \`node_modules\` is part of the build: the production dependencies,
+  installed by \`umpordez build\` when the lockfile changed.
 - \`./scripts/deploy/deploy.sh\` of the project, on the server, pulls it,
-  installs the production dependencies when they changed, restarts
-  the services and checks them. (\`umpordez build-deps <builds>\`
-  only installs them, for a server with no clone of the project.)
+  restarts the services and checks them. It installs nothing.
 - \`build-number\` is the last build. To go back, check out its tag.
 - \`.env\` files live on the server only and are ignored here.
 `;
@@ -116,14 +117,16 @@ export class BuildsRepo {
     }
 
     commitFirstFiles() {
-        if (!git(['status', '--porcelain'], this.dir)) {
+        if (!git(['status', '--porcelain', ...FIRST_FILES], this.dir)) {
             return;
         }
         const what = hasCommits(this.dir)
             ? 'what every builds repository has'
             : 'start';
-        showGit(['add', '.'], this.dir);
-        showGit(['commit', '-q', '-m', `builds: ${what}`], this.dir);
+        showGit(['add', ...FIRST_FILES], this.dir);
+        showGit(
+            ['commit', '-q', '-m', `builds: ${what}`, ...FIRST_FILES], this.dir
+        );
     }
 
     pull() {
@@ -142,13 +145,12 @@ export class BuildsRepo {
         if (isGitOk(['diff', '--cached', '--quiet'], this.dir)) {
             return false;
         }
-        showGit(['commit', '-m', message], this.dir);
+        showGit(['commit', '-q', '-m', message], this.dir);
         return true;
     }
 
     commitBuild(number) {
         fs.writeFileSync(this.numberFile, String(number));
-        this.refuseLostModules();
         this.commit(`build: #${number}`);
         if (tryGit(['rev-parse', `refs/tags/${number}`], this.dir) === null) {
             showGit(
@@ -157,11 +159,19 @@ export class BuildsRepo {
         }
     }
 
-    refuseLostModules() {
+    addModules(folder) {
+        showGit(['add', '-A', '-f', `${folder}/node_modules`], this.dir);
+    }
+
+    refuseLostModules(reinstalled) {
         showGit(['add', '-A', '.'], this.dir);
         const lost = git(
             ['diff', '--cached', '--name-only', '--diff-filter=D'], this.dir
-        ).split('\n').filter(file => file.includes('node_modules/'));
+        ).split('\n')
+            .filter(file => file.includes('node_modules/'))
+            .filter(file => !reinstalled.some(
+                folder => file.startsWith(`${folder}/node_modules/`)
+            ));
         if (!lost.length) {
             return;
         }

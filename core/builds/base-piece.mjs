@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 
-const STAYS_IN_BUILD = ['node_modules', '.env', '.deployed-lock-sha'];
+const STAYS_IN_BUILD = ['node_modules', '.env'];
 
 export class BasePiece {
     constructor(appDir, buildDir, folder) {

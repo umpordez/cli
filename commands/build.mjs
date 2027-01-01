@@ -2,9 +2,10 @@ import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BuildsRepo } from '../core/builds/builds-repo.mjs';
+import { Dependencies } from '../core/builds/dependencies.mjs';
 import { piecesToBuild } from '../core/builds/pieces-to-build.mjs';
 import {
-    folderOf, serverPieces, siteFolderOf
+    folderOf, isPackage, serverPieces
 } from '../core/builds/project-pieces.mjs';
 import { rememberRepo } from '../core/builds/saved-builds.mjs';
 import { cyan, dim, green, red, stop } from '../core/terminal.mjs';
@@ -40,13 +41,13 @@ class ProjectBuild {
         this.repo.init();
         this.repo.pull();
         this.number = this.repo.number + 1;
-        this.changedFolders = this.findChangedDependencies();
 
         for (const [i, piece] of this.pieces.entries()) {
             console.log(green(`[${i + 1}/${this.pieces.length}]`)
                 + ` Building ${piece.name}...`);
             piece.build();
         }
+        this.installDependencies();
 
         this.writeSourceCommit();
         console.log(dim('  Committing build...'));
@@ -93,18 +94,19 @@ class ProjectBuild {
         );
     }
 
-    findChangedDependencies() {
-        const folders = ['server', siteFolderOf(this.appDir), 'mcp'];
-        return this.pieces
-            .filter(({ folder }) => folders.includes(folder))
-            .filter(({ sourceDir, outDir }) => {
-                const [source, built] = [sourceDir, outDir]
-                    .map(dir => path.join(dir, 'package-lock.json'));
-                return fs.existsSync(source) && fs.existsSync(built)
-                    && !fs.readFileSync(source)
-                        .equals(fs.readFileSync(built));
-            })
-            .map(({ folder }) => folder);
+    installDependencies() {
+        const waiting = this.pieces
+            .filter(({ outDir }) => isPackage(outDir))
+            .map(({ name, folder, outDir }) => ({
+                name, folder, dependencies: new Dependencies(outDir)
+            }))
+            .filter(({ dependencies }) => !dependencies.isInstalled);
+        this.repo.refuseLostModules(waiting.map(({ folder }) => folder));
+        for (const { name, folder, dependencies } of waiting) {
+            console.log(dim(`  Installing ${name} dependencies...`));
+            dependencies.install();
+            this.repo.addModules(folder);
+        }
     }
 
     writeSourceCommit() {
@@ -140,10 +142,6 @@ class ProjectBuild {
                 + cyan(outDir));
         }
         console.log('');
-        if (this.changedFolders.length) {
-            console.log(red('  Dependencies changed in: '
-                + this.changedFolders.join(', ')));
-        }
     }
 
     sayNext() {
@@ -154,31 +152,26 @@ class ProjectBuild {
             return;
         }
         const deploy = `./${script}${this.only ? ` --only ${this.only}` : ''}`;
-        const installs = this.changedFolders.length
-            ? ' (it installs them)'
-            : '';
         if (!this.isRelease) {
-            console.log(dim(`  Next, on the server: ${deploy}${installs}`));
+            console.log(dim(`  Next, on the server: ${deploy}`));
             return;
         }
-        this.sayRelease(deploy, installs);
+        this.sayRelease(deploy);
     }
 
     sayNextWithoutScript() {
-        console.log(dim(this.changedFolders.length
-            ? '  Run umpordez build-deps on the server BEFORE the\n'
-                + '  restart, or it starts with the old node_modules.'
-            : '  Next: run umpordez build-deps on the target machine'));
+        console.log(dim('  Next, on the server: pull the builds and restart '
+            + 'the services.'));
     }
 
-    sayRelease(deploy, installs) {
+    sayRelease(deploy) {
         const waiting = unpushedWork(this.appDir);
         if (waiting) {
             console.log(red(`  The project has ${waiting}: the server pulls `
                 + 'it for scripts/ and misc/.'));
         }
         const { slug } = readManifest(this.appDir).details;
-        console.log(`  ${chalk.bold('On the server:')}${dim(installs)}`);
+        console.log(`  ${chalk.bold('On the server:')}`);
         console.log(`    cd /apps/${slug}/app && git pull && ${deploy}`);
     }
 }

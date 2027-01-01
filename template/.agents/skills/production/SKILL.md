@@ -40,8 +40,8 @@ something reads is written beside it and then renamed.
 
 ## On the server
 
-- The server compiles nothing: it pulls the build and restarts. Never
-  run `npm run build` there, and never edit a file there.
+- The server compiles and installs nothing: the build carries its
+  `node_modules`. It pulls and restarts. Never run `npm` there, and never edit a file there.
 - A listening address is `127.0.0.1`. Only nginx is reached from
   outside.
 - Reading is free: `systemctl status`, the files in `log/`, `nginx -t`.

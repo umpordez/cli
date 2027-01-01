@@ -814,8 +814,15 @@ function server(p, name) {
     };
 }
 
+function installModules(dir, text) {
+    fs.mkdirSync(path.join(dir, 'node_modules/ejs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+    fs.writeFileSync(path.join(dir, 'node_modules/ejs/index.js'), text);
+}
+
 function builds(dir, to, {
-    server: withServer = false, mcp = false, admin = false, from = 1
+    server: withServer = false, mcp = false, admin = false, from = 1,
+    modules = true
 } = {}) {
     const git = (...args) => execFileSync('git', args, {
         cwd: dir, stdio: 'ignore'
@@ -826,19 +833,20 @@ function builds(dir, to, {
         git('config', 'user.email', 'test@example.com');
         git('config', 'user.name', 'Test');
         fs.writeFileSync(path.join(dir, '.gitignore'),
-            '.env\nnode_modules\n.deployed-lock-sha\n');
+            '.env\n.deployed-lock-sha\n');
     }
     for (let n = from; n <= to; n++) {
         fs.writeFileSync(path.join(dir, 'build-number'), String(n));
         fs.writeFileSync(path.join(dir, 'ui/site/app.js'), `// ${n}`);
-        fs.writeFileSync(path.join(dir, 'ui/site/package-lock.json'),
-            n >= 2 ? '{"v":2}' : '{"v":1}');
+        fs.writeFileSync(path.join(dir, 'ui/site/package.json'), '{}');
+        if (modules) {
+            installModules(path.join(dir, 'ui/site'), `// ${n}`);
+        }
         if (withServer) {
             const api = path.join(dir, 'server/apps/api');
             fs.mkdirSync(api, { recursive: true });
             fs.writeFileSync(path.join(api, 'app.js'), `// ${n}`);
-            fs.writeFileSync(path.join(dir, 'server/package-lock.json'),
-                '{}');
+            installModules(path.join(dir, 'server'), `// ${n}`);
             fs.writeFileSync(path.join(dir, 'server/knex.sh'),
                 '#!/bin/bash\necho "knex $*" >> "$SANDBOX/calls"\n'
                 + '[ -z "$MIGRATION_FAILS" ]\n', { mode: 0o755 });
@@ -1352,17 +1360,17 @@ describe('an MCP server, on a fake server', () => {
         git('config', 'user.email', 'test@example.com');
         git('config', 'user.name', 'Test');
         fs.writeFileSync(path.join(dir, '.gitignore'),
-            '.env\nnode_modules\n.deployed-lock-sha\n');
+            '.env\n.deployed-lock-sha\n');
         fs.writeFileSync(path.join(dir, 'build-number'), '1');
         fs.writeFileSync(path.join(dir, 'server/dist/apps/mcp/app.js'), '');
-        fs.writeFileSync(path.join(dir, 'server/package-lock.json'), '{}');
+        installModules(path.join(dir, 'server'), '');
         git('add', '-A');
         git('commit', '-q', '-m', 'build: #1');
         git('tag', '1');
         return dir;
     }
 
-    it('setup writes its token once, deploy installs, restarts and '
+    it('setup writes its token once, deploy restarts and '
         + 'asks its health', async () => {
         const p = await scaffold('mcp', 'mcp-box-project');
         const origin = mcpBuilds(path.join(root, 'mcp-box-origin'));
@@ -1397,9 +1405,7 @@ describe('an MCP server, on a fake server', () => {
         assert.equal(deploy.status, 0, deploy.stderr + deploy.stdout);
         assert.match(deploy.stdout, /MCP: {2}https:\/\/mcp\.meuapp\.com\.br\/mcp/);
         const calls = box.calls();
-        assert.ok(calls.includes(
-            'npm ci --omit=dev --no-audit --no-fund in server'
-        ));
+        assert.ok(!calls.some(call => call.startsWith('npm')));
         assert.ok(calls.includes('systemctl restart meu-app-mcp'));
         assert.ok(calls.includes('curl http://127.0.0.1:5860/health'));
         assert.ok(calls.includes(`curl https://mcp.${DOMAIN}/health`));
@@ -1431,7 +1437,7 @@ describe('an MCP server, on a fake server', () => {
     const RESTART_ALL = 'systemctl restart meu-app-api '
         + 'meu-app-site-api meu-app-mcp';
 
-    it('as an app of the server: the .env of the server, one install, '
+    it('as an app of the server: the .env of the server and '
         + 'its health', async () => {
         const p = await scaffold(
             'mobile-api', 'mcp-app-project', withMcp('mobile-api')
@@ -1456,8 +1462,7 @@ describe('an MCP server, on a fake server', () => {
         const deploy = box.run('deploy.sh');
         assert.equal(deploy.status, 0, deploy.stderr + deploy.stdout);
         const calls = box.calls();
-        assert.deepEqual(calls.filter(call => call.startsWith('npm')),
-            ['npm ci --omit=dev --no-audit --no-fund in server']);
+        assert.ok(!calls.some(call => call.startsWith('npm')));
         const at = call => calls.indexOf(call);
         assert.ok(at(RESTART_ALL) > at('knex migrate:latest'));
         assert.ok(at('knex migrate:latest') >= 0);
@@ -1559,13 +1564,13 @@ describe('deploy.sh, on a fake server', () => {
     const count = (box, pattern) =>
         box.calls().filter(call => pattern.test(call)).length;
 
-    it('site: installs when the lockfile moved, restarts, checks both '
+    it('site: takes the modules of the build, restarts, checks both '
         + 'ways', async () => {
+        const modules = 'apps/meu-app/builds/ui/site/node_modules';
         const { box, origin } = await ready('deploy-site', 'local', 1);
         const first = box.run('deploy.sh');
         assert.equal(first.status, 0, first.stderr + first.stdout);
         assertHas(first.stdout, 'Deploy complete (build #1)');
-        assert.equal(count(box, /^npm ci --omit=dev/), 1);
         assert.ok(box.calls().includes('systemctl restart meu-app-site'));
         for (const page of ['/robots.txt', '/sitemap.xml', '/privacy']) {
             for (const base of ['http://127.0.0.1:3000',
@@ -1575,25 +1580,66 @@ describe('deploy.sh, on a fake server', () => {
             }
         }
 
-        box.forget();
-        assert.equal(box.run('deploy.sh').status, 0);
-        assert.equal(count(box, /^npm/), 0);
-
         builds(origin, 2, { from: 2 });
-        box.forget();
         const second = box.run('deploy.sh');
         assertHas(second.stdout, 'Deploy complete (build #2)');
-        assert.equal(count(box, /^npm ci/), 1);
+        assert.equal(box.read(`${modules}/ejs/index.js`), '// 2');
 
-        box.forget();
         const back = box.run('deploy.sh', ['--build', '1']);
         assert.equal(back.status, 0, back.stderr);
         assertHas(back.stdout, 'Deploy complete (build #1)');
         assert.equal(box.read('apps/meu-app/builds/ui/site/app.js'), '// 1');
-        assert.equal(count(box, /^npm ci/), 1);
+        assert.equal(box.read(`${modules}/ejs/index.js`), '// 1');
         const forward = box.run('deploy.sh');
         assertHas(forward.stdout, 'Deploy complete (build #2)');
-        assert.notEqual(box.run('deploy.sh', ['--build', '9']).status, 0);
+        const unknown = box.run('deploy.sh', ['--build', '9']);
+        assert.notEqual(unknown.status, 0);
+        assertHas(unknown.stderr, 'there is no build 9');
+        assert.equal(count(box, /^npm/), 0);
+    });
+
+    it('a server that installed by itself takes the modules of the next '
+        + 'build', async () => {
+        const p = await scaffold('local', 'deploy-moves-project',
+            withSite('local'));
+        const origin = builds(path.join(root, 'deploy-moves-origin'), 1, {
+            modules: false
+        });
+        const box = server(p, 'deploy-moves');
+        const setup = box.run('setup.sh', [], { BUILDS_REPO: origin });
+        assert.equal(setup.status, 0, setup.stderr);
+        const site = 'apps/meu-app/builds/ui/site';
+        const installHere = () => {
+            installModules(box.at(site), '// installed here');
+            fs.writeFileSync(box.at(`${site}/.deployed-lock-sha`), 'x');
+        };
+        const moduleText = () => box.read(`${site}/node_modules/ejs/index.js`);
+
+        installHere();
+        box.forget();
+        const early = box.run('deploy.sh');
+        assert.notEqual(early.status, 0);
+        assertHas(early.stderr, 'this build has no ui/site/node_modules');
+        assert.equal(count(box, /^systemctl restart/), 0);
+        assert.equal(moduleText(), '// installed here');
+
+        builds(origin, 2, { from: 2 });
+        const moved = box.run('deploy.sh');
+        assert.equal(moved.status, 0, moved.stderr + moved.stdout);
+        assert.equal(moduleText(), '// 2');
+        assert.ok(!box.has(`${site}/.deployed-lock-sha`));
+
+        installHere();
+        builds(origin, 3, { from: 3 });
+        const over = box.run('deploy.sh');
+        assert.equal(over.status, 0, over.stderr + over.stdout);
+        assert.equal(moduleText(), '// 3');
+
+        const back = box.run('deploy.sh', ['--build', '1']);
+        assert.notEqual(back.status, 0);
+        assertHas(back.stderr, 'Nothing was changed');
+        assert.equal(moduleText(), '// 3');
+        assert.equal(count(box, /^npm/), 0);
     });
 
     it('site: fails loudly on a 502, a wrong address or no setup',
@@ -1636,9 +1682,8 @@ describe('deploy.sh, on a fake server', () => {
             assert.equal(first.status, 0, first.stderr + first.stdout);
             const calls = box.calls();
             const at = pattern => calls.findIndex(call => pattern.test(call));
-            assert.ok(at(/^npm ci .* in server$/) >= 0);
-            assert.ok(at(/^npm ci .* in site$/) >= 0);
-            assert.ok(at(/^knex migrate:latest/) > at(/^npm ci .* in server/));
+            assert.equal(at(/^npm/), -1);
+            assert.ok(at(/^knex migrate:latest/) >= 0);
             assert.ok(at(/^systemctl restart meu-app-api meu-app-site-api/)
                 > at(/^knex/));
             for (const url of ['http://127.0.0.1:4000/api/status',
@@ -1686,22 +1731,18 @@ describe('deploy.sh --only, on a fake server', () => {
     const PIECES = {
         api: {
             restarts: ['systemctl restart meu-app-api meu-app-site-api'],
-            installs: ['server'],
             says: /^API: {2}https:\/\/api\./m
         },
         site: {
             restarts: ['systemctl restart meu-app-site'],
-            installs: ['site'],
             says: /^Site: https:\/\/meuapp\./m
         },
         admin: {
             restarts: [],
-            installs: [],
             says: /^App: {2}https:\/\/app\./m
         },
         mcp: {
             restarts: ['systemctl restart meu-app-mcp'],
-            installs: ['server'],
             says: /^MCP: {2}https:\/\/mcp\./m
         }
     };
@@ -1710,15 +1751,6 @@ describe('deploy.sh --only, on a fake server', () => {
         .filter(call => call.startsWith(`${word} `));
     const fetched = box => [...new Set(started(box, 'curl')
         .map(call => new URL(call.slice(5)).origin))].sort();
-    const installed = box => started(box, 'npm')
-        .map(call => call.split(' in ')[1]);
-    const neverInstalled = box => {
-        for (const dir of ['server', 'ui/site']) {
-            fs.rmSync(box.at(`${CHECKOUT}/${dir}/.deployed-lock-sha`),
-                { force: true });
-        }
-        box.forget();
-    };
     let p;
     let box;
     let origin;
@@ -1731,14 +1763,14 @@ describe('deploy.sh --only, on a fake server', () => {
         assert.equal(setup.status, 0, setup.stderr + setup.stdout);
     });
 
-    for (const [piece, { restarts, installs, says }]
+    for (const [piece, { restarts, says }]
         of Object.entries(PIECES)) {
-        it(`${piece}: its package, its units and its addresses, no other`,
+        it(`${piece}: its units and its addresses, no other`,
             () => {
-                neverInstalled(box);
+                box.forget();
                 const alone = box.run('deploy.sh', ['--only', piece]);
                 assert.equal(alone.status, 0, alone.stderr + alone.stdout);
-                assert.deepEqual(installed(box), installs);
+                assert.deepEqual(started(box, 'npm'), []);
                 assert.deepEqual(started(box, 'systemctl restart'), restarts);
                 assert.equal(started(box, 'knex').length,
                     piece === 'api' ? 1 : 0);
@@ -1756,7 +1788,7 @@ describe('deploy.sh --only, on a fake server', () => {
                 assertHas(alone.stdout,
                     'neither restarted nor checked');
 
-                neverInstalled(box);
+                box.forget();
                 const local = box.run('deploy.sh',
                     ['--local', '--only', piece]);
                 assert.equal(local.status, 0, local.stderr);
@@ -1784,11 +1816,11 @@ describe('deploy.sh --only, on a fake server', () => {
             );
         });
 
-    it('without --only: every package, unit and address, as before', () => {
-        neverInstalled(box);
+    it('without --only: every unit and address, as before', () => {
+        box.forget();
         const all = box.run('deploy.sh');
         assert.equal(all.status, 0, all.stderr + all.stdout);
-        assert.deepEqual(installed(box), ['server', 'site']);
+        assert.deepEqual(started(box, 'npm'), []);
         assert.deepEqual(started(box, 'systemctl restart'), [
             'systemctl restart meu-app-api meu-app-site-api '
             + 'meu-app-site meu-app-mcp'
@@ -1836,14 +1868,12 @@ describe('deploy.sh --only, on a fake server', () => {
         assert.equal(alone.status, 0, alone.stderr + alone.stdout);
         assertHas(alone.stdout, 'only api (build #2)');
         assert.equal(box.read(`${CHECKOUT}/ui/site/app.js`), '// 2');
-        assert.deepEqual(installed(box), []);
         assert.deepEqual(started(box, 'systemctl restart'),
             PIECES.api.restarts);
 
         box.forget();
         const site = box.run('deploy.sh', ['--only', 'site']);
         assert.equal(site.status, 0, site.stderr + site.stdout);
-        assert.deepEqual(installed(box), ['site']);
         assert.deepEqual(started(box, 'systemctl restart'),
             PIECES.site.restarts);
     });

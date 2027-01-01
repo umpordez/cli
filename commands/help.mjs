@@ -182,10 +182,11 @@ const COMMANDS = {
     },
     'build-deps': {
         args: '<builds>',
-        about: 'Install deps in a build',
+        about: 'Install the deps of the last build again',
         more: () => [
-            'For a server with no clone of the project: a project\'s',
-            'scripts/deploy/deploy.sh installs them itself, then restarts.',
+            'umpordez build already installs them when a lockfile changed,',
+            'and the deploy installs nothing. This is the install alone,',
+            'committed and pushed: run it on your machine.',
             'e.g. umpordez build-deps ../builds'
         ]
     },

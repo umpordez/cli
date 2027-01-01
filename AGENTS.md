@@ -55,7 +55,8 @@ core/                    what the commands share
   sync/                  brings a project in line with the template: renders
                          again and compares, for update, add, set and brand.
                          `moves.mjs` has the template files that changed place
-  builds/                a class for each piece that is built
+  builds/                a class for each piece that is built, and the
+                         install of its production dependencies
 brand/                   icons, logo and site images: styles, glyphs, fonts.
                          It only draws, and imports nothing of core/
 template/                the full product, as real code

@@ -177,7 +177,9 @@ describe('build', () => {
                     build: 'mkdir -p dist && echo built > dist/main.js'
                 }
             }),
-            'package-lock.json': '{}',
+            'package-lock.json': JSON.stringify({
+                name: 'x-mcp', lockfileVersion: 3, packages: {}
+            }),
             'bin/x-mcp.cjs': '',
             'notes/welcome.txt': 'hi',
             'src/main.ts': '',
@@ -251,7 +253,6 @@ describe('build', () => {
         assert.deepEqual(fs.readdirSync(path.join(out, 'site')).sort(), [
             '.env', 'app.js', 'node_modules', 'package.json', 'views'
         ]);
-        assert.ok(fs.existsSync(path.join(out, 'site/node_modules/ejs')));
         assert.equal(
             fs.readFileSync(path.join(out, 'site/.env'), 'utf-8'), 'PORT=1'
         );
@@ -354,6 +355,80 @@ describe('build', () => {
             made.umpordez(['builds', URL]);
             return { ...made, out, stamp, built, number };
         }
+
+        function withDependency(app, dir, text, more = {}) {
+            const source = path.join(dir, 'tiny/package');
+            fs.mkdirSync(source, { recursive: true });
+            fs.writeFileSync(path.join(source, 'index.js'), text);
+            fs.writeFileSync(path.join(source, 'package.json'),
+                JSON.stringify({ name: 'tiny', version: '1.0.0', ...more }));
+            execFileSync('tar', ['-czf', path.join(dir, 'tiny.tgz'),
+                '-C', path.join(dir, 'tiny'), 'package']);
+            const file = path.join(app, 'server/package.json');
+            fs.writeFileSync(file, JSON.stringify({
+                ...JSON.parse(fs.readFileSync(file, 'utf-8')),
+                dependencies: { tiny: 'file:../../tiny.tgz' }
+            }));
+            fs.rmSync(path.join(app, 'server/package-lock.json'), {
+                force: true
+            });
+            execFileSync('npm', ['install', '--package-lock-only',
+                '--offline', '--no-audit', '--no-fund'], {
+                cwd: path.join(app, 'server'), stdio: 'pipe'
+            });
+        }
+
+        it('a build carries its dependencies, installed when the lockfile '
+            + 'moved', () => {
+            const { dir, app, out, umpordez, built } = pieces();
+            const tiny = 'server/node_modules/tiny/index.js';
+            fs.appendFileSync(path.join(out, '.gitignore'), 'node_modules\n');
+            withDependency(app, dir, 'one');
+            assertHas(umpordez(['build']), 'Installing Server dependencies');
+            assert.equal(git(out, 'show', `1:${tiny}`), 'one');
+
+            assertLacks(umpordez(['build']), 'Installing');
+            fs.rmSync(path.join(out, 'server/node_modules'), {
+                recursive: true
+            });
+            withDependency(app, dir, 'two');
+            assertHas(umpordez(['build']), 'Installing Server dependencies');
+            assert.equal(built(tiny), 'two');
+            assert.equal(git(out, 'show', `3:${tiny}`), 'two');
+            assert.equal(git(out, 'show', `2:${tiny}`), 'one');
+            assert.equal(git(out, 'status', '--porcelain'), '');
+        });
+
+        it('a package made for one processor waits for the one of the '
+            + 'server', () => {
+            const { dir, app, umpordez, number } = pieces();
+            withDependency(app, dir, 'one', { cpu: ['x64', 'arm64'] });
+            assert.throws(() => umpordez(['build']),
+                err => /tiny: made for one processor/
+                    .test(String(err.stdout)));
+            assert.equal(number(), '0');
+            process.env.npm_config_cpu = 'x64';
+            try {
+                umpordez(['build']);
+            } finally {
+                delete process.env.npm_config_cpu;
+            }
+            assert.equal(number(), '1');
+        });
+
+        it('a build that would lose the modules of another piece is '
+            + 'refused', () => {
+            const { out, umpordez, number } = pieces();
+            umpordez(['build']);
+            fs.rmSync(path.join(out, 'ui/site/node_modules'), {
+                recursive: true
+            });
+            assert.throws(() => umpordez(['build', '--only', 'api']),
+                err => /would delete 1 file/.test(String(err.stdout)));
+            assert.equal(number(), '1');
+            umpordez(['build']);
+            assert.equal(number(), '2');
+        });
 
         it('--only builds one piece, and the others stay', () => {
             const { out, umpordez, stamp, built, number } = pieces();

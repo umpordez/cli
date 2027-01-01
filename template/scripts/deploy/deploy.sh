@@ -18,9 +18,8 @@ deploy: puts a build of {{PROJECT_NAME}} in production.
                                              # public addresses
 
 Run it ON THE SERVER, after `umpordez build` on your
-machine pushed a build. Nothing is compiled here: it pulls the
-builds repository, installs the production dependencies of a
-package when its lockfile is not the one last installed,
+machine pushed a build. Nothing is compiled or installed here, since
+a build carries its node_modules: it pulls the builds repository,
 #: if server
 runs the database migrations,
 #: end
@@ -49,10 +48,9 @@ newer ones.
 #: if mcpServer
   mcp     the MCP server
 #: end
-Only that piece has its dependencies installed, its units restarted
-and its addresses fetched. The pull is the same one, so the files of
-the other pieces arrive too, and their processes keep running what
-they had loaded. It does not go with --build: a build is the whole
+Only that piece has its units restarted and its addresses fetched. The
+pull is the same one, so the files of the other pieces arrive too, and
+their processes keep running what they had loaded. It does not go with --build: a build is the whole
 repository, so going back takes every piece.
 
 HELP
@@ -178,50 +176,85 @@ if wants mcp && ! grep -qF " $MCP_APP" \
 fi
 #: end
 
+NEED_MODULES=""
+#: if server
+if wants api || wants mcp; then
+    NEED_MODULES="server"
+fi
+#: end
+#: if mcpServer !server
+if wants mcp; then
+    NEED_MODULES="server"
+fi
+#: end
+#: if site
+if wants site; then
+    NEED_MODULES="${NEED_MODULES:+$NEED_MODULES }ui/site"
+fi
+#: end
+
+is_in() {
+    git cat-file -e "$1:$2" 2>/dev/null
+}
+
+refuse_without_modules() {
+    local dir
+    for dir in $NEED_MODULES; do
+        if is_in "$TARGET" "$dir/package.json" \
+                && ! is_in "$TARGET" "$dir/node_modules"; then
+            fail "this build has no $dir/node_modules, and nothing is" \
+                "installed here. Nothing was changed." \
+                "Build it again on your machine, with the umpordez of" \
+                "today: umpordez build. Its commit of the project:" \
+                "$(git show "$TARGET:source-commit" 2>/dev/null \
+                    || echo unknown)"
+        fi
+    done
+}
+
+drop_modules_installed_here() {
+    local dir
+    for dir in server ui/site; do
+        if [ ! -d "$dir/node_modules" ] \
+                || ! is_in "$TARGET" "$dir/node_modules"; then
+            continue
+        fi
+        if ! is_in HEAD "$dir/node_modules"; then
+            rm -rf "$dir/node_modules"
+        elif [ -f "$dir/.deployed-lock-sha" ]; then
+            rm -rf "$dir/node_modules"
+            git checkout --quiet HEAD -- "$dir/node_modules"
+        fi
+        rm -f "$dir/.deployed-lock-sha"
+    done
+}
+
 cd "$BUILDS_DIR"
 if [ -n "$BUILD" ]; then
     echo "==> Checking out build $BUILD"
     git fetch --tags --quiet
-    git checkout --quiet "refs/tags/$BUILD" \
+    TARGET="refs/tags/$BUILD"
+    git rev-parse --verify --quiet "$TARGET" >/dev/null \
         || fail "there is no build $BUILD." "git tag | sort -n | tail"
+    refuse_without_modules
+    drop_modules_installed_here
+    git checkout --quiet "$TARGET"
 else
     echo "==> Pulling builds"
+    git fetch --quiet
     BRANCH="$(git symbolic-ref --quiet --short HEAD || true)"
     if [ -z "$BRANCH" ]; then
         BRANCH="$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null \
             | sed 's|^origin/||' || true)"
-        git checkout --quiet "${BRANCH:-main}"
+        BRANCH="${BRANCH:-main}"
     fi
-    git pull --ff-only
+    TARGET="$BRANCH@{upstream}"
+    refuse_without_modules
+    drop_modules_installed_here
+    git checkout --quiet "$BRANCH"
+    git merge --ff-only --quiet "$TARGET"
 fi
 BUILD_NUMBER="$(cat build-number 2>/dev/null || echo unknown)"
-
-install_deps() {
-    local dir="$1" lock now was
-    lock="package-lock.json"
-    cd "$dir"
-    if [ ! -f "$lock" ]; then
-        lock="package.json"
-    fi
-    if command -v sha256sum >/dev/null 2>&1; then
-        now="$(sha256sum "$lock" | cut -d' ' -f1)"
-    else
-        now="$(shasum -a 256 "$lock" | cut -d' ' -f1)"
-    fi
-    was="$(cat .deployed-lock-sha 2>/dev/null || echo none)"
-    if [ -d node_modules ] && [ "$now" = "$was" ]; then
-        echo "==> ${dir#"$BUILDS_DIR"/}: dependencies unchanged"
-    else
-        echo "==> ${dir#"$BUILDS_DIR"/}: installing production dependencies"
-        if [ "$lock" = "package-lock.json" ]; then
-            npm ci --omit=dev --no-audit --no-fund
-        else
-            npm install --omit=dev --no-audit --no-fund
-        fi
-        echo "$now" > .deployed-lock-sha
-    fi
-    cd "$BUILDS_DIR"
-}
 
 #: if server
 SERVER_DIR="$BUILDS_DIR/server"
@@ -235,7 +268,6 @@ if wants api || wants mcp; then
             "scripts/deploy/setup.sh writes it; server/.env.sample lists" \
             "every key and README.md (Production) the production values."
     fi
-    install_deps "$SERVER_DIR"
 fi
 
 #: end
@@ -254,7 +286,6 @@ if wants site; then
         fail "$SITE_DIR/app.js is missing: no build of the site was" \
             "pushed yet (umpordez build)."
     fi
-    install_deps "$SITE_DIR"
 fi
 
 #: end
@@ -269,7 +300,6 @@ if wants mcp; then
         fail "$SERVER_DIR/.env is missing." \
             "scripts/deploy/setup.sh writes it, with the token of the MCP."
     fi
-    install_deps "$SERVER_DIR"
 fi
 
 #: end

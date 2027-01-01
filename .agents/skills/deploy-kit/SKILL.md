@@ -20,6 +20,9 @@ and units come from one list each (`hostsFor()`, `unitsFor()` in
 the deploy of one piece (`api`, `site`, `admin`, `mcp`), the half on
 the server of `umpordez release <piece>`: a piece is its units and its
 hosts, and the migrations run only for `api`; it refuses `--build`.
+`deploy.sh` never runs npm: `umpordez build` installs the production
+dependencies (`core/builds/dependencies.mjs`) and commits them, so the
+tag of a build is all of it, and going back needs no install.
 Three rules hold, and
 `tests/deploy.test.mjs` keeps them: `misc/nginx.conf` never goes in
 before its certificate, and `nginx.sh` leaves `nginx -t` passing

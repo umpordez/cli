@@ -928,7 +928,7 @@ On the server everything is under `/apps/{{PROJECT_SLUG}}`:
 | Folder | What it is |
 |---|---|
 | `app/` | The clone of this repository. You clone it, `setup.sh` makes the rest |
-| `builds/` | The builds repository: the compiled code |
+| `builds/` | The builds repository: the compiled code and its `node_modules` |
 | `log/` | One file per unit, rotated weekly or at 10 MB |
 | `backup/` | What `setup.sh` replaced |
 
@@ -954,6 +954,10 @@ On your machine:
 umpordez builds <git url>     # once: starts ../builds and saves the address
 umpordez build                # compiles, numbers the build, tags and pushes
 ```
+
+The build carries the production dependencies: `umpordez build`
+installs them, for Linux, when a lockfile changed. The server never
+runs `npm install`.
 
 On the server:
 
@@ -1044,8 +1048,7 @@ Once the app is published, `APP_STORE_ID` and `PLAY_STORE_ID` go in
 
 | Step | What happens |
 |---|---|
-| Pull | `git pull` in `builds/` |
-| Dependencies | The production dependencies of a package, only when its lockfile changed |
+| Pull | The build, with its `node_modules`. Nothing is installed here |
 | Migrations | The ones of the database that did not run yet <!-- if server --> |
 | Restart | Every unit |
 | Check | Fetches every address, from the process and then through nginx. Anything that is not a 200 is an error, and it says where to look. `--local` skips the public half |

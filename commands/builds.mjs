@@ -1,8 +1,8 @@
 import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
 import { BuildsRepo } from '../core/builds/builds-repo.mjs';
+import { Dependencies } from '../core/builds/dependencies.mjs';
 import { SITE_FOLDERS, isPackage } from '../core/builds/project-pieces.mjs';
 import { rememberBuilds } from '../core/builds/saved-builds.mjs';
 import { cyan, dim, green, red, stop } from '../core/terminal.mjs';
@@ -51,17 +51,9 @@ function piecesWithDependencies(buildsDir) {
     return [['server', 'server'], ['site', siteFolder], ['MCP server', 'mcp']]
         .filter(([, folder]) => folder)
         .map(([name, folder]) => ({
-            name, dir: path.join(buildsDir, folder)
+            name, folder, dir: path.join(buildsDir, folder)
         }))
         .filter(({ dir }) => isPackage(dir));
-}
-
-function installDependencies(dir) {
-    const command = fs.existsSync(path.join(dir, 'package-lock.json'))
-        ? 'npm ci --omit=dev'
-        : 'npm install --omit=dev';
-    fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
-    execSync(command, { cwd: dir, stdio: 'inherit' });
 }
 
 function commitDependencies(repo) {
@@ -98,7 +90,10 @@ export function buildDeps(dir) {
     for (const [i, piece] of pieces.entries()) {
         console.log(green(`[${i + 1}/${pieces.length}]`)
             + ` Installing ${piece.name} dependencies...`);
-        installDependencies(piece.dir);
+        new Dependencies(piece.dir).install();
+        if (repo.isRepo) {
+            repo.addModules(piece.folder);
+        }
     }
     if (repo.isRepo) {
         commitDependencies(repo);
@@ -107,7 +102,6 @@ export function buildDeps(dir) {
     console.log('');
     console.log(green.bold('=== Dependencies ready ==='));
     console.log('');
-    console.log(dim('  Restart the services. In a project,'));
-    console.log(dim('  scripts/deploy/deploy.sh does both in one step.'));
+    console.log(dim('  Next, on the server: scripts/deploy/deploy.sh'));
     console.log('');
 }
