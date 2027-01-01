@@ -6,6 +6,9 @@ const byHand = ({ unread }, kept) => [
     ...unread, ...kept.filter(rel => rel.endsWith('eslint.config.js'))
 ];
 
+const importsRenamed = ({ renamedImports, removed }) =>
+    renamedImports.renamed.filter(rel => !removed.includes(rel));
+
 const NOTICES = [
     {
         when: ({ dropped }) => dropped.length > 0,
@@ -35,12 +38,12 @@ const NOTICES = [
             + 'npm\n  run typecheck lists them.'
     },
     {
-        when: ({ renamedImports }) => renamedImports.renamed.length > 0,
+        when: update => importsRenamed(update).length > 0,
         title: 'An import has the name of its folder now: #apps/, #console/ '
             + 'and\n  #shared/, which is shared/. #apps-shared/ is '
             + 'server/apps/shared/.',
         text: 'Your files import by the new names already:',
-        files: ({ renamedImports }) => renamedImports.renamed
+        files: importsRenamed
     },
     {
         when: ({ renamedImports, kept }) => renamedImports.isOld

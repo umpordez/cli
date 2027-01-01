@@ -62,6 +62,7 @@ class ProjectSync {
         for (const [rel, theirs] of this.template) {
             await this.updateFile(rel, theirs);
         }
+        const leftovers = this.findLeftovers();
         this.renamedImports = new RenamedImports({
             ...this,
             moved: Object.fromEntries(
@@ -69,7 +70,7 @@ class ProjectSync {
             )
         });
         await this.renamedImports.run();
-        await this.dropLeftovers();
+        await this.dropLeftovers(leftovers);
         await this.moveMcpEnv();
         sayNotices(this);
 
@@ -161,7 +162,7 @@ class ProjectSync {
         this.skipped++;
     }
 
-    async dropLeftovers() {
+    findLeftovers() {
         const drawn = brandFiles(this.details);
         const leftovers = Object.keys(this.oldHashes).filter(rel =>
             !this.template.has(rel) && hashOf(this.projectDir, rel));
@@ -173,7 +174,10 @@ class ProjectSync {
         const untouched = candidates.filter(rel =>
             hashOf(this.projectDir, rel) === this.oldHashes[rel]);
         const edited = candidates.filter(rel => !untouched.includes(rel));
+        return { untouched, edited };
+    }
 
+    async dropLeftovers({ untouched, edited }) {
         const imports = new ProjectImports(this.projectDir);
         const needed = imports.stillNeeded(untouched);
         this.removed = untouched.filter(rel => !needed.includes(rel));

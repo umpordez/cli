@@ -1054,6 +1054,27 @@ describe('update', () => {
             assert.ok(!('#root/*' in imports) && !('#contract/*' in imports));
         });
 
+    it('a file that left with the old import names is removed, untouched '
+        + 'as it was', async () => {
+        const p = await scaffold('web', 'left-old-imports');
+        const manifest = p.manifest();
+        const leaving = {
+            'server/dirname.ts': p.read('server/core/dirname.ts'),
+            'server/tests/api/gone.test.ts':
+                "import createApp from '#api/create-app.js';"
+        };
+        for (const [rel, code] of Object.entries(leaving)) {
+            p.write(rel, code);
+            manifest.files[rel] = crypto.createHash('sha256')
+                .update(code).digest('hex');
+        }
+        p.write('.umpordez/manifest.json', JSON.stringify(manifest));
+
+        const { dropped } = await syncProject(p.dir, { keepEdited: true });
+        assert.deepEqual(dropped, []);
+        assert.deepEqual(Object.keys(leaving).filter(p.has), []);
+    });
+
     it('a file that left stays when a file of the project imports it',
         async () => {
             const p = await scaffold('web', 'still-imported');
