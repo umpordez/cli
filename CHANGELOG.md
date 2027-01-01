@@ -3,6 +3,47 @@
 What each version of `umpordez` brought. After installing one, run
 `umpordez update` in existing projects.
 
+## 1.35.0
+
+- **The server never runs `npm install` again.** `umpordez build`
+  installs the production dependencies on your machine, for Linux, when
+  a lockfile changed, and commits `node_modules` with the build.
+  `deploy.sh` only pulls, migrates, restarts and checks, and going back
+  to a build brings its modules too. The first build of each project
+  installs everything once, so that commit is large. **Run `umpordez
+  update` and `umpordez build` before the next deploy:** the new
+  `deploy.sh` refuses a build without `node_modules`, and that includes
+  going back to an old one.
+- **Apple, Google and purchases are left out for real.** What you did
+  not pick leaves no file, route, package or test.
+  `create --without apple,google,iap` says it with no questions, and
+  `umpordez add iap` (or `apple`, `google`) brings it later. With
+  purchases off, whoever signs in has the backup.
+- **`shared/` at the root has the types of what the API answers**, for
+  the server and the admin. An import has the name of its folder now:
+  `#apps/`, `#console/`, `#i18n/` and `#shared/`. What was `#shared/` is
+  `#apps-shared/`, for `server/apps/shared/`. `update` changes your
+  files too, and lists the ones to change by hand. `BaseModel` is in
+  `server/core/models/base-model.ts`.
+- **The backup of the app no longer loses data.** It is restored once per
+  login and merged with what is on the device, where each new token
+  replaced it. The export works again.
+- **The onboarding of the app asks one thing** and ends with the first
+  item saved. Two new skills: `onboarding` and `sync-data`.
+- **Logs follow a request.** Each line has its `r=<id>`, which the answer
+  has in `X-Request-Id`. Each MCP tool and each call the server makes
+  outside has a line, with how it ended and how long it took.
+- An MCP tool whose input had a transform always failed: fixed. Every
+  tool must say `changes` now, `true` or `false`: one that forgot it was
+  open to who can only read.
+- A purchase cancelled in the store counts as a cancel, not as an error.
+- Two projects that build at the same time no longer mix their `.env`.
+- The admin and the site have tests (`npm test`), and the server has
+  more: accounts, files, backup, purchases and the logins. `server/knex.sh`
+  is gone: use `npm run migrate:*`.
+- On Mac and Linux one command downloads the executable: see the README.
+  There is a `CONTRIBUTING.md`, and the license is a file.
+
 ## 1.34.0
 
 - **`scripts/` has a folder for each subject:** `app/`, `release/`,
