@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { withLogId, type Logger } from '#core/logger.js';
-import { BaseLogger } from '#core/base-logger.js';
+import { RequestLogger } from '#core/request-logger.js';
 import { callName, oneLine } from './call-name.js';
 
 type Middleware = Parameters<McpServer['server']['use']>[1];
@@ -19,9 +19,9 @@ function wrongInput(content: unknown): string {
     return oneLine(why);
 }
 
-class McpLogger extends BaseLogger {
+class McpLogger extends RequestLogger {
     constructor(request: object, log: Logger) {
-        super(`{mcp} ${callName(request)}`, undefined, log);
+        super(`{mcp} ${callName(request)}`, false, log);
     }
 
     async run(answer: () => Promise<Result>): Promise<Result> {

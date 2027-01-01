@@ -1,7 +1,7 @@
 import { subscribe } from 'node:diagnostics_channel';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import { redactPath } from './redact.js';
-import { BaseLogger } from './base-logger.js';
+import { RequestLogger } from './request-logger.js';
 
 interface FetchRequest {
     origin: string | URL;
@@ -21,17 +21,13 @@ interface HttpMessage {
     error: Error;
 }
 
-class OutgoingLogger extends BaseLogger {
-    private readonly isRoutine: boolean;
-
+class OutgoingLogger extends RequestLogger {
     constructor(method: string, host: string, url: string) {
         const [path = '/'] = url.split('?', 1);
-        super(`{out} ${method} ${host}${redactPath(path)}`);
-        this.isRoutine = method === 'GET' && path === '/health';
-    }
-
-    override logStatus(status: number): void {
-        super.logStatus(status, this.isRoutine);
+        super(
+            `{out} ${method} ${host}${redactPath(path)}`,
+            method === 'GET' && path === '/health'
+        );
     }
 
     logError(error: Error): void {

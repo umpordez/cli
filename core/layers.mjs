@@ -34,8 +34,8 @@ const MCP_PACKAGE = JSON.parse(fs.readFileSync(new URL(
     `../template/_layers/${MCP_ONLY}/server/package.json`, import.meta.url
 ), 'utf8'));
 export const SHARED_CORE = [
-    'dirname', 'logger', 'redact', 'base-logger', 'base-request-logger',
-    'outgoing-log', 'package', 'state-dir'
+    'dirname', 'logger', 'redact', 'request-logger', 'outgoing-log',
+    'package', 'state-dir'
 ].map(name => `core/${name}.ts`);
 const SHARED_CONSOLE = ['console/ask.ts', 'console/style.ts'];
 const MCP_ONLY_KEEPS = [

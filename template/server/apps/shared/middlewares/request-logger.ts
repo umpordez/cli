@@ -1,12 +1,12 @@
 import type { Request, Response, NextFunction } from 'express';
 import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
-import { RequestLogger } from '#core/base-request-logger.js';
+import { RequestLogger } from '#core/request-logger.js';
 
 class ApiLogger extends RequestLogger {
-    constructor(private readonly req: Request, res: Response) {
+    constructor(private readonly req: Request) {
         const { ip, method, originalUrl } = req;
-        super(res, `{req} [${ip}] ${method} ${redactUrl(originalUrl)}`);
+        super(`{req} [${ip}] ${method} ${redactUrl(originalUrl)}`);
     }
 
     protected override describeCall(): string {
@@ -20,7 +20,7 @@ export default function requestLogger(
     res: Response,
     next: NextFunction
 ): void {
-    new ApiLogger(req, res).run(() => {
+    new ApiLogger(req).follow(res, () => {
         logger.debug(`{req} receiving ${redactUrl(req.originalUrl)}`);
         next();
     });

@@ -27,8 +27,8 @@ const RUNTIME = [
 const SDK = '@modelcontextprotocol/';
 const EXAMPLES = ['count-words', 'find-notes', 'read-note'];
 const MCP = 'server/apps/mcp';
-const CORE = ['logger.ts', 'redact.ts', 'base-logger.ts',
-    'base-request-logger.ts', 'outgoing-log.ts',
+const CORE = ['logger.ts', 'redact.ts', 'request-logger.ts',
+    'outgoing-log.ts',
     'package.ts', 'state-dir.ts'];
 const CONSOLE = ['ask.ts', 'style.ts'];
 
@@ -412,7 +412,7 @@ describe('one mcp', () => {
                 assert.ok(
                     RUNTIME.includes(path.posix.join(
                         path.posix.dirname(name), spec
-                    ).replace(/\.js$/, '.ts')) || /^(node:|zod$|#core\/(logger|base-(request-)?logger)\.js$|#console\/(ask|style)\.js$)/.test(spec)
+                    ).replace(/\.js$/, '.ts')) || /^(node:|zod$|#core\/(request-)?logger\.js$|#console\/(ask|style)\.js$)/.test(spec)
                     || spec.startsWith(SDK),
                     `${name}: ${spec}`
                 );

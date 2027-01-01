@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import logger, { withLogId } from '#core/logger.js';
-import { BaseLogger } from '#core/base-logger.js';
+import { RequestLogger } from '#core/request-logger.js';
 import { callName } from '../call-name.js';
 import { makeServer, type Parts } from '../server.js';
 import { errorText } from './files.js';
@@ -64,7 +64,7 @@ export function tunnelIn(text: string): string | undefined {
     return /\btunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}\b/.exec(text)?.[0];
 }
 
-class TunnelLogger extends BaseLogger {
+class TunnelLogger extends RequestLogger {
     constructor({ command_type: type, jsonrpc }: Command) {
         super(`{tunnel} ${callName(jsonrpc ?? {}, type)}`);
     }

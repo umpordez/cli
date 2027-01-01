@@ -43,7 +43,7 @@ function otherApps(own) {
 
 //: if mcp
 const MCP_RUNTIME = {
-    regex: '^#(?!core/(logger|base-(request-)?logger)\\.js$'
+    regex: '^#(?!core/(request-)?logger\\.js$'
         + '|console/(ask|style)\\.js$)'
         + '|^\\.\\./(?!(server|http|tool|token|errors|call-name)\\.js$)',
     message: 'apps/mcp/runtime/ is the same in every project: it imports '

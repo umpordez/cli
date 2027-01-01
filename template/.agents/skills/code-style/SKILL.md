@@ -83,9 +83,9 @@ class InviteList {
 
 Fine as they are: a short callback, a hook or a handler in a React
 component, the `resolve` of a promise.
-To copy: `server/core/outgoing-log.ts`, over `base-logger.ts`. <!-- if server -->
-To copy: `server/core/outgoing-log.ts`, over `base-logger.ts`. <!-- if mcpServer !server -->
-To copy: `server/core/outgoing-log.ts`, over `base-logger.ts`. <!-- if localWeb -->
+To copy: `server/core/outgoing-log.ts`, over `request-logger.ts`. <!-- if server -->
+To copy: `server/core/outgoing-log.ts`, over `request-logger.ts`. <!-- if mcpServer !server -->
+To copy: `server/core/outgoing-log.ts`, over `request-logger.ts`. <!-- if localWeb -->
 To copy: `src/services/session/session.ts`. <!-- if fullApp !server -->
 
 ## Names
