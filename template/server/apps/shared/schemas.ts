@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { z } from 'zod';
 import { ValidationError } from '#core/errors.js';
-import { PASSWORD_MAX, PASSWORD_MIN } from '#core/passwords.js';
+import { MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS } from '#core/passwords.js';
 import type { ErrorKey } from '#i18n/index.js';
 
 export const emailField = z.email('emailInvalid' satisfies ErrorKey)
@@ -13,8 +13,8 @@ export const nameField = z.string('nameRequired' satisfies ErrorKey)
     .max(255, 'nameTooLong' satisfies ErrorKey);
 
 export const passwordField = z.string('passwordRequired' satisfies ErrorKey)
-    .min(PASSWORD_MIN, 'passwordTooShort' satisfies ErrorKey)
-    .max(PASSWORD_MAX, 'passwordTooLong' satisfies ErrorKey);
+    .min(MIN_PASSWORD_CHARS, 'passwordTooShort' satisfies ErrorKey)
+    .max(MAX_PASSWORD_CHARS, 'passwordTooLong' satisfies ErrorKey);
 
 export const uuidField = z.uuid('idInvalid' satisfies ErrorKey);
 

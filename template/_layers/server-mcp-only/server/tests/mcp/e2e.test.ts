@@ -9,7 +9,7 @@ import {
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { readConfig } from '#apps/mcp/config.js';
 import { listen, makeHttpServer } from '#apps/mcp/runtime/http.js';
-import { makeParts, NAME } from '#apps/mcp/registry.js';
+import { defineMcp, NAME } from '#apps/mcp/registry.js';
 import { VERSION } from '#core/package.js';
 import dirname from '#core/dirname.js';
 import { makeServer } from '#apps/mcp/runtime/server.js';
@@ -138,9 +138,9 @@ for (const { mode, era } of ERAS) {
                 {{ENV_PREFIX}}_MCP_NOTES_DIR: notesDir(t),
                 {{ENV_PREFIX}}_MCP_TOKEN: TOKEN
             });
-            const parts = makeParts(config);
+            const definition = defineMcp(config);
             const server = makeHttpServer(
-                () => makeServer(parts), config.access
+                () => makeServer(definition), config.access
             );
             const port = await listen(server, '127.0.0.1', 0);
             t.after(() => {

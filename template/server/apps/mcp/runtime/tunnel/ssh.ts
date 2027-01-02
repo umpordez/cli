@@ -7,11 +7,11 @@ import { METADATA_PATH } from '../http.js';
 import { errorText } from './files.js';
 
 const FIRST_WAIT = 2000;
-const LONGEST_WAIT = 60_000;
-const TRIES = 5;
-const PAUSE = 3000;
-const PATIENCE = 15_000;
-const KEPT = 64_000;
+const MAX_WAIT = 60_000;
+const MAX_TRIES = 5;
+const PAUSE_BETWEEN_TRIES = 3000;
+const CHECK_TIMEOUT = 15_000;
+const MAX_OUTPUT_CHARS = 64_000;
 
 export interface Relay {
     destination: string;
@@ -33,7 +33,7 @@ export const RELAYS: Record<string, Relay> = {
 
 const metadata = z.object({ resource: z.string() });
 
-const COMMON = [
+const COMMON_OPTIONS = [
     'BatchMode=yes', 'ExitOnForwardFailure=yes', 'ConnectTimeout=15',
     'ServerAliveInterval=30', 'ServerAliveCountMax=3', 'ControlMaster=no',
     'ControlPath=none', 'LogLevel=ERROR'
@@ -44,7 +44,7 @@ const asOptions = (options: string[]) =>
 
 export function serverArgs(to: string, port: number): string[] {
     return [
-        '-N', '-T', '-a', '-x', ...asOptions(COMMON),
+        '-N', '-T', '-a', '-x', ...asOptions(COMMON_OPTIONS),
         '-R', `127.0.0.1:${port}:127.0.0.1:${port}`, '--', to
     ];
 }
@@ -57,7 +57,7 @@ export function relayArgs(
     return [
         '-F', 'none', '-T', '-a', '-x', '-p', `${sshPort}`,
         ...asOptions([
-            ...COMMON, 'PubkeyAuthentication=no',
+            ...COMMON_OPTIONS, 'PubkeyAuthentication=no',
             'StrictHostKeyChecking=accept-new',
             `UserKnownHostsFile="${knownHosts}"`
         ]),
@@ -105,37 +105,40 @@ export class SshTunnel {
     }
 
     private keepOutput(chunk: string): void {
-        this.recentOutput = (this.recentOutput + chunk).slice(-KEPT);
+        this.recentOutput = (this.recentOutput + chunk)
+            .slice(-MAX_OUTPUT_CHARS);
         this.onOutput?.(this.recentOutput);
     }
 
     private reconnect(lasted: number): void {
-        this.retryDelay = lasted > LONGEST_WAIT
+        this.retryDelay = lasted > MAX_WAIT
             ? FIRST_WAIT
-            : Math.min(this.retryDelay * 2, LONGEST_WAIT);
+            : Math.min(this.retryDelay * 2, MAX_WAIT);
         logger.error('{tunnel} ssh closed, trying again in '
             + `${this.retryDelay / 1000} seconds`);
         setTimeout(() => this.connect(), this.retryDelay);
     }
 }
 
-export async function arrives(address: string): Promise<string | null> {
-    let why = '';
-    for (let tries = 0; tries < TRIES; tries++) {
-        await sleep(PAUSE);
+export async function findProblemAt(
+    address: string
+): Promise<string | null> {
+    let problem = '';
+    for (let tries = 0; tries < MAX_TRIES; tries++) {
+        await sleep(PAUSE_BETWEEN_TRIES);
         try {
-            const response = await fetch(
-                `${address}${METADATA_PATH}`,
-                { redirect: 'error', signal: AbortSignal.timeout(PATIENCE) }
-            );
+            const response = await fetch(`${address}${METADATA_PATH}`, {
+                redirect: 'error',
+                signal: AbortSignal.timeout(CHECK_TIMEOUT)
+            });
             const { resource } = metadata.parse(await response.json());
             if (resource === `${address}/mcp`) {
                 return null;
             }
-            why = 'another server answered';
+            problem = 'another server answered';
         } catch (err) {
-            why = errorText(err);
+            problem = errorText(err);
         }
     }
-    return why;
+    return problem;
 }

@@ -4,7 +4,7 @@ import knex, { type Knex } from 'knex';
 import pg from 'pg';
 import { APP, fileFor, readConfig } from '#core/config.js';
 import { connectionTo, one } from '#core/db.js';
-import { EXTRAS } from '#apps/extras.js';
+import { PIECES } from '#apps/pieces.js';
 import { PACKAGE, VERSION } from '#core/package.js';
 import dirname from '#core/dirname.js';
 import { isRefused } from './database-setup.js';
@@ -21,11 +21,11 @@ export interface Check {
     fix?: string;
 }
 
-export const NODE = [22, 12];
+export const MIN_NODE = [22, 12];
 
 export function nodeCheck(version = process.versions.node): Check {
     const [major = 0, minor = 0] = version.split('.').map(Number);
-    const [needMajor = 0, needMinor = 0] = NODE;
+    const [needMajor = 0, needMinor = 0] = MIN_NODE;
     const isEnough = major > needMajor
         || (major === needMajor && minor >= needMinor);
     return {
@@ -33,7 +33,7 @@ export function nodeCheck(version = process.versions.node): Check {
         state: isEnough ? 'ok' : 'fail',
         text: version,
         ...!isEnough && {
-            fix: `{{PROJECT_SLUG}} needs ${NODE.join('.')} or newer: `
+            fix: `{{PROJECT_SLUG}} needs ${MIN_NODE.join('.')} or newer: `
                 + 'https://nodejs.org'
         }
     };
@@ -155,8 +155,8 @@ function configCheck(
     }
 }
 
-const extraChecks = (db: Knex | null): Promise<Check[]> =>
-    Promise.all(EXTRAS.flatMap(extra => extra.check?.(db) ?? []));
+const pieceChecks = (db: Knex | null): Promise<Check[]> =>
+    Promise.all(PIECES.flatMap(piece => piece.check?.(db) ?? []));
 
 export async function examine({ given, port, isOffline }: {
     given?: string | undefined;
@@ -205,14 +205,14 @@ export async function examine({ given, port, isOffline }: {
                     + 'helps to start or install one'
             });
         return [
-            ...checks, await siteCheck(port), ...await extraChecks(null)
+            ...checks, await siteCheck(port), ...await pieceChecks(null)
         ];
     }
 
     const db = knex({ client: 'pg', connection: connectionTo(url) });
     try {
         checks.push(await migrationsCheck(db), await siteCheck(port));
-        return [...checks, ...await extraChecks(db)];
+        return [...checks, ...await pieceChecks(db)];
     } finally {
         await db.destroy();
     }

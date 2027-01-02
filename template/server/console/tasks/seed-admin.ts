@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { ConsoleTask } from '../runner.js';
 import logger from '#core/logger.js';
-import { PASSWORD_MIN } from '#core/passwords.js';
+import { MIN_PASSWORD_CHARS } from '#core/passwords.js';
 import type { UserRow } from '#core/models/rows.js';
 import { sendEmail, isEmailConfigured } from '#core/email.js';
 import { normalizeEmail } from '#core/models/auth.js';
@@ -39,9 +39,9 @@ const task: ConsoleTask = {
 
         const given = process.env.ADMIN_PASSWORD;
         const password = given || crypto.randomBytes(18).toString('base64url');
-        if (password.length < PASSWORD_MIN) {
+        if (password.length < MIN_PASSWORD_CHARS) {
             logger.error(
-                `ADMIN_PASSWORD needs ${PASSWORD_MIN}+ characters`
+                `ADMIN_PASSWORD needs ${MIN_PASSWORD_CHARS}+ characters`
             );
             process.exit(1);
         }

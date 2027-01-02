@@ -5,7 +5,7 @@ import pg from 'pg';
 import dirname from '#core/dirname.js';
 
 const MIGRATIONS = path.join(dirname, 'migrations');
-const MIGRATING = '{{PROJECT_SLUG}}:migrations';
+const MIGRATION_LOCK = '{{PROJECT_SLUG}}:migrations';
 
 pg.types.setTypeParser(pg.types.builtins.DATE, value => value);
 
@@ -87,18 +87,18 @@ export async function isUpToDate(db: Knex): Promise<boolean> {
 export async function openDatabase(url?: string): Promise<Knex> {
     await createIfMissing(url);
     const db = knex({ client: 'pg', connection: connectionTo(url) });
-    const turn = new pg.Client(connectionTo(url));
+    const lock = new pg.Client(connectionTo(url));
     try {
-        await turn.connect();
-        await turn.query(
-            'SELECT pg_advisory_lock(hashtext($1))', [MIGRATING]
+        await lock.connect();
+        await lock.query(
+            'SELECT pg_advisory_lock(hashtext($1))', [MIGRATION_LOCK]
         );
         await db.migrate.latest({ migrationSource });
     } catch (err) {
         await db.destroy();
         throw err;
     } finally {
-        await turn.end();
+        await lock.end();
     }
     return db;
 }

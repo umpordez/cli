@@ -19,7 +19,7 @@ export interface Prompt {
     text(given: Record<string, string>): string;
 }
 
-export interface Parts {
+export interface McpDefinition {
     name: string;
     version: string;
     guide: string;
@@ -30,8 +30,9 @@ export interface Parts {
     log?: Logger;
 }
 
-export function onlyReads(parts: Parts): Parts {
-    return { ...parts, tools: parts.tools.filter(({ changes }) => !changes) };
+export function onlyReads(definition: McpDefinition): McpDefinition {
+    const tools = definition.tools.filter(({ changes }) => !changes);
+    return { ...definition, tools };
 }
 
 const structured = z.record(z.string(), z.json());
@@ -60,7 +61,7 @@ function resultOf(tool: Tool, result: unknown): CallToolResult {
 
 function addTool(
     server: McpServer, tool: Tool,
-    { explain, log = logger }: Pick<Parts, 'explain' | 'log'>
+    { explain, log = logger }: Pick<McpDefinition, 'explain' | 'log'>
 ): void {
     server.registerTool(tool.name, {
         description: tool.about,
@@ -103,19 +104,19 @@ function addPrompt(server: McpServer, prompt: Prompt): void {
     }));
 }
 
-export function makeServer(parts: Parts): McpServer {
-    const { name, version, guide } = parts;
+export function makeServer(definition: McpDefinition): McpServer {
+    const { name, version, guide } = definition;
     const server = new McpServer(
         { name, version }, { instructions: guide }
     );
-    logCalls(server, parts.log ?? logger);
-    for (const tool of parts.tools) {
-        addTool(server, tool, parts);
+    logCalls(server, definition.log ?? logger);
+    for (const tool of definition.tools) {
+        addTool(server, tool, definition);
     }
-    for (const resource of parts.resources ?? []) {
+    for (const resource of definition.resources ?? []) {
         addResource(server, resource);
     }
-    for (const prompt of parts.prompts ?? []) {
+    for (const prompt of definition.prompts ?? []) {
         addPrompt(server, prompt);
     }
     return server;

@@ -20,16 +20,17 @@ import { updateNotice } from './server/console/update.js';
 import { connectionTo, openDatabase } from './server/core/db.js';
 import { env } from './server/core/env.js';
 import logger from './server/core/logger.js';
-import type { Extra, Opened } from './server/apps/extra.js';
-import { EXTRAS } from './server/apps/extras.js';
+import type { Piece, Connected } from './server/apps/piece.js';
+import { PIECES } from './server/apps/pieces.js';
 import { Launcher, type App } from './server/launch.js';
 import { DESCRIPTION, VERSION } from './server/core/package.js';
 
 const DB_ENV = '{{ENV_PREFIX}}_DATABASE_URL';
 const PORT_ENV = '{{ENV_PREFIX}}_PORT';
-const HAS_APPS = EXTRAS.some(({ blocked }) => blocked);
+const HAS_APPS = PIECES.some(({ blocked }) => blocked);
 const COMMANDS = [
-    ...HAS_APPS ? ['site'] : [], 'setup', 'status', 'doctor', 'help', ...EXTRAS.map(({ name }) => name)
+    ...HAS_APPS ? ['site'] : [], 'setup', 'status', 'doctor', 'help',
+    ...PIECES.map(({ name }) => name)
 ];
 const BAD_USAGE = 2;
 
@@ -44,7 +45,7 @@ ${bold('Commands')}
   {{PROJECT_SLUG}} setup    get the database ready, and open nothing
   {{PROJECT_SLUG}} status   where things stand, with nothing started
   {{PROJECT_SLUG}} doctor   check all that it needs, and change nothing
-${EXTRAS.map(({ name, about }) =>
+${PIECES.map(({ name, about }) =>
     `  {{PROJECT_SLUG}} ${name.padEnd(9)}${about}\n`).join('')}
 ${bold('Options')}
   --port <port>   default {{WEB_PORT}}, also read from ${PORT_ENV}
@@ -71,9 +72,9 @@ function readFlags() {
             dev: { type: 'boolean', default: false },
             version: { type: 'boolean', short: 'v' },
             help: { type: 'boolean', short: 'h' },
-            ...Object.fromEntries(EXTRAS.flatMap(({ flags = [] }) => flags)
+            ...Object.fromEntries(PIECES.flatMap(({ flags = [] }) => flags)
                 .map(flag => [flag, { type: 'boolean' as const }])),
-            ...Object.fromEntries(EXTRAS.flatMap(({ values = [] }) => values)
+            ...Object.fromEntries(PIECES.flatMap(({ values = [] }) => values)
                 .map(value => [value, { type: 'string' as const }]))
         }
     });
@@ -121,7 +122,7 @@ function refuse(message: string): never {
     process.exit(BAD_USAGE);
 }
 
-async function connect(given?: string): Promise<Opened> {
+async function connect(given?: string): Promise<Connected> {
     const url = given || readConfig().db;
     try {
         return { db: await openDatabase(url), url };
@@ -134,7 +135,7 @@ async function connect(given?: string): Promise<Opened> {
     }
 }
 
-function look(url: string | undefined): Knex {
+function openUnchecked(url: string | undefined): Knex {
     return knex({
         client: 'pg',
         connection: connectionTo(url),
@@ -142,21 +143,21 @@ function look(url: string | undefined): Knex {
     });
 }
 
-function unready(err: unknown): unknown {
+function asNotSetUp(err: unknown): unknown {
     const { code = '' } = err as { code?: string };
     return ['3D000', '42P01', '42703'].includes(code)
         ? Object.assign(new Error(code), { code: 'notSetUp' })
         : err;
 }
 
-async function peek<T>(
+async function readUnchecked<T>(
     given: string | undefined, read: (db: Knex) => Promise<T>
 ): Promise<T> {
-    const db = look(given || readConfig().db);
+    const db = openUnchecked(given || readConfig().db);
     try {
         return await read(db);
     } catch (err) {
-        throw unready(err);
+        throw asNotSetUp(err);
     } finally {
         await db.destroy();
     }
@@ -194,9 +195,9 @@ async function doctor(
 async function status(
     flags: { db?: string; port: string; json: boolean }
 ): Promise<void> {
-    const [now, ...more] = await peek(flags.db, db => Promise.all([
+    const [now, ...more] = await readUnchecked(flags.db, db => Promise.all([
         readStatus(db, Number(flags.port)),
-        ...EXTRAS.flatMap(extra => extra.status?.(db) ?? [])
+        ...PIECES.flatMap(piece => piece.status?.(db) ?? [])
     ]));
     console.log(flags.json
         ? JSON.stringify(
@@ -217,40 +218,40 @@ async function setup(given?: string): Promise<void> {
 }
 
 function explain(err: unknown): string | null {
-    const known = unready(err) as { code?: string };
+    const known = asNotSetUp(err) as { code?: string };
     const reason = reasonOf(known);
     return reason && `${known.code}: ${reason}`;
 }
 
-async function runExtra(extra: Extra, flags: Flags): Promise<void> {
+async function runPiece(piece: Piece, flags: Flags): Promise<void> {
     const url = flags.db || readConfig().db;
     const given = flags as Record<string, unknown>;
-    const opened = extra.looks
-        ? { db: look(url), url }
+    const connected = piece.skipsSetup
+        ? { db: openUnchecked(url), url }
         : await connect(flags.db);
     try {
-        await extra.run(opened, {
-            flags: Object.fromEntries((extra.flags ?? []).map(
+        await piece.run(connected, {
+            flags: Object.fromEntries((piece.flags ?? []).map(
                 flag => [flag, !!given[flag]]
             )),
-            values: Object.fromEntries((extra.values ?? []).map(
+            values: Object.fromEntries((piece.values ?? []).map(
                 value => [value, given[value] as string | undefined]
             )),
             explain
         });
     } catch (err) {
-        throw unready(err);
+        throw asNotSetUp(err);
     }
 }
 
-function listApps(opened: Opened): App[] {
-    return EXTRAS.flatMap(({ name, blocked }) => blocked
-        ? [{ name, args: [name], blocked: () => blocked(opened) }]
+function listApps(connected: Connected): App[] {
+    return PIECES.flatMap(({ name, blocked }) => blocked
+        ? [{ name, args: [name], blocked: () => blocked(connected) }]
         : []);
 }
 
 async function launchAll(
-    { url }: Opened, flags: Flags, apps: App[]
+    { url }: Connected, flags: Flags, apps: App[]
 ): Promise<never> {
     const launcher = new Launcher(url ? { [DB_ENV]: url } : {});
     process.exit(await launcher.launch([
@@ -281,19 +282,19 @@ async function openSite(db: Knex, flags: Flags): Promise<void> {
 }
 
 async function start(flags: Flags, isSiteOnly: boolean): Promise<void> {
-    const opened = await connect(flags.db);
-    const apps = isSiteOnly ? [] : listApps(opened);
+    const connected = await connect(flags.db);
+    const apps = isSiteOnly ? [] : listApps(connected);
     if (apps.length) {
-        await launchAll(opened, flags, apps);
+        await launchAll(connected, flags, apps);
     }
-    await openSite(opened.db, flags);
+    await openSite(connected.db, flags);
 }
 
 async function run(
-    command: string | undefined, extra: Extra | undefined, flags: Flags
+    command: string | undefined, piece: Piece | undefined, flags: Flags
 ): Promise<void> {
-    if (extra) {
-        return runExtra(extra, flags);
+    if (piece) {
+        return runPiece(piece, flags);
     }
     switch (command) {
         case 'doctor':
@@ -324,9 +325,9 @@ function refuseUnknown(command: string): never {
 
 async function main(): Promise<void> {
     const { values: flags, positionals: [command] } = parseFlags();
-    const extra = EXTRAS.find(({ name }) => name === command);
+    const piece = PIECES.find(({ name }) => name === command);
     if (flags.help || command === 'help') {
-        console.log(extra?.help?.() ?? help());
+        console.log(piece?.help?.() ?? help());
         return;
     }
     if (flags.version) {
@@ -338,7 +339,7 @@ async function main(): Promise<void> {
     }
 
     try {
-        await run(command, extra, flags);
+        await run(command, piece, flags);
     } catch (err) {
         if (env.debug) {
             logger.error('{cli}', err);

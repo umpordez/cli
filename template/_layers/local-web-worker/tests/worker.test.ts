@@ -7,7 +7,7 @@ import { listen } from '#apps-shared/http.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { makeWorker } from '#apps/worker/app.js';
 import { NAME, Worker } from '#apps/worker/client.js';
-import { takePlace } from '#apps/worker/lock.js';
+import { lockWorker } from '#apps/worker/lock.js';
 import { Runner } from '#apps/worker/runner.js';
 
 const DATABASE = `${process.env.TEST_DATABASE_URL
@@ -40,12 +40,12 @@ function unexpected(err: Error): never {
 }
 
 test('one worker per database, until it leaves', async () => {
-    const first = await takePlace(DATABASE, unexpected);
+    const first = await lockWorker(DATABASE, unexpected);
     assert.ok(first);
-    assert.equal(await takePlace(DATABASE, unexpected), null);
+    assert.equal(await lockWorker(DATABASE, unexpected), null);
 
     await first.end();
-    const next = await takePlace(DATABASE, unexpected);
+    const next = await lockWorker(DATABASE, unexpected);
     assert.ok(next);
     await next.end();
 });
@@ -81,7 +81,7 @@ test('the site finds its worker, and asks for a run', async () => {
     const runner = new Runner(db);
     const worker = new Worker(await serve(makeWorker(db, { runner })), db);
 
-    assert.equal((await worker.look())?.app, NAME);
+    assert.equal((await worker.readHealth())?.app, NAME);
 
     await db('worker_runs').delete();
     await worker.run();
@@ -106,5 +106,5 @@ test('off is an answer, and another program is a problem', async () => {
     const taken = await new Worker(other, db).state();
     assert.ok(!taken.up);
     assert.match(taken.problem, /taken by another program/);
-    await assert.rejects(new Worker(other, db).look());
+    await assert.rejects(new Worker(other, db).readHealth());
 });

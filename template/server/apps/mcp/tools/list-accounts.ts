@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { userTool } from './kit.js';
+import { userTool } from './toolkit.js';
 
 export const listAccounts = userTool({
     name: 'list_accounts',

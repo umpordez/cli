@@ -3,7 +3,7 @@ import {
     resources as worker, type Locale
 } from '../worker/i18n/locales/index';
 
-export const extras = (locale: Locale) => ({
+export const pieceTexts = (locale: Locale) => ({
     worker: worker[locale].translation,
     mcp: mcp[locale].translation
 });

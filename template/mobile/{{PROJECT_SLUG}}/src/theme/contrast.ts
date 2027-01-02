@@ -1,8 +1,8 @@
 import type { ThemePalette } from './colors';
 
-export const TEXT = 4.5;
-export const LARGE = 3;
-export const STEP = 1.08;
+export const MIN_TEXT_CONTRAST = 4.5;
+export const MIN_LARGE_CONTRAST = 3;
+export const MIN_STEP_CONTRAST = 1.08;
 
 export interface Rgba {
     r: number;
@@ -82,18 +82,18 @@ export function palettePairs(p: ThemePalette): Pair[] {
     };
     for (const [sName, s] of Object.entries(surfaces)) {
         for (const tone of ['text', 'textSec', 'textMuted'] as const) {
-            add(`${tone} on ${sName}`, p[tone], s, TEXT);
+            add(`${tone} on ${sName}`, p[tone], s, MIN_TEXT_CONTRAST);
         }
-        add(`borderStrong on ${sName}`, p.borderStrong, s, LARGE);
+        add(`borderStrong on ${sName}`, p.borderStrong, s, MIN_LARGE_CONTRAST);
     }
-    add('cardAlt on bg', p.cardAlt, p.bg, STEP);
-    add('cardAlt on card', p.cardAlt, p.card, STEP);
-    add('bgSoft on bg', p.bgSoft, p.bg, STEP);
-    add('bgSoft on card', p.bgSoft, p.card, STEP);
-    add('bgSoft on cardAlt', p.bgSoft, p.cardAlt, STEP);
-    add('border on cardAlt', p.border, p.cardAlt, STEP);
-    add('textMuted on tabBg', p.textMuted, p.tabBg, TEXT);
-    add('primary on tabBg', p.primary, p.tabBg, TEXT);
+    add('cardAlt on bg', p.cardAlt, p.bg, MIN_STEP_CONTRAST);
+    add('cardAlt on card', p.cardAlt, p.card, MIN_STEP_CONTRAST);
+    add('bgSoft on bg', p.bgSoft, p.bg, MIN_STEP_CONTRAST);
+    add('bgSoft on card', p.bgSoft, p.card, MIN_STEP_CONTRAST);
+    add('bgSoft on cardAlt', p.bgSoft, p.cardAlt, MIN_STEP_CONTRAST);
+    add('border on cardAlt', p.border, p.cardAlt, MIN_STEP_CONTRAST);
+    add('textMuted on tabBg', p.textMuted, p.tabBg, MIN_TEXT_CONTRAST);
+    add('primary on tabBg', p.primary, p.tabBg, MIN_TEXT_CONTRAST);
     const colored = [
         ['primary', 'primaryLight'],
         ['accent', 'accentLight'],
@@ -103,29 +103,36 @@ export function palettePairs(p: ThemePalette): Pair[] {
     ] as const;
     for (const [tone, tint] of colored) {
         for (const s of ['cardAlt', 'bgSoft'] as const) {
-            add(`${tone} on ${s}`, p[tone], p[s], TEXT);
+            add(`${tone} on ${s}`, p[tone], p[s], MIN_TEXT_CONTRAST);
         }
         for (const s of ['card', 'bg'] as const) {
-            add(`${tone} on ${s}`, p[tone], p[s], TEXT);
-            add(`${tone} on ${tint} over ${s}`, p[tone], p[tint], TEXT,
-                p[s]);
+            add(`${tone} on ${s}`, p[tone], p[s], MIN_TEXT_CONTRAST);
+            add(
+                `${tone} on ${tint} over ${s}`,
+                p[tone], p[tint], MIN_TEXT_CONTRAST, p[s]
+            );
         }
         for (const ink of ['text', 'textSec'] as const) {
-            add(`${ink} on ${tint} over card`, p[ink], p[tint], TEXT,
-                p.card);
+            add(
+                `${ink} on ${tint} over card`,
+                p[ink], p[tint], MIN_TEXT_CONTRAST, p.card
+            );
         }
     }
     for (const fill of [
         'primary', 'accent', 'success', 'warning', 'danger', 'textMuted'
     ] as const) {
-        add(`onPrimary on ${fill}`, p.onPrimary, p[fill], TEXT);
+        add(`onPrimary on ${fill}`, p.onPrimary, p[fill], MIN_TEXT_CONTRAST);
     }
     p.gradient.forEach((stop, i) => {
-        add(`onHero on gradient[${i}]`, p.onHero, stop, TEXT);
-        add(`onHeroSoft on gradient[${i}]`, p.onHeroSoft, stop, TEXT);
+        add(`onHero on gradient[${i}]`, p.onHero, stop, MIN_TEXT_CONTRAST);
+        add(
+            `onHeroSoft on gradient[${i}]`, p.onHeroSoft, stop,
+            MIN_TEXT_CONTRAST
+        );
         add(`onHero on heroGlass over gradient[${i}]`, p.onHero,
-            p.heroGlass, TEXT, stop);
+            p.heroGlass, MIN_TEXT_CONTRAST, stop);
     });
-    add('gradient[0] on onHero', p.gradient[0], p.onHero, TEXT);
+    add('gradient[0] on onHero', p.gradient[0], p.onHero, MIN_TEXT_CONTRAST);
     return pairs;
 }

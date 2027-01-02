@@ -6,8 +6,8 @@ import { codeIn } from './imports.mjs';
 
 const FILES = {
     '#root/dirname.js': '#core/dirname.js',
-    '#root/extra.js': '#apps/extra.js',
-    '#root/extras.js': '#apps/extras.js'
+    '#root/extra.js': '#apps/piece.js',
+    '#root/extras.js': '#apps/pieces.js'
 };
 const FOLDERS = {
     '#contract': '#shared',

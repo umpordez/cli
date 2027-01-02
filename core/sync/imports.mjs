@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CODE = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
-const NOT_OURS = ['node_modules', 'build', 'dist', 'ios', 'android', '.git'];
+const CODE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
+const SKIPPED_FOLDERS = [
+    'node_modules', 'build', 'dist', 'ios', 'android', '.git'
+];
 const SPECIFIER = /(?:from|import|require\()\s*['"]([^'"]+)['"]/g;
 
 const FOLDER_OF_ALIAS = {
@@ -10,11 +12,11 @@ const FOLDER_OF_ALIAS = {
 };
 
 const topOf = rel => rel.split('/')[0];
-const isCode = rel => CODE.includes(path.extname(rel));
+const isCode = rel => CODE_EXTENSIONS.includes(path.extname(rel));
 
-function withoutExtension(rel) {
+export function withoutExtension(rel) {
     const extension = path.extname(rel);
-    const bare = CODE.includes(extension)
+    const bare = CODE_EXTENSIONS.includes(extension)
         ? rel.slice(0, -extension.length)
         : rel;
     return bare.endsWith('/index') ? bare.slice(0, -'/index'.length) : bare;
@@ -25,7 +27,7 @@ export function codeIn(projectDir, dir = '') {
         .flatMap(entry => {
             const rel = path.posix.join(dir, entry.name);
             if (entry.isDirectory()) {
-                return NOT_OURS.includes(entry.name)
+                return SKIPPED_FOLDERS.includes(entry.name)
                     ? []
                     : codeIn(projectDir, rel);
             }

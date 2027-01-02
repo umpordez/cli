@@ -38,12 +38,12 @@ export default function ItemsPage() {
 
     const all = data && Object.values(data.counts).reduce((sum, n) => sum + n, 0);
 
-    function handleFilter(next?: Status) {
+    function filterBy(next?: Status) {
         setStatus(next);
         paging.setPage(1);
     }
 
-    async function handleDelete({ id, name }: Item) {
+    async function deleteItem({ id, name }: Item) {
         const ok = await confirm({
             title: t('items.deleteTitle'),
             description: t('items.deleteBody', { name }),
@@ -73,7 +73,7 @@ export default function ItemsPage() {
                         size="sm"
                         variant={option === status ? 'default' : 'outline'}
                         aria-pressed={option === status}
-                        onClick={() => handleFilter(option)}
+                        onClick={() => filterBy(option)}
                     >
                         {option ? t(`status.${option}`) : t('items.all')}
                         <span className="tabular-nums opacity-70">
@@ -135,7 +135,7 @@ export default function ItemsPage() {
                                     size="icon"
                                     className="text-destructive"
                                     title={t('common.delete')}
-                                    onClick={() => void handleDelete(item)}
+                                    onClick={() => void deleteItem(item)}
                                 >
                                     <Trash2 />
                                 </Button>
@@ -194,7 +194,7 @@ function ItemForm({ item, onClose }: { item?: Item | undefined; onClose: () => v
     const change = (changes: Partial<ItemInput>) =>
         setValues(current => ({ ...current, ...changes }));
 
-    function handleSubmit(e: FormEvent) {
+    function saveItem(e: FormEvent) {
         e.preventDefault();
         save.mutate({ id: item?.id, ...values }, {
             onSuccess: () => {
@@ -209,7 +209,7 @@ function ItemForm({ item, onClose }: { item?: Item | undefined; onClose: () => v
             <DialogHeader>
                 <DialogTitle>{t(item ? 'items.edit' : 'items.new')}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={saveItem} className="space-y-4">
                 <Field
                     label={t('items.name')}
                     value={values.name}

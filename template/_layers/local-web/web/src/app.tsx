@@ -9,12 +9,12 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Toaster } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
-import { EXTRA_PAGES } from '@/pages/extras';
+import { PIECE_PAGES } from '@/pages/pieces';
 import ItemsPage from '@/pages/items';
 
 const PAGES = [
     { path: '/items', label: 'nav.items', icon: ListTodo, Page: ItemsPage },
-    ...EXTRA_PAGES
+    ...PIECE_PAGES
 ] as const;
 
 function Pages() {

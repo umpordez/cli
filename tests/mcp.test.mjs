@@ -20,8 +20,8 @@ const RUNTIME = [
     'call-log.ts', 'call-name.ts', 'errors.ts', 'http.ts', 'server.ts',
     'stdio.ts', 'token.ts', 'tool.ts',
     ...[
-        'command', 'files', 'grants', 'oauth', 'openai', 'page', 'share', 'ssh',
-        'way'
+        'command', 'files', 'grants', 'oauth', 'openai', 'page',
+        'saved-tunnel', 'share', 'ssh'
     ].map(name => `tunnel/${name}.ts`)
 ];
 const SDK = '@modelcontextprotocol/';
@@ -53,7 +53,7 @@ describe('mcp kind', () => {
                 'server/core/notes.ts',
                 ...CORE.map(name => `server/core/${name}`),
                 ...CONSOLE.map(name => `server/console/${name}`),
-                ...['app', 'registry', 'config', 'auth', 'tools/kit',
+                ...['app', 'registry', 'config', 'auth', 'tools/toolkit',
                     'resources/notes-index', 'prompts/summarize-note'].map(name => `${MCP}/${name}.ts`),
                 ...['e2e', 'http', 'oauth', 'runtime', 'tunnel', ...EXAMPLES]
                     .map(name => `server/tests/mcp/${name}.test.ts`),
@@ -269,7 +269,7 @@ describe('add mcp', () => {
             const files = Object.keys(snapshot(p.dir));
             assert.deepEqual(files.filter(rel => /^mcp\//.test(rel)), []);
             for (const rel of ['app.ts', 'create-app.ts', 'registry.ts',
-                'routes/index.ts', 'tools/kit.ts', 'runtime/http.ts']) {
+                'routes/index.ts', 'tools/toolkit.ts', 'runtime/http.ts']) {
                 assert.ok(p.has(`server/apps/mcp/${rel}`), rel);
             }
             const json = JSON.parse(p.read('server/package.json'));
@@ -425,7 +425,7 @@ describe('one mcp', () => {
         async () => {
             const p = await scaffold('local-web', 'web-piece');
             await addToProject('mcp', p.dir, { yes: true });
-            assert.ok(p.has(`${MCP}/extra.ts`));
+            assert.ok(p.has(`${MCP}/piece.ts`));
             assert.ok(!p.has('server/package.json'));
             assert.ok(!p.has('mcp'));
             assert.equal(p.manifest().details.mcp, true);

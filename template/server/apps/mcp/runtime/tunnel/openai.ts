@@ -5,20 +5,20 @@ import { z } from 'zod';
 import logger, { withLogId } from '#core/logger.js';
 import { RequestLogger } from '#core/request-logger.js';
 import { callName } from '../call-name.js';
-import { makeServer, type Parts } from '../server.js';
+import { makeServer, type McpDefinition } from '../server.js';
 import { errorText } from './files.js';
 
-const OPENAI = 'https://api.openai.com';
-const BATCH = 25;
+const OPENAI_URL = 'https://api.openai.com';
+const MAX_COMMANDS = 25;
 const POLL_WAIT = 15_000;
-const POLL_LIMIT = 60_000;
-const CALL_LIMIT = 120_000;
+const POLL_TIMEOUT = 60_000;
+const MAX_CALL_TIME = 120_000;
 const FIRST_WAIT = 1000;
-const LONGEST_WAIT = 60_000;
-const SHARD_TOKEN = 'X-Tunnel-Shard-Token';
-const REFUSED = [401, 403, 404];
-const TRY_AGAIN = [408, 429, 502, 503, 504];
-const UNITS: Record<string, number> = {
+const MAX_WAIT = 60_000;
+const SHARD_HEADER = 'X-Tunnel-Shard-Token';
+const REFUSED_STATUSES = [401, 403, 404];
+const RETRY_STATUSES = [408, 429, 502, 503, 504];
+const UNIT_IN_MS: Record<string, number> = {
     ns: 1e-6, us: 1e-3, ms: 1, s: 1000, m: 60_000, h: 3_600_000
 };
 
@@ -34,8 +34,8 @@ const command = z.object({
     jsonrpc: z.looseObject({ id: id.optional() }).nullish()
 });
 
-const batch = z.object({ commands: z.array(z.unknown()) });
-const about = z.object({ name: z.string() });
+const pollAnswer = z.object({ commands: z.array(z.unknown()) });
+const tunnelInfo = z.object({ name: z.string() });
 
 type Command = z.infer<typeof command>;
 
@@ -74,15 +74,15 @@ export function limitOf(timeout: string | null | undefined): number {
     const [, amount, unit = ''] =
         /^(\d+)(ns|us|ms|s|m|h)$/.exec(timeout ?? '') ?? [];
     return amount === undefined
-        ? CALL_LIMIT
-        : Math.min(Number(amount) * (UNITS[unit] ?? 1), CALL_LIMIT);
+        ? MAX_CALL_TIME
+        : Math.min(Number(amount) * (UNIT_IN_MS[unit] ?? 1), MAX_CALL_TIME);
 }
 
-function waitFor(tries: number, response: Response | null): number {
+function pauseAfter(tries: number, response: Response | null): number {
     const asked = Number(response?.headers.get('Retry-After')) * 1000 || 0;
     const wait = FIRST_WAIT * 2 ** Math.min(tries, 6);
     return Math.min(
-        Math.max(asked, wait * (0.5 + Math.random() / 2)), LONGEST_WAIT
+        Math.max(asked, wait * (0.5 + Math.random() / 2)), MAX_WAIT
     );
 }
 
@@ -100,7 +100,7 @@ function answerIn(text: string, asked: string | number): object | undefined {
                 || message.id === undefined));
 }
 
-const failed = (asked: string | number): Answer => ({
+const failedAnswer = (asked: string | number): Answer => ({
     resp_type: 'jsonrpc_response', resp_code: 502,
     resp_json: {
         jsonrpc: '2.0', id: asked,
@@ -129,8 +129,8 @@ function requestFor(
 class McpAnswers {
     private readonly mcpServer: ReturnType<typeof createMcpHandler>;
 
-    constructor(parts: Parts) {
-        this.mcpServer = createMcpHandler(() => makeServer(parts));
+    constructor(definition: McpDefinition) {
+        this.mcpServer = createMcpHandler(() => makeServer(definition));
     }
 
     async answerTo(
@@ -158,7 +158,7 @@ class McpAnswers {
                 resp_json: found,
                 resp_headers: { 'Content-Type': ['application/json'] }
             }
-            : failed(jsonrpc.id);
+            : failedAnswer(jsonrpc.id);
     }
 }
 
@@ -168,8 +168,8 @@ class TunnelApi {
     private nextShardToken: string | null = null;
 
     constructor(
-        { name, version }: Parts,
-        { tunnel, key, base = OPENAI }: OpenAiTunnel
+        { name, version }: McpDefinition,
+        { tunnel, key, base = OPENAI_URL }: OpenAiTunnel
     ) {
         this.tunnelUrl = `${base}/v1/tunnels/${tunnel}`;
         this.headers = {
@@ -198,7 +198,7 @@ class TunnelApi {
         headers: Record<string, string> = {}
     ): Promise<Response> {
         const response = await this.send(path, signal, {}, headers);
-        if (REFUSED.includes(response.status)) {
+        if (REFUSED_STATUSES.includes(response.status)) {
             throw new TunnelRefused(response.status === 404
                 ? 'OpenAI does not know this tunnel. Look at its id'
                 : 'OpenAI refused the key. It needs Tunnels Read and Use, '
@@ -215,25 +215,25 @@ class TunnelApi {
             throw new Error(`OpenAI answered ${response.status}. Try again `
                 + 'in a minute');
         }
-        return about.parse(await response.json()).name;
+        return tunnelInfo.parse(await response.json()).name;
     }
 
     async pollCommands(stop: AbortSignal): Promise<unknown[]> {
         const shardToken = this.nextShardToken;
         this.nextShardToken = null;
         const response = await this.get(
-            `/poll?limit=${BATCH}&timeout_ms=${POLL_WAIT}`,
-            AbortSignal.any([stop, AbortSignal.timeout(POLL_LIMIT)]),
-            shardToken ? { [SHARD_TOKEN]: shardToken } : {}
+            `/poll?limit=${MAX_COMMANDS}&timeout_ms=${POLL_WAIT}`,
+            AbortSignal.any([stop, AbortSignal.timeout(POLL_TIMEOUT)]),
+            shardToken ? { [SHARD_HEADER]: shardToken } : {}
         );
         if (![200, 204].includes(response.status)) {
             await response.body?.cancel();
             throw new PollFailed(response);
         }
         const { commands } = response.status === 200
-            ? batch.parse(await response.json())
+            ? pollAnswer.parse(await response.json())
             : { commands: [] };
-        this.nextShardToken = response.headers.get(SHARD_TOKEN) ?? shardToken;
+        this.nextShardToken = response.headers.get(SHARD_HEADER) ?? shardToken;
         return commands;
     }
 
@@ -246,7 +246,7 @@ class TunnelApi {
             body: JSON.stringify({
                 request_id, ...channel ? { channel } : {}, ...given
             })
-        }, { 'Content-Type': 'application/json', [SHARD_TOKEN]: shard_token });
+        }, { 'Content-Type': 'application/json', [SHARD_HEADER]: shard_token });
     }
 }
 
@@ -256,16 +256,16 @@ class TunnelListener {
     private failedPolls = 0;
 
     constructor(
-        parts: Parts,
+        definition: McpDefinition,
         private readonly api: TunnelApi,
         private readonly stopSignal: AbortSignal
     ) {
-        this.answers = new McpAnswers(parts);
+        this.answers = new McpAnswers(definition);
     }
 
     async listen(): Promise<void> {
         while (!this.stopSignal.aborted) {
-            if (this.openCalls.size >= BATCH) {
+            if (this.openCalls.size >= MAX_COMMANDS) {
                 await Promise.race(this.openCalls);
                 continue;
             }
@@ -299,7 +299,7 @@ class TunnelListener {
                 + errorText(err));
         }
         const response = err instanceof PollFailed ? err.response : null;
-        await sleep(waitFor(this.failedPolls++, response), undefined, {
+        await sleep(pauseAfter(this.failedPolls++, response), undefined, {
             signal: this.stopSignal
         }).catch(() => {});
     }
@@ -352,7 +352,7 @@ class TunnelListener {
             }
             logger.error(`{tunnel} a call failed: ${errorText(err)}`);
             const asked = one.jsonrpc?.id;
-            return asked === undefined ? null : failed(asked);
+            return asked === undefined ? null : failedAnswer(asked);
         }
     }
 
@@ -367,8 +367,8 @@ class TunnelListener {
                 return null;
             });
         await response?.body?.cancel();
-        if (!response || TRY_AGAIN.includes(response.status)) {
-            await sleep(waitFor(tries, response), undefined, { signal });
+        if (!response || RETRY_STATUSES.includes(response.status)) {
+            await sleep(pauseAfter(tries, response), undefined, { signal });
             return this.deliverAnswer(one, given, signal, tries + 1);
         }
         if (!response.ok) {
@@ -379,9 +379,9 @@ class TunnelListener {
 }
 
 export async function openTunnel(
-    parts: Parts, given: OpenAiTunnel, stop: AbortSignal
+    definition: McpDefinition, given: OpenAiTunnel, stop: AbortSignal
 ): Promise<{ name: string; ended: Promise<void> }> {
-    const api = new TunnelApi(parts, given);
+    const api = new TunnelApi(definition, given);
     const name = await api.fetchName(stop);
-    return { name, ended: new TunnelListener(parts, api, stop).listen() };
+    return { name, ended: new TunnelListener(definition, api, stop).listen() };
 }

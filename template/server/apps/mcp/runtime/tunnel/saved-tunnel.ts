@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { forgetAll } from './grants.js';
 import { savePrivate } from './files.js';
 
-const way = z.object({
+const savedTunnel = z.object({
     via: z.string().optional(),
     url: z.string().optional(),
     openai: z.object({
@@ -12,21 +12,22 @@ const way = z.object({
     }).optional()
 });
 
-export type Way = z.infer<typeof way>;
-export type OpenAiWay = NonNullable<Way['openai']>;
+export type SavedTunnel = z.infer<typeof savedTunnel>;
+export type SavedOpenAiTunnel = NonNullable<SavedTunnel['openai']>;
 
 export const appsFile = (folder: string): string =>
     path.join(folder, 'apps.json');
 
-const wayFile = (folder: string): string => path.join(folder, 'way.json');
+const savedTunnelFile = (folder: string): string =>
+    path.join(folder, 'way.json');
 
-export function readWay(folder: string): Way {
-    const file = wayFile(folder);
+export function readSavedTunnel(folder: string): SavedTunnel {
+    const file = savedTunnelFile(folder);
     if (!fs.existsSync(file)) {
         return {};
     }
     try {
-        return way.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+        return savedTunnel.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
     } catch (err) {
         throw new Error(`${file} cannot be read. Fix it or delete it.`, {
             cause: err
@@ -34,14 +35,14 @@ export function readWay(folder: string): Way {
     }
 }
 
-export function saveWay(folder: string, next: Way): void {
-    savePrivate(wayFile(folder), next);
+export function saveTunnel(folder: string, next: SavedTunnel): void {
+    savePrivate(savedTunnelFile(folder), next);
 }
 
-export function forgetWay(
+export function forgetSavedTunnel(
     folder: string
 ): { apps: number; hadKey: boolean } {
-    const file = wayFile(folder);
+    const file = savedTunnelFile(folder);
     const hadKey = fs.existsSync(file)
         && fs.readFileSync(file, 'utf8').includes('"openai"');
     fs.rmSync(file, { force: true });

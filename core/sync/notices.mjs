@@ -2,12 +2,15 @@ import { dim, yellow } from '../terminal.mjs';
 import { hasMcpApp, isLocalWeb } from '../flags.mjs';
 import { SCRIPTS_MOVED, isMcpAlone } from './moves.mjs';
 
-const byHand = ({ unread }, kept) => [
+const leftByHand = ({ unread }, kept) => [
     ...unread, ...kept.filter(rel => rel.endsWith('eslint.config.js'))
 ];
 
 const importsRenamed = ({ renamedImports, removed }) =>
     renamedImports.renamed.filter(rel => !removed.includes(rel));
+
+const namesChanged = ({ renamedNames, removed }) =>
+    renamedNames.renamed.filter(rel => !removed.includes(rel));
 
 const NOTICES = [
     {
@@ -47,17 +50,23 @@ const NOTICES = [
     },
     {
         when: ({ renamedImports, kept }) => renamedImports.isOld
-            && byHand(renamedImports, kept).length > 0,
+            && leftByHand(renamedImports, kept).length > 0,
         title: 'These still have the old names, #root/, #api/ and #mcp/:',
         text: 'You had edited them, so change the names by hand.',
-        files: ({ renamedImports, kept }) => byHand(renamedImports, kept)
+        files: ({ renamedImports, kept }) => leftByHand(renamedImports, kept)
     },
     {
-        when: ({ importers }) => importers.length > 0,
-        title: 'BaseModel is in server/core/models/base-model.ts now.',
-        text: 'These are yours and still import base.js. Change it to '
-            + 'base-model.js:',
-        files: ({ importers }) => importers
+        when: update => namesChanged(update).length > 0,
+        title: 'Some files and names of the template changed.',
+        text: 'These are yours and use the new ones already:',
+        files: namesChanged
+    },
+    {
+        when: ({ renamedNames }) => renamedNames.clashing.length > 0,
+        title: 'These still use a name that changed.',
+        text: 'The new one was already taken in the file, so change it '
+            + 'by hand.',
+        files: ({ renamedNames }) => renamedNames.clashing
     },
     {
         when: ({ had, details }) =>

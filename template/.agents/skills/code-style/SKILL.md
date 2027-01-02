@@ -96,9 +96,9 @@ To copy: `src/services/session/session.ts`. <!-- if fullApp !server -->
   `updateMember`, not `handleClick` or `process`. A boolean reads as a
   question: `isOpen`, `hasMembers`, `canWrite`.
 - Name the thing, not its kind: not `data`, `info`, `state`, `item2`.
-- A property or a method is read far from its class, and one of a base
-  in every file that extends it, so the name says it alone: `maxJobs`,
-  not `most`; `retryDelay`, not `wait`; `pageUrls`, not `pages`.
+- Read far from where it is made, a name says it alone: `maxJobs`, not
+  `most`; `retryDelay`, not `wait`; `RUN_INTERVAL`, not `EVERY`. A limit
+  starts with `MAX_` or `MIN_` and says of what: `MAX_LINE_CHARS`.
 - One thing has one name in the table, the model, the route and the
   screen. Before inventing a name, look at what the neighbors use.
 

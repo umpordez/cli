@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import type { Run, RunResult } from '#shared/worker.js';
 import logger, { withLogId } from '#core/logger.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
-import { EVERY, runTask } from './task.js';
+import { RUN_INTERVAL, runTask } from './task.js';
 
 export class Runner {
     private readonly runs: WorkerRunModel;
@@ -69,8 +69,8 @@ export class Runner {
         if (this.isClosed) {
             return;
         }
-        this.nextAt = Date.now() + EVERY;
-        this.timer = setTimeout(() => void this.runAndSchedule(), EVERY);
+        this.nextAt = Date.now() + RUN_INTERVAL;
+        this.timer = setTimeout(() => void this.runAndSchedule(), RUN_INTERVAL);
     }
 
     async close(): Promise<void> {

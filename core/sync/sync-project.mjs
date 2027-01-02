@@ -7,11 +7,12 @@ import { ProjectImports } from './imports.mjs';
 import {
     detailsFromManifest, kitVersion, readManifest, writeManifest
 } from '../manifest.mjs';
-import { BASE_MODEL_WAS, applyMoves, isMcpAlone, movesFor } from './moves.mjs';
+import { applyMoves, isMcpAlone, movesFor } from './moves.mjs';
 import {
     hashOf, pruneEmptyDirs, sha256, writeProjectFile
 } from '../project-files.mjs';
 import { RenamedImports } from './renamed-imports.mjs';
+import { RenamedNames } from './renamed-names.mjs';
 import { renderTemplate } from '../render.mjs';
 import { sayNotices } from './notices.mjs';
 import { brandFiles } from '../../brand/brand.mjs';
@@ -40,7 +41,6 @@ class ProjectSync {
     kept = [];
     removed = [];
     dropped = [];
-    importers = [];
 
     constructor(projectDir, manifest, opts) {
         this.projectDir = projectDir;
@@ -70,6 +70,8 @@ class ProjectSync {
             )
         });
         await this.renamedImports.run();
+        this.renamedNames = new RenamedNames({ ...this, moves });
+        await this.renamedNames.run();
         await this.dropLeftovers(leftovers);
         await this.moveMcpEnv();
         sayNotices(this);
@@ -80,8 +82,8 @@ class ProjectSync {
         );
         await this.saveManifest();
         this.sayDone();
-        const { kept, removed, dropped, importers, brand } = this;
-        return { kept, removed, dropped, importers, brand };
+        const { kept, removed, dropped, brand } = this;
+        return { kept, removed, dropped, brand };
     }
 
     async updateFile(rel, theirs) {
@@ -182,9 +184,6 @@ class ProjectSync {
         const needed = imports.stillNeeded(untouched);
         this.removed = untouched.filter(rel => !needed.includes(rel));
         this.dropped = [...edited, ...needed];
-        if (this.moved.includes(BASE_MODEL_WAS)) {
-            this.importers = imports.importersOf(BASE_MODEL_WAS);
-        }
 
         for (const rel of this.removed) {
             await fs.promises.rm(path.join(this.projectDir, rel));

@@ -7,7 +7,7 @@ import { logOutgoing } from '#core/outgoing-log.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { NAME, type Health, type Report } from './client.js';
 import { PORT_ENV } from './env.js';
-import { databaseId, takePlace } from './lock.js';
+import { databaseId, lockWorker } from './lock.js';
 import { Runner } from './runner.js';
 
 export function makeWorker(db: Knex, { runner }: { runner: Runner }): Express {
@@ -68,11 +68,11 @@ export async function startWorker({ db, url, port }: {
     url: string | undefined;
     port: number;
 }): Promise<void> {
-    const place = await takePlace(url, err => {
+    const lock = await lockWorker(url, err => {
         logger.error('{worker} lost the database', err);
         process.exit(1);
     });
-    if (!place) {
+    if (!lock) {
         throw new Error('There is already a worker for this database. '
             + `If it is on another port, set ${PORT_ENV} to it.`);
     }

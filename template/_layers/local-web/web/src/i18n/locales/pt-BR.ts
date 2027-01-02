@@ -1,4 +1,4 @@
-import { extras } from '../extras';
+import { pieceTexts } from '../pieces';
 
 export default {
     common: {
@@ -59,5 +59,5 @@ export default {
         internal: 'Algo deu errado. Tente de novo.',
         network: 'Sem conexão com o servidor. Ele está rodando?'
     },
-    ...extras('pt-BR')
+    ...pieceTexts('pt-BR')
 };

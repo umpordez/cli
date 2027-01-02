@@ -1,7 +1,7 @@
 import { VERSION } from '#core/package.js';
 import { explain, toolLog } from './explain.js';
-import { onlyReads, type Parts } from './runtime/server.js';
-import type { UserTool, Who } from './tools/kit.js';
+import { onlyReads, type McpDefinition } from './runtime/server.js';
+import type { FindCaller, UserTool } from './tools/toolkit.js';
 import { listAccounts } from './tools/list-accounts.js';
 import { listMembers } from './tools/list-members.js';
 import { renameAccount } from './tools/rename-account.js';
@@ -23,14 +23,16 @@ const TOOLS: UserTool[] = [
     renameAccount
 ];
 
-export function makeParts(who: Who, canWrite: boolean): Parts {
-    const parts: Parts = {
+export function defineMcp(
+    findCaller: FindCaller, canWrite: boolean
+): McpDefinition {
+    const definition: McpDefinition = {
         name: '{{PROJECT_SLUG}}',
         version: VERSION,
         guide: GUIDE,
         explain,
         log: toolLog,
-        tools: TOOLS.map(make => make(who))
+        tools: TOOLS.map(make => make(findCaller))
     };
-    return canWrite ? parts : onlyReads(parts);
+    return canWrite ? definition : onlyReads(definition);
 }

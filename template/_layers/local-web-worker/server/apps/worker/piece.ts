@@ -3,7 +3,7 @@ import type { Run } from '#shared/worker.js';
 import type { Check } from '#console/checks.js';
 import { statusLine } from '#console/status.js';
 import { ago, count } from '#console/format.js';
-import type { Extra } from '#apps/extra.js';
+import type { Piece } from '#apps/piece.js';
 import { WorkerRunModel } from '#core/models/worker-runs.js';
 import { startWorker } from './app.js';
 import { Worker } from './client.js';
@@ -40,7 +40,7 @@ async function check(db: Knex | null): Promise<Check> {
     }
     let isUp: boolean;
     try {
-        isUp = !!await new Worker(port, db).look();
+        isUp = !!await new Worker(port, db).readHealth();
     } catch (err) {
         return { name, state: 'warn', text: (err as Error).message };
     }
@@ -57,7 +57,7 @@ async function check(db: Knex | null): Promise<Check> {
         : { name, state: 'off', text, fix: 'It starts with {{PROJECT_SLUG}}' };
 }
 
-export const worker: Extra = {
+export const worker: Piece = {
     name: 'worker',
     about: `what runs on its own, port {{WORKER_PORT}} or ${PORT_ENV}`,
 
@@ -69,7 +69,7 @@ export const worker: Extra = {
     routes: db => workerRoutes(new Worker(port, db)),
 
     async blocked({ db }) {
-        return await new Worker(port, db).look()
+        return await new Worker(port, db).readHealth()
             ? `already up on port ${port}, on its own. `
                 + 'What it does shows where it runs'
             : '';

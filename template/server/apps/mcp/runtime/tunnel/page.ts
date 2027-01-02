@@ -18,7 +18,7 @@ const ESCAPES: Record<string, string> = {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 };
 
-const safe = (text: string) =>
+const escapeHtml = (text: string) =>
     text.replace(/[&<>"']/g, letter => ESCAPES[letter] ?? '');
 
 export function policyFor(redirect: string): string {
@@ -27,7 +27,7 @@ export function policyFor(redirect: string): string {
         + "base-uri 'none'; frame-ancestors 'none'";
 }
 
-export function askPage({ app, client, redirect, canWrite, isWrong }: {
+export function renderLoginPage({ app, client, redirect, canWrite, isWrong }: {
     app: string;
     client: string;
     redirect: string;
@@ -38,14 +38,14 @@ export function askPage({ app, client, redirect, canWrite, isWrong }: {
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>${safe(app)}</title>
+<title>${escapeHtml(app)}</title>
 <style>${STYLE}</style>
-<h1>Connect ${safe(client)} to ${safe(app)}?</h1>
-<p>It will read what ${safe(app)} keeps. The access goes to
-<strong>${safe(new URL(redirect).host)}</strong>.</p>
+<h1>Connect ${escapeHtml(client)} to ${escapeHtml(app)}?</h1>
+<p>It will read what ${escapeHtml(app)} keeps. The access goes to
+<strong>${escapeHtml(new URL(redirect).host)}</strong>.</p>
 <p>Go on only if you started this yourself, just now.</p>
 <form method="post">
-<label>The code in the terminal of ${safe(app)}
+<label>The code in the terminal of ${escapeHtml(app)}
 <input name="code" required autofocus autocomplete="off"
     spellcheck="false" maxlength="20"></label>
 ${isWrong ? '<p class="wrong">That is not the code.</p>' : ''}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ToolError } from '#apps/mcp/tools/kit.js';
+import { ToolError } from '#apps/mcp/tools/toolkit.js';
 import { call, folderWith, notesIn, notesWith } from './helpers.js';
 import { readNote } from '#apps/mcp/tools/read-note.js';
 

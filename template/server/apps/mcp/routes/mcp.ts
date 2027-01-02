@@ -7,7 +7,7 @@ import { buildHandler } from '#apps-shared/utils.js';
 import { McpAuth } from '../mcp-auth.js';
 import demandMcpToken from '../middlewares/demand-mcp-token.js';
 import trySetMcpUser from '../middlewares/try-set-mcp-user.js';
-import { makeParts } from '../registry.js';
+import { defineMcp } from '../registry.js';
 import { makeHandler } from '../runtime/http.js';
 import { makeServer } from '../runtime/server.js';
 
@@ -17,12 +17,12 @@ const MINUTE = 60 * 1000;
 const refusedLimit = limiter(30, MINUTE, { skip: req => !!req.user });
 const callLimit = userLimiter(300, MINUTE);
 
-const handle = makeHandler(({ authInfo }) => {
+const answerMcp = makeHandler(({ authInfo }) => {
     if (!(authInfo instanceof McpAuth)) {
         throw new Error('an MCP call got here without its caller');
     }
     const { user, canWrite, locale } = authInfo;
-    return makeServer(makeParts(
+    return makeServer(defineMcp(
         async () => ({ user, context: new Context(locale) }), canWrite
     ));
 });
@@ -30,14 +30,14 @@ const handle = makeHandler(({ authInfo }) => {
 const isOneMessage = (body: unknown): body is object =>
     !!body && typeof body === 'object' && !Array.isArray(body);
 
-async function handleMcp(req: Request, res: Response): Promise<void> {
+async function answerMessage(req: Request, res: Response): Promise<void> {
     if (!isOneMessage(req.body)) {
         throw new ValidationError('bodyInvalid');
     }
-    await handle(req, res, req.body);
+    await answerMcp(req, res, req.body);
 }
 
-async function handleOtherMethod(_req: Request, res: Response): Promise<void> {
+async function refuseMethod(_req: Request, res: Response): Promise<void> {
     res.setHeader('Allow', 'POST');
     throw new AppError('notFound', 405);
 }
@@ -48,9 +48,9 @@ router.post(
     refusedLimit,
     demandMcpToken,
     callLimit,
-    buildHandler(handleMcp)
+    buildHandler(answerMessage)
 );
-router.all('/mcp', buildHandler(handleOtherMethod));
+router.all('/mcp', buildHandler(refuseMethod));
 
 export default function makeEndpoint(app: Express): void {
     app.use(router);

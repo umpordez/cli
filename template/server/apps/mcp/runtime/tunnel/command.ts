@@ -5,18 +5,19 @@ import {
 } from '#console/ask.js';
 import { bold, dim, mark } from '#console/style.js';
 import { listen } from '../http.js';
-import { onlyReads, type Parts } from '../server.js';
+import { onlyReads, type McpDefinition } from '../server.js';
 import { Grants } from './grants.js';
 import { openTunnel, tunnelIn } from './openai.js';
 import type { Share } from './oauth.js';
 import { makeShareServer } from './share.js';
 import {
-    addressIn, arrives, RELAYS, relayArgs, serverArgs, SshTunnel,
+    addressIn, findProblemAt, RELAYS, relayArgs, serverArgs, SshTunnel,
     type Relay
 } from './ssh.js';
 import {
-    appsFile, forgetWay, readWay, saveWay, type OpenAiWay, type Way
-} from './way.js';
+    appsFile, forgetSavedTunnel, readSavedTunnel, saveTunnel,
+    type SavedOpenAiTunnel, type SavedTunnel
+} from './saved-tunnel.js';
 
 export const TUNNEL_FLAGS = {
     via: { type: 'string' },
@@ -34,14 +35,14 @@ export interface TunnelApp {
     portEnv: string;
 }
 
-export interface TunnelAsked {
+export interface TunnelOptions {
     via?: string | undefined;
     url?: string | undefined;
     readOnly: boolean;
 }
 
-export interface TunnelServes {
-    parts: Parts;
+export interface TunnelContent {
+    definition: McpDefinition;
     facts?: Record<string, string>;
 }
 
@@ -96,7 +97,7 @@ With OpenAI or a server of yours, nobody else.
 `;
 }
 
-function outsideAddress(url: string): string {
+function parseAddress(url: string): string {
     const address = URL.parse(url);
     if (address?.protocol !== 'https:' || address.username
         || !['/', '/mcp'].includes(address.pathname)
@@ -106,9 +107,9 @@ function outsideAddress(url: string): string {
     return address.origin;
 }
 
-async function askForWay(
+async function askForTunnel(
     { command }: TunnelApp
-): Promise<Pick<TunnelAsked, 'via' | 'url'>> {
+): Promise<Pick<TunnelOptions, 'via' | 'url'>> {
     if (!canAsk()) {
         throw new Error('Pick the way with --via. To see them: '
             + `${command} --help`);
@@ -135,11 +136,11 @@ async function askForWay(
         : { via };
 }
 
-export function wayFrom(
-    { via, url }: Pick<TunnelAsked, 'via' | 'url'>
-): Pick<Way, 'via' | 'url'> {
+export function checkTunnel(
+    { via, url }: Pick<TunnelOptions, 'via' | 'url'>
+): Pick<SavedTunnel, 'via' | 'url'> {
     if (via === undefined) {
-        return { url: outsideAddress(url ?? '') };
+        return { url: parseAddress(url ?? '') };
     }
     if (via === 'openai' || Object.hasOwn(RELAYS, via)) {
         if (url) {
@@ -155,10 +156,10 @@ export function wayFrom(
         throw new Error(`With --via ${via}, give also its address: `
             + `--url ${EXAMPLE}`);
     }
-    return { via, url: outsideAddress(url) };
+    return { via, url: parseAddress(url) };
 }
 
-async function askForOpenAi(canWrite: boolean): Promise<OpenAiWay> {
+async function askForOpenAi(canWrite: boolean): Promise<SavedOpenAiTunnel> {
     console.log(`
   ${bold('1')}  Create a tunnel, and pick your ChatGPT workspace in it:
      https://platform.openai.com/settings/organization/tunnels
@@ -186,17 +187,18 @@ const factLines = (facts: Record<string, string>): string[] =>
     Object.entries(facts).map(([label, text]) =>
         `  ${bold(label.padEnd(8))}  ${text}`);
 
-async function overOpenAi(
-    app: TunnelApp, { parts, facts = {} }: TunnelServes, canWrite: boolean
+async function runOpenAiTunnel(
+    app: TunnelApp, { definition, facts = {} }: TunnelContent, canWrite: boolean
 ): Promise<void> {
     const { folder } = app;
-    const given = readWay(folder).openai ?? await askForOpenAi(canWrite);
+    const given = readSavedTunnel(folder).openai
+        ?? await askForOpenAi(canWrite);
     const write = given.write && canWrite;
     const stop = new AbortController();
     const { name, ended } = await openTunnel(
-        write ? parts : onlyReads(parts), given, stop.signal
+        write ? definition : onlyReads(definition), given, stop.signal
     );
-    saveWay(folder, { via: 'openai', openai: given });
+    saveTunnel(folder, { via: 'openai', openai: given });
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
         process.once(signal, () => stop.abort());
     }
@@ -218,12 +220,12 @@ class AddressTunnel {
 
     constructor(
         private readonly app: TunnelApp,
-        private readonly served: TunnelServes,
+        private readonly content: TunnelContent,
         canWrite: boolean,
-        private readonly way: Pick<Way, 'via' | 'url'>
+        private readonly tunnel: Pick<SavedTunnel, 'via' | 'url'>
     ) {
         this.share = {
-            app: app.name, address: way.url ?? '', canWrite,
+            app: app.name, address: tunnel.url ?? '', canWrite,
             grants: new Grants(
                 appsFile(app.folder),
                 (code, connected) => this.showNewCode(code, connected)
@@ -233,15 +235,17 @@ class AddressTunnel {
 
     async run(): Promise<void> {
         const { folder, port, portEnv } = this.app;
-        const server = makeShareServer(this.served.parts, this.share);
+        const server = makeShareServer(this.content.definition, this.share);
         this.port = await listen(server, '127.0.0.1', port, portEnv);
-        saveWay(folder, { openai: readWay(folder).openai, ...this.way });
+        saveTunnel(folder, {
+            openai: readSavedTunnel(folder).openai, ...this.tunnel
+        });
         this.open();
         await once(server, 'close');
     }
 
     private open(): void {
-        const { via } = this.way;
+        const { via } = this.tunnel;
         const relay = via ? RELAYS[via] : undefined;
         if (relay) {
             this.openOverRelay(relay);
@@ -254,8 +258,8 @@ class AddressTunnel {
     }
 
     private openOverRelay(relay: Relay): void {
-        console.log(dim(`  Opening it with ssh, over ${this.way.via}. Whoever `
-            + 'runs it can read what passes.'));
+        console.log(dim(`  Opening it with ssh, over ${this.tunnel.via}. `
+            + 'Whoever runs it can read what passes.'));
         const knownHosts = path.join(this.app.folder, 'known_hosts');
         new SshTunnel(
             relayArgs(relay, this.port, knownHosts),
@@ -287,12 +291,12 @@ class AddressTunnel {
     private async showAddress(address: string): Promise<void> {
         console.log(['', ...factLines({
             Address: `${address}/mcp`, Code: this.loginCode,
-            ...this.served.facts
+            ...this.content.facts
         }), '', '  In ChatGPT, https://chatgpt.com/plugins: +, Add custom '
             + 'MCP server,', '  paste the address, OAuth, and type the code.',
         '', dim('  Ctrl+C closes it. To disconnect every app: '
             + `${this.app.command} --forget`), ''].join('\n'));
-        const problem = await arrives(address);
+        const problem = await findProblemAt(address);
         if (address !== this.share.address) {
             return;
         }
@@ -304,23 +308,23 @@ class AddressTunnel {
 }
 
 export function forgetTunnel({ folder }: TunnelApp): void {
-    const { apps, hadKey } = forgetWay(folder);
+    const { apps, hadKey } = forgetSavedTunnel(folder);
     console.log(`Disconnected: ${apps}. To let an app in again, add it `
         + `again there.${hadKey ? ' The key of OpenAI is gone from here, '
             + 'delete it there too.' : ''}`);
 }
 
 export async function runTunnel(
-    app: TunnelApp, serves: TunnelServes, asked: TunnelAsked
+    app: TunnelApp, content: TunnelContent, options: TunnelOptions
 ): Promise<void> {
-    const saved = readWay(app.folder);
-    const isNew = asked.via !== undefined || asked.url !== undefined;
+    const saved = readSavedTunnel(app.folder);
+    const isNew = options.via !== undefined || options.url !== undefined;
     const isKept = saved.via !== undefined || saved.url !== undefined;
-    const known = isNew ? asked : isKept && saved;
-    const way = wayFrom(known || await askForWay(app));
-    const canWrite = !asked.readOnly
-        && serves.parts.tools.some(({ changes }) => changes);
-    await (way.via === 'openai'
-        ? overOpenAi(app, serves, canWrite)
-        : new AddressTunnel(app, serves, canWrite, way).run());
+    const known = isNew ? options : isKept && saved;
+    const tunnel = checkTunnel(known || await askForTunnel(app));
+    const canWrite = !options.readOnly
+        && content.definition.tools.some(({ changes }) => changes);
+    await (tunnel.via === 'openai'
+        ? runOpenAiTunnel(app, content, canWrite)
+        : new AddressTunnel(app, content, canWrite, tunnel).run());
 }

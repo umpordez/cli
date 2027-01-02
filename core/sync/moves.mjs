@@ -31,7 +31,6 @@ export const SCRIPTS_MOVED = {
     ),
     'scripts/extract-play-key.js': PLAY_KEY
 };
-export const BASE_MODEL_WAS = 'server/core/models/base.ts';
 export const SCRIPTS_RENAMED = {
     'scripts/release/extract-play-key.js': PLAY_KEY
 };
@@ -39,10 +38,13 @@ const MCP = 'server/apps/mcp';
 const MOVED = {
     ...SCRIPTS_MOVED,
     ...SCRIPTS_RENAMED,
-    [BASE_MODEL_WAS]: 'server/core/models/base-model.ts',
+    'server/core/models/base.ts': 'server/core/models/base-model.ts',
     'server/dirname.ts': 'server/core/dirname.ts',
     [`${MCP}/runtime/tunnel/access.ts`]: `${MCP}/runtime/tunnel/grants.ts`,
     [`${MCP}/runtime/tunnel/door.ts`]: `${MCP}/runtime/tunnel/oauth.ts`,
+    [`${MCP}/runtime/tunnel/way.ts`]:
+        `${MCP}/runtime/tunnel/saved-tunnel.ts`,
+    [`${MCP}/tools/kit.ts`]: `${MCP}/tools/toolkit.ts`,
     [`${MCP}/middlewares/mcp-token.ts`]:
         `${MCP}/middlewares/try-set-mcp-user.ts`,
     'mobile/{{PROJECT_SLUG}}/src/services/pkce.ts':
@@ -64,9 +66,10 @@ const MCP_ONLY_MOVED = {
     'mcp/notes/welcome.txt': 'server/notes/welcome.txt',
     'mcp/src/main.ts': 'server/apps/mcp/app.ts',
     ...Object.fromEntries([
-        'auth', 'config', 'registry', 'untrusted', 'tools/kit',
+        'auth', 'config', 'registry', 'untrusted',
         'prompts/summarize-note', 'resources/notes-index'
     ].map(name => [`mcp/src/${name}.ts`, `server/apps/mcp/${name}.ts`])),
+    'mcp/src/tools/kit.ts': 'server/apps/mcp/tools/toolkit.ts',
     'mcp/src/services/notes.ts': 'server/core/notes.ts',
     'mcp/src/tools/testing.ts': 'server/tests/mcp/helpers.ts',
     ...Object.fromEntries(MCP_EXAMPLES.flatMap(name => {
@@ -92,16 +95,22 @@ const LOCAL_WEB_MOVED = {
     ...Object.fromEntries([
         'config', 'db', 'env', 'errors', 'models/items', 'models/worker-runs'
     ].map(name => [`server/${name}.ts`, `server/core/${name}.ts`])),
-    'server/extra.ts': 'server/apps/extra.ts',
-    'server/extras.ts': 'server/apps/extras.ts',
+    ...Object.fromEntries(['', 'apps/'].flatMap(folder => [
+        [`server/${folder}extra.ts`, 'server/apps/piece.ts'],
+        [`server/${folder}extras.ts`, 'server/apps/pieces.ts'],
+        ...['mcp', 'worker'].map(name => [
+            `server/${folder}${name}/extra.ts`, `server/apps/${name}/piece.ts`
+        ])
+    ])),
+    'web/src/pages/extras.ts': 'web/src/pages/pieces.ts',
+    'web/src/i18n/extras.ts': 'web/src/i18n/pieces.ts',
     'server/tools.ts': 'server/apps/mcp/tools.ts',
     'server/mcp/http.ts': 'server/apps/mcp/health.ts',
     'server/apps/mcp/http.ts': 'server/apps/mcp/health.ts',
     ...Object.fromEntries([
-        'mcp/app', 'mcp/env', 'mcp/extra', 'mcp/prompts',
-        'mcp/routes', 'mcp/tunnel', 'worker/app', 'worker/client',
-        'worker/env', 'worker/extra', 'worker/lock', 'worker/routes',
-        'worker/runner', 'worker/task'
+        'mcp/app', 'mcp/env', 'mcp/prompts', 'mcp/routes', 'mcp/tunnel',
+        'worker/app', 'worker/client', 'worker/env', 'worker/lock',
+        'worker/routes', 'worker/runner', 'worker/task'
     ].map(name => [`server/${name}.ts`, `server/apps/${name}.ts`]))
 };
 

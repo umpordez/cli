@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { readConfig } from '#apps/mcp/config.js';
 import { listen, makeHttpServer } from '#apps/mcp/runtime/http.js';
 import logger from '#core/logger.js';
-import { makeParts, NAME } from '#apps/mcp/registry.js';
+import { defineMcp, NAME } from '#apps/mcp/registry.js';
 import { PACKAGE } from '#core/package.js';
 import { makeServer } from '#apps/mcp/runtime/server.js';
 
@@ -33,8 +33,8 @@ async function serving(
     t.mock.method(console, 'warn', () => {});
     t.mock.method(console, 'log', () => {});
     const config = readConfig(env);
-    const parts = makeParts(config);
-    const server = makeHttpServer(() => makeServer(parts), config.access);
+    const definition = defineMcp(config);
+    const server = makeHttpServer(() => makeServer(definition), config.access);
     const port = await listen(server, '127.0.0.1', 0);
     t.after(() => {
         server.close();

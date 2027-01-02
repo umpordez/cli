@@ -23,8 +23,8 @@ export const MCP_RUNTIME = [
     'server.ts', 'http.ts', 'tool.ts', 'token.ts', 'errors.ts',
     'call-name.ts', 'call-log.ts', 'stdio.ts',
     ...[
-        'command', 'files', 'grants', 'oauth', 'openai', 'page', 'share', 'ssh',
-        'way'
+        'command', 'files', 'grants', 'oauth', 'openai', 'page',
+        'saved-tunnel', 'share', 'ssh'
     ].map(name => `tunnel/${name}.ts`)
 ];
 const MCP_SDK = ['server', 'node'].map(name => `@modelcontextprotocol/${name}`);
@@ -71,7 +71,7 @@ const MCP_SCRIPTS = {
     'dev:mcp': 'tsx watch apps/mcp/app.ts',
     'mcp:tunnel': 'tsx apps/mcp/tunnel.ts'
 };
-const QUIET = "NODE_OPTIONS='--disable-warning=ExperimentalWarning'";
+const NO_WARNINGS = "NODE_OPTIONS='--disable-warning=ExperimentalWarning'";
 
 function withMcpScripts(scripts) {
     const entries = Object.entries(scripts);
@@ -79,7 +79,7 @@ function withMcpScripts(scripts) {
     return Object.fromEntries([
         ...entries.slice(0, at),
         ...Object.entries(MCP_SCRIPTS)
-            .map(([name, command]) => [name, `${QUIET} ${command}`]),
+            .map(([name, command]) => [name, `${NO_WARNINGS} ${command}`]),
         ...entries.slice(at)
     ]);
 }

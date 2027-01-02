@@ -6,7 +6,7 @@ import { callName, oneLine } from './call-name.js';
 type Middleware = Parameters<McpServer['server']['use']>[1];
 type Result = Awaited<ReturnType<Middleware>>;
 
-const LOGGED = [
+const LOGGED_METHODS = [
     'initialize', 'server/discover', 'ping',
     'tools/list', 'tools/call',
     'resources/list', 'resources/templates/list', 'resources/read',
@@ -47,7 +47,7 @@ class McpLogger extends RequestLogger {
 }
 
 export function logCalls({ server }: McpServer, log: Logger): void {
-    for (const method of LOGGED) {
+    for (const method of LOGGED_METHODS) {
         server.use(method, (request, ctx, next) =>
             new McpLogger(request, log).run(() => next(request, ctx)));
     }

@@ -5,7 +5,7 @@ description: The rules of the worker, the second process that runs on its own. U
 
 # Work in the worker
 
-What runs is `runTask()` and how often is `EVERY`, both in
+What runs is `runTask()` and how often is `RUN_INTERVAL`, both in
 `server/apps/worker/task.ts`. What it returns is `RunResult`, in
 `shared/worker.ts`. Its test is `tests/worker.test.ts`.
 

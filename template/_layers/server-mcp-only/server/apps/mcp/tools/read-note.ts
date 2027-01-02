@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
     tool, ToolError, untrusted, type NoteStore, type Tool
-} from './kit.js';
+} from './toolkit.js';
 
 export function readNote(notes: NoteStore): Tool {
     return tool({

@@ -1,14 +1,14 @@
 import { VERSION } from '#core/package.js';
 import { explain } from './explain.js';
 import { GUIDE, PROMPTS } from './prompts.js';
-import type { Parts } from './runtime/server.js';
+import type { McpDefinition } from './runtime/server.js';
 import type { Tool } from './runtime/tool.js';
 
 export type ExplainDatabase = (err: unknown) => string | null;
 
-export function makeParts(
+export function defineMcp(
     tools: Tool[], explainDatabase?: ExplainDatabase
-): Parts {
+): McpDefinition {
     return {
         name: '{{PROJECT_SLUG}}',
         version: VERSION,

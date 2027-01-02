@@ -53,7 +53,7 @@ In the server: `#core/`, `#apps/`, `#console/`, `#tests/`, ending in <!-- if mcp
 | `base-*.ts` | a class that others extend, alone in its file: what changes there changes in all of them |
 | `*.test.ts` | runs in `node:test`, never ships; no other file imports it |
 | `i18n/locales/<code>.ts` | texts only; the default language defines the keys <!-- if !mcpOnly --> |
-| `server/apps/mcp/tools/kit.ts` | all a tool imports besides packages <!-- if mcpServer !server --> |
+| `server/apps/mcp/tools/toolkit.ts` | all a tool imports besides packages <!-- if mcpServer !server --> |
 | `server/apps/mcp/runtime/` | the SDK put to use: knows nothing of this project <!-- if mcpServer --> |
 | `mobile/{{PROJECT_SLUG}}/src/components/ui/` | the UI kit: knows no feature and no data <!-- if mobile --> |
 | `ui/admin/src/components/ui/` | shadcn/ui as it came: not restyled, not linted for format <!-- if admin --> |

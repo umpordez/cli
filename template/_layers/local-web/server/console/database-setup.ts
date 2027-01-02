@@ -13,7 +13,7 @@ const CONTAINER = '{{PROJECT_SLUG}}-db';
 const DOCKER_PORT = 40000 + Number('{{WEB_PORT}}') % 10000;
 const VERSION = 18;
 const SOCKET = 'postgres:///{{DB_NAME}}?host=/var/run/postgresql';
-const READY_TRIES = 60;
+const MAX_READY_TRIES = 60;
 
 export interface Found {
     platform: NodeJS.Platform;
@@ -53,7 +53,7 @@ function dockerState(
     return containers === null ? 'stopped' : 'running';
 }
 
-async function look(): Promise<Found> {
+async function inspectSystem(): Promise<Found> {
     const { platform } = process;
     const linux = platform === 'linux';
     const [brewed, apt, server, docker] = await Promise.all([
@@ -168,7 +168,7 @@ export function fixesFor(
     return [...fixes, newContainer(password)];
 }
 
-function byHand({ platform, docker }: Found): string {
+function installHint({ platform, docker }: Found): string {
     const site = platform === 'darwin'
         ? 'Postgres.app, from https://postgresapp.com,'
         : `PostgreSQL, from https://www.postgresql.org/download/${
@@ -192,7 +192,7 @@ function run(
     });
 }
 
-async function problem(url?: string): Promise<unknown> {
+async function findProblem(url?: string): Promise<unknown> {
     const client = new pg.Client({
         ...connectionTo(url),
         connectionTimeoutMillis: 5000
@@ -220,22 +220,26 @@ export function isFixable(err: unknown): boolean {
         || ['ECONNREFUSED', 'ENOENT', 'ENOTFOUND', 'ETIMEDOUT'].includes(code);
 }
 
-async function waitFor(url: string | undefined): Promise<unknown> {
-    let last = await problem(url);
-    for (let at = 1; at < READY_TRIES && last && !isRefused(last); at++) {
+async function waitUntilReady(url: string | undefined): Promise<unknown> {
+    let last = await findProblem(url);
+    for (
+        let tries = 1;
+        tries < MAX_READY_TRIES && last && !isRefused(last);
+        tries++
+    ) {
         await setTimeout(1000);
-        last = await problem(url);
+        last = await findProblem(url);
     }
     return last;
 }
 
 async function runFix({ commands, env, optional }: Fix): Promise<void> {
-    for (const [at, command] of commands.entries()) {
+    for (const [step, command] of commands.entries()) {
         console.log(dim(`$ ${command.join(' ')}`));
         try {
             await run(command, env);
         } catch (err) {
-            if (at !== optional) {
+            if (step !== optional) {
                 throw err;
             }
         }
@@ -256,7 +260,7 @@ async function tryFix({ starts, act }: Choice): Promise<Tried> {
         const url = await act();
         const waiting = spin('Waiting for it to answer');
         try {
-            const err = await (starts ? waitFor(url) : problem(url));
+            const err = await (starts ? waitUntilReady(url) : findProblem(url));
             return { err, url };
         } finally {
             waiting.stop();
@@ -320,12 +324,12 @@ async function fixDatabase(
         ? `It is running, but did not let you in: ${(err as Error).message}`
         : 'It is not answering.'}`);
 
-    const found = await look();
+    const found = await inspectSystem();
     const fixes = fixesFor(
         found, refused, crypto.randomBytes(18).toString('hex')
     );
     if (!fixes.length) {
-        console.log(byHand(found));
+        console.log(installHint(found));
     }
     const picked = await choose(
         'What should I do?', listChoices(fixes, url)

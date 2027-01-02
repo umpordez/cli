@@ -24,17 +24,17 @@ path. A file that moves goes in `LOCAL_WEB_MOVED`
 
 Layers replace whole files, and
 a block in code is for a line or two. So the base has three lists that
-are empty (`server/apps/extras.ts`, `web/src/pages/extras.ts`,
-`web/src/i18n/extras.ts`) and the layer of the piece replaces only
+are empty (`server/apps/pieces.ts`, `web/src/pages/pieces.ts`,
+`web/src/i18n/pieces.ts`) and the layer of the piece replaces only
 those: everything else it brings is new files. What a piece can give
 the command (a subcommand, routes, a line of `status` and of `doctor`)
-is `Extra` in `server/apps/extra.ts`. A piece with `blocked` is an app of its
+is `Piece` in `server/apps/piece.ts`. A piece with `blocked` is an app of its
 own: the plain command starts it next to the site, each a process in the
 same terminal (`server/launch.ts`), unless `blocked` says why not. `local-web-worker` is the example:
 the `worker` detail, `--worker` at create, `umpordez add worker`.
 `local-web-mcp` is the other one: its command has a flag of its own,
 a help of its own and runs without opening the database (`flags`,
-`help`, `looks`), and it brings a second command, `tunnel`, whose flags
+`help`, `skipsSetup`), and it brings a second command, `tunnel`, whose flags
 take a value (`values`). The three lists and `.env.sample` of a project with
 both are in `local-web-worker-mcp`, and a test keeps them the sum of
 the two: a third piece needs a better way than one layer per pair.

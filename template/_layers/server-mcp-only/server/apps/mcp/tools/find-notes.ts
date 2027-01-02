@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { tool, type NoteStore, type Tool } from './kit.js';
+import { tool, type NoteStore, type Tool } from './toolkit.js';
 
 export function findNotes(notes: NoteStore): Tool {
     return tool({

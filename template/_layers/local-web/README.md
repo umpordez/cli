@@ -218,7 +218,7 @@ server/console/           the command line: ask.ts (questions), style.ts
                           (colors), doctor, status, installing
                           PostgreSQL, the npm notice
 server/launch.ts          starts the apps of the project side by side
-server/apps/extras.ts     the pieces `umpordez add` brought, if any
+server/apps/pieces.ts     the pieces `umpordez add` brought, if any
 shared/<name>.ts          types and constants of both sides
 migrations/NNNN-x.sql     run once each, in name order, on start
 web/src/app.tsx           header and the list of pages
@@ -293,7 +293,7 @@ OAuth with the code of the terminal. The tokens are kept hashed in
 | Add a command | Its name in `COMMANDS` (`cli.ts`), a line in `help()`, its `if` in `main()`. An error someone will run into gets a sentence in `explain()` and a row under "If something breaks" |
 | Add a setting | In the environment: `server/core/env.ts` and `.env.sample`. Saved on the computer: `server/core/config.ts`. Anything else belongs in the database |
 | Change the statuses | `shared/items.ts`, then `tsc` shows the rest |
-| Change what runs on its own | `runTask()` and `EVERY` in `server/apps/worker/task.ts`; what it returns is `RunResult` (`shared/worker.ts`); cover it in `tests/worker.test.ts` <!-- if worker --> |
+| Change what runs on its own | `runTask()` and `RUN_INTERVAL` in `server/apps/worker/task.ts`; what it returns is `RunResult` (`shared/worker.ts`); cover it in `tests/worker.test.ts` <!-- if worker --> |
 | Let the AI do one more thing | One entry in `makeTools` (`server/apps/mcp/tools.ts`): `name`, `about` (all the AI knows of it), `input` (zod), `run`, and `changes: true` when it writes. Its text under `tools` in `web/src/mcp/i18n/locales/` <!-- if mcp --> |
 | Change the texts, the colors | `web/src/i18n/locales/`, `web/src/index.css` |
 | Add a language | `umpordez add <code>`; `umpordez add` lists them |

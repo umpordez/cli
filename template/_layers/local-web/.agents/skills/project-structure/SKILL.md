@@ -27,7 +27,7 @@ description: Where a file lives, what it is called and what it may import. Use b
 | `server/apps/<name>/` | never imports another app: what two need lives in `server/apps/shared/` or in `server/core/` |
 | `server/core/models/` | the only place with queries |
 | `web/` | imports with `@/` (`web/src/`) and `@shared/`, never `../../` |
-| `extras.ts` | written by `umpordez add`: left as it is, with the `...extras()` that ends each language file |
+| `pieces.ts` | written by `umpordez add`: left as it is, with the `...pieceTexts()` that ends each language file |
 | `web/src/components/ui/` | shadcn/ui as it came: not restyled, not linted for format |
 
 Files are kebab-case, database columns snake_case, and a migration has

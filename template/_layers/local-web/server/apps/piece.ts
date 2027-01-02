@@ -2,27 +2,27 @@ import type { Router } from 'express';
 import type { Knex } from 'knex';
 import type { Check } from '#console/checks.js';
 
-export interface Opened {
+export interface Connected {
     db: Knex;
     url: string | undefined;
 }
 
-export interface Asked {
+export interface PieceOptions {
     flags: Record<string, boolean>;
     values: Record<string, string | undefined>;
     explain(err: unknown): string | null;
 }
 
-export interface Extra {
+export interface Piece {
     name: string;
     about: string;
     flags?: string[];
     values?: string[];
     help?(): string;
-    looks?: boolean;
-    run(opened: Opened, asked: Asked): Promise<void>;
+    skipsSetup?: boolean;
+    run(connected: Connected, options: PieceOptions): Promise<void>;
     routes?(db: Knex): Router;
-    blocked?(opened: Opened): Promise<string>;
+    blocked?(connected: Connected): Promise<string>;
     status?(db: Knex): Promise<{
         json: Record<string, unknown>;
         lines: string[];

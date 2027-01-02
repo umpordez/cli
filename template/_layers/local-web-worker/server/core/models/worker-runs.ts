@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import type { Run } from '#shared/worker.js';
 import { one } from '#core/db.js';
 
-const KEEP = 100;
+const MAX_RUNS = 100;
 
 export class WorkerRunModel {
     constructor(private readonly db: Knex) {}
@@ -17,7 +17,7 @@ export class WorkerRunModel {
                 ORDER BY utc_started_on DESC
                 LIMIT ?
             )
-        `, [KEEP]);
+        `, [MAX_RUNS]);
         return saved;
     }
 

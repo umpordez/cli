@@ -7,8 +7,8 @@ import logger from '#core/logger.js';
 import { PACKAGE, VERSION } from '#core/package.js';
 import dirname from '#core/dirname.js';
 
-const REGISTRY = `https://registry.npmjs.org/${PACKAGE}/latest`;
-const EVERY = 24 * 60 * 60 * 1000;
+const LATEST_URL = `https://registry.npmjs.org/${PACKAGE}/latest`;
+const CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 
 const cache = z.object({ latest: z.string(), checked: z.number() });
 const answer = z.object({ version: z.string() });
@@ -38,7 +38,7 @@ export function isNewer(one: string, than: string): boolean {
 
 export async function latestVersion(): Promise<string | null> {
     try {
-        const response = await fetch(REGISTRY, {
+        const response = await fetch(LATEST_URL, {
             signal: AbortSignal.timeout(3000)
         });
         return answer.parse(await response.json()).version;
@@ -65,7 +65,7 @@ export function updateNotice(): string | null {
             logger.error('{update} cache ignored', err);
         }
     }
-    if (Date.now() - known.checked > EVERY) {
+    if (Date.now() - known.checked > CHECK_INTERVAL) {
         void latestVersion().then(latest => {
             writeFileFor('update.json', JSON.stringify({
                 latest: latest ?? known.latest, checked: Date.now()

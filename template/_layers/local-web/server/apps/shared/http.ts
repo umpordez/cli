@@ -10,19 +10,19 @@ import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
 import { requestLogger } from './middlewares/request-logger.js';
 
-const HERE = ['localhost', '127.0.0.1'];
-const READS = ['GET', 'HEAD', 'OPTIONS'];
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+const READ_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 function refuseOutside(
     req: Request, _res: Response, next: NextFunction
 ): void {
-    if (!HERE.includes(req.hostname)) {
+    if (!LOCAL_HOSTS.includes(req.hostname)) {
         throw new HttpError('forbidden', 403);
     }
     const origin = req.get('Origin');
     const isFromHere = !origin
-        || HERE.includes(URL.parse(origin)?.hostname ?? '');
-    if (!READS.includes(req.method) && !isFromHere) {
+        || LOCAL_HOSTS.includes(URL.parse(origin)?.hostname ?? '');
+    if (!READ_METHODS.includes(req.method) && !isFromHere) {
         throw new HttpError('forbidden', 403);
     }
     next();

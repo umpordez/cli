@@ -23,9 +23,9 @@ interface BuildOptions extends AppOptions {
     largeBodies?: string[];
 }
 
-const BODY_LIMIT = '100kb';
+const MAX_BODY_SIZE = '100kb';
 //: if sync
-export const LARGE_BODY_LIMIT = '1mb';
+export const MAX_LARGE_BODY_SIZE = '1mb';
 //: end
 
 export function buildApp(options: BuildOptions): Express {
@@ -45,7 +45,7 @@ export function buildApp(options: BuildOptions): Express {
     app.use(demandKnownOrigin(options.origins));
     app.use(cookieParser());
 
-    const json = express.json({ limit: BODY_LIMIT });
+    const json = express.json({ limit: MAX_BODY_SIZE });
     app.use((req, res, next) => {
         if (options.largeBodies?.includes(req.path)) {
             next();

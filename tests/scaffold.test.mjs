@@ -834,8 +834,8 @@ for (const [piece, its] of Object.entries(LOCAL_WEB_PIECES)) {
                 assert.deepEqual(changed.sort(), [
                     '.env.sample', 'AGENTS.md', 'README.md',
                     ...its.changes,
-                    'server/apps/extras.ts', 'web/src/i18n/extras.ts',
-                    'web/src/pages/extras.ts'
+                    'server/apps/pieces.ts', 'web/src/i18n/pieces.ts',
+                    'web/src/pages/pieces.ts'
                 ].sort());
                 const text = rel =>
                     Buffer.from(grown[rel], 'base64').toString();
@@ -889,8 +889,8 @@ describe('local-web worker and mcp', () => {
                 both[rel] !== worker[rel] && both[rel] !== mcp[rel]);
             assert.deepEqual(own.sort(), [
                 '.env.sample', 'AGENTS.md', 'README.md',
-                'server/apps/extras.ts', 'web/src/i18n/extras.ts',
-                'web/src/pages/extras.ts'
+                'server/apps/pieces.ts', 'web/src/i18n/pieces.ts',
+                'web/src/pages/pieces.ts'
             ]);
             for (const rel of own.filter(rel => rel.endsWith('.ts'))) {
                 assertHas(text(both, rel), 'worker', rel);
@@ -968,7 +968,7 @@ describe('update', () => {
         assert.equal(p.read('scripts/own.sh'), mine);
     });
 
-    it('BaseModel changes its file, and says who still imports the old one',
+    it('BaseModel changes its file, and who imports the old one follows',
         async () => {
             const p = await scaffold('web', 'base-model');
             const fresh = snapshot(p.dir);
@@ -983,10 +983,9 @@ describe('update', () => {
             p.write(`${models}/mine.ts`,
                 'import BaseModel from \'./base.js\';');
 
-            const { importers } = await syncProject(
-                p.dir, { keepEdited: true }
-            );
-            assert.deepEqual(importers, [`${models}/mine.ts`]);
+            await syncProject(p.dir, { keepEdited: true });
+            assert.equal(p.read(`${models}/mine.ts`),
+                'import BaseModel from \'./base-model.js\';');
             assert.ok(!p.has(`${models}/base.ts`));
             assert.equal(
                 snapshot(p.dir)[`${models}/base-model.ts`],
@@ -1000,8 +999,8 @@ describe('update', () => {
             const manifest = p.manifest();
             for (const [now, before] of [
                 ['server/core/dirname.ts', 'server/dirname.ts'],
-                ['server/apps/extra.ts', 'server/extra.ts'],
-                ['server/apps/extras.ts', 'server/extras.ts']
+                ['server/apps/piece.ts', 'server/extra.ts'],
+                ['server/apps/pieces.ts', 'server/extras.ts']
             ]) {
                 p.write(before, p.read(now));
                 fs.rmSync(p.at(now));
@@ -1033,7 +1032,7 @@ describe('update', () => {
 
             const updated = [
                 "import root from '#core/dirname.js';",
-                "import { EXTRAS } from '#apps/extras.js';",
+                "import { PIECES } from '#apps/pieces.js';",
                 "import { ask } from '#console/ask.js';",
                 "import { http } from '#apps-shared/http.js';",
                 "import { app } from '#apps/api/app.js';",
@@ -1044,8 +1043,8 @@ describe('update', () => {
                 await syncProject(p.dir, { keepEdited: true });
                 assert.equal(p.read('server/core/mine.ts'), updated, round);
             }
-            assert.equal(p.read('server/apps/extras.ts'), [
-                "import type { Extra } from './extra.js';",
+            assert.equal(p.read('server/apps/pieces.ts'), [
+                "import type { Piece } from './piece.js';",
                 "import { mine } from './mine/extra.js';"
             ].join('\n'));
             const { imports } = p.json('package.json');
@@ -1053,6 +1052,156 @@ describe('update', () => {
             assert.equal(imports['#shared/*'], './dist/shared/*');
             assert.ok(!('#root/*' in imports) && !('#contract/*' in imports));
         });
+
+    function olderNames(p, files) {
+        const manifest = p.manifest();
+        for (const [now, { was = now, code, isEdited }] of
+            Object.entries(files)) {
+            if (was !== now) {
+                fs.rmSync(p.at(now));
+                delete manifest.files[now];
+            }
+            p.write(was, code);
+            manifest.files[was] = isEdited
+                ? 'as-it-was-made'
+                : crypto.createHash('sha256').update(code).digest('hex');
+        }
+        p.write('.umpordez/manifest.json', JSON.stringify(manifest));
+    }
+
+    it('a name that changed changes in the files of the project, once',
+        async () => {
+            const p = await scaffold('local-web', 'old-names', {
+                worker: true, mcp: true
+            });
+            const mcp = 'server/apps/mcp';
+            olderNames(p, {
+                [`${mcp}/registry.ts`]: {
+                    isEdited: true,
+                    code: "import type { Parts } from './runtime/server.js';\n"
+                        + 'export const makeParts = (): Parts => mine;\n'
+                },
+                [`${mcp}/tunnel.ts`]: {
+                    isEdited: true,
+                    code: [
+                        "import type { Extra } from '#apps/extra.js';",
+                        "import { makeParts } from './registry.js';",
+                        "import { runTunnel } from "
+                            + "'./runtime/tunnel/command.js';",
+                        'export const tunnel: Extra = {',
+                        "    about: 'makeParts looks',",
+                        '    looks: true,',
+                        '    run: () => runTunnel({ parts: makeParts() })',
+                        '};'
+                    ].join('\n')
+                },
+                'server/apps/worker/task.ts': {
+                    isEdited: true,
+                    code: 'export const EVERY = 60;\n'
+                },
+                'web/src/pages/pieces.ts': {
+                    was: 'web/src/pages/extras.ts',
+                    code: 'export const EXTRA_PAGES = [] as const;\n'
+                },
+                'web/src/i18n/pieces.ts': {
+                    was: 'web/src/i18n/extras.ts',
+                    code: 'export const extras = () => ({});\n'
+                },
+                'web/src/i18n/locales/en.ts': {
+                    isEdited: true,
+                    code: [
+                        "import { extras } from '../extras';",
+                        'export default {',
+                        "    extras: 'the extras, `extras` too',",
+                        '    cost: `${extras}: extras`,',
+                        "    ...extras('en')",
+                        '};'
+                    ].join('\n')
+                },
+                'server/apps/pieces.ts': {
+                    was: 'server/apps/extras.ts',
+                    code: 'export const EXTRAS = [];\n'
+                },
+                'server/apps/piece.ts': {
+                    was: 'server/apps/extra.ts',
+                    code: 'export interface Extra {}\n'
+                }
+            });
+            p.write('server/console/mine.ts', [
+                "import { EXTRAS } from '#apps/extras.js';",
+                "import { EVERY } from '#apps/worker/task.js';",
+                'console.log(EXTRAS, EVERY, mine.EVERY);'
+            ].join('\n'));
+            p.write('server/console/unrelated.ts',
+                'const EVERY = 1;\nconst makeParts = EVERY;\n');
+            p.write('server/console/taken.ts', [
+                "import { EVERY } from '#apps/worker/task.js';",
+                'const RUN_INTERVAL = EVERY;'
+            ].join('\n'));
+
+            for (const round of ['first', 'second']) {
+                await syncProject(p.dir, { keepEdited: true });
+                assert.equal(p.read(`${mcp}/registry.ts`),
+                    'import type { McpDefinition } from '
+                    + "'./runtime/server.js';\n"
+                    + 'export const defineMcp = (): McpDefinition => mine;\n',
+                    round);
+                assert.equal(p.read(`${mcp}/tunnel.ts`), [
+                    "import type { Piece } from '#apps/piece.js';",
+                    "import { defineMcp } from './registry.js';",
+                    "import { runTunnel } from "
+                        + "'./runtime/tunnel/command.js';",
+                    'export const tunnel: Piece = {',
+                    "    about: 'makeParts looks',",
+                    '    skipsSetup: true,',
+                    '    run: () => runTunnel({ definition: defineMcp() })',
+                    '};'
+                ].join('\n'), round);
+                assert.equal(p.read('server/apps/worker/task.ts'),
+                    'export const RUN_INTERVAL = 60;\n', round);
+                assert.equal(p.read('web/src/i18n/locales/en.ts'), [
+                    "import { pieceTexts } from '../pieces';",
+                    'export default {',
+                    "    extras: 'the extras, `extras` too',",
+                    '    cost: `${pieceTexts}: extras`,',
+                    "    ...pieceTexts('en')",
+                    '};'
+                ].join('\n'), round);
+                assert.equal(p.read('server/console/mine.ts'), [
+                    "import { PIECES } from '#apps/pieces.js';",
+                    "import { RUN_INTERVAL } from '#apps/worker/task.js';",
+                    'console.log(PIECES, RUN_INTERVAL, mine.EVERY);'
+                ].join('\n'), round);
+                assert.equal(p.read('server/console/unrelated.ts'),
+                    'const EVERY = 1;\nconst makeParts = EVERY;\n', round);
+                assertHas(p.read('server/console/taken.ts'),
+                    'const RUN_INTERVAL = EVERY;', round);
+                for (const rel of ['server/apps/extra.ts',
+                    'server/apps/extras.ts', 'web/src/pages/extras.ts',
+                    'web/src/i18n/extras.ts']) {
+                    assert.ok(!p.has(rel), rel);
+                }
+            }
+        });
+
+    it('a tool of the project follows the file it imports', async () => {
+        const tools = 'server/apps/mcp/tools';
+        const p = await scaffold('mcp', 'old-toolkit');
+        olderNames(p, {
+            [`${tools}/toolkit.ts`]: {
+                was: `${tools}/kit.ts`, code: p.read(`${tools}/toolkit.ts`)
+            }
+        });
+        p.write(`${tools}/mine.ts`, "import { tool } from './kit.js';\n");
+        p.write('server/tests/mcp/mine.test.ts',
+            "import { tool } from '#apps/mcp/tools/kit.js';\n");
+        await syncProject(p.dir, { keepEdited: true });
+        assert.ok(!p.has(`${tools}/kit.ts`));
+        assert.equal(p.read(`${tools}/mine.ts`),
+            "import { tool } from './toolkit.js';\n");
+        assert.equal(p.read('server/tests/mcp/mine.test.ts'),
+            "import { tool } from '#apps/mcp/tools/toolkit.js';\n");
+    });
 
     it('a file that left with the old import names is removed, untouched '
         + 'as it was', async () => {
@@ -1923,8 +2072,8 @@ describe('import bans', () => {
             ['apps/mcp/runtime/x.ts', '#core/logger.js'],
             ['apps/mcp/runtime/x.ts', './server.js'],
             ['apps/mcp/runtime/tunnel/x.ts', '../http.js'],
-            ['apps/mcp/tools/x.ts', './kit.js'],
-            ['apps/mcp/tools/kit.ts', '#core/notes.js'],
+            ['apps/mcp/tools/x.ts', './toolkit.js'],
+            ['apps/mcp/tools/toolkit.ts', '#core/notes.js'],
             ['apps/mcp/registry.ts', './tools/x.js'],
             ['tests/mcp/x.test.ts', '#apps/mcp/registry.js']
         ],
@@ -1939,7 +2088,7 @@ describe('import bans', () => {
             ['shared/x.ts', 'zod', /no package/],
             ['shared/x.ts', './errors.js'],
             ['server/apps/api/x.ts', '#apps/shared/http.js', /alias/],
-            ['server/apps/api/x.ts', '#apps/extras.js'],
+            ['server/apps/api/x.ts', '#apps/pieces.js'],
             ['server/core/models/x.ts', '#shared/items.js'],
             ['server/core/models/x.ts', '../../../shared/items.js', /alias/],
             ['server/core/x.ts', '#apps/api/app.js', /HTTP/],
@@ -1950,7 +2099,7 @@ describe('import bans', () => {
             ['server/apps/mcp/x.ts', '../worker/client.js', /Another app/],
             ['server/apps/mcp/runtime/x.ts', '#core/db.js', /every project/],
             ['server/apps/mcp/x.ts', '#apps-shared/schemas.js'],
-            ['server/apps/extras.ts', './mcp/extra.js'],
+            ['server/apps/pieces.ts', './mcp/piece.js'],
             ['web/src/pages/x.tsx', '@shared/items']
         ]
     };

@@ -4,12 +4,12 @@ import { buildHandler } from '#apps-shared/utils.js';
 
 const router = express.Router();
 
-async function handleHealthCheck(req: Request, res: Response): Promise<void> {
+async function checkHealth(req: Request, res: Response): Promise<void> {
     await req.context.pingDatabase();
     res.json({ ok: true, message: 'MCP server is running' });
 }
 
-router.get('/health', buildHandler(handleHealthCheck));
+router.get('/health', buildHandler(checkHealth));
 
 export default function makeEndpoint(app: Express): void {
     app.use(router);

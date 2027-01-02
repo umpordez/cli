@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { readConfig } from '#apps/mcp/config.js';
 import { listen, makeHttpServer } from '#apps/mcp/runtime/http.js';
-import { makeParts } from '#apps/mcp/registry.js';
+import { defineMcp } from '#apps/mcp/registry.js';
 import { makeServer } from '#apps/mcp/runtime/server.js';
 
 const AUDIENCE = 'https://mcp.example.com/mcp';
@@ -78,8 +78,8 @@ async function serving(
         {{ENV_PREFIX}}_MCP_OAUTH_ISSUER: issuer,
         {{ENV_PREFIX}}_MCP_OAUTH_AUDIENCE: AUDIENCE
     });
-    const parts = makeParts(config);
-    const server = makeHttpServer(() => makeServer(parts), config.access);
+    const definition = defineMcp(config);
+    const server = makeHttpServer(() => makeServer(definition), config.access);
     closing(t, server);
     const port = await listen(server, '127.0.0.1', 0);
     return (path, token) => fetch(`http://127.0.0.1:${port}${path}`, {

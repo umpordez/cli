@@ -16,7 +16,7 @@ export type Health = z.infer<typeof health>;
 
 export type Report = Pick<WorkerState, 'running' | 'next' | 'run'>;
 
-const TIMEOUT = 10_000;
+const CALL_TIMEOUT = 10_000;
 
 export class Worker {
     private readonly url: string;
@@ -28,7 +28,7 @@ export class Worker {
 
     private async call<T>(method: 'GET' | 'POST', path: string): Promise<T> {
         const response = await fetch(this.url + path, {
-            method, signal: AbortSignal.timeout(TIMEOUT)
+            method, signal: AbortSignal.timeout(CALL_TIMEOUT)
         });
         if (!response.ok) {
             throw new HttpError(
@@ -38,7 +38,7 @@ export class Worker {
         return await response.json() as T;
     }
 
-    async look(): Promise<Health | null> {
+    async readHealth(): Promise<Health | null> {
         let answer: unknown;
         try {
             answer = await this.call('GET', '/health');
@@ -69,7 +69,7 @@ export class Worker {
     async state(): Promise<WorkerState> {
         let problem = '';
         try {
-            if (await this.look()) {
+            if (await this.readHealth()) {
                 const { running, next, run } =
                     await this.call<Report>('GET', '/state');
                 return { up: true, problem, running, next, run };
@@ -87,7 +87,7 @@ export class Worker {
     }
 
     async run(): Promise<void> {
-        if (!await this.look()) {
+        if (!await this.readHealth()) {
             throw new HttpError('internal', 503, 'The worker is not running');
         }
         await this.call('POST', '/run');

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import trySetUserByTokenMiddleware
     from '#apps-shared/middlewares/try-set-user-by-token.js';
 import demandUserMiddleware from '#apps-shared/middlewares/demand-user.js';
-import { LARGE_BODY_LIMIT } from '#apps-shared/http.js';
+import { MAX_LARGE_BODY_SIZE } from '#apps-shared/http.js';
 import { buildHandler, signedIn } from '#apps-shared/utils.js';
 import logger from '#core/logger.js';
 
@@ -23,7 +23,7 @@ const syncSchema = z.object({
     events: z.array(eventSchema).max(500)
 });
 
-async function handleSync(
+async function receiveEvents(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -41,8 +41,8 @@ router.post(
     '/health/sync',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    express.json({ limit: LARGE_BODY_LIMIT }),
-    buildHandler(handleSync)
+    express.json({ limit: MAX_LARGE_BODY_SIZE }),
+    buildHandler(receiveEvents)
 );
 
 export default function makeEndpoint(app: Express): void {

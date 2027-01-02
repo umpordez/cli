@@ -10,9 +10,9 @@ import { PACKAGE, VERSION } from '#core/package.js';
 import { stateDir } from '#core/state-dir.js';
 import dirname from '#core/dirname.js';
 import { PORT_ENV, readConfig, type Config } from './config.js';
-import { makeParts, NAME } from './registry.js';
+import { defineMcp, NAME } from './registry.js';
 import { listen, makeHttpServer } from './runtime/http.js';
-import { makeServer, onlyReads, type Parts } from './runtime/server.js';
+import { makeServer, onlyReads, type McpDefinition } from './runtime/server.js';
 import { keepStdoutForTheProtocol } from './runtime/stdio.js';
 import {
     forgetTunnel, runTunnel, TUNNEL_FLAGS, tunnelHelp, type TunnelApp
@@ -50,8 +50,12 @@ const tunnelFor = ({ port }: Config): TunnelApp => ({
     portEnv: PORT_ENV
 });
 
-async function serveHttp(config: Config, parts: Parts): Promise<void> {
-    const server = makeHttpServer(() => makeServer(parts), config.access);
+async function serveHttp(
+    config: Config, definition: McpDefinition
+): Promise<void> {
+    const server = makeHttpServer(
+        () => makeServer(definition), config.access
+    );
     const port = await listen(
         server, config.host, config.port, PORT_ENV
     );
@@ -111,21 +115,21 @@ async function main(args: string[]): Promise<void> {
         forgetTunnel(tunnel);
         return;
     }
-    const all = makeParts(config);
+    const all = defineMcp(config);
     const readOnly = flags['read-only'];
     if (isTunnel) {
-        await runTunnel(tunnel, { parts: all }, { ...flags, readOnly });
+        await runTunnel(tunnel, { definition: all }, { ...flags, readOnly });
         return;
     }
-    const parts = readOnly ? onlyReads(all) : all;
+    const definition = readOnly ? onlyReads(all) : all;
     logOutgoing();
     if (flags.http) {
-        await serveHttp(config, parts);
+        await serveHttp(config, definition);
         return;
     }
     keepStdoutForTheProtocol();
     logger.debug('mcp on stdio');
-    serveStdio(() => makeServer(parts), {
+    serveStdio(() => makeServer(definition), {
         onerror: err => logger.warn(`mcp on stdio: ${err.message}`)
     });
 }

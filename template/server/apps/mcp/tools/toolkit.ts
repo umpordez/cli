@@ -10,9 +10,9 @@ export interface Caller {
     user: User;
 }
 
-export type Who = () => Promise<Caller>;
+export type FindCaller = () => Promise<Caller>;
 
-export type UserTool = (who: Who) => Tool;
+export type UserTool = (findCaller: FindCaller) => Tool;
 
 export function userTool<In, Out>({ run, ...one }: {
     name: string;
@@ -22,9 +22,9 @@ export function userTool<In, Out>({ run, ...one }: {
     changes: boolean;
     run: (input: In, caller: Caller, signal: AbortSignal) => Promise<Out>;
 }): UserTool {
-    return who => tool({
+    return findCaller => tool({
         ...one,
-        run: async (input, signal) => run(input, await who(), signal)
+        run: async (input, signal) => run(input, await findCaller(), signal)
     });
 }
 

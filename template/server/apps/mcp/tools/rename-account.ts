@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { nameField, uuidField } from '#apps-shared/schemas.js';
-import { demandAccount, userTool } from './kit.js';
+import { demandAccount, userTool } from './toolkit.js';
 
 export const renameAccount = userTool({
     name: 'rename_account',

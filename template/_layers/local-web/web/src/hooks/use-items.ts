@@ -3,12 +3,12 @@ import fetchApi from '@/lib/fetch-api';
 import { invalidate } from '@/lib/query-client';
 import type { ItemFilters, ItemInput, ItemPage } from '@shared/items';
 
-const KEY = ['items'];
-const refresh = () => invalidate(KEY);
+const QUERY_KEY = ['items'];
+const refresh = () => invalidate(QUERY_KEY);
 
 export function useItems(filters: ItemFilters) {
     return useQuery({
-        queryKey: [...KEY, filters],
+        queryKey: [...QUERY_KEY, filters],
         placeholderData: keepPreviousData,
         queryFn: () => fetchApi<ItemPage>('items', filters)
     });

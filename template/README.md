@@ -446,7 +446,7 @@ server/
 ├── apps/mcp/app.ts, create-app.ts   listens; the Express app, as in the APIs
 ├── apps/mcp/registry.ts             the name, the guide and the list of tools
 ├── apps/mcp/tools/<name>.ts         one tool each: schemas and what it does
-├── apps/mcp/tools/kit.ts            userTool, demandAccount
+├── apps/mcp/tools/toolkit.ts        userTool, demandAccount
 ├── apps/mcp/routes/                 POST /mcp, GET /health
 ├── apps/mcp/middlewares/            who owns the token
 ├── apps/mcp/explain.ts              what the model reads when a tool fails
@@ -560,7 +560,8 @@ server/
 ├── apps/mcp/registry.ts     the name, the guide and every tool, resource
 │                            and prompt, one line each
 ├── apps/mcp/tools/<name>.ts one tool each: schemas and what it does
-├── apps/mcp/tools/kit.ts    all a tool imports besides packages
+├── apps/mcp/tools/toolkit.ts
+│                            all a tool imports besides packages
 ├── apps/mcp/resources/      one file each
 ├── apps/mcp/prompts/        one file each
 ├── apps/mcp/auth.ts,        a token or OAuth; the environment, with zod
@@ -598,7 +599,7 @@ npm run typecheck && npm run lint && npm test
 
 A tool gets what it needs as arguments of its factory
 (`findNotes(notes)`). What two tools need is a file in `core/`, as
-`core/notes.ts`, exported as a type from `kit.ts`. A resource is a file
+`core/notes.ts`, exported as a type from `toolkit.ts`. A resource is a file
 in `apps/mcp/resources/` and a prompt one in `apps/mcp/prompts/`, each
 with its line in the registry. Delete the three examples and `notes/`
 when you have your own.

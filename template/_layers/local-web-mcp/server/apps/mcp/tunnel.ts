@@ -1,10 +1,10 @@
 import { fileFor } from '#core/config.js';
 import { whereIs } from '#console/checks.js';
 import { isUpToDate } from '#core/db.js';
-import type { Extra } from '#apps/extra.js';
+import type { Piece } from '#apps/piece.js';
 import { makeTools } from './tools.js';
 import { mcpEnv, PORT_ENV } from './env.js';
-import { makeParts } from './registry.js';
+import { defineMcp } from './registry.js';
 import {
     forgetTunnel, runTunnel, tunnelHelp, type TunnelApp
 } from './runtime/tunnel/command.js';
@@ -17,16 +17,16 @@ const app: TunnelApp = {
     portEnv: PORT_ENV
 };
 
-const TUNNEL_OPTIONS = `  --db <url>      PostgreSQL to use, the same the site uses
+const DB_OPTION = `  --db <url>      PostgreSQL to use, the same the site uses
 `;
 
-export const tunnel: Extra = {
+export const tunnel: Piece = {
     name: 'tunnel',
     about: 'ChatGPT and claude.ai in the browser get here',
     flags: ['read-only', 'forget'],
     values: ['via', 'url'],
-    help: () => tunnelHelp(app, TUNNEL_OPTIONS),
-    looks: true,
+    help: () => tunnelHelp(app, DB_OPTION),
+    skipsSetup: true,
 
     async run({ db, url }, { flags, values, explain }) {
         try {
@@ -38,7 +38,7 @@ export const tunnel: Extra = {
                 throw Object.assign(new Error('behind'), { code: 'notSetUp' });
             }
             await runTunnel(app, {
-                parts: makeParts(makeTools(db), explain),
+                definition: defineMcp(makeTools(db), explain),
                 facts: { Database: whereIs(url) }
             }, {
                 via: values.via, url: values.url,

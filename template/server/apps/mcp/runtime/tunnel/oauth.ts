@@ -3,10 +3,10 @@ import { z } from 'zod';
 import logger from '#core/logger.js';
 import { Refused, send } from '../http.js';
 import { LoginRefused, type Grants } from './grants.js';
-import { askPage, policyFor } from './page.js';
+import { renderLoginPage, policyFor } from './page.js';
 
-const FORM = 'application/x-www-form-urlencoded';
-const LONGEST_FORM = 16 * 1024;
+const FORM_TYPE = 'application/x-www-form-urlencoded';
+const MAX_FORM_BYTES = 16 * 1024;
 
 export interface Share {
     app: string;
@@ -19,7 +19,7 @@ const registration = z.object({
     client_name: z.unknown(), redirect_uris: z.unknown()
 });
 
-const typed = z.object({
+const loginForm = z.object({
     code: z.string().max(40), write: z.literal('on').optional()
 });
 
@@ -34,7 +34,7 @@ async function bodyOf(req: IncomingMessage, type: string): Promise<string> {
         req.iterator({ destroyOnReturn: false });
     for await (const part of parts) {
         size += part.length;
-        if (size > LONGEST_FORM) {
+        if (size > MAX_FORM_BYTES) {
             throw new Refused(413, 'invalid', 'The body is too long', {
                 Connection: 'close'
             });
@@ -53,7 +53,7 @@ function fieldsOf(params: URLSearchParams): Record<string, string> {
 }
 
 const formOf = async (req: IncomingMessage) =>
-    fieldsOf(new URLSearchParams(await bodyOf(req, FORM)));
+    fieldsOf(new URLSearchParams(await bodyOf(req, FORM_TYPE)));
 
 function refuse(res: ServerResponse, err: unknown): void {
     const isKnown = err instanceof LoginRefused;
@@ -203,7 +203,9 @@ export class OAuthRoutes {
             'Referrer-Policy': 'same-origin',
             'X-Frame-Options': 'DENY'
         });
-        res.end(askPage({ app, client: name, redirect, canWrite, isWrong }));
+        res.end(renderLoginPage({
+            app, client: name, redirect, canWrite, isWrong
+        }));
     }
 
     private async authorize(
@@ -211,7 +213,7 @@ export class OAuthRoutes {
     ): Promise<void> {
         const { asked } = this.readQuestion(url);
         const { grants, canWrite } = this.share;
-        const { code: given, write } = typed.parse(await formOf(req));
+        const { code: given, write } = loginForm.parse(await formOf(req));
         const code = grants.approve(given, {
             client: asked.client_id, redirect: asked.redirect_uri,
             challenge: asked.code_challenge,

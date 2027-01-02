@@ -6,7 +6,7 @@ import logger from '#core/logger.js';
 import { logOutgoing } from '#core/outgoing-log.js';
 import { PORT_ENV } from './env.js';
 import { NAME } from './health.js';
-import { makeParts, type ExplainDatabase } from './registry.js';
+import { defineMcp, type ExplainDatabase } from './registry.js';
 import { listen, LOOPBACK, makeHttpServer } from './runtime/http.js';
 import { makeServer } from './runtime/server.js';
 import type { Tool } from './runtime/tool.js';
@@ -14,7 +14,7 @@ import type { Tool } from './runtime/tool.js';
 const MAX_BODY_BYTES = 1024 * 1024;
 
 export function makeMcp(tools: Tool[], explain?: ExplainDatabase): McpServer {
-    return makeServer(makeParts(tools, explain));
+    return makeServer(defineMcp(tools, explain));
 }
 
 export function makeMcpHttp(

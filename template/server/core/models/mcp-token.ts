@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import BaseModel from './base-model.js';
 import { hashToken } from './auth.js';
 import type { McpTokenRow, UserRow } from './rows.js';
-import { SUMMARY } from './user.js';
+import { SUMMARY_COLUMNS } from './user.js';
 import { NotFoundError } from '#core/errors.js';
 import logger from '#core/logger.js';
 import type { McpToken } from '#shared/mcp-token.js';
@@ -10,8 +10,8 @@ import type { User } from '#shared/user.js';
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
-const PREFIX = 'mcp_';
-const TOKEN = /^mcp_[0-9a-f]{64}$/;
+const TOKEN_PREFIX = 'mcp_';
+const TOKEN_FORMAT = /^mcp_[0-9a-f]{64}$/;
 
 export const MCP_TOKEN_DAYS = [30, 90, 365] as const;
 
@@ -22,7 +22,7 @@ export interface McpCaller {
     canWrite: boolean;
 }
 
-const SHOWN = [
+const TOKEN_COLUMNS = [
     'id', 'name', 'can_write', 'expires_at',
     'utc_last_used_on', 'utc_created_on'
 ] as const;
@@ -37,7 +37,7 @@ class McpTokenModel extends BaseModel {
         days: McpTokenDays;
         canWrite: boolean;
     }): Promise<{ token: string; mcpToken: McpToken<Date> }> {
-        const token = PREFIX + crypto.randomBytes(32).toString('hex');
+        const token = TOKEN_PREFIX + crypto.randomBytes(32).toString('hex');
         const [mcpToken] = await this.tokens()
             .insert({
                 user_id: userId,
@@ -46,7 +46,7 @@ class McpTokenModel extends BaseModel {
                 can_write: data.canWrite,
                 expires_at: new Date(Date.now() + data.days * DAY)
             })
-            .returning([...SHOWN]);
+            .returning([...TOKEN_COLUMNS]);
         if (!mcpToken) {
             throw new Error('the MCP token was not saved');
         }
@@ -60,7 +60,7 @@ class McpTokenModel extends BaseModel {
 
     async list(userId: string): Promise<McpToken<Date>[]> {
         return this.tokens()
-            .select(...SHOWN)
+            .select(...TOKEN_COLUMNS)
             .where({ user_id: userId })
             .orderBy('utc_created_on', 'desc');
     }
@@ -76,7 +76,7 @@ class McpTokenModel extends BaseModel {
     }
 
     async callerOf(token: string): Promise<McpCaller | null> {
-        if (!TOKEN.test(token)) {
+        if (!TOKEN_FORMAT.test(token)) {
             return null;
         }
         const now = new Date();
@@ -92,7 +92,7 @@ class McpTokenModel extends BaseModel {
                 ))
             .first();
         const user = found && await this.knex<UserRow>('users')
-            .select(...SUMMARY)
+            .select(...SUMMARY_COLUMNS)
             .where({ id: found.user_id })
             .first();
         if (!found || !user) {

@@ -12,9 +12,9 @@ import {
 } from '@modelcontextprotocol/client';
 import { z } from 'zod';
 import { listen } from '#apps/mcp/runtime/http.js';
-import { onlyReads, type Parts } from '#apps/mcp/runtime/server.js';
+import { onlyReads, type McpDefinition } from '#apps/mcp/runtime/server.js';
 import { tool } from '#apps/mcp/runtime/tool.js';
-import { wayFrom } from '#apps/mcp/runtime/tunnel/command.js';
+import { checkTunnel } from '#apps/mcp/runtime/tunnel/command.js';
 import { Grants } from '#apps/mcp/runtime/tunnel/grants.js';
 import {
     limitOf, openTunnel, tunnelIn, TunnelRefused
@@ -24,8 +24,8 @@ import {
     addressIn, relayArgs, RELAYS, serverArgs
 } from '#apps/mcp/runtime/tunnel/ssh.js';
 import {
-    appsFile, forgetWay, readWay, saveWay
-} from '#apps/mcp/runtime/tunnel/way.js';
+    appsFile, forgetSavedTunnel, readSavedTunnel, saveTunnel
+} from '#apps/mcp/runtime/tunnel/saved-tunnel.js';
 
 const ADDRESS = 'https://mcp.example.com';
 const BACK = 'https://chatgpt.com/connector_platform_oauth_redirect';
@@ -36,7 +36,7 @@ const named = (name: string, changes = false) => tool({
     name, about: name, changes, input: z.object({}), run: async () => name
 });
 
-const PARTS: Parts = {
+const PARTS: McpDefinition = {
     name: 'test-mcp', version: '1.2.3', guide: 'Look first',
     tools: [named('look'), named('move', true)],
     explain: String
@@ -318,9 +318,9 @@ test('tunnel: a login takes a small form, with each field once', async t => {
 });
 
 test('tunnel: the way out is checked before anything opens', () => {
-    assert.deepEqual(wayFrom({ via: 'pinggy' }), { via: 'pinggy' });
+    assert.deepEqual(checkTunnel({ via: 'pinggy' }), { via: 'pinggy' });
     assert.deepEqual(
-        wayFrom({ via: 'me@server', url: `${ADDRESS}/mcp` }),
+        checkTunnel({ via: 'me@server', url: `${ADDRESS}/mcp` }),
         { via: 'me@server', url: ADDRESS }
     );
     for (const wrong of [
@@ -328,7 +328,7 @@ test('tunnel: the way out is checked before anything opens', () => {
         { via: '-oProxyCommand=x', url: ADDRESS }, { via: 'me@server' },
         { via: 'pinggy', url: ADDRESS }
     ]) {
-        assert.throws(() => wayFrom(wrong), JSON.stringify(wrong));
+        assert.throws(() => checkTunnel(wrong), JSON.stringify(wrong));
     }
 });
 
@@ -380,12 +380,12 @@ test('tunnel: what is kept opens nothing, and forget disconnects', async t => {
     if (process.platform !== 'win32') {
         assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     }
-    saveWay(folder, { via: 'openai', openai: {
+    saveTunnel(folder, { via: 'openai', openai: {
         tunnel: 'tunnel_x', key: 'sk-test', write: false
     } });
-    assert.equal(readWay(folder).via, 'openai');
-    assert.deepEqual(forgetWay(folder), { apps: 1, hadKey: true });
-    assert.deepEqual(readWay(folder), {});
+    assert.equal(readSavedTunnel(folder).via, 'openai');
+    assert.deepEqual(forgetSavedTunnel(folder), { apps: 1, hadKey: true });
+    assert.deepEqual(readSavedTunnel(folder), {});
     assert.equal((await call(access_token)).status, 401);
 });
 

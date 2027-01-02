@@ -13,7 +13,7 @@ const REFRESH_LIFE = 30 * 24 * 60 * MINUTE;
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CODE_LENGTH = 10;
 
-export const APPS = [
+export const KNOWN_APP_ORIGINS = [
     'https://chatgpt.com', 'https://claude.ai', 'https://claude.com'
 ];
 
@@ -84,7 +84,7 @@ function isKnownApp(address: string): boolean {
     if (!url || url.hash || url.username || url.password) {
         return false;
     }
-    return APPS.includes(url.origin) || (url.protocol === 'http:'
+    return KNOWN_APP_ORIGINS.includes(url.origin) || (url.protocol === 'http:'
         && ['localhost', '127.0.0.1'].includes(url.hostname));
 }
 
@@ -227,7 +227,7 @@ export class Grants {
         this.save({ secret: this.read().secret, grants: [] });
     }
 
-    allowed(access: string): { write: boolean } | undefined {
+    findGrant(access: string): { write: boolean } | undefined {
         const key = hash(access);
         return this.read().grants.find(one =>
             one.access === key && one.accessUntil > Date.now());

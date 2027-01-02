@@ -8,7 +8,7 @@ import type {
     UserRow
 } from './rows.js';
 import logger from '#core/logger.js';
-import { hashPassword, PASSWORD_MIN } from '#core/passwords.js';
+import { hashPassword, MIN_PASSWORD_CHARS } from '#core/passwords.js';
 import {
     ValidationError,
     NotFoundError,
@@ -45,7 +45,7 @@ interface AccountLink {
     name: string;
 }
 
-const PROFILE = [
+const PROFILE_COLUMNS = [
     'id',
     'name',
     'email',
@@ -60,7 +60,7 @@ const PROFILE = [
     'utc_created_on'
 ] as const;
 
-export const SUMMARY = [
+export const SUMMARY_COLUMNS = [
     'id', 'email', 'name', 'role', 'utc_created_on'
 ] as const;
 
@@ -99,7 +99,7 @@ class UserModel extends BaseModel {
                 avatar_url: data.avatarUrl ?? null,
                 utc_email_verified_on: data.emailVerified ? new Date() : null
             })
-            .returning([...SUMMARY]);
+            .returning([...SUMMARY_COLUMNS]);
         if (!user) {
             throw new Error(`insert of ${email} returned no row`);
         }
@@ -136,7 +136,7 @@ class UserModel extends BaseModel {
 
     async findById(id: string) {
         const user = await this.users()
-            .select(...PROFILE)
+            .select(...PROFILE_COLUMNS)
             .where({ id })
             .first();
 
@@ -150,7 +150,7 @@ class UserModel extends BaseModel {
     //: if mcpServer server
     async findByEmail(email: string): Promise<User> {
         const user = await this.users()
-            .select(...SUMMARY)
+            .select(...SUMMARY_COLUMNS)
             .where({ email: normalizeEmail(email) })
             .first();
 
@@ -189,7 +189,7 @@ class UserModel extends BaseModel {
         );
 
         const users = await baseQuery.clone()
-            .select(...SUMMARY)
+            .select(...SUMMARY_COLUMNS)
             .orderBy('utc_created_on', 'desc')
             .limit(asked.limit)
             .offset(asked.offset);
@@ -236,7 +236,7 @@ class UserModel extends BaseModel {
         }
 
         if (data.password) {
-            if (data.password.length < PASSWORD_MIN) {
+            if (data.password.length < MIN_PASSWORD_CHARS) {
                 throw new ValidationError('passwordTooShort');
             }
             updateData.password_hash = await hashPassword(data.password);

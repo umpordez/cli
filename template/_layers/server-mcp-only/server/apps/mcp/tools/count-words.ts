@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { tool } from './kit.js';
+import { tool } from './toolkit.js';
 
 const WORDS_PER_MINUTE = 200;
 

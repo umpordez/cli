@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { setTimeout as wait } from 'node:timers/promises';
 import logger from '#core/logger.js';
 
-const AGAIN = 5000;
+const RESTART_AFTER = 5000;
 
 export interface App {
     name: string;
@@ -88,7 +88,9 @@ export class Launcher {
 
     private async waitToRetry(): Promise<void> {
         try {
-            await wait(AGAIN, undefined, { signal: this.stopping.signal });
+            await wait(RESTART_AFTER, undefined, {
+                signal: this.stopping.signal
+            });
         } catch (err) {
             if (!this.isStopping) {
                 throw err;

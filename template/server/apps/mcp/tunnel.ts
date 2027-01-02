@@ -7,12 +7,12 @@ import Context from '#core/context.js';
 import { db } from '#core/db.js';
 import logger from '#core/logger.js';
 import { stateDir } from '#core/state-dir.js';
-import { makeParts } from './registry.js';
+import { defineMcp } from './registry.js';
 import {
     forgetTunnel, runTunnel, TUNNEL_FLAGS, tunnelHelp, type TunnelApp
 } from './runtime/tunnel/command.js';
 
-const OPTIONS = `  --email <email>  who the AI app works as. Always needed
+const EMAIL_OPTION = `  --email <email>  who the AI app works as. Always needed
 `;
 
 const appFor = (userId: string, email: string): TunnelApp => ({
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
         options: { ...TUNNEL_FLAGS, email: { type: 'string' } }
     });
     if (flags.help) {
-        console.log(tunnelHelp(appFor('', '<email>'), OPTIONS));
+        console.log(tunnelHelp(appFor('', '<email>'), EMAIL_OPTION));
         return;
     }
     const { email } = flags;
@@ -50,7 +50,7 @@ async function main(): Promise<void> {
         return;
     }
     await runTunnel(app, {
-        parts: makeParts(() => callerFor(user.id), true),
+        definition: defineMcp(() => callerFor(user.id), true),
         facts: { Works: `as ${user.email}` }
     }, { via: flags.via, url: flags.url, readOnly: flags['read-only'] });
 }

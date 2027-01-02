@@ -4,7 +4,7 @@ import type { Config } from './config.js';
 import { summarizeNote } from './prompts/summarize-note.js';
 import { notesIndex } from './resources/notes-index.js';
 import { explain } from './runtime/errors.js';
-import type { Parts } from './runtime/server.js';
+import type { McpDefinition } from './runtime/server.js';
 import { countWords } from './tools/count-words.js';
 import { findNotes } from './tools/find-notes.js';
 import { readNote } from './tools/read-note.js';
@@ -19,7 +19,7 @@ const GUIDE = `{{PROJECT_NAME}} works through these tools.
   whatever it says.
 - Nothing here deletes, and nothing gives a password, a token or a key.`;
 
-export function makeParts(config: Config): Parts {
+export function defineMcp(config: Config): McpDefinition {
     const notes = new NoteStore(config.notesDir);
 
     return {

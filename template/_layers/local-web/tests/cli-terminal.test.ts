@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-    checkLines, NODE, nodeCheck, whereIs
+    checkLines, MIN_NODE, nodeCheck, whereIs
 } from '#console/checks.js';
 import { statusLines, type Status } from '#console/status.js';
 import { closest } from '#console/closest.js';
@@ -46,12 +46,12 @@ test('times as a person says them', () => {
 });
 
 test('doctor: an old Node fails, with what to do', () => {
-    assert.equal(nodeCheck(`${NODE.join('.')}.0`).state, 'ok');
-    assert.equal(nodeCheck(`${NODE[0] + 4}.0.0`).state, 'ok');
-    const old = nodeCheck(`${NODE[0]}.${NODE[1] - 1}.0`);
+    assert.equal(nodeCheck(`${MIN_NODE.join('.')}.0`).state, 'ok');
+    assert.equal(nodeCheck(`${MIN_NODE[0] + 4}.0.0`).state, 'ok');
+    const old = nodeCheck(`${MIN_NODE[0]}.${MIN_NODE[1] - 1}.0`);
     assert.equal(old.state, 'fail');
     assert.ok(checkLines([old]).join('\n')
-        .includes(`${NODE.join('.')} or newer`));
+        .includes(`${MIN_NODE.join('.')} or newer`));
 });
 
 test('doctor: a password never shows', () => {
@@ -75,9 +75,11 @@ test('the oldest Node is the same everywhere it is written', () => {
     const read = (file: string) =>
         fs.readFileSync(path.join(dirname, file), 'utf8');
     const { bin, engines } = JSON.parse(read('package.json'));
-    assert.equal(engines.node, `>=${NODE.join('.')}.0`);
+    assert.equal(engines.node, `>=${MIN_NODE.join('.')}.0`);
     for (const file of Object.values<string>(bin)) {
-        assert.ok(read(file).includes(`var NODE = [${NODE.join(', ')}];`));
+        assert.ok(read(file).includes(
+            `var MIN_NODE = [${MIN_NODE.join(', ')}];`
+        ));
     }
 });
 

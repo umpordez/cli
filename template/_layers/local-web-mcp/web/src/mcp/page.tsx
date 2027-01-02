@@ -8,7 +8,7 @@ import type { Messages } from './i18n/locales/index';
 import { useMcp } from './use-mcp';
 
 const COMMAND = '{{PROJECT_SLUG}} mcp';
-const CONFIG = JSON.stringify({
+const APP_CONFIG = JSON.stringify({
     mcpServers: {
         '{{PROJECT_SLUG}}': { command: '{{PROJECT_SLUG}}', args: ['mcp'] }
     }
@@ -23,7 +23,7 @@ export default function McpPage() {
             <PageHeader title={t('mcp.title')} subtitle={t('mcp.about')} />
             <Section title={t('mcp.command')} subtitle={t('mcp.commandHint')}>
                 <div className="space-y-3">
-                    <Code text={CONFIG} />
+                    <Code text={APP_CONFIG} />
                     <p className="text-sm text-muted-foreground">{t('mcp.commandOnly')}</p>
                     <Code text={COMMAND} />
                     <p className="text-sm text-muted-foreground">{t('mcp.commandNeeds')}</p>
@@ -80,7 +80,7 @@ function Tools({ tools }: Pick<McpInfo, 'tools'>) {
 function Code({ text }: { text: string }) {
     const { t } = useTranslation();
 
-    async function handleCopy() {
+    async function copyText() {
         try {
             await navigator.clipboard.writeText(text);
             toast.success(t('mcp.copied'));
@@ -100,7 +100,7 @@ function Code({ text }: { text: string }) {
                 size="sm"
                 variant="outline"
                 aria-label={`${t('mcp.copy')}: ${text}`}
-                onClick={() => void handleCopy()}
+                onClick={() => void copyText()}
             >
                 <Copy />
                 {t('mcp.copy')}

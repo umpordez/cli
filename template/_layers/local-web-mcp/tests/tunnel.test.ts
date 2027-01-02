@@ -10,7 +10,7 @@ import {
 } from '@modelcontextprotocol/client';
 import pg from 'pg';
 import { connectionTo, openDatabase } from '#core/db.js';
-import { makeParts } from '#apps/mcp/registry.js';
+import { defineMcp } from '#apps/mcp/registry.js';
 import { listen } from '#apps/mcp/runtime/http.js';
 import { Grants } from '#apps/mcp/runtime/tunnel/grants.js';
 import { makeShareServer } from '#apps/mcp/runtime/tunnel/share.js';
@@ -46,7 +46,7 @@ test('tunnel: an app gets in with the code, and changes only if allowed',
                 code = next;
             }
         );
-        const server = makeShareServer(makeParts(makeTools(db)), {
+        const server = makeShareServer(defineMcp(makeTools(db)), {
             app: '{{PROJECT_SLUG}}', address: ADDRESS, grants, canWrite: true
         });
         const url = `http://127.0.0.1:${await listen(server, '127.0.0.1', 0)}`;

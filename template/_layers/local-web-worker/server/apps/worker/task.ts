@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import type { RunResult } from '#shared/worker.js';
 import { one } from '#core/db.js';
 
-export const EVERY = 5 * 60 * 1000;
+export const RUN_INTERVAL = 5 * 60 * 1000;
 
 export async function runTask(db: Knex): Promise<RunResult> {
     const { rows } = await db.raw<{ rows: RunResult[] }>(`

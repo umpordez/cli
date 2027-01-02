@@ -5,7 +5,7 @@ import logger from '#core/logger.js';
 import { redactUrl } from '#core/redact.js';
 import type { ErrorKey } from '#i18n/index.js';
 
-const UNREADABLE = [
+const UNREADABLE_BODY_TYPES = [
     'charset.unsupported', 'encoding.unsupported',
     'request.aborted', 'request.size.invalid'
 ];
@@ -15,7 +15,8 @@ function clientError(err: Error): AppError | null {
     if (type === 'entity.too.large') {
         return new AppError('payloadTooLarge', 413);
     }
-    if (type === 'entity.parse.failed' || UNREADABLE.includes(type ?? '')
+    if (type === 'entity.parse.failed'
+        || UNREADABLE_BODY_TYPES.includes(type ?? '')
         || code?.startsWith('Z_')) {
         return new ValidationError('bodyInvalid');
     }

@@ -17,7 +17,7 @@ import logger from '#core/logger.js';
 import {
     hashPassword,
     passwordMatches,
-    PASSWORD_MIN
+    MIN_PASSWORD_CHARS
 } from '#core/passwords.js';
 import { redactUrl } from '#core/redact.js';
 import {
@@ -44,7 +44,7 @@ const EMAIL_TOKENS: Record<EmailTokenPurpose, {
     verify: { ttlMs: 2 * DAY, page: 'verify', template: 'verifyEmail' }
 };
 
-const SETS_A_PASSWORD: EmailTokenPurpose[] = ['reset', 'invite'];
+const PASSWORD_PURPOSES: EmailTokenPurpose[] = ['reset', 'invite'];
 
 const tokenPayload = z.object({
     user_id: z.uuid(),
@@ -232,7 +232,7 @@ class AuthModel extends BaseModel {
         if (!data.name) {
             throw new ValidationError('nameRequired');
         }
-        if (data.password.length < PASSWORD_MIN) {
+        if (data.password.length < MIN_PASSWORD_CHARS) {
             throw new ValidationError('passwordTooShort');
         }
 
@@ -271,7 +271,7 @@ class AuthModel extends BaseModel {
             .where({ user_id: user.id, used: false })
             .whereIn(
                 'purpose',
-                purpose === 'verify' ? ['verify'] : SETS_A_PASSWORD
+                purpose === 'verify' ? ['verify'] : PASSWORD_PURPOSES
             )
             .update({ used: true });
         await this.emailTokens().insert({
@@ -336,15 +336,15 @@ class AuthModel extends BaseModel {
     }
 
     async validateResetToken(token: string): Promise<boolean> {
-        return !!await this.usableToken(token, SETS_A_PASSWORD).first();
+        return !!await this.usableToken(token, PASSWORD_PURPOSES).first();
     }
 
     async resetPassword(token: string, password: string): Promise<void> {
-        if (!token || !password || password.length < PASSWORD_MIN) {
+        if (!token || !password || password.length < MIN_PASSWORD_CHARS) {
             throw new ValidationError('passwordTooShort');
         }
 
-        const userId = await this.useEmailToken(token, SETS_A_PASSWORD);
+        const userId = await this.useEmailToken(token, PASSWORD_PURPOSES);
         if (!userId) {
             throw new NotFoundError('resetTokenInvalid');
         }
@@ -396,7 +396,7 @@ class AuthModel extends BaseModel {
         if (!currentPassword || !newPassword) {
             throw new ValidationError('passwordsRequired');
         }
-        if (newPassword.length < PASSWORD_MIN) {
+        if (newPassword.length < MIN_PASSWORD_CHARS) {
             throw new ValidationError('passwordTooShort');
         }
 

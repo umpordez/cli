@@ -2,16 +2,16 @@ import type { Knex } from 'knex';
 import pg from 'pg';
 import { connectionTo, one } from '#core/db.js';
 
-const WORKING = '{{PROJECT_SLUG}}:worker';
+const WORKER_LOCK = '{{PROJECT_SLUG}}:worker';
 
-export async function takePlace(
+export async function lockWorker(
     url: string | undefined, onLost: (err: Error) => void
 ): Promise<pg.Client | null> {
     const client = new pg.Client(connectionTo(url));
     client.on('error', onLost);
     await client.connect();
     const { rows } = await client.query<{ isMine: boolean }>(
-        'SELECT pg_try_advisory_lock(hashtext($1)) AS "isMine"', [WORKING]
+        'SELECT pg_try_advisory_lock(hashtext($1)) AS "isMine"', [WORKER_LOCK]
     );
     if (!one(rows).isMine) {
         await client.end();

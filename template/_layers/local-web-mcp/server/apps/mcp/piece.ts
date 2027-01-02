@@ -2,7 +2,7 @@ import path from 'node:path';
 import { statusLine } from '#console/status.js';
 import { count } from '#console/format.js';
 import { bold } from '#console/style.js';
-import type { Extra } from '#apps/extra.js';
+import type { Piece } from '#apps/piece.js';
 import dirname from '#core/dirname.js';
 import { makeTools } from './tools.js';
 import { startMcp } from './app.js';
@@ -14,7 +14,7 @@ import { keepStdoutForTheProtocol } from './runtime/stdio.js';
 const { port } = mcpEnv;
 const ADDRESS = `http://127.0.0.1:${port}/mcp`;
 
-const CONFIG = `  { "mcpServers": {
+const APP_CONFIG = `  { "mcpServers": {
       "{{PROJECT_SLUG}}": { "command": "{{PROJECT_SLUG}}", "args": ["mcp"] }
   } }`;
 
@@ -24,7 +24,7 @@ your items, adds and changes them. Any app that speaks MCP: Claude,
 ChatGPT, Cursor, Gemini...
 
 ${bold('An app that runs a command')}: most of them. In its MCP settings
-${CONFIG}
+${APP_CONFIG}
   No "{{PROJECT_SLUG}}" command, the one "npm link" gives? Then the
   command is "node", and the args are
   ["${path.join(dirname, 'bin/{{PROJECT_SLUG}}.cjs')}", "mcp"]
@@ -45,12 +45,12 @@ It creates nothing: run "{{PROJECT_SLUG}}" once first. Nothing is
 deleted through it.
 `;
 
-export const mcp: Extra = {
+export const mcp: Piece = {
     name: 'mcp',
     about: 'for your AI app, over MCP. What to paste: mcp --help',
     flags: ['http', 'read-only'],
     help,
-    looks: true,
+    skipsSetup: true,
 
     async run({ db }, { flags, explain }) {
         const tools = makeTools(db)

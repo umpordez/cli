@@ -1,5 +1,0 @@
-import type { Extra } from './extra.js';
-import { mcp } from './mcp/extra.js';
-import { tunnel } from './mcp/tunnel.js';
-
-export const EXTRAS: Extra[] = [mcp, tunnel];
