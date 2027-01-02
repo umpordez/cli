@@ -11,7 +11,7 @@ export function AuthPage({ title, subtitle, submit, loading, onSubmit, children,
     children?: ReactNode;
     footer?: ReactNode;
 }) {
-    function handleSubmit(e: FormEvent) {
+    function submitForm(e: FormEvent) {
         e.preventDefault();
         onSubmit?.();
     }
@@ -23,7 +23,7 @@ export function AuthPage({ title, subtitle, submit, loading, onSubmit, children,
                 <p className="text-muted-foreground mt-2">{subtitle}</p>
             </div>
             {onSubmit && (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={submitForm} className="space-y-4">
                     {children}
                     <Button
                         type="submit"

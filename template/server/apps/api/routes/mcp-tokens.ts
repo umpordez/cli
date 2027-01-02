@@ -19,12 +19,12 @@ const createSchema = z.object({
     can_write: z.boolean().default(false)
 });
 
-async function handleList(req: Request, res: Response): Promise<void> {
+async function listTokens(req: Request, res: Response): Promise<void> {
     const tokens = await req.context.mcpToken.list(signedIn(req).id);
     res.json({ ok: true, tokens });
 }
 
-async function handleCreate(req: Request, res: Response): Promise<void> {
+async function createToken(req: Request, res: Response): Promise<void> {
     const { name, days, can_write: canWrite } = createSchema.parse(req.body);
     const made = await req.context.mcpToken.create(
         signedIn(req).id, { name, days, canWrite }
@@ -33,16 +33,16 @@ async function handleCreate(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, ...made });
 }
 
-async function handleRevoke(req: Request, res: Response): Promise<void> {
+async function revokeToken(req: Request, res: Response): Promise<void> {
     await req.context.mcpToken.revoke(
         signedIn(req).id, uuidParam(req, 'id')
     );
     res.json({ ok: true });
 }
 
-router.get('/mcp-tokens', buildHandler(handleList));
-router.post('/mcp-tokens', createLimit, buildHandler(handleCreate));
-router.delete('/mcp-tokens/:id', buildHandler(handleRevoke));
+router.get('/mcp-tokens', buildHandler(listTokens));
+router.post('/mcp-tokens', createLimit, buildHandler(createToken));
+router.delete('/mcp-tokens/:id', buildHandler(revokeToken));
 
 export default function makeEndpoint(app: Express): void {
     app.use(

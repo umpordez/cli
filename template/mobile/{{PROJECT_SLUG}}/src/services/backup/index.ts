@@ -4,7 +4,7 @@ import { fetchApi } from '../fetch-api';
 import { exportUserTables, importUserTables } from './export';
 import { restoreOnce } from './restore-once';
 
-const RESTORED = '@{{PROJECT_SLUG}}:backup_restored';
+const RESTORED_KEY = '@{{PROJECT_SLUG}}:backup_restored';
 
 const infoResponse = z.object({
     ok: z.boolean(),
@@ -111,12 +111,12 @@ async function download(token: string): Promise<boolean> {
 
 export function restoreFromCloud(token: string): Promise<boolean> {
     return restoreOnce({
-        isDone: async () => await AsyncStorage.getItem(RESTORED) === 'true',
+        isDone: async () => await AsyncStorage.getItem(RESTORED_KEY) === 'true',
         restore: () => download(token),
-        markDone: () => AsyncStorage.setItem(RESTORED, 'true')
+        markDone: () => AsyncStorage.setItem(RESTORED_KEY, 'true')
     });
 }
 
 export function forgetRestore(): Promise<void> {
-    return AsyncStorage.removeItem(RESTORED);
+    return AsyncStorage.removeItem(RESTORED_KEY);
 }

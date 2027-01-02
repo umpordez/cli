@@ -10,14 +10,14 @@ type Props = BottomTabScreenProps<MainTabsParamList, 'Action'>;
 export default function ActionScreen({ navigation }: Props) {
     const { t } = useTranslation();
 
-    function handleSaved() {
+    function goHome() {
         noteHappyMoment();
         navigation.navigate('Home');
     }
 
     return (
         <Screen title={t('action.title')} subtitle={t('action.body')}>
-            <ItemForm cta={t('action.cta')} onSaved={handleSaved} />
+            <ItemForm cta={t('action.cta')} onSaved={goHome} />
         </Screen>
     );
 }

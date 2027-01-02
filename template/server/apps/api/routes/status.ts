@@ -4,12 +4,12 @@ import { buildHandler } from '#apps-shared/utils.js';
 
 const router = express.Router();
 
-async function handleStatus(req: Request, res: Response): Promise<void> {
+async function sendStatus(req: Request, res: Response): Promise<void> {
     await req.context.pingDatabase();
     res.json({ ok: true });
 }
 
-router.get('/status', buildHandler(handleStatus));
+router.get('/status', buildHandler(sendStatus));
 
 export default function makeEndpoint(app: Express): void {
     app.use('/api', router);

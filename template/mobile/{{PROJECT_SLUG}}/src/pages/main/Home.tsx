@@ -38,7 +38,7 @@ export default function HomeScreen({ navigation }: Props) {
         void reload();
     }, [dataVersion, reload]);
 
-    async function handleDelete(item: Item) {
+    async function removeItem(item: Item) {
         if (await mutate(() => deleteItem(item.id))) {
             showUndo(t('home.deleted'), () => {
                 void mutate(() => restoreItem(item));
@@ -53,7 +53,7 @@ export default function HomeScreen({ navigation }: Props) {
                 <IconButton
                     icon={<Trash2 size={18} color={colors.textSec} />}
                     onPress={() => {
-                        void handleDelete(item);
+                        void removeItem(item);
                     }}
                     label={t('home.delete')}
                     background="transparent"

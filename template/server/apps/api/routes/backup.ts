@@ -23,12 +23,12 @@ function stagingKey(userId: string): string {
     return `user/${userId}/data.json.tmp`;
 }
 
-const URL_TTL_S = 600;
+const URL_TTL_SECONDS = 600;
 const HOUR = 60 * 60 * 1000;
 const backupLimit = userLimiter(20, HOUR);
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
-async function handleInfo(req: Request, res: Response): Promise<void> {
+async function sendBackupInfo(req: Request, res: Response): Promise<void> {
     const head = await headS3Object(realKey(signedIn(req).id));
     if (!head) {
         res.json({ ok: true, exists: false });
@@ -42,18 +42,18 @@ async function handleInfo(req: Request, res: Response): Promise<void> {
     });
 }
 
-async function handleUploadUrl(
+async function sendUploadUrl(
     req: Request,
     res: Response
 ): Promise<void> {
     const url = await generatePutUrl(stagingKey(signedIn(req).id), {
-        expiresIn: URL_TTL_S,
+        expiresIn: URL_TTL_SECONDS,
         contentType: 'application/json'
     });
     res.json({ ok: true, url });
 }
 
-async function handlePromote(
+async function promoteUpload(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -84,7 +84,7 @@ async function handlePromote(
     res.json({ ok: true });
 }
 
-async function handleDownloadUrl(
+async function sendDownloadUrl(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -98,7 +98,7 @@ async function handleDownloadUrl(
     }
     const url = await generateSignedUrl(
         realKey(signedIn(req).id),
-        URL_TTL_S
+        URL_TTL_SECONDS
     );
     res.json({ ok: true, url, size: head.size });
 }
@@ -107,7 +107,7 @@ router.get(
     '/backup/info',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    buildHandler(handleInfo)
+    buildHandler(sendBackupInfo)
 );
 
 router.post(
@@ -115,7 +115,7 @@ router.post(
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
     backupLimit,
-    buildHandler(handleUploadUrl)
+    buildHandler(sendUploadUrl)
 );
 
 router.post(
@@ -123,14 +123,14 @@ router.post(
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
     backupLimit,
-    buildHandler(handlePromote)
+    buildHandler(promoteUpload)
 );
 
 router.get(
     '/backup/download-url',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    buildHandler(handleDownloadUrl)
+    buildHandler(sendDownloadUrl)
 );
 
 export default function makeEndpoint(app: Express): void {

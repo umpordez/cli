@@ -39,7 +39,7 @@ export default function ProfileScreen() {
     const [languageOpen, setLanguageOpen] = useState<boolean>(false);
     const navigation = useNavigation<Nav>();
 
-    async function handleSignOut() {
+    async function confirmSignOut() {
         const ok = await dialog.confirm({
             title: t('common.signOutConfirmTitle'),
             message: t('common.signOutConfirmBody'),
@@ -142,7 +142,7 @@ export default function ProfileScreen() {
                     variant="ghost"
                     icon={<LogOut size={18} color={colors.textSec} />}
                     onPress={() => {
-                        void handleSignOut();
+                        void confirmSignOut();
                     }}
                     style={{ marginTop: 8 }}
                     full

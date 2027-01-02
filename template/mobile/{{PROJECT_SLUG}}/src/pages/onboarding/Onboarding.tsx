@@ -10,7 +10,7 @@ type Props = NativeStackScreenProps<OnboardingStackParamList, 'Onboarding'>;
 
 type Tone = 'primary' | 'accent' | 'success' | 'warning';
 
-const STARTS: Array<{ id: Start; tone: Tone }> = [
+const START_OPTIONS: Array<{ id: Start; tone: Tone }> = [
     { id: 'work', tone: 'primary' },
     { id: 'learn', tone: 'accent' },
     { id: 'life', tone: 'success' },
@@ -22,7 +22,7 @@ export default function OnboardingScreen({ navigation }: Props) {
     const { completeOnboarding } = useAuth();
     const { t } = useTranslation();
 
-    function handleSkip() {
+    function skipOnboarding() {
         completeOnboarding().catch(err => {
             console.error('[onboarding] not completed:', err);
         });
@@ -37,13 +37,13 @@ export default function OnboardingScreen({ navigation }: Props) {
                     title={t('common.skip')}
                     variant="ghost"
                     size="sm"
-                    onPress={handleSkip}
+                    onPress={skipOnboarding}
                     testID="onboarding-skip"
                 />
             )}
             contentStyle={s.content}
         >
-            {STARTS.map(({ id, tone }) => (
+            {START_OPTIONS.map(({ id, tone }) => (
                 <Card
                     key={id}
                     style={s.option}

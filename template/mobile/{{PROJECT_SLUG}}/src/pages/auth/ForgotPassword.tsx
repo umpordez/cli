@@ -33,7 +33,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     const [sent, setSent] = useState<boolean>(false);
     const [error, setError] = useState<string>('');
 
-    async function handleSubmit() {
+    async function sendResetLink() {
         if (!email) {
             setError(t('auth.forgot.emptyEmail'));
             return;
@@ -135,7 +135,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                                 { backgroundColor: colors.primary },
                                 (loading || sent) && s.btnDisabled
                             ]}
-                            onPress={handleSubmit}
+                            onPress={sendResetLink}
                             activeOpacity={0.85}
                             disabled={loading || sent}
                         >

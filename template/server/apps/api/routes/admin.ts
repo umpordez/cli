@@ -31,30 +31,30 @@ const updateUserSchema = z.object({
     password: passwordField.optional()
 });
 
-async function handleGetDashboard(req: Request, res: Response): Promise<void> {
+async function sendDashboard(req: Request, res: Response): Promise<void> {
     const data = await req.context.account.getDashboardStats();
     res.json({ ok: true, ...data });
 }
 
-async function handleGetAccounts(req: Request, res: Response): Promise<void> {
+async function listAccounts(req: Request, res: Response): Promise<void> {
     const result = await req.context.account.list(
         pageQuery.parse(req.query)
     );
     res.json({ ok: true, ...result });
 }
 
-async function handleGetUsers(req: Request, res: Response): Promise<void> {
+async function listUsers(req: Request, res: Response): Promise<void> {
     const result = await req.context.user.list(pageQuery.parse(req.query));
     res.json({ ok: true, ...result });
 }
 
-async function handleCreateUser(req: Request, res: Response): Promise<void> {
+async function createUser(req: Request, res: Response): Promise<void> {
     const data = createUserSchema.parse(req.body);
     const user = await req.context.user.create(data);
     res.json({ ok: true, user });
 }
 
-async function handleUpdateUser(req: Request, res: Response): Promise<void> {
+async function updateUser(req: Request, res: Response): Promise<void> {
     const data = updateUserSchema.parse(req.body);
     const user = await req.context.user.adminUpdate(
         uuidParam(req, 'id'),
@@ -63,17 +63,17 @@ async function handleUpdateUser(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, user });
 }
 
-async function handleDeleteUser(req: Request, res: Response): Promise<void> {
+async function deleteUser(req: Request, res: Response): Promise<void> {
     await req.context.user.delete(uuidParam(req, 'id'), signedIn(req).id);
     res.json({ ok: true });
 }
 
-router.get('/dashboard', buildHandler(handleGetDashboard));
-router.get('/accounts', buildHandler(handleGetAccounts));
-router.get('/users', buildHandler(handleGetUsers));
-router.post('/users', buildHandler(handleCreateUser));
-router.post('/users/:id', buildHandler(handleUpdateUser));
-router.delete('/users/:id', buildHandler(handleDeleteUser));
+router.get('/dashboard', buildHandler(sendDashboard));
+router.get('/accounts', buildHandler(listAccounts));
+router.get('/users', buildHandler(listUsers));
+router.post('/users', buildHandler(createUser));
+router.post('/users/:id', buildHandler(updateUser));
+router.delete('/users/:id', buildHandler(deleteUser));
 
 export default function makeEndpoint(app: Express): void {
     app.use(

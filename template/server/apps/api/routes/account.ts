@@ -33,7 +33,7 @@ const updateMemberRoleSchema = z.object({
     role: z.enum(['owner', 'manager', 'user'])
 });
 
-async function handleGetDashboard(req: Request, res: Response): Promise<void> {
+async function sendDashboard(req: Request, res: Response): Promise<void> {
     const dashboard = await req.context.account.getAccountDashboard(
         accountOf(req).id
     );
@@ -45,12 +45,12 @@ async function handleGetDashboard(req: Request, res: Response): Promise<void> {
     });
 }
 
-async function handleGetSettings(req: Request, res: Response): Promise<void> {
+async function sendSettings(req: Request, res: Response): Promise<void> {
     const account = await req.context.account.findById(accountOf(req).id);
     res.json({ ok: true, account });
 }
 
-async function handleUpdateSettings(
+async function updateSettings(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -59,7 +59,7 @@ async function handleUpdateSettings(
     res.json({ ok: true, account });
 }
 
-async function handleDeleteAccount(req: Request, res: Response): Promise<void> {
+async function deleteAccount(req: Request, res: Response): Promise<void> {
     await req.context.account.delete(
         accountOf(req).id,
         signedIn(req).id,
@@ -68,7 +68,7 @@ async function handleDeleteAccount(req: Request, res: Response): Promise<void> {
     res.json({ ok: true });
 }
 
-async function handleListMembers(req: Request, res: Response): Promise<void> {
+async function listMembers(req: Request, res: Response): Promise<void> {
     const result = await req.context.account.listMembers(
         accountOf(req).id,
         pageQuery.parse(req.query)
@@ -76,7 +76,7 @@ async function handleListMembers(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, ...result });
 }
 
-async function handleAddMember(req: Request, res: Response): Promise<void> {
+async function addMember(req: Request, res: Response): Promise<void> {
     const data = addMemberSchema.parse(req.body);
     const { id, role } = accountOf(req);
     const member = await req.context.account.addMember(
@@ -87,7 +87,7 @@ async function handleAddMember(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, member });
 }
 
-async function handleUpdateMemberRole(
+async function updateMemberRole(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -101,7 +101,7 @@ async function handleUpdateMemberRole(
     res.json({ ok: true });
 }
 
-async function handleRemoveMember(req: Request, res: Response): Promise<void> {
+async function removeMember(req: Request, res: Response): Promise<void> {
     await req.context.account.removeMember(
         accountOf(req).id,
         uuidParam(req, 'userId')
@@ -109,25 +109,25 @@ async function handleRemoveMember(req: Request, res: Response): Promise<void> {
     res.json({ ok: true });
 }
 
-router.get('/dashboard', buildHandler(handleGetDashboard));
-router.get('/settings', buildHandler(handleGetSettings));
+router.get('/dashboard', buildHandler(sendDashboard));
+router.get('/settings', buildHandler(sendSettings));
 router.post(
     '/settings',
     demandManager,
-    buildHandler(handleUpdateSettings)
+    buildHandler(updateSettings)
 );
-router.delete('/delete', buildHandler(handleDeleteAccount));
-router.get('/members', buildHandler(handleListMembers));
-router.post('/members', demandManager, buildHandler(handleAddMember));
+router.delete('/delete', buildHandler(deleteAccount));
+router.get('/members', buildHandler(listMembers));
+router.post('/members', demandManager, buildHandler(addMember));
 router.post(
     '/members/:userId',
     demandManager,
-    buildHandler(handleUpdateMemberRole)
+    buildHandler(updateMemberRole)
 );
 router.delete(
     '/members/:userId',
     demandManager,
-    buildHandler(handleRemoveMember)
+    buildHandler(removeMember)
 );
 
 export default function makeEndpoint(app: Express): void {

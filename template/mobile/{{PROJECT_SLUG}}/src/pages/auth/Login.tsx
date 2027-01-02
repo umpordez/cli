@@ -30,7 +30,7 @@ export default function LoginScreen({ navigation }: Props) {
     const [loading, setLoading] = useState<boolean>(false);
     const [error, setError] = useState<string>('');
 
-    async function handleLogin() {
+    async function login() {
         if (!email || !password) {
             setError(t('auth.login.allFieldsRequired'));
             return;
@@ -176,7 +176,7 @@ export default function LoginScreen({ navigation }: Props) {
                                 { backgroundColor: colors.primary },
                                 loading && s.btnDisabled
                             ]}
-                            onPress={handleLogin}
+                            onPress={login}
                             activeOpacity={0.85}
                             disabled={loading}
                         >

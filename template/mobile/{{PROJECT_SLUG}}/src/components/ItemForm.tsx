@@ -26,7 +26,7 @@ export default function ItemForm({
 
     const value = title.trim();
 
-    async function handleSave() {
+    async function saveItem() {
         if (!value || saving) {
             return;
         }
@@ -56,7 +56,7 @@ export default function ItemForm({
                 ]}
                 value={title}
                 onChangeText={setTitle}
-                onSubmitEditing={() => void handleSave()}
+                onSubmitEditing={() => void saveItem()}
                 returnKeyType="done"
                 accessibilityLabel={t('action.placeholder')}
                 placeholder={t('action.placeholder')}
@@ -66,7 +66,7 @@ export default function ItemForm({
                 title={cta}
                 variant="gradient"
                 size="lg"
-                onPress={() => void handleSave()}
+                onPress={() => void saveItem()}
                 disabled={!value}
                 loading={saving}
                 {...testID !== undefined && { testID }}

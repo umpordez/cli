@@ -18,7 +18,7 @@ const appleMobileSchema = z.object({
     lastName: z.string().max(255).nullable().optional()
 });
 
-async function handleAppleNonce(req: Request, res: Response): Promise<void> {
+async function issueNonce(req: Request, res: Response): Promise<void> {
     const nonce = await req.context.oauth.issueCode(
         'apple-nonce',
         APPLE_NONCE_TTL_MS
@@ -26,7 +26,7 @@ async function handleAppleNonce(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, nonce });
 }
 
-async function handleAppleMobile(
+async function signInWithApple(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -74,12 +74,12 @@ async function handleAppleMobile(
 router.post(
     '/auth/apple/mobile',
     tokenLimit,
-    buildHandler(handleAppleMobile)
+    buildHandler(signInWithApple)
 );
 router.post(
     '/auth/apple/nonce',
     tokenLimit,
-    buildHandler(handleAppleNonce)
+    buildHandler(issueNonce)
 );
 
 export default function makeEndpoint(app: Express): void {

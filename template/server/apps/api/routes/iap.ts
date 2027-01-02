@@ -42,7 +42,7 @@ async function verifyPurchase(purchase: Purchase) {
     }
 }
 
-async function handleValidate(
+async function validatePurchase(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -66,7 +66,7 @@ async function handleValidate(
     });
 }
 
-async function handleStatus(
+async function sendPremiumStatus(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -78,7 +78,7 @@ const simulateSchema = z.object({
     active: z.boolean()
 });
 
-async function handleSimulate(
+async function simulatePremium(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -96,21 +96,21 @@ router.post(
     '/iap/validate',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    buildHandler(handleValidate)
+    buildHandler(validatePurchase)
 );
 
 router.get(
     '/iap/status',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    buildHandler(handleStatus)
+    buildHandler(sendPremiumStatus)
 );
 
 router.post(
     '/iap/simulate',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    buildHandler(handleSimulate)
+    buildHandler(simulatePremium)
 );
 
 export default function makeEndpoint(app: Express): void {

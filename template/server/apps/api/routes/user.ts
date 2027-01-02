@@ -34,12 +34,12 @@ const avatarUpload = createS3Upload({
     maxFileSize: 2 * 1024 * 1024
 });
 
-async function handleGetAccounts(req: Request, res: Response): Promise<void> {
+async function listAccounts(req: Request, res: Response): Promise<void> {
     const accounts = await req.context.user.getAccounts(signedIn(req).id);
     res.json({ ok: true, accounts });
 }
 
-async function handleUpdateProfile(req: Request, res: Response): Promise<void> {
+async function updateProfile(req: Request, res: Response): Promise<void> {
     const { name, email, current_password } =
         updateProfileSchema.parse(req.body);
     const user = await req.context.user.updateProfile(
@@ -49,7 +49,7 @@ async function handleUpdateProfile(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, user: await userWithAvatar(user) });
 }
 
-async function handleChangePassword(
+async function changePassword(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -90,7 +90,7 @@ async function changeAvatar(
     res.json({ ok: true, user: await userWithAvatar(user) });
 }
 
-async function handleUploadAvatar(req: Request, res: Response): Promise<void> {
+async function uploadAvatar(req: Request, res: Response): Promise<void> {
     const file = req.file as Express.MulterS3.File | undefined;
     if (!file) {
         throw new ValidationError('fileMissing');
@@ -98,23 +98,23 @@ async function handleUploadAvatar(req: Request, res: Response): Promise<void> {
     await changeAvatar(req, res, file.key);
 }
 
-async function handleDeleteAvatar(req: Request, res: Response): Promise<void> {
+async function deleteAvatar(req: Request, res: Response): Promise<void> {
     await changeAvatar(req, res, null);
 }
 
-router.get('/accounts', buildHandler(handleGetAccounts));
-router.post('/update-profile', buildHandler(handleUpdateProfile));
+router.get('/accounts', buildHandler(listAccounts));
+router.post('/update-profile', buildHandler(updateProfile));
 router.post(
     '/change-password',
     changePasswordLimit,
-    buildHandler(handleChangePassword)
+    buildHandler(changePassword)
 );
 router.post(
     '/avatar',
     avatarUpload.single('avatar'),
-    buildHandler(handleUploadAvatar)
+    buildHandler(uploadAvatar)
 );
-router.delete('/avatar', buildHandler(handleDeleteAvatar));
+router.delete('/avatar', buildHandler(deleteAvatar));
 
 export default function makeEndpoint(app: Express): void {
     app.use(

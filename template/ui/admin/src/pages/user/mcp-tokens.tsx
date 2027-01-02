@@ -106,7 +106,7 @@ function TokenRow({ token }: { token: McpToken }) {
     const expired = new Date(token.expires_at) <= new Date();
     const revokeLabel = t('mcpTokens.revokeNamed', { name });
 
-    async function handleRevoke() {
+    async function revokeToken() {
         const ok = await confirm({
             title: t('mcpTokens.revokeTitle'),
             description: t('mcpTokens.revokeBody', { name }),
@@ -154,7 +154,7 @@ function TokenRow({ token }: { token: McpToken }) {
                 title={revokeLabel}
                 aria-label={revokeLabel}
                 disabled={revoke.isPending}
-                onClick={() => void handleRevoke()}
+                onClick={() => void revokeToken()}
             >
                 <Trash2 />
             </Button>
@@ -174,7 +174,7 @@ function CreateForm({ onSecret, onClose }: {
     const [lifetime, setLifetime] = useState<Lifetime>('90');
     const [canWrite, setCanWrite] = useState(false);
 
-    function handleSubmit(e: FormEvent) {
+    function createToken(e: FormEvent) {
         e.preventDefault();
         create.mutate({
             name, days: LIFETIMES[lifetime], can_write: canWrite
@@ -187,7 +187,7 @@ function CreateForm({ onSecret, onClose }: {
                 <DialogTitle>{t('mcpTokens.new')}</DialogTitle>
                 <DialogDescription>{t('mcpTokens.newHint')}</DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={createToken} className="space-y-4">
                 <Field
                     label={t('common.name')}
                     value={name}
@@ -246,7 +246,7 @@ function NewSecret({ secret, onClose }: {
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
 
-    async function handleCopy() {
+    async function copyToken() {
         try {
             await navigator.clipboard.writeText(secret);
             setCopied(true);
@@ -285,7 +285,7 @@ function NewSecret({ secret, onClose }: {
                 <Button type="button" variant="outline" onClick={onClose}>
                     {t('mcpTokens.done')}
                 </Button>
-                <Button type="button" onClick={() => void handleCopy()}>
+                <Button type="button" onClick={() => void copyToken()}>
                     {copied ? <Check /> : <Copy />}
                     <span aria-live="polite">
                         {t(copied ? 'mcpTokens.copied' : 'mcpTokens.copy')}

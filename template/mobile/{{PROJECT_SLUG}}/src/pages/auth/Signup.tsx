@@ -22,7 +22,7 @@ import type { AuthStackParamList } from '@/routes/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Signup'>;
 
-const MIN_PASSWORD = 8;
+const MIN_PASSWORD_CHARS = 8;
 
 export default function SignupScreen({ navigation }: Props) {
     const { signUp } = useAuth();
@@ -34,14 +34,14 @@ export default function SignupScreen({ navigation }: Props) {
     const [loading, setLoading] = useState<boolean>(false);
     const [error, setError] = useState<string>('');
 
-    async function handleSignup() {
+    async function createAccount() {
         if (!name || !email || !password) {
             setError(t('auth.signup.allFieldsRequired'));
             return;
         }
-        if (password.length < MIN_PASSWORD) {
+        if (password.length < MIN_PASSWORD_CHARS) {
             setError(t('auth.signup.passwordTooShort', {
-                count: MIN_PASSWORD
+                count: MIN_PASSWORD_CHARS
             }));
             return;
         }
@@ -182,7 +182,7 @@ export default function SignupScreen({ navigation }: Props) {
                                 onChangeText={setPassword}
                                 placeholder={t(
                                     'auth.signup.passwordPlaceholder',
-                                    { count: MIN_PASSWORD }
+                                    { count: MIN_PASSWORD_CHARS }
                                 )}
                                 placeholderTextColor={colors.textMuted}
                                 secureTextEntry
@@ -204,7 +204,7 @@ export default function SignupScreen({ navigation }: Props) {
                                 { backgroundColor: colors.primary },
                                 loading && s.btnDisabled
                             ]}
-                            onPress={handleSignup}
+                            onPress={createAccount}
                             activeOpacity={0.85}
                             disabled={loading}
                         >

@@ -30,7 +30,7 @@ export default function ResetPasswordPage() {
         }
     });
 
-    function handleSubmit() {
+    function changePassword() {
         setMismatch(password !== confirm);
         if (password === confirm) {
             reset.mutate();
@@ -59,7 +59,7 @@ export default function ResetPasswordPage() {
             subtitle={t('reset.subtitle')}
             submit={t(reset.isPending ? 'common.saving' : 'reset.submit')}
             loading={reset.isPending}
-            onSubmit={handleSubmit}
+            onSubmit={changePassword}
         >
             <Field
                 label={t('reset.newPassword')}

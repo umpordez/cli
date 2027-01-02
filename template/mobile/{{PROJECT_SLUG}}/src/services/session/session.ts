@@ -32,7 +32,7 @@ export interface SessionServices {
 
 type RefreshOutcome = 'ok' | 'invalid' | 'network';
 
-const FIVE_MINUTES = 5 * 60 * 1000;
+const REFRESH_MARGIN = 5 * 60 * 1000;
 
 const tokenClaims = z.object({ exp: z.number() });
 
@@ -136,7 +136,7 @@ export class Session {
 
     async ensureFreshToken(): Promise<string | null> {
         const { token } = this.state;
-        if (!token || expiresAtOf(token) - Date.now() > FIVE_MINUTES) {
+        if (!token || expiresAtOf(token) - Date.now() > REFRESH_MARGIN) {
             return token;
         }
         const refreshToken = await this.services.vault.refreshToken();

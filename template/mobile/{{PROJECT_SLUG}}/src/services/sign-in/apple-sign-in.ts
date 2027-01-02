@@ -12,7 +12,7 @@ import {
 
 const nonceResponse = z.object({ ok: z.boolean(), nonce: z.string() });
 
-const GAVE_UP = ['ERR_REQUEST_CANCELED', 'ERR_CANCELED'];
+const CANCEL_CODES = ['ERR_REQUEST_CANCELED', 'ERR_CANCELED'];
 
 class AppleSignIn extends BaseSignIn {
     readonly name = 'apple';
@@ -59,7 +59,7 @@ class AppleSignIn extends BaseSignIn {
                 nonce
             });
         } catch (err) {
-            if (GAVE_UP.includes((err as { code?: string }).code ?? '')) {
+            if (CANCEL_CODES.includes((err as { code?: string }).code ?? '')) {
                 return null;
             }
             throw err;

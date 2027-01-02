@@ -20,27 +20,27 @@ interface Props {
 }
 
 export default function AnimatedSplash({ onDone }: Props) {
-    const glowOp = useRef(new Animated.Value(0)).current;
-    const glowSc = useRef(new Animated.Value(0.3)).current;
-    const ringOp = useRef(new Animated.Value(0)).current;
-    const ringSc = useRef(new Animated.Value(0.6)).current;
-    const logoOp = useRef(new Animated.Value(0)).current;
-    const logoSc = useRef(new Animated.Value(0.88)).current;
-    const exitOp = useRef(new Animated.Value(1)).current;
-    const exitSc = useRef(new Animated.Value(1)).current;
+    const glowOpacity = useRef(new Animated.Value(0)).current;
+    const glowScale = useRef(new Animated.Value(0.3)).current;
+    const ringOpacity = useRef(new Animated.Value(0)).current;
+    const ringScale = useRef(new Animated.Value(0.6)).current;
+    const logoOpacity = useRef(new Animated.Value(0)).current;
+    const logoScale = useRef(new Animated.Value(0.88)).current;
+    const exitOpacity = useRef(new Animated.Value(1)).current;
+    const exitScale = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
         const fallback = setTimeout(() => onDone?.(), 4000);
 
         Animated.sequence([
             Animated.parallel([
-                Animated.timing(glowOp, {
+                Animated.timing(glowOpacity, {
                     toValue: 0.22,
                     duration: 900,
                     easing: Easing.out(Easing.quad),
                     useNativeDriver: true
                 }),
-                Animated.timing(glowSc, {
+                Animated.timing(glowScale, {
                     toValue: 1,
                     duration: 900,
                     easing: Easing.out(Easing.quad),
@@ -49,13 +49,13 @@ export default function AnimatedSplash({ onDone }: Props) {
                 Animated.sequence([
                     Animated.delay(150),
                     Animated.parallel([
-                        Animated.timing(logoOp, {
+                        Animated.timing(logoOpacity, {
                             toValue: 1,
                             duration: 750,
                             easing: Easing.out(Easing.quad),
                             useNativeDriver: true
                         }),
-                        Animated.timing(logoSc, {
+                        Animated.timing(logoScale, {
                             toValue: 1,
                             duration: 850,
                             easing: Easing.out(Easing.back(1.05)),
@@ -66,13 +66,13 @@ export default function AnimatedSplash({ onDone }: Props) {
             ]),
 
             Animated.parallel([
-                Animated.timing(ringOp, {
+                Animated.timing(ringOpacity, {
                     toValue: 0.18,
                     duration: 200,
                     easing: Easing.out(Easing.quad),
                     useNativeDriver: true
                 }),
-                Animated.timing(ringSc, {
+                Animated.timing(ringScale, {
                     toValue: 1.35,
                     duration: 650,
                     easing: Easing.out(Easing.quad),
@@ -80,7 +80,7 @@ export default function AnimatedSplash({ onDone }: Props) {
                 }),
                 Animated.sequence([
                     Animated.delay(150),
-                    Animated.timing(ringOp, {
+                    Animated.timing(ringOpacity, {
                         toValue: 0,
                         duration: 500,
                         easing: Easing.in(Easing.quad),
@@ -92,13 +92,13 @@ export default function AnimatedSplash({ onDone }: Props) {
             Animated.delay(420),
 
             Animated.parallel([
-                Animated.timing(exitOp, {
+                Animated.timing(exitOpacity, {
                     toValue: 0,
                     duration: 480,
                     easing: Easing.in(Easing.quad),
                     useNativeDriver: true
                 }),
-                Animated.timing(exitSc, {
+                Animated.timing(exitScale, {
                     toValue: 1.06,
                     duration: 500,
                     easing: Easing.in(Easing.quad),
@@ -118,16 +118,16 @@ export default function AnimatedSplash({ onDone }: Props) {
             pointerEvents="none"
             style={[
                 s.root,
-                { opacity: exitOp, transform: [{ scale: exitSc }] }
+                { opacity: exitOpacity, transform: [{ scale: exitScale }] }
             ]}
         >
             <Animated.View
                 style={[
                     s.glow,
                     {
-                        opacity: glowOp,
+                        opacity: glowOpacity,
                         transform: [
-                            { scale: glowSc },
+                            { scale: glowScale },
                             { translateY: LOGO_Y_OFFSET }
                         ]
                     }
@@ -138,9 +138,9 @@ export default function AnimatedSplash({ onDone }: Props) {
                 style={[
                     s.ring,
                     {
-                        opacity: ringOp,
+                        opacity: ringOpacity,
                         transform: [
-                            { scale: ringSc },
+                            { scale: ringScale },
                             { translateY: LOGO_Y_OFFSET }
                         ]
                     }
@@ -151,7 +151,7 @@ export default function AnimatedSplash({ onDone }: Props) {
                 source={SPLASH_ICON}
                 style={[
                     s.splash,
-                    { opacity: logoOp, transform: [{ scale: logoSc }] }
+                    { opacity: logoOpacity, transform: [{ scale: logoScale }] }
                 ]}
                 resizeMode="contain"
             />

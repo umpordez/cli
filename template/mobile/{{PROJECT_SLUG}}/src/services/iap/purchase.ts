@@ -7,8 +7,8 @@ import {
 } from './store';
 
 const PURCHASE_TIMEOUT_MS = 60_000;
-const CANCELLED = ['user-cancelled', 'E_USER_CANCELLED'];
-const ALREADY_OWNED = ['already-owned', 'E_ALREADY_OWNED'];
+const CANCEL_CODES = ['user-cancelled', 'E_USER_CANCELLED'];
+const OWNED_CODES = ['already-owned', 'E_ALREADY_OWNED'];
 
 class Purchase {
     private listeners: Listener[] = [];
@@ -74,10 +74,10 @@ class Purchase {
         if (err instanceof TimeoutError) {
             throw new Error(i18n.t('errors.iapTimeout'));
         }
-        if (CANCELLED.includes(code)) {
+        if (CANCEL_CODES.includes(code)) {
             throw new Error('cancelled');
         }
-        if (ALREADY_OWNED.includes(code)) {
+        if (OWNED_CODES.includes(code)) {
             return this.findOwned();
         }
         throw new Error(message ?? i18n.t('errors.iapFailed'));

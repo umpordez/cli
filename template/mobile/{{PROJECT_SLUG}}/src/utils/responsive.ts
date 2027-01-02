@@ -6,9 +6,9 @@ export interface Layout {
     column: number;
 }
 
-const WIDE_MIN = 600;
+const MIN_WIDE_SIDE = 600;
 
-const COLUMN_MAX = 640;
+const MAX_COLUMN_WIDTH = 640;
 
 export function useLayout(): Layout {
     const { width, height } = useWindowDimensions();
@@ -16,7 +16,7 @@ export function useLayout(): Layout {
     const inner = Math.max(0, width - insets.left - insets.right);
 
     return {
-        isWide: Math.min(width, height) >= WIDE_MIN,
-        column: Math.min(inner, COLUMN_MAX)
+        isWide: Math.min(width, height) >= MIN_WIDE_SIDE,
+        column: Math.min(inner, MAX_COLUMN_WIDTH)
     };
 }

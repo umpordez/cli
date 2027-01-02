@@ -9,7 +9,7 @@ interface FieldProps {
     error?: ReactNode;
 }
 
-const SELECT = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm';
+const SELECT_CLASS = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm';
 
 function Note({ id, hint, error }: Pick<FieldProps, 'hint' | 'error'> & {
     id: string;
@@ -66,7 +66,7 @@ export function SelectField<T extends string>({
                 onChange={e => onChange(e.target.value as T)}
                 aria-invalid={!!error || undefined}
                 aria-describedby={hint || error ? noteId : undefined}
-                className={cn(SELECT, !!error && 'border-destructive')}
+                className={cn(SELECT_CLASS, !!error && 'border-destructive')}
             >
                 {options.map(option => (
                     <option key={option.value} value={option.value}>

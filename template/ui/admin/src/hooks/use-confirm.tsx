@@ -44,7 +44,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         });
     }, []);
 
-    function handleClose(result: boolean) {
+    function answer(result: boolean) {
         setOpen(false);
         resolveRef.current?.(result);
         resolveRef.current = null;
@@ -53,7 +53,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     return (
         <ConfirmContext.Provider value={confirm}>
             {children}
-            <Dialog open={open} onOpenChange={v => v || handleClose(false)}>
+            <Dialog open={open} onOpenChange={v => v || answer(false)}>
                 <DialogContent className="max-w-sm">
                     <DialogHeader>
                         <DialogTitle>
@@ -68,13 +68,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     <DialogFooter>
                         <Button
                             variant="outline"
-                            onClick={() => handleClose(false)}
+                            onClick={() => answer(false)}
                         >
                             {options.cancelLabel || t('common.cancel')}
                         </Button>
                         <Button
                             variant={options.variant || 'default'}
-                            onClick={() => handleClose(true)}
+                            onClick={() => answer(true)}
                         >
                             {options.confirmLabel || t('common.confirm')}
                         </Button>

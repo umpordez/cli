@@ -34,7 +34,7 @@ function googleConfig() {
 
 const googleAppQuery = z.object({ challenge: challengeField });
 
-async function handleGoogleAppRedirect(
+async function redirectToGoogle(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -57,7 +57,7 @@ const googleCallbackQuery = z.object({
     state: z.string().min(1).max(2048)
 });
 
-async function handleGoogleCallback(
+async function returnToApp(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -112,7 +112,7 @@ const googleExchangeSchema = z.object({
     verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/)
 });
 
-async function handleGoogleExchange(
+async function exchangeAppCode(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -131,17 +131,17 @@ async function handleGoogleExchange(
 router.get(
     '/auth/google/app',
     tokenLimit,
-    buildHandler(handleGoogleAppRedirect)
+    buildHandler(redirectToGoogle)
 );
 router.post(
     '/auth/google/exchange',
     tokenLimit,
-    buildHandler(handleGoogleExchange)
+    buildHandler(exchangeAppCode)
 );
 router.get(
     '/auth/google/callback',
     tokenLimit,
-    buildHandler(handleGoogleCallback)
+    buildHandler(returnToApp)
 );
 
 export default function makeEndpoint(app: Express): void {

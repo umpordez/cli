@@ -27,7 +27,7 @@ export default function AccountSettingsPage() {
     const update = useUpdateAccountSettings(account.id);
     const [name, setName] = useState(account.name);
 
-    function handleSubmit(e: FormEvent) {
+    function saveSettings(e: FormEvent) {
         e.preventDefault();
         update.mutate({ name }, {
             onSuccess: () => {
@@ -49,7 +49,7 @@ export default function AccountSettingsPage() {
                 subtitle={t('settings.basicsHint')}
                 icon={Settings}
             >
-                <form onSubmit={handleSubmit} className="p-4 space-y-4">
+                <form onSubmit={saveSettings} className="p-4 space-y-4">
                     <Field
                         label={t('settings.accountName')}
                         value={name}
@@ -76,7 +76,7 @@ function DangerZone() {
     const remove = useDeleteAccount(account.id);
     const [typed, setTyped] = useState('');
 
-    function handleDelete(e: FormEvent) {
+    function deleteAccount(e: FormEvent) {
         e.preventDefault();
         remove.mutate(undefined, {
             onSuccess: () => {
@@ -120,7 +120,7 @@ function DangerZone() {
                                 {t('settings.deleteHint')}
                             </DialogDescription>
                         </DialogHeader>
-                        <form onSubmit={handleDelete} className="space-y-4">
+                        <form onSubmit={deleteAccount} className="space-y-4">
                             <Field
                                 label={t('settings.typeToConfirm', { name: account.name })}
                                 value={typed}

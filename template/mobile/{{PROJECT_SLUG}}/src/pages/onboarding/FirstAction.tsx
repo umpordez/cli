@@ -14,7 +14,7 @@ export default function FirstActionScreen({ route }: Props) {
     const { completeOnboarding } = useAuth();
     const { t } = useTranslation();
 
-    function handleSaved() {
+    function finishOnboarding() {
         completeOnboarding().catch(err => {
             console.error('[onboarding] not completed:', err);
         });
@@ -29,7 +29,7 @@ export default function FirstActionScreen({ route }: Props) {
                     `onboarding.starts.${route.params.start}.first`
                 )}
                 cta={t('onboarding.firstAction.cta')}
-                onSaved={handleSaved}
+                onSaved={finishOnboarding}
                 testID="onboarding-finish"
             />
         </Screen>

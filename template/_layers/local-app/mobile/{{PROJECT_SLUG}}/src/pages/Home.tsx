@@ -40,7 +40,7 @@ export default function HomeScreen() {
     const total = items?.length ?? 0;
     const done = items?.filter(item => item.done).length ?? 0;
 
-    async function handleAdd() {
+    async function addItem() {
         const value = title.trim();
         if (!value) {
             Keyboard.dismiss();
@@ -51,7 +51,7 @@ export default function HomeScreen() {
         }
     }
 
-    async function handleDelete(item: Item) {
+    async function removeItem(item: Item) {
         if (await mutate(() => deleteItem(item.id))) {
             showUndo(t('home.deleted'), () => {
                 void mutate(() => restoreItem(item));
@@ -59,7 +59,7 @@ export default function HomeScreen() {
         }
     }
 
-    async function handleToggle(item: Item) {
+    async function toggleDone(item: Item) {
         const saved = await mutate(() => setItemDone(item.id, !item.done));
         if (saved && !item.done && total >= 3 && done === total - 1) {
             noteHappyMoment();
@@ -72,7 +72,7 @@ export default function HomeScreen() {
                 <Pressable
                     style={s.rowMain}
                     onPress={() => {
-                        void handleToggle(item);
+                        void toggleDone(item);
                     }}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: item.done }}
@@ -102,7 +102,7 @@ export default function HomeScreen() {
                 <IconButton
                     icon={<Trash2 size={18} color={colors.textSec} />}
                     onPress={() => {
-                        void handleDelete(item);
+                        void removeItem(item);
                     }}
                     label={t('home.delete')}
                     background="transparent"
@@ -134,7 +134,7 @@ export default function HomeScreen() {
                     ]}
                     value={title}
                     onChangeText={setTitle}
-                    onSubmitEditing={handleAdd}
+                    onSubmitEditing={addItem}
                     submitBehavior="submit"
                     returnKeyType="done"
                     placeholder={t('home.placeholder')}
@@ -142,7 +142,7 @@ export default function HomeScreen() {
                 />
                 <IconButton
                     icon={<Plus size={22} color={colors.onPrimary} />}
-                    onPress={() => void handleAdd()}
+                    onPress={() => void addItem()}
                     label={t('home.add')}
                     background={colors.primary}
                     size={48}

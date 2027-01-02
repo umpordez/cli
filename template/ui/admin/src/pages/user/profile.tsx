@@ -62,7 +62,7 @@ function PhotoSection() {
         void loadUser();
     }
 
-    function handleChange(e: ChangeEvent<HTMLInputElement>) {
+    function uploadPhoto(e: ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
         e.target.value = '';
         if (!file) {
@@ -131,7 +131,7 @@ function PhotoSection() {
                     accept="image/jpeg,image/png,image/webp"
                     aria-label={t('profile.photo')}
                     className="hidden"
-                    onChange={handleChange}
+                    onChange={uploadPhoto}
                 />
             </div>
         </Section>
@@ -147,7 +147,7 @@ function PersonalSection() {
     const [password, setPassword] = useState('');
     const changesEmail = !!user && email.trim() !== user.email;
 
-    function handleSubmit(e: FormEvent) {
+    function saveProfile(e: FormEvent) {
         e.preventDefault();
         update.mutate({
             name,
@@ -164,7 +164,7 @@ function PersonalSection() {
 
     return (
         <Section title={t('profile.personal')} icon={UserCircle} color="blue">
-            <form onSubmit={handleSubmit} className="p-4 space-y-4">
+            <form onSubmit={saveProfile} className="p-4 space-y-4">
                 <Field
                     label={t('common.name')}
                     value={name}
@@ -247,7 +247,7 @@ function PasswordSection() {
     const [current, setCurrent] = useState('');
     const [next, setNext] = useState('');
 
-    function handleSubmit(e: FormEvent) {
+    function changePassword(e: FormEvent) {
         e.preventDefault();
         change.mutate({ current_password: current, new_password: next }, {
             onSuccess: () => {
@@ -260,7 +260,7 @@ function PasswordSection() {
 
     return (
         <Section title={t('profile.changePassword')} icon={Lock} color="amber">
-            <form onSubmit={handleSubmit} className="p-4 space-y-4">
+            <form onSubmit={changePassword} className="p-4 space-y-4">
                 <Field
                     label={t('profile.currentPassword')}
                     type="password"

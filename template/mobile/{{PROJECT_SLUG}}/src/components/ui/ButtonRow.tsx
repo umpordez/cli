@@ -32,9 +32,9 @@ interface Props {
     style?: StyleProp<ViewStyle>;
 }
 
-const GLYPH = 0.6;
-const ICON = 18 + 8;
-const FIXED = 48;
+const GLYPH_WIDTH = 0.6;
+const ICON_WIDTH = 18 + 8;
+const ICON_BUTTON_WIDTH = 48;
 
 function isSolid(el: ReactElement<ButtonLike>): boolean {
     if (typeof el.props.title !== 'string') {
@@ -60,13 +60,13 @@ export default function ButtonRow({
 
     const scale = PixelRatio.getFontScale();
     const share = buttons.length === 0 ? 0
-        : (width - gap * (items.length - 1) - fixed * FIXED)
+        : (width - gap * (items.length - 1) - fixed * ICON_BUTTON_WIDTH)
             / buttons.length;
     const fits = buttons.every((el) => {
         const size = el.props.size ?? 'md';
-        const room = share - PAD_X[size] * 2 - (el.props.icon ? ICON : 0);
+        const room = share - PAD_X[size] * 2 - (el.props.icon ? ICON_WIDTH : 0);
         const need = (el.props.title ?? '').length
-            * ROW_FONT[size] * GLYPH * scale;
+            * ROW_FONT[size] * GLYPH_WIDTH * scale;
         return need <= room;
     });
     const column = stack || !fits;

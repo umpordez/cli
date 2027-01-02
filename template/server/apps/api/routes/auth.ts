@@ -61,14 +61,14 @@ const refreshSchema = z.object({
         .optional()
 });
 
-async function handleLogin(req: Request, res: Response): Promise<void> {
+async function login(req: Request, res: Response): Promise<void> {
     const { email, password } = loginSchema.parse(req.body);
     const { user } = await req.context.auth.login(email, password);
 
     await answerSignIn(req, res, user.id);
 }
 
-async function handleSignup(req: Request, res: Response): Promise<void> {
+async function signUp(req: Request, res: Response): Promise<void> {
     const { email, password, name, account_name } =
         signupSchema.parse(req.body);
     const { user, account } = await req.context.auth.signup({
@@ -83,7 +83,7 @@ async function handleSignup(req: Request, res: Response): Promise<void> {
     });
 }
 
-async function handleLogout(req: Request, res: Response): Promise<void> {
+async function logout(req: Request, res: Response): Promise<void> {
     clearSessionCookies(res);
     const { refreshToken } = refreshSchema.parse(req.body ?? {});
     const session = refreshTokenOf(req, refreshToken);
@@ -93,7 +93,7 @@ async function handleLogout(req: Request, res: Response): Promise<void> {
     res.json({ ok: true });
 }
 
-async function handleRefresh(
+async function refreshSession(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -113,7 +113,7 @@ async function handleRefresh(
     });
 }
 
-async function handleForgotPassword(
+async function sendResetLink(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -125,7 +125,7 @@ async function handleForgotPassword(
     });
 }
 
-async function handleValidateResetToken(
+async function checkResetToken(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -135,7 +135,7 @@ async function handleValidateResetToken(
     res.json({ ok: valid });
 }
 
-async function handleResetPassword(req: Request, res: Response): Promise<void> {
+async function resetPassword(req: Request, res: Response): Promise<void> {
     const { password } = resetPasswordSchema.parse(req.body);
     await req.context.auth.resetPassword(tokenParam(req), password);
     res.json({
@@ -144,7 +144,7 @@ async function handleResetPassword(req: Request, res: Response): Promise<void> {
     });
 }
 
-async function handleVerifyEmail(req: Request, res: Response): Promise<void> {
+async function verifyEmail(req: Request, res: Response): Promise<void> {
     await req.context.auth.verifyEmail(tokenParam(req));
     res.json({
         ok: true,
@@ -152,7 +152,7 @@ async function handleVerifyEmail(req: Request, res: Response): Promise<void> {
     });
 }
 
-async function handleAuth(req: Request, res: Response): Promise<void> {
+async function sendSession(req: Request, res: Response): Promise<void> {
     const rawUser = signedIn(req);
     const fullUser = await req.context.user.findById(rawUser.id);
     const user = await userWithAvatar(fullUser);
@@ -179,37 +179,37 @@ async function handleAuth(req: Request, res: Response): Promise<void> {
     });
 }
 
-router.post('/login', loginLimit, buildHandler(handleLogin));
-router.post('/signup', signupLimit, buildHandler(handleSignup));
-router.post('/logout', buildHandler(handleLogout));
-router.post('/auth/refresh', tokenLimit, buildHandler(handleRefresh));
+router.post('/login', loginLimit, buildHandler(login));
+router.post('/signup', signupLimit, buildHandler(signUp));
+router.post('/logout', buildHandler(logout));
+router.post('/auth/refresh', tokenLimit, buildHandler(refreshSession));
 router.post(
     '/forgot-password',
     forgotPasswordLimit,
-    buildHandler(handleForgotPassword)
+    buildHandler(sendResetLink)
 );
 router.get(
     '/reset-password/:token',
     resetPasswordLimit,
-    buildHandler(handleValidateResetToken)
+    buildHandler(checkResetToken)
 );
 router.post(
     '/reset-password/:token',
     resetPasswordLimit,
-    buildHandler(handleResetPassword)
+    buildHandler(resetPassword)
 );
 
 router.post(
     '/verify-email/:token',
     resetPasswordLimit,
-    buildHandler(handleVerifyEmail)
+    buildHandler(verifyEmail)
 );
 
 router.get(
     '/auth',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    buildHandler(handleAuth)
+    buildHandler(sendSession)
 );
 export default function makeEndpoint(app: Express): void {
     app.use('/api', router);

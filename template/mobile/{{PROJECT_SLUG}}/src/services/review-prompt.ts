@@ -10,7 +10,7 @@ import {
     type ReviewHistory
 } from './review-prompt-plan';
 
-const KEY = '@{{PROJECT_SLUG}}:review-prompt';
+const STORAGE_KEY = '@{{PROJECT_SLUG}}:review-prompt';
 const ASK_DELAY_MS = 1500;
 
 let happyAt: number | null = null;
@@ -19,7 +19,7 @@ let asking = false;
 
 async function load(): Promise<ReviewHistory> {
     try {
-        const raw = await AsyncStorage.getItem(KEY);
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
         return withReviewDefaults(raw ? JSON.parse(raw) : null);
     } catch (err) {
         console.error('[review] read failed', err);
@@ -28,10 +28,10 @@ async function load(): Promise<ReviewHistory> {
 }
 
 async function save(history: ReviewHistory): Promise<void> {
-    await AsyncStorage.setItem(KEY, JSON.stringify(history));
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(history));
 }
 
-function due(history: ReviewHistory): boolean {
+function shouldAsk(history: ReviewHistory): boolean {
     return shouldAskForReview(history, {
         now: Date.now(),
         happyAt,
@@ -65,7 +65,7 @@ export function noteHappyMoment(): void {
 async function show(): Promise<void> {
     try {
         const history = await load();
-        if (!due(history)) {
+        if (!shouldAsk(history)) {
             return;
         }
         if (
@@ -88,7 +88,7 @@ async function maybeAskForReview(): Promise<void> {
         return;
     }
     const history = await load();
-    if (asking || !due(history)) {
+    if (asking || !shouldAsk(history)) {
         return;
     }
     asking = true;

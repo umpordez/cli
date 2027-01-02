@@ -40,7 +40,7 @@ export default function AdminUsersPage() {
 
     const count = t('users.count', { count: data?.total ?? 0 });
 
-    async function handleDelete({ id, name }: UserWithAccounts) {
+    async function deleteUser({ id, name }: UserWithAccounts) {
         const ok = await confirm({
             title: t('users.deleteTitle'),
             description: t('users.deleteBody', { name }),
@@ -123,7 +123,7 @@ export default function AdminUsersPage() {
                                     title={t('common.delete')}
                                     aria-label={t('common.delete')}
                                     disabled={remove.isPending}
-                                    onClick={() => void handleDelete(user)}
+                                    onClick={() => void deleteUser(user)}
                                 >
                                     <Trash2 />
                                 </Button>
@@ -188,7 +188,7 @@ function UserForm({ user, onClose }: {
     const [role, setRole] = useState<Role>(user?.role ?? 'user');
     const [password, setPassword] = useState('');
 
-    function handleSubmit(e: FormEvent) {
+    function saveUser(e: FormEvent) {
         e.preventDefault();
         save.mutate({
             id: user?.id,
@@ -209,7 +209,7 @@ function UserForm({ user, onClose }: {
             <DialogHeader>
                 <DialogTitle>{t(user ? 'users.edit' : 'users.new')}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={saveUser} className="space-y-4">
                 <Field
                     label={t('common.name')}
                     value={name}

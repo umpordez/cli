@@ -26,14 +26,14 @@ export default function Segmented<V extends string>({
             }}
         >
             {options.map(o => {
-                const on = o.value === value;
+                const isSelected = o.value === value;
                 return (
                     <Pressable
                         key={o.value}
                         onPress={() => onChange(o.value)}
                         testID={testID && `${testID}-${o.value}`}
                         accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
+                        accessibilityState={{ selected: isSelected }}
                         style={{
                             flex: 1,
                             minHeight: 36,
@@ -42,13 +42,15 @@ export default function Segmented<V extends string>({
                             paddingHorizontal: 4,
                             borderRadius: 10,
                             alignItems: 'center',
-                            backgroundColor: on ? colors.card : 'transparent'
+                            backgroundColor: isSelected
+                                ? colors.card
+                                : 'transparent'
                         }}
                     >
                         <T
                             variant="small"
-                            tone={on ? 'text' : 'textSec'}
-                            style={{ fontWeight: on ? '700' : '500' }}
+                            tone={isSelected ? 'text' : 'textSec'}
+                            style={{ fontWeight: isSelected ? '700' : '500' }}
                             numberOfLines={1}
                             adjustsFontSizeToFit
                             minimumFontScale={0.8}

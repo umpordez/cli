@@ -57,7 +57,7 @@ export default function AccountMembersPage() {
 
     const count = t('users.count', { count: data?.total ?? 0 });
 
-    async function handleRemove({ id, name }: Member) {
+    async function removeMember({ id, name }: Member) {
         const ok = await confirm({
             title: t('members.removeTitle'),
             description: t('members.removeBody', { name }),
@@ -138,7 +138,7 @@ export default function AccountMembersPage() {
                                         title={t('common.remove')}
                                         aria-label={t('common.remove')}
                                         disabled={remove.isPending}
-                                        onClick={() => void handleRemove(member)}
+                                        onClick={() => void removeMember(member)}
                                     >
                                         <Trash2 />
                                     </Button>
@@ -180,7 +180,7 @@ function AddMemberForm({ accountId, onClose }: {
     const [role, setRole] = useState<Role>('user');
     const [name, setName] = useState('');
 
-    function handleSubmit(e: FormEvent) {
+    function addMember(e: FormEvent) {
         e.preventDefault();
         add.mutate({ email, role, ...(name && { name }) }, {
             onSuccess: () => {
@@ -196,7 +196,7 @@ function AddMemberForm({ accountId, onClose }: {
                 <DialogTitle>{t('members.add')}</DialogTitle>
                 <DialogDescription>{t('members.addHint')}</DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={addMember} className="space-y-4">
                 <Field
                     label={t('common.email')}
                     type="email"
@@ -241,7 +241,7 @@ function EditRoleForm({ accountId, member, onClose }: {
     const update = useUpdateMemberRole(accountId);
     const [role, setRole] = useState(member.role);
 
-    function handleSubmit(e: FormEvent) {
+    function updateRole(e: FormEvent) {
         e.preventDefault();
         update.mutate({ userId: member.id, role }, {
             onSuccess: () => {
@@ -259,7 +259,7 @@ function EditRoleForm({ accountId, member, onClose }: {
                     {t('members.changeRoleOf', { name: member.name })}
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={updateRole} className="space-y-4">
                 <RoleField
                     label={t('members.role')}
                     roles={roles}

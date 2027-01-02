@@ -40,7 +40,7 @@ export default function PickerSheet<V extends string>({
             {!!subtitle && <T tone="textSec">{subtitle}</T>}
             <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
                 {options.map(option => {
-                    const on = option.value === value;
+                    const isSelected = option.value === value;
                     return (
                         <Pressable
                             key={option.value}
@@ -52,7 +52,7 @@ export default function PickerSheet<V extends string>({
                             accessibilityRole="radio"
                             accessibilityLabel={option.label}
                             accessibilityHint={option.caption}
-                            accessibilityState={{ checked: on }}
+                            accessibilityState={{ checked: isSelected }}
                             style={({ pressed }) => ({
                                 flexDirection: 'row',
                                 alignItems: 'center',
@@ -62,10 +62,10 @@ export default function PickerSheet<V extends string>({
                                 paddingHorizontal: 16,
                                 borderRadius: 16,
                                 borderWidth: 1,
-                                borderColor: on
+                                borderColor: isSelected
                                     ? colors.primary
                                     : colors.border,
-                                backgroundColor: on
+                                backgroundColor: isSelected
                                     ? colors.primaryLight
                                     : colors.card,
                                 opacity: pressed ? 0.6 : 1
@@ -80,7 +80,7 @@ export default function PickerSheet<V extends string>({
                                     </T>
                                 )}
                             </View>
-                            {on && (
+                            {isSelected && (
                                 <Check size={18} color={colors.primary} />
                             )}
                         </Pressable>

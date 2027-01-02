@@ -44,7 +44,7 @@ function demandAccountKey(req: Request, key: string): void {
     }
 }
 
-async function handleUpload(req: Request, res: Response): Promise<void> {
+async function answerUpload(req: Request, res: Response): Promise<void> {
     const file = req.file as Express.MulterS3.File | undefined;
 
     if (!file) {
@@ -62,7 +62,7 @@ async function handleUpload(req: Request, res: Response): Promise<void> {
     });
 }
 
-async function handleGetSignedUrl(req: Request, res: Response): Promise<void> {
+async function sendSignedUrl(req: Request, res: Response): Promise<void> {
     const { key } = z.object({ key: fileKey }).parse(req.query);
     demandAccountKey(req, key);
 
@@ -70,7 +70,7 @@ async function handleGetSignedUrl(req: Request, res: Response): Promise<void> {
     res.json({ ok: true, signedUrl });
 }
 
-async function handleDownload(req: Request, res: Response): Promise<void> {
+async function downloadFile(req: Request, res: Response): Promise<void> {
     const { key: parts } = z.object({ key: z.array(z.string()).min(1) })
         .parse(req.params);
     const key = fileKey.parse(parts.join('/'));
@@ -84,9 +84,9 @@ async function handleDownload(req: Request, res: Response): Promise<void> {
     res.send(await downloadFromS3(key));
 }
 
-router.post('/upload', upload.single('file'), buildHandler(handleUpload));
-router.get('/signed-url', buildHandler(handleGetSignedUrl));
-router.get('/download/*key', buildHandler(handleDownload));
+router.post('/upload', upload.single('file'), buildHandler(answerUpload));
+router.get('/signed-url', buildHandler(sendSignedUrl));
+router.get('/download/*key', buildHandler(downloadFile));
 
 export default function makeEndpoint(app: Express): void {
     app.use(

@@ -16,7 +16,7 @@ const router = express.Router();
 
 const CONTENT_PATH = /^content\/[\w./-]+$/;
 
-async function handleVersion(
+async function sendVersion(
     _req: Request,
     res: Response
 ): Promise<void> {
@@ -28,7 +28,7 @@ async function handleVersion(
     });
 }
 
-async function handleCatalog(
+async function sendCatalog(
     _req: Request,
     res: Response
 ): Promise<void> {
@@ -44,7 +44,7 @@ const signSchema = z.object({
         })
 });
 
-async function handleSign(
+async function signContent(
     req: Request,
     res: Response
 ): Promise<void> {
@@ -59,7 +59,7 @@ async function handleSign(
     res.json({ ok: true, url, size: head.size });
 }
 
-async function handleReload(
+async function reloadCatalog(
     _req: Request,
     res: Response
 ): Promise<void> {
@@ -71,19 +71,19 @@ async function handleReload(
     });
 }
 
-router.get('/content/version', buildHandler(handleVersion));
-router.get('/content/catalog', buildHandler(handleCatalog));
+router.get('/content/version', buildHandler(sendVersion));
+router.get('/content/catalog', buildHandler(sendCatalog));
 router.post(
     '/content/sign',
     trySetUserByTokenMiddleware,
     demandUserMiddleware,
-    buildHandler(handleSign)
+    buildHandler(signContent)
 );
 router.post(
     '/content/reload',
     trySetUserByTokenMiddleware,
     demandAdminUserMiddleware,
-    buildHandler(handleReload)
+    buildHandler(reloadCatalog)
 );
 
 export default function makeEndpoint(app: Express): void {
