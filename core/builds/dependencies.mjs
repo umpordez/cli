@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { stop } from '../terminal.mjs';
 
-const FOR_THE_SERVER = '--omit=dev --os=linux --libc=glibc '
+const SERVER_INSTALL_FLAGS = '--omit=dev --os=linux --libc=glibc '
     + '--no-audit --no-fund';
 
 export class Dependencies {
@@ -35,7 +35,7 @@ export class Dependencies {
         const command = this.hasLockfile
             ? 'npm ci'
             : 'npm install --no-package-lock';
-        execSync(`${command} ${FOR_THE_SERVER}`, {
+        execSync(`${command} ${SERVER_INSTALL_FLAGS}`, {
             cwd: this.dir, stdio: 'inherit'
         });
         this.refuseUnknownProcessor();

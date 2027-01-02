@@ -1,7 +1,7 @@
 import figlet from 'figlet';
 import { GLYPH_NAMES } from '../brand/marks.mjs';
 import { STYLES } from '../brand/styles.mjs';
-import { SETTABLE } from '../core/change-details.mjs';
+import { SETTABLE_DETAILS } from '../core/change-details.mjs';
 import { cyan, dim, green } from '../core/terminal.mjs';
 import { APP_OPTIONS, FLAGS, PRESETS } from '../core/details.mjs';
 import { LANGUAGES } from '../core/languages.mjs';
@@ -48,7 +48,7 @@ const COMMANDS = {
         args: '<key> <value> [path] [--yes]',
         about: 'Change a detail: domain, name, color, ports, server-user...',
         more: () => [
-            `keys: ${Object.keys(SETTABLE).join(', ')}`,
+            `keys: ${Object.keys(SETTABLE_DETAILS).join(', ')}`,
             'Derived values follow: a new domain moves the bundle ids,',
             'unless you changed them. Edited files are asked about;',
             '--yes keeps them. `umpordez set` lists the current values.',

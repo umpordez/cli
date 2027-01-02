@@ -1,16 +1,19 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 
-const QUIET = {
+const QUIET_OPTIONS = {
     stdio: ['ignore', 'pipe', 'ignore'],
     maxBuffer: 64 * 1024 * 1024
 };
 
 export function git(args, cwd) {
-    return execFileSync('git', args, { cwd, ...QUIET }).toString().trim();
+    return execFileSync('git', args, { cwd, ...QUIET_OPTIONS })
+        .toString().trim();
 }
 
 export function tryGit(args, cwd) {
-    const { status, stdout } = spawnSync('git', args, { cwd, ...QUIET });
+    const { status, stdout } = spawnSync(
+        'git', args, { cwd, ...QUIET_OPTIONS }
+    );
     return status === 0 ? stdout.toString().trim() : null;
 }
 

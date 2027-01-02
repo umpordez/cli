@@ -4,13 +4,13 @@ import inquirer from 'inquirer';
 import { brandFiles, initialsOf } from '../brand/brand.mjs';
 import { brandSource, logoProblem, readLogo, setLogo } from '../brand/logo.mjs';
 import {
-    SETTABLE, applyDetails, changeDetail
+    SETTABLE_DETAILS, applyDetails, changeDetail
 } from '../core/change-details.mjs';
 import { green, refuse, yellow } from '../core/terminal.mjs';
 import { openProject } from '../core/manifest.mjs';
-import { LOOK } from '../core/questions.mjs';
+import { LOOK_QUESTIONS } from '../core/questions.mjs';
 
-const DRAWN = 'none';
+const NO_LOGO = 'none';
 
 async function findLogo(file) {
     if (typeof file !== 'string' || !file) {
@@ -52,7 +52,7 @@ function changeLook(current, opts) {
 }
 
 async function chooseLogo(projectDir, given) {
-    if (given === DRAWN) {
+    if (given === NO_LOGO) {
         return null;
     }
     if (given !== undefined) {
@@ -138,13 +138,13 @@ export async function askBrand(details, ownLogo, prompt = inquirer.prompt) {
         return {};
     }
     if (what === 'drawn') {
-        return { logo: DRAWN };
+        return { logo: NO_LOGO };
     }
     if (what === 'logo') {
         return prompt([LOGO_QUESTION]);
     }
-    const replies = await prompt(LOOK[what](details));
-    return { [what]: replies[SETTABLE[what]] };
+    const replies = await prompt(LOOK_QUESTIONS[what](details));
+    return { [what]: replies[SETTABLE_DETAILS[what]] };
 }
 
 export async function changeBrand(projectDir, prompt) {

@@ -73,12 +73,12 @@ const VALUED = ['--rollout', '--at'];
 const FLAGS = [
     '--ios', '--android', '--dry', '--yes', '--no-github', ...VALUED
 ];
-const PLAY = { ready: 0, inProduction: 4, notForReview: 5 };
+const PLAY_EXIT_CODES = { ready: 0, inProduction: 4, notForReview: 5 };
 
 const APP_NAME = process.env.UMPORDEZ_APP_NAME;
 const TAG = `${APP_NAME ? `${APP_NAME}-` : ''}v${VERSION}`;
 const GITHUB = join(import.meta.dirname, '..', 'github-release.mjs');
-const LATER = `umpordez release github ${VERSION}${APP_NAME
+const RELEASE_COMMAND = `umpordez release github ${VERSION}${APP_NAME
     ? ` --app ${APP_NAME}` : ''}`;
 
 function checkArgs() {
@@ -227,7 +227,7 @@ function githubPlan({ isOff, isThere, isReady, why }) {
     return isReady
         ? `the tag is pushed and the release ${TAG} created, with the `
             + 'notes of the changelog'
-        : `no release, ${why}\n    Later: ${LATER}`;
+        : `no release, ${why}\n    Later: ${RELEASE_COMMAND}`;
 }
 
 function publishOnGithub({ isThere, isReady, why }) {
@@ -235,12 +235,12 @@ function publishOnGithub({ isThere, isReady, why }) {
         return `the release ${TAG} was already there`;
     }
     if (!isReady) {
-        return `no release, ${why}\n  Later: ${LATER}`;
+        return `no release, ${why}\n  Later: ${RELEASE_COMMAND}`;
     }
     console.log('\n==> GitHub');
     return githubRelease('inherit', '--yes').status === 0
         ? `the release ${TAG} is published`
-        : `NOT published, the reason is above. Later: ${LATER}`;
+        : `NOT published, the reason is above. Later: ${RELEASE_COMMAND}`;
 }
 
 function missingAppleNotes() {
@@ -290,10 +290,10 @@ function rolloutFlags() {
 
 function checkPlay() {
     const status = playListing('--ready', CODE, ...rolloutFlags());
-    const isSent = status === PLAY.inProduction;
+    const isSent = status === PLAY_EXIT_CODES.inProduction;
     return {
         isSent,
-        problems: isSent || status === PLAY.ready
+        problems: isSent || status === PLAY_EXIT_CODES.ready
             ? [] : ['Google Play is not ready: the reason is above.']
     };
 }
@@ -344,7 +344,7 @@ function showPlan({ apple, play, repository, github }) {
 function sendToPlay() {
     console.log('\n==> Google Play');
     const status = playListing('--production', CODE, ...rolloutFlags());
-    if (status === PLAY.notForReview) {
+    if (status === PLAY_EXIT_CODES.notForReview) {
         return 'in production, NOT sent for review: Play Console → '
             + 'Publishing overview';
     }

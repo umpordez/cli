@@ -6,8 +6,8 @@ import { brandPalette } from './color.mjs';
 import { brandSource, readLogo } from './logo.mjs';
 import { GLYPH_NAMES } from './marks.mjs';
 import {
-    FLAT, SMALL, backgroundSvg, bannerSvg, foregroundSvg, iconSvg, logoSvg,
-    silhouetteSvg
+    FLAT_COLORS, SMALL_ICON_SCALE, backgroundSvg, bannerSvg, foregroundSvg,
+    iconSvg, logoSvg, silhouetteSvg
 } from './styles.mjs';
 
 export function initialsOf(name) {
@@ -21,7 +21,7 @@ export function initialsOf(name) {
     return words.slice(0, 2).map(word => word[0]).join('').toUpperCase();
 }
 
-const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
+const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
 
 async function whiteOf(image, size) {
     const alpha = await sharp(image).ensureAlpha().extractChannel('alpha')
@@ -42,7 +42,7 @@ async function imageMark(file) {
         throw new Error(error);
     }
     const color = await sharp(image)
-        .resize(768, 768, { fit: 'contain', background: CLEAR })
+        .resize(768, 768, { fit: 'contain', background: TRANSPARENT })
         .png()
         .toBuffer();
     const raster = {
@@ -94,11 +94,13 @@ function png(svg, flat) {
 async function silhouetteOf(file, size, fill) {
     const inner = Math.round(size * fill);
     const image = await sharp(file).ensureAlpha().trim()
-        .resize(inner, inner, { fit: 'contain', background: CLEAR })
+        .resize(inner, inner, { fit: 'contain', background: TRANSPARENT })
         .png()
         .toBuffer();
     return sharp({
-        create: { width: size, height: size, channels: 4, background: CLEAR }
+        create: {
+            width: size, height: size, channels: 4, background: TRANSPARENT
+        }
     }).composite([{ input: await whiteOf(image, inner) }]).png().toBuffer();
 }
 
@@ -126,7 +128,7 @@ function mobileFiles({
         'playstore.png': icon(512),
         'favicon.png': () => png(
             iconSvg(style, p, mark.raster, {
-                size: 48, rounded: true, scale: SMALL[style]
+                size: 48, rounded: true, scale: SMALL_ICON_SCALE[style]
             })
         ),
         'adaptive-icon.png': () => png(foregroundSvg(style, p, mark.raster)),
@@ -153,11 +155,11 @@ function siteFiles({ style, p, mark, flat, name, description }) {
     );
     return {
         'favicon.svg': () => iconSvg(style, p, mark.vector, {
-            size: 64, rounded: true, scale: SMALL[style]
+            size: 64, rounded: true, scale: SMALL_ICON_SCALE[style]
         }),
         'favicon.ico': async () => ico(await Promise.all(
             [16, 32, 48].map(async size => ({
-                size, png: await rounded(size, SMALL[style])()
+                size, png: await rounded(size, SMALL_ICON_SCALE[style])()
             }))
         )),
         'img/logo.svg': () => logoSvg(style, p, mark.vector, name),
@@ -178,7 +180,7 @@ function siteFiles({ style, p, mark, flat, name, description }) {
 function adminFiles({ style, p, mark }) {
     return {
         'logo.svg': () => iconSvg(style, p, mark.vector, {
-            size: 64, rounded: true, scale: SMALL[style]
+            size: 64, rounded: true, scale: SMALL_ICON_SCALE[style]
         })
     };
 }
@@ -232,7 +234,7 @@ async function prepareDrawing({
         p,
         name,
         description: description ?? '',
-        flat: FLAT[style](p),
+        flat: FLAT_COLORS[style](p),
         mark: await resolveMark({ name, mark, sourcePath })
     };
 }

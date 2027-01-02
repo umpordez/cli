@@ -5,7 +5,7 @@ const { createRequire } = require('node:module');
 const { getAsset } = require('node:sea');
 const { zstdDecompressSync } = require('node:zlib');
 
-const MONTH = 30 * 24 * 60 * 60 * 1000;
+const MAX_UNUSED_TIME = 30 * 24 * 60 * 60 * 1000;
 const { id, name, entry } = JSON.parse(getAsset('about.json', 'utf8'));
 
 function cacheFolder() {
@@ -34,7 +34,7 @@ function removeOld(home, current) {
     for (const other of fs.readdirSync(home)) {
         const folder = path.join(home, other);
         if (folder !== current
-            && Date.now() - fs.statSync(folder).mtimeMs > MONTH) {
+            && Date.now() - fs.statSync(folder).mtimeMs > MAX_UNUSED_TIME) {
             fs.rmSync(folder, { recursive: true, force: true });
         }
     }

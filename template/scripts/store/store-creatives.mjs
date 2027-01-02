@@ -32,7 +32,7 @@ with it. An image that is there already is skipped. People see them from
 iOS 27 on.`;
 
 const FLAGS = ['--dry', '--check', '--yes', '--help', '-h'];
-const GROUP = 'DEFAULT_PROFILE';
+const PLACEMENT_GROUP = 'DEFAULT_PROFILE';
 const KINDS = {
     header: { type: 'PRODUCT_PAGE_HEADER_ASSET', width: 3840, height: 1646 },
     search: {
@@ -43,10 +43,10 @@ const OPEN_STATES = [
     'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED',
     'METADATA_REJECTED', 'INVALID_BINARY'
 ];
-const OPAQUE = 2;
+const PNG_RGB = 2;
 const UPLOAD_SECONDS = 240;
-const POLL = 3000;
-const POLLS = 100;
+const POLL_INTERVAL = 3000;
+const MAX_POLLS = 100;
 
 function fileOf(kind, locale) {
     return [locale, language(locale)]
@@ -62,7 +62,7 @@ function readImage(kind, locale) {
     const bytes = readFileSync(file);
     const { width, height, type } = KINDS[kind];
     const size = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
-    if (size[0] !== width || size[1] !== height || bytes[25] !== OPAQUE) {
+    if (size[0] !== width || size[1] !== height || bytes[25] !== PNG_RGB) {
         throw new Error(`${file}: it must be ${width}x${height} with no `
             + `alpha, and it is ${size.join('x')}, color type ${bytes[25]}.`);
     }
@@ -144,7 +144,7 @@ async function uploadParts(operations, bytes) {
 }
 
 async function waitForImage(call, id) {
-    for (let i = 0; i < POLLS; i += 1) {
+    for (let i = 0; i < MAX_POLLS; i += 1) {
         const { data } = await call('GET', `/appAssetLibraryImages/${id}`);
         const { state, stateDetails } = data.attributes;
         if (state === 'FAILED') {
@@ -154,7 +154,7 @@ async function waitForImage(call, id) {
         if (!['AWAITING_UPLOAD', 'UPLOAD_COMPLETE'].includes(state)) {
             return;
         }
-        await sleep(POLL);
+        await sleep(POLL_INTERVAL);
     }
     throw new Error('Apple is still processing the image: run this again.');
 }
@@ -185,7 +185,7 @@ async function place(call, { type }, imageId, localization) {
     }
     await call('POST', '/appAssetLibraryPlacements', {
         type: 'appAssetLibraryPlacements',
-        attributes: { placementType: type, placementGroup: GROUP },
+        attributes: { placementType: type, placementGroup: PLACEMENT_GROUP },
         relationships: {
             image: { data: { type: 'appAssetLibraryImages', id: imageId } },
             appStoreVersionLocalization: {

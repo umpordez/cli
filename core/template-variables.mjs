@@ -1,6 +1,6 @@
 import { LANGUAGES } from './languages.mjs';
 import { brandPalette } from '../brand/color.mjs';
-import { FLAT } from '../brand/styles.mjs';
+import { FLAT_COLORS } from '../brand/styles.mjs';
 import { hostsFor, mobileApps, unitsFor } from './components.mjs';
 import { generateThemeFromColor, mobileTones } from './theme.mjs';
 
@@ -75,7 +75,7 @@ export function buildReplacements(details) {
         '{{DATE_FNS_ENTRIES}}': details.locales
             .map(c => `'${c}': ${LANGUAGES[c].dateFns}`).join(',\n    '),
         '{{PRIMARY_COLOR}}': details.primaryColor,
-        '{{BRAND_BACKGROUND}}': FLAT[details.brandStyle](
+        '{{BRAND_BACKGROUND}}': FLAT_COLORS[details.brandStyle](
             brandPalette(details.primaryColor)
         ),
         '{{BRAND_PRIMARY}}': tones.primary,

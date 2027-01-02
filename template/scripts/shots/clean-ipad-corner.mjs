@@ -2,13 +2,13 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { encodeRgb, isRawShot, readPixels } from './lib.mjs';
 
-const SIZE = 84;
+const CORNER_SIZE = 84;
 
 function clean(file) {
     const { w, h, data } = readPixels(readFileSync(file));
-    for (let y = h - SIZE; y < h; y++) {
-        const src = (y * w + (w - SIZE - 1)) * 4;
-        for (let x = w - SIZE; x < w; x++) {
+    for (let y = h - CORNER_SIZE; y < h; y++) {
+        const src = (y * w + (w - CORNER_SIZE - 1)) * 4;
+        for (let x = w - CORNER_SIZE; x < w; x++) {
             data.copy(data, (y * w + x) * 4, src, src + 4);
         }
     }

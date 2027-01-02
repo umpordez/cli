@@ -4,12 +4,12 @@ import sharp from 'sharp';
 
 const LOGO_FILES = ['brand/logo.svg', 'brand/logo.png'];
 const LOGO_FORMATS = ['svg', 'png'];
-const LOGO_DRAWN = 1536;
-const LOGO_SMALLEST = 512;
-const LOGO_LONGEST_SIDE = 2;
+const LOGO_RENDER_SIZE = 1536;
+const MIN_LOGO_SIDE = 512;
+const MAX_LOGO_RATIO = 2;
 
 function densityFor({ width, height }) {
-    const fit = 72 * LOGO_DRAWN / Math.max(width, height);
+    const fit = 72 * LOGO_RENDER_SIZE / Math.max(width, height);
     return Math.min(100000, Math.max(1, fit));
 }
 
@@ -56,15 +56,15 @@ export function logoProblem({ format, empty, width, height }) {
     if (empty) {
         return 'The logo is empty: every pixel is transparent.';
     }
-    if (long > short * LOGO_LONGEST_SIDE) {
+    if (long > short * MAX_LOGO_RATIO) {
         return `The logo is too ${width > height ? 'wide' : 'tall'} for an `
             + `icon (${(long / short).toFixed(1)} to 1, the limit is `
-            + `${LOGO_LONGEST_SIDE} to 1). Use only the symbol, without the `
+            + `${MAX_LOGO_RATIO} to 1). Use only the symbol, without the `
             + 'name next to it.';
     }
-    if (format === 'png' && long < LOGO_SMALLEST) {
+    if (format === 'png' && long < MIN_LOGO_SIDE) {
         return `The logo is too small: ${width} x ${height} pixels without `
-            + `the empty margin. A PNG needs ${LOGO_SMALLEST} on its longer `
+            + `the empty margin. A PNG needs ${MIN_LOGO_SIDE} on its longer `
             + 'side; an SVG can have any size.';
     }
     return null;

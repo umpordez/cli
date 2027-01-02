@@ -43,7 +43,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
     process.exit(0);
 }
 
-const APPLE = {
+const APPLE_LIMITS = {
     title: [2, 30],
     subtitle: [0, 30],
     promoText: [0, 170],
@@ -54,22 +54,22 @@ const APPLE = {
     privacyPolicyUrl: [0, 255]
 };
 const APPLE_OPTIONAL = ['subtitle', 'promoText', 'marketingUrl'];
-const APPLE_KEYWORDS = 100;
-const APPLE_SHOTS = 10;
-const REVIEW_NOTES = 4000;
+const MAX_APPLE_KEYWORD_CHARS = 100;
+const MAX_APPLE_SHOTS = 10;
+const MAX_REVIEW_NOTE_CHARS = 4000;
 
-const EAS_REFUSED = /[\p{L}\p{N}]*beta[\p{L}\p{N}]*/giu;
-const EAS_READS = ['title', 'subtitle', 'description', 'keywords'];
-const APPLE_REFUSED = /[\u1f00-\u1fff]|\p{Emoji_Presentation}/gu;
+const EAS_REFUSED_WORDS = /[\p{L}\p{N}]*beta[\p{L}\p{N}]*/giu;
+const EAS_FIELDS = ['title', 'subtitle', 'description', 'keywords'];
+const APPLE_REFUSED_CHARS = /[\u1f00-\u1fff]|\p{Emoji_Presentation}/gu;
 
-const PLAY = {
+const PLAY_LIMITS = {
     'title.txt': [2, 30],
     'short_description.txt': [10, 80],
     'full_description.txt': [10, 4000]
 };
-const PLAY_CHANGELOG = 500;
+const MAX_PLAY_CHANGELOG_CHARS = 500;
 
-const PLAY_BANNED = ['best', 'top', 'free', 'no ads', 'number one', '#1',
+const PLAY_BANNED_TERMS = ['best', 'top', 'free', 'no ads', 'number one', '#1',
     'melhor', 'gratis', 'sem anuncios', 'mejor', 'sin anuncios', 'new',
     'novo', 'nuevo'];
 
@@ -115,9 +115,9 @@ function checkKeywords(locale, l) {
     }
     const kw = l.keywords;
     const joined = kw.join(',');
-    check(`apple ${locale}.keywords`, joined, [1, APPLE_KEYWORDS]);
+    check(`apple ${locale}.keywords`, joined, [1, MAX_APPLE_KEYWORD_CHARS]);
     const bytes = Buffer.byteLength(joined, 'utf8');
-    if (bytes > APPLE_KEYWORDS) {
+    if (bytes > MAX_APPLE_KEYWORD_CHARS) {
         errors.push(`apple ${locale}.keywords: ${bytes} bytes in `
             + 'UTF-8, limit 100');
     }
@@ -151,9 +151,9 @@ function checkKeywords(locale, l) {
 
 function checkScreenshots(locale, l) {
     for (const [slot, files] of Object.entries(l.screenshots ?? {})) {
-        if (files.length > APPLE_SHOTS) {
+        if (files.length > MAX_APPLE_SHOTS) {
             errors.push(`apple ${locale}.screenshots.${slot}: `
-                + `${files.length} images, limit ${APPLE_SHOTS}`);
+                + `${files.length} images, limit ${MAX_APPLE_SHOTS}`);
         }
         const missing = files.filter(file => !existsSync(resolve(APP, file)));
         if (missing.length) {
@@ -168,7 +168,7 @@ function checkScreenshots(locale, l) {
 }
 
 function checkTexts(locale, l) {
-    for (const [field, limits] of Object.entries(APPLE)) {
+    for (const [field, limits] of Object.entries(APPLE_LIMITS)) {
         const isMissing = typeof l[field] !== 'string';
         if (isMissing && APPLE_OPTIONAL.includes(field)) {
             warnNotHere(`${locale}.${field}`);
@@ -179,7 +179,7 @@ function checkTexts(locale, l) {
             continue;
         }
         check(`apple ${locale}.${field}`, l[field], limits);
-        const refused = [...new Set(l[field].match(APPLE_REFUSED))];
+        const refused = [...new Set(l[field].match(APPLE_REFUSED_CHARS))];
         if (refused.length) {
             errors.push(`apple ${locale}.${field}: App Store Connect `
                 + `refuses ${refused.join(' ')}, write it without`);
@@ -188,9 +188,9 @@ function checkTexts(locale, l) {
 }
 
 function checkBeta(locale, l) {
-    for (const field of EAS_READS) {
+    for (const field of EAS_FIELDS) {
         const found = new Set(
-            [l[field] ?? ''].flat().join(' ').match(EAS_REFUSED)
+            [l[field] ?? ''].flat().join(' ').match(EAS_REFUSED_WORDS)
         );
         if (found.size) {
             errors.push(`apple ${locale}.${field}: eas refuses "beta", `
@@ -218,7 +218,7 @@ function checkReview(review) {
                 + 'the review details without it');
         }
     }
-    check('apple review.notes', review.notes ?? '', [2, REVIEW_NOTES]);
+    check('apple review.notes', review.notes ?? '', [2, MAX_REVIEW_NOTE_CHARS]);
 }
 
 function checkApple() {
@@ -257,7 +257,7 @@ function checkApple() {
 function checkPromoWords(locale, name, text = '') {
     const raw = text.toLowerCase();
     const plain = ` ${words(raw).join(' ')} `;
-    const found = PLAY_BANNED.filter(term => term.startsWith('#')
+    const found = PLAY_BANNED_TERMS.filter(term => term.startsWith('#')
         ? raw.includes(term)
         : plain.includes(` ${words(term).join(' ')} `));
     const target = name === 'title.txt' ? errors : warnings;
@@ -267,7 +267,7 @@ function checkPromoWords(locale, name, text = '') {
 
 function readPlayTexts(locale) {
     const texts = {};
-    for (const [name, limits] of Object.entries(PLAY)) {
+    for (const [name, limits] of Object.entries(PLAY_LIMITS)) {
         const file = join(PLAY_LISTING, locale, name);
         if (!existsSync(file)) {
             errors.push(`play ${locale}/${name}: missing`);
@@ -284,7 +284,7 @@ function checkChangelogs(locale) {
     for (const name of existsSync(logs) ? readdirSync(logs) : []) {
         check(`play ${locale}/changelogs/${name}`,
             readFileSync(join(logs, name), 'utf8').trim(),
-            [1, PLAY_CHANGELOG]);
+            [1, MAX_PLAY_CHANGELOG_CHARS]);
     }
 }
 

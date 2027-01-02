@@ -3,7 +3,7 @@ import path from 'node:path';
 import { dim, red, stop } from '../terminal.mjs';
 import { git, hasCommits, isGitOk, showGit, tryGit } from '../git.mjs';
 
-const IGNORED = ['.env', '.DS_Store'];
+const IGNORED_FILES = ['.env', '.DS_Store'];
 const FIRST_FILES = ['.gitignore', 'README.md', 'build-number'];
 
 const README = name => `# ${name} builds
@@ -93,7 +93,7 @@ export class BuildsRepo {
         const lines = fs.existsSync(file)
             ? fs.readFileSync(file, 'utf8').split('\n')
             : [];
-        const missing = IGNORED
+        const missing = IGNORED_FILES
             .filter(name => !lines.some(line => line.trim() === name));
         if (!missing.length) {
             return;

@@ -1,5 +1,6 @@
 import {
-    FIXED, SETTABLE, applyDetails, changeDetail, changesOf, showValue
+    FIXED_KEYS, SETTABLE_DETAILS, applyDetails, changeDetail, changesOf,
+    showValue
 } from '../core/change-details.mjs';
 import { dim, green, refuse } from '../core/terminal.mjs';
 import {
@@ -13,13 +14,13 @@ const REDRAWS = new Set([
 function showSettable(current) {
     console.log(green('Usage: umpordez set <key> <value> [path] [--yes]'));
     console.log('');
-    for (const [key, detail] of Object.entries(SETTABLE)) {
+    for (const [key, detail] of Object.entries(SETTABLE_DETAILS)) {
         const value = current ? showValue(current[detail] ?? '') : '';
         console.log(`  ${green(key.padEnd(16))} ${dim(value)}`);
     }
     console.log('');
     console.log(dim(
-        `  Fixed after create: ${[...FIXED].join(', ')}. `
+        `  Fixed after create: ${[...FIXED_KEYS].join(', ')}. `
         + '--yes keeps the files you edited.'
     ));
 }

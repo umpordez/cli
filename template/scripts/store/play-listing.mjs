@@ -106,7 +106,7 @@ if (strange) {
 
 const ICON = join(APP, 'assets', 'icon.png');
 const ICON_SIZE = 512;
-const PLAY_SHOTS = 8;
+const MAX_PLAY_SHOTS = 8;
 const KINDS = {
     icon: 'icon',
     featureGraphic: 'feature graphic',
@@ -132,7 +132,7 @@ function graphic(locale) {
 }
 
 function listing(locale) {
-    const shots = preset => images(preset, locale).slice(0, PLAY_SHOTS);
+    const shots = preset => images(preset, locale).slice(0, MAX_PLAY_SHOTS);
     const tablet = shots('androidtablet');
     return {
         texts: Object.fromEntries(Object.entries(TEXTS).map(

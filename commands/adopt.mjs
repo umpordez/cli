@@ -46,7 +46,7 @@ export const RELEASE_KIT = [
     'store/store-screenshots.mjs'
 ];
 
-const KEEPS_DEFAULT = ['shots/lib.mjs'];
+const WITH_DEFAULT_APP = ['shots/lib.mjs'];
 
 function readExpo(projectDir, dir) {
     const file = path.join(projectDir, dir, 'app.json');
@@ -110,7 +110,7 @@ function detailsOf(projectDir, manifest, apps) {
 
 function withKitRules(name, details) {
     const text = fs.readFileSync(path.join(SCRIPTS, name), 'utf8');
-    return KEEPS_DEFAULT.includes(name)
+    return WITH_DEFAULT_APP.includes(name)
         ? text
         : withoutDefaultApp(text, details);
 }

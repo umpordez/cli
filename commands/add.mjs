@@ -91,7 +91,7 @@ function showPieces() {
     process.exitCode = 1;
 }
 
-function whyNot(piece, current) {
+function findObstacle(piece, current) {
     if (piece === 'store' && !current.components.mobile) {
         return 'The store kit needs a mobile app first.';
     }
@@ -199,7 +199,7 @@ export async function addToProject(piece, projectDir, { yes = false } = {}) {
     if (!current) {
         return;
     }
-    const reason = whyNot(piece, current);
+    const reason = findObstacle(piece, current);
     if (reason) {
         refuse(reason);
         return;

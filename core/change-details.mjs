@@ -5,10 +5,10 @@ import { brandSource } from '../brand/logo.mjs';
 import { dim, green, yellow } from './terminal.mjs';
 import { syncProject } from './sync/sync-project.mjs';
 
-export const FIXED = new Set(['slug', 'out', 'db-name']);
+export const FIXED_KEYS = new Set(['slug', 'out', 'db-name']);
 
-export const SETTABLE = Object.fromEntries(
-    Object.entries(FLAGS).filter(([key]) => !FIXED.has(key))
+export const SETTABLE_DETAILS = Object.fromEntries(
+    Object.entries(FLAGS).filter(([key]) => !FIXED_KEYS.has(key))
 );
 
 export const showValue = value => [value].flat().join(',');
@@ -23,7 +23,7 @@ function defaults(details) {
 }
 
 export function changeDetail(details, key, value) {
-    const detail = SETTABLE[key];
+    const detail = SETTABLE_DETAILS[key];
     if (!detail) {
         return { error: `Unknown key: ${key}` };
     }

@@ -57,38 +57,38 @@ const BRAND_DARK = {
     ink: '#0B0D0F',
     tint: 0.16
 };
-const AA = 4.6;
+const MIN_CONTRAST = 4.6;
 
-function readsAsTone(hex, mode) {
-    return contrast(mode.ink, hex) >= AA
-        && mode.surfaces.every(s => contrast(hex, s) >= AA
-            && contrast(hex, over(hex, mode.tint, s)) >= AA);
+function isReadableTone(hex, mode) {
+    return contrast(mode.ink, hex) >= MIN_CONTRAST
+        && mode.surfaces.every(s => contrast(hex, s) >= MIN_CONTRAST
+            && contrast(hex, over(hex, mode.tint, s)) >= MIN_CONTRAST);
 }
 
-function readsAsHero(hex) {
-    return contrast(over('#FFFFFF', 0.85, hex), hex) >= AA
-        && contrast('#FFFFFF', over('#FFFFFF', 0.16, hex)) >= AA;
+function isReadableHero(hex) {
+    return contrast(over('#FFFFFF', 0.85, hex), hex) >= MIN_CONTRAST
+        && contrast('#FFFFFF', over('#FFFFFF', 0.16, hex)) >= MIN_CONTRAST;
 }
 
-function fitLightness(h, s, from, step, reads) {
+function fitLightness(h, s, from, step, isReadable) {
     let l = from;
-    while (l > 0 && l < 100 && !reads(hslToHex(h, s, l))) {
+    while (l > 0 && l < 100 && !isReadable(hslToHex(h, s, l))) {
         l += step;
     }
     return Math.max(0, Math.min(100, l));
 }
 
-function fit(h, s, from, step, reads) {
-    return hslToHex(h, s, fitLightness(h, s, from, step, reads));
+function fit(h, s, from, step, isReadable) {
+    return hslToHex(h, s, fitLightness(h, s, from, step, isReadable));
 }
 
-const readsOn = (surface, ink) => hex => contrast(ink, hex) >= AA
-    && contrast(hex, over(hex, 0.1, surface)) >= AA;
+const readableOn = (surface, ink) => hex => contrast(ink, hex) >= MIN_CONTRAST
+    && contrast(hex, over(hex, 0.1, surface)) >= MIN_CONTRAST;
 
 export function mobileTones(hex) {
     const { h, s, l } = hexToHsl(hex);
-    const light = c => readsAsTone(c, BRAND_LIGHT);
-    const dark = c => readsAsTone(c, BRAND_DARK);
+    const light = c => isReadableTone(c, BRAND_LIGHT);
+    const dark = c => isReadableTone(c, BRAND_DARK);
     const accentHue = (h + 310) % 360;
     const vivid = Math.max(s, 60);
     const endSat = s < 10 ? s : vivid;
@@ -99,8 +99,8 @@ export function mobileTones(hex) {
         primaryDark: fit(h, s, Math.max(l, 62), 1, dark),
         accent: fit(accentHue, vivid, 45, -1, light),
         accentDark: fit(accentHue, vivid, 62, 1, dark),
-        gradientStart: fit(h, s, Math.min(l, 45), -1, readsAsHero),
-        gradientEnd: fit((h + 25) % 360, endSat, 45, -1, readsAsHero)
+        gradientStart: fit(h, s, Math.min(l, 45), -1, isReadableHero),
+        gradientEnd: fit((h + 25) % 360, endSat, 45, -1, isReadableHero)
     };
 }
 
@@ -108,8 +108,8 @@ export function generateThemeFromColor(hex) {
     const { h, s } = hexToHsl(hex);
     const inkLight = hslToHex(0, 0, 98);
     const inkDark = hslToHex(h, 10, 5);
-    const onLight = readsOn('#FFFFFF', inkLight);
-    const onDark = readsOn(hslToHex(h, 10, 3.9), inkDark);
+    const onLight = readableOn('#FFFFFF', inkLight);
+    const onDark = readableOn(hslToHex(h, 10, 3.9), inkDark);
     const primaryLight = hsl(h, s, fitLightness(h, s, 45, -1, onLight));
     const primaryDark = hsl(h, s, fitLightness(h, s, 55, 1, onDark));
 

@@ -174,7 +174,7 @@ function pushBoth(args, env) {
     return 1;
 }
 
-const GROWS_WITH = {
+const HOW_TO_ADD = {
     mobile: 'umpordez add mobile',
     api: 'umpordez add server',
     site: 'umpordez add site',
@@ -196,7 +196,7 @@ function refuseAbsent(projectDir, target) {
         ? 'This project has nothing that runs on a server.'
         : `This project has no ${target}.`));
     if (preset !== ADOPTED && !details?.components?.localWeb) {
-        console.log(dim(`  To have it: ${GROWS_WITH[target]}`));
+        console.log(dim(`  To have it: ${HOW_TO_ADD[target]}`));
     }
     console.log(dim('  What it can release: umpordez release'));
     return 1;

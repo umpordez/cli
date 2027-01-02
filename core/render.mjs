@@ -18,7 +18,7 @@ const BINARY_EXTENSIONS = new Set([
     '.pdf', '.mp3', '.mp4', '.webm', '.ogg'
 ]);
 
-const IGNORED = new Set([
+const IGNORED_FILES = new Set([
     '.DS_Store', 'Thumbs.db', 'node_modules', 'settings.local.json'
 ]);
 
@@ -35,7 +35,7 @@ async function listFiles(root, prefix = '') {
         path.join(root, prefix), { withFileTypes: true }
     );
     for (const entry of entries) {
-        if (IGNORED.has(entry.name)) {
+        if (IGNORED_FILES.has(entry.name)) {
             continue;
         }
         const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -71,7 +71,7 @@ function applyPlaceholders(content, replacements) {
     );
 }
 
-const BLOCKS = [
+const CONDITION_BLOCKS = [
     [/\.md$/, /^[ ]*<!-- if (.+?) -->\n([^]*?)^[ ]*<!-- end -->\n/gm],
     [
         /\.(conf|service|sh|sample)$/,
@@ -80,9 +80,9 @@ const BLOCKS = [
     [/\.[jt]sx?$/, /^[ ]*\/\/: if (.+)\n([^]*?)^[ ]*\/\/: end\n/gm]
 ];
 
-const LINE = /^(.*\S) +<!-- if (.+?) -->(.*)\n/gm;
+const CONDITION_LINE = /^(.*\S) +<!-- if (.+?) -->(.*)\n/gm;
 
-function holds(rel, condition, flags) {
+function isTrue(rel, condition, flags) {
     return condition.trim().split(' ').every(word => {
         const name = word.replace('!', '');
         if (!Object.hasOwn(flags, name)) {
@@ -93,17 +93,17 @@ function holds(rel, condition, flags) {
 }
 
 function applyConditions(rel, text, flags) {
-    const [, block] = BLOCKS.find(([files]) => files.test(rel)) ?? [];
+    const [, block] = CONDITION_BLOCKS.find(([files]) => files.test(rel)) ?? [];
     if (!block) {
         return text;
     }
     const out = text.replace(
         block,
-        (_, condition, body) => holds(rel, condition, flags) ? body : ''
+        (_, condition, body) => isTrue(rel, condition, flags) ? body : ''
     );
     const lines = !rel.endsWith('.md') ? out : out.replace(
-        LINE,
-        (_, start, condition, end) => holds(rel, condition, flags)
+        CONDITION_LINE,
+        (_, start, condition, end) => isTrue(rel, condition, flags)
             ? `${start}${end}\n`
             : ''
     );

@@ -11,7 +11,7 @@ import { hasContent } from './changelog.mjs';
 import { Stop, ask, list, runShowing } from './terminal.mjs';
 
 export const LIMITS = { apple: 4000, play: 500 };
-const TITLE_LIMIT = 80;
+const MAX_TITLE_CHARS = 80;
 const STORES = { apple: 'App Store', play: 'Google Play' };
 const EMOJI = new RegExp('(?![\\u00a9\\u00ae\\u2122])'
     + '\\p{Extended_Pictographic}|\\p{Regional_Indicator}|\\u20e3', 'u');
@@ -47,7 +47,7 @@ export function notesProblems(notes, locales) {
         .filter(key => !['title', 'apple', 'play'].includes(key))
         .map(key => `${key}: not a field of the notes`);
     if (notes.title) {
-        problems.push(...textProblems('title', notes.title, TITLE_LIMIT));
+        problems.push(...textProblems('title', notes.title, MAX_TITLE_CHARS));
         if (/[\n()[\]]/.test(notes.title)) {
             problems.push('title: one line, no brackets');
         }

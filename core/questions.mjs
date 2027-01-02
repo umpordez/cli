@@ -38,7 +38,7 @@ function ask(details, name, message, extra = {}) {
 
 const OWN_LETTERS = 'letters';
 
-export const LOOK = {
+export const LOOK_QUESTIONS = {
     color: d => [ask(d, 'primaryColor', 'Primary color (hex):')],
     brand: d => [{
         type: 'select',
@@ -101,8 +101,10 @@ export const GROUPS = {
         label: 'Look (primary color, icon and logo, theme, splash)',
         when: () => true,
         questions: d => [
-            ...LOOK.color(d),
-            ...(hasBrand(d) ? [...LOOK.brand(d), ...LOOK.mark(d)] : []),
+            ...LOOK_QUESTIONS.color(d),
+            ...(hasBrand(d)
+                ? [...LOOK_QUESTIONS.brand(d), ...LOOK_QUESTIONS.mark(d)]
+                : []),
             {
                 type: 'select',
                 name: 'defaultTheme',

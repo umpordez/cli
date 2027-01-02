@@ -3,8 +3,8 @@ import { drawGlyph } from './marks.mjs';
 
 export const STYLES = ['monogram', 'tile', 'wordmark', 'serif'];
 
-const SERIF = new Set(['serif']);
-const fontOf = style => loadFont(SERIF.has(style) ? 'serif' : 'sans');
+const SERIF_STYLES = new Set(['serif']);
+const fontOf = style => loadFont(SERIF_STYLES.has(style) ? 'serif' : 'sans');
 
 const n = v => Math.round(v * 100) / 100;
 
@@ -22,12 +22,12 @@ function squircle(cx, cy, r) {
     return `M${points.join('L')}Z`;
 }
 
-const SHELL = squircle(512, 512, 512);
+const SQUIRCLE_PATH = squircle(512, 512, 512);
 
-const WEAK_ALONE = /^[fijlrt]$/i;
+const THIN_LETTERS = /^[fijlrt]$/i;
 
 function markCase(style, text) {
-    return style === 'wordmark' && !WEAK_ALONE.test(text)
+    return style === 'wordmark' && !THIN_LETTERS.test(text)
         ? text.toLowerCase()
         : text.toUpperCase();
 }
@@ -96,21 +96,23 @@ const BACKDROPS = {
     serif: (p, w, h) => `<rect width="${w}" height="${h}" fill="${p.paper}"/>`
 };
 
-export const FLAT = {
+export const FLAT_COLORS = {
     monogram: p => p.primary,
     tile: p => p.tint,
     wordmark: p => p.ink,
     serif: p => p.paper
 };
 
-const TEXT_ON = {
+const TEXT_COLORS = {
     monogram: p => ({ name: p.onPrimary, sub: p.onPrimary, subOpacity: 0.84 }),
     tile: p => ({ name: p.ink, sub: p.ink, subOpacity: 0.66 }),
     wordmark: p => ({ name: '#FFFFFF', sub: '#FFFFFF', subOpacity: 0.7 }),
     serif: p => ({ name: p.ink, sub: p.ink, subOpacity: 0.68 })
 };
 
-const GHOST = { monogram: 0.1, tile: 0.09, wordmark: 0.06, serif: 0.07 };
+const GHOST_OPACITY = {
+    monogram: 0.1, tile: 0.09, wordmark: 0.06, serif: 0.07
+};
 
 function backdrop(style, p, w, h, id = 'b') {
     return BACKDROPS[style](p, w, h, id);
@@ -188,16 +190,18 @@ export function iconSvg(
     const body = backdrop(style, p, 1024, 1024)
         + art(style, p, mark, { cx: 512, cy: 512, s: 1024 * scale });
     return square(size, rounded
-        ? `<clipPath id="c"><path d="${SHELL}"/></clipPath>`
+        ? `<clipPath id="c"><path d="${SQUIRCLE_PATH}"/></clipPath>`
             + `<g clip-path="url(#c)">${body}</g>`
         : body);
 }
 
-export const SMALL = { monogram: 1.12, tile: 1.36, wordmark: 1.15, serif: 1.3 };
-const SAFE = { monogram: 0.8, tile: 0.7, wordmark: 0.8, serif: 0.8 };
+export const SMALL_ICON_SCALE = {
+    monogram: 1.12, tile: 1.36, wordmark: 1.15, serif: 1.3
+};
+const SAFE_AREA_SCALE = { monogram: 0.8, tile: 0.7, wordmark: 0.8, serif: 0.8 };
 
 export function foregroundSvg(
-    style, p, mark, { size = 1024, scale = SAFE[style] } = {}
+    style, p, mark, { size = 1024, scale = SAFE_AREA_SCALE[style] } = {}
 ) {
     return square(
         size, art(style, p, mark, { cx: 512, cy: 512, s: 1024 * scale })
@@ -249,13 +253,13 @@ function wrap(font, text, height, maxWidth, maxLines) {
 
 function chip(style, p, mark, { x, y, side, id }) {
     const k = side / 1024;
-    return `<defs><clipPath id="${id}c"><path d="${SHELL}"/>`
+    return `<defs><clipPath id="${id}c"><path d="${SQUIRCLE_PATH}"/>`
         + `</clipPath><filter id="${id}f" x="-40%" y="-40%" width="180%" `
         + 'height="180%"><feDropShadow dx="0" dy="22" stdDeviation="34" '
         + 'flood-color="#000000" flood-opacity="0.26"/></filter></defs>'
         + `<g transform="translate(${n(x)} ${n(y)}) `
         + `scale(${n(k * 1000) / 1000})">`
-        + `<path d="${SHELL}" fill="${FLAT[style](p)}" `
+        + `<path d="${SQUIRCLE_PATH}" fill="${FLAT_COLORS[style](p)}" `
         + `filter="url(#${id}f)"/><g clip-path="url(#${id}c)">`
         + backdrop(style, p, 1024, 1024, `${id}b`)
         + art(style, p, mark, { cx: 512, cy: 512, s: 1024, id: `${id}a` })
@@ -288,7 +292,7 @@ function nameLine(style, p, name, { x, baseline, height, maxWidth, fill }) {
 }
 
 export function bannerSvg(style, p, mark, { name, description, w, h }) {
-    const colors = TEXT_ON[style](p);
+    const colors = TEXT_COLORS[style](p);
     const pad = h * 0.13;
     const side = h * 0.25;
     const text = loadFont('text');
@@ -315,7 +319,7 @@ export function bannerSvg(style, p, mark, { name, description, w, h }) {
     const faint = mark.kind === 'text'
         ? { ...mark, text: [...mark.text][0] }
         : mark;
-    const ghost = `<g opacity="${GHOST[style]}">`
+    const ghost = `<g opacity="${GHOST_OPACITY[style]}">`
         + drawMark(style, faint, {
             cx: w - h * 0.33, cy: h * 0.55, size: h * 1.08,
             fill: style === 'tile' || style === 'serif'
@@ -343,11 +347,13 @@ export function logoSvg(style, p, mark, name) {
     const k = 60 / 1024;
     return svg(
         Math.ceil(78 + title.width + 4), h,
-        `<clipPath id="c"><path d="${SHELL}"/></clipPath>`
+        `<clipPath id="c"><path d="${SQUIRCLE_PATH}"/></clipPath>`
         + `<g transform="translate(2 2) scale(${k.toFixed(5)})" `
         + 'clip-path="url(#c)">'
         + backdrop(style, p, 1024, 1024)
-        + art(style, p, mark, { cx: 512, cy: 512, s: 1024 * SMALL[style] })
+        + art(style, p, mark, {
+            cx: 512, cy: 512, s: 1024 * SMALL_ICON_SCALE[style]
+        })
         + `</g>${title.svg}`
     );
 }

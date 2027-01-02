@@ -14,9 +14,9 @@ const SENT_STATES = [
     'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_DISTRIBUTION',
     'READY_FOR_DISTRIBUTION'
 ];
-const WAS_LIVE = ['READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION'];
-const BUILD_POLL = 30 * 1000;
-const BUILD_POLLS = 120;
+const LIVE_STATES = ['READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION'];
+const BUILD_POLL_INTERVAL = 30 * 1000;
+const MAX_BUILD_POLLS = 120;
 
 function clean(text) {
     return (text ?? '').replaceAll('\r\n', '\n').trim();
@@ -193,7 +193,7 @@ export async function checkApple() {
         };
     }
     const isFirst = !versions.some(({ attributes }) =>
-        WAS_LIVE.includes(attributes.appVersionState));
+        LIVE_STATES.includes(attributes.appVersionState));
     return readOpenVersion(call, appId, version, isFirst);
 }
 
@@ -202,10 +202,10 @@ async function waitForBuild({ call, appId, build: first }) {
     let build = first;
     let polls = 0;
     while (build?.attributes.processingState === 'PROCESSING'
-        && polls < BUILD_POLLS) {
+        && polls < MAX_BUILD_POLLS) {
         console.log(`  Apple is processing build ${BUILD}, `
             + `${elapsed(since)}. Stopping here is safe.`);
-        await sleep(BUILD_POLL);
+        await sleep(BUILD_POLL_INTERVAL);
         build = await findBuild(call, appId);
         polls += 1;
     }

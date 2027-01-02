@@ -69,7 +69,7 @@ const CATEGORIES = {
     6024: 'SHOPPING', 6026: 'DEVELOPER_TOOLS', 6027: 'GRAPHICS_AND_DESIGN'
 };
 const RETRY_WAITS = [2000, 5000, 10000];
-const NOT_PUBLIC = ['keywords', 'promoText'];
+const PRIVATE_FIELDS = ['keywords', 'promoText'];
 
 const { expo } = readJson(join(APP, 'app.json'));
 
@@ -325,7 +325,7 @@ function sayIfGuessed(info, before) {
 }
 
 function sayMissing(info, pages) {
-    const missing = pages.flatMap(({ locale }) => NOT_PUBLIC
+    const missing = pages.flatMap(({ locale }) => PRIVATE_FIELDS
         .filter(field => !info[locale][field]?.length)
         .map(field => `${locale}.${field}`));
     if (missing.length) {

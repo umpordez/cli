@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { constants, zstdCompressSync } from 'node:zlib';
 
-const START = `const { pathToFileURL } = require('node:url');
+const START_SCRIPT = `const { pathToFileURL } = require('node:url');
 import(pathToFileURL(process.argv[1]).href).catch(err => {
     console.error(err);
     process.exit(1);
@@ -18,7 +18,7 @@ const TARGETS = {
     'linux-arm64': { node: 'linux-arm64', os: 'linux', cpu: 'arm64' },
     'windows-x64': { node: 'win-x64', os: 'win32', cpu: 'x64' }
 };
-const NODE = `https://nodejs.org/dist/${process.version}`;
+const NODE_URL = `https://nodejs.org/dist/${process.version}`;
 
 const root = path.join(import.meta.dirname, '..');
 const out = path.join(root, 'executables');
@@ -62,9 +62,9 @@ function pack(folder) {
 }
 
 async function get(file) {
-    const response = await fetch(`${NODE}/${file}`);
+    const response = await fetch(`${NODE_URL}/${file}`);
     if (!response.ok) {
-        throw new Error(`${NODE}/${file}: ${response.status}`);
+        throw new Error(`${NODE_URL}/${file}: ${response.status}`);
     }
     return Buffer.from(await response.arrayBuffer());
 }
@@ -104,7 +104,7 @@ function install({ os: system, cpu }, folder) {
         `--os=${system}`, `--cpu=${cpu}`, '--libc=glibc',
         path.join(work, `${name}-${version}.tgz`)
     ], { cwd: app });
-    fs.writeFileSync(path.join(app, 'start.cjs'), START);
+    fs.writeFileSync(path.join(app, 'start.cjs'), START_SCRIPT);
     return pack(app);
 }
 

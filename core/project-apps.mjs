@@ -3,7 +3,7 @@ import { mobileApps } from './components.mjs';
 import { dim, green, red } from './terminal.mjs';
 import { findProject, readManifest } from './manifest.mjs';
 
-function takeApp(args) {
+function splitAppFlag(args) {
     const at = args.indexOf('--app');
     return at === -1
         ? { wanted: null, rest: args }
@@ -33,7 +33,7 @@ function chooseApps(projectDir, wanted) {
 }
 
 export function isOfNoApp(projectDir, args) {
-    return takeApp(args).wanted === null && !appsHere(projectDir).length;
+    return splitAppFlag(args).wanted === null && !appsHere(projectDir).length;
 }
 
 function appEnv({ name, dir, changelog }, isOneOfMany) {
@@ -70,7 +70,7 @@ export function eachApp(args, work) {
         console.log(red('Not inside an umpordez project.'));
         return 1;
     }
-    const { wanted, rest } = takeApp(args);
+    const { wanted, rest } = splitAppFlag(args);
     const all = appsOf(projectDir);
     const isOneOfMany = all.length > 1;
     if (rest.includes('--help') || rest.includes('-h')) {

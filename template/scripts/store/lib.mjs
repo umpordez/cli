@@ -14,7 +14,7 @@ export const STORE_CONFIG = join(APP, 'store.config.json');
 export const PLAY_LISTING = join(APP, 'fastlane', 'metadata', 'android');
 export const PLAY_DETAILS = join(PLAY_LISTING, 'details.json');
 export const SHOTS = join(APP, 'screenshots', 'store');
-const HEARTBEAT = 10 * 1000;
+const HEARTBEAT_INTERVAL = 10 * 1000;
 const DOWNLOAD_SECONDS = 120;
 
 export function has(flag) {
@@ -183,7 +183,7 @@ export async function whileWaiting(who, work) {
     const since = Date.now();
     const beat = setInterval(() => {
         console.log(`    still waiting for ${who}, ${elapsed(since)}`);
-    }, HEARTBEAT);
+    }, HEARTBEAT_INTERVAL);
     try {
         return await work();
     } finally {
